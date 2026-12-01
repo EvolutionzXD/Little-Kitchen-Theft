@@ -3,10 +3,10 @@ class_name CameraRig
 ## Third-person camera orbit with SpringArm collision and automatic occlusion fading.
 
 @export var mouse_sensitivity: float = 0.0025
-@export var min_pitch_deg: float = -55.0
-@export var max_pitch_deg: float = 35.0
-@export var standing_height: float = 0.24
-@export var crouch_height: float = 0.14
+@export var min_pitch_deg: float = -45.0
+@export var max_pitch_deg: float = 40.0
+@export var standing_height: float = 0.18
+@export var crouch_height: float = 0.10
 @export var occlusion_transparency: float = 0.65
 
 @onready var spring_arm: SpringArm3D = $SpringArm3D

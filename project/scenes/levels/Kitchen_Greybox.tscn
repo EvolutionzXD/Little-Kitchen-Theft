@@ -1,8 +1,8 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=13 format=3]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
-sky_top_color = Color(0.35, 0.55, 0.8, 1)
-sky_horizon_color = Color(0.75, 0.8, 0.85, 1)
+sky_top_color = Color(0.22, 0.35, 0.55, 1)
+sky_horizon_color = Color(0.65, 0.68, 0.72, 1)
 
 [sub_resource type="Sky" id="Sky_1"]
 sky_material = SubResource("ProceduralSkyMaterial_sky")
@@ -11,21 +11,34 @@ sky_material = SubResource("ProceduralSkyMaterial_sky")
 background_mode = 2
 sky = SubResource("Sky_1")
 ambient_light_source = 3
+ambient_light_energy = 0.75
 
-[sub_resource type="StandardMaterial3D" id="Mat_Floor"]
-albedo_color = Color(0.82, 0.78, 0.72, 1)
+[sub_resource type="StandardMaterial3D" id="Mat_FloorKitchen"]
+albedo_color = Color(0.84, 0.80, 0.74, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_FloorDining"]
+albedo_color = Color(0.45, 0.32, 0.24, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_FloorOffice"]
+albedo_color = Color(0.36, 0.40, 0.48, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_FloorJanitor"]
+albedo_color = Color(0.55, 0.58, 0.55, 1)
 
 [sub_resource type="StandardMaterial3D" id="Mat_Wall"]
-albedo_color = Color(0.68, 0.72, 0.76, 1)
+albedo_color = Color(0.72, 0.75, 0.78, 1)
 
 [sub_resource type="StandardMaterial3D" id="Mat_Counter"]
-albedo_color = Color(0.55, 0.36, 0.24, 1)
+albedo_color = Color(0.58, 0.38, 0.24, 1)
 
 [sub_resource type="StandardMaterial3D" id="Mat_Fridge"]
-albedo_color = Color(0.88, 0.91, 0.94, 1)
+albedo_color = Color(0.86, 0.90, 0.94, 1)
 
 [sub_resource type="StandardMaterial3D" id="Mat_Prop"]
-albedo_color = Color(0.85, 0.62, 0.28, 1)
+albedo_color = Color(0.86, 0.62, 0.26, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_Door"]
+albedo_color = Color(0.42, 0.26, 0.16, 1)
 
 [node name="Kitchen_Greybox" type="Node3D"]
 
@@ -33,71 +46,299 @@ albedo_color = Color(0.85, 0.62, 0.28, 1)
 environment = SubResource("Environment_1")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 8, 0)
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 10, 0)
 shadow_enabled = true
 
-[node name="Floor" type="CSGBox3D" parent="."]
+[node name="Floors" type="Node3D" parent="."]
+
+[node name="KitchenFloor" type="CSGBox3D" parent="Floors"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
 use_collision = true
-size = Vector3(20, 0.2, 20)
-material = SubResource("Mat_Floor")
+size = Vector3(12, 0.2, 9)
+material = SubResource("Mat_FloorKitchen")
 
-[node name="WallNorth" type="CSGBox3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -10)
+[node name="DiningFloor" type="CSGBox3D" parent="Floors"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, -0.1, 0)
 use_collision = true
-size = Vector3(20, 4, 0.4)
+size = Vector3(10, 0.2, 9)
+material = SubResource("Mat_FloorDining")
+
+[node name="OfficeFloor" type="CSGBox3D" parent="Floors"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 7)
+use_collision = true
+size = Vector3(7, 0.2, 5)
+material = SubResource("Mat_FloorOffice")
+
+[node name="JanitorFloor" type="CSGBox3D" parent="Floors"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, -0.1, -2.25)
+use_collision = true
+size = Vector3(4, 0.2, 4.5)
+material = SubResource("Mat_FloorJanitor")
+
+[node name="BackExitFloor" type="CSGBox3D" parent="Floors"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, -0.1, 2.25)
+use_collision = true
+size = Vector3(4, 0.2, 4.5)
+material = SubResource("Mat_FloorJanitor")
+
+[node name="Walls" type="Node3D" parent="."]
+
+[node name="NorthWall" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 2, -4.6)
+use_collision = true
+size = Vector3(26, 4, 0.2)
 material = SubResource("Mat_Wall")
 
-[node name="WallSouth" type="CSGBox3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 10)
+[node name="DiningWestWall" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.1, 2, 0)
 use_collision = true
-size = Vector3(20, 4, 0.4)
+size = Vector3(0.2, 4, 9.4)
 material = SubResource("Mat_Wall")
 
-[node name="WallEast" type="CSGBox3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 2, 0)
+[node name="DiningSouthWall" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.8, 2, 4.6)
 use_collision = true
-size = Vector3(0.4, 4, 20)
+size = Vector3(12.6, 4, 0.2)
 material = SubResource("Mat_Wall")
 
-[node name="WallWest" type="CSGBox3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 2, 0)
+[node name="EastOuterWall" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.1, 2, 0)
 use_collision = true
-size = Vector3(0.4, 4, 20)
+size = Vector3(0.2, 4, 9.4)
 material = SubResource("Mat_Wall")
 
-[node name="CounterTop" type="CSGBox3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, -2)
+[node name="EastSouthWall" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.8, 2, 4.6)
 use_collision = true
-size = Vector3(4.2, 0.7, 1.4)
+size = Vector3(6.6, 4, 0.2)
+material = SubResource("Mat_Wall")
+
+[node name="JanitorBackDivider" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0)
+use_collision = true
+size = Vector3(4, 4, 0.2)
+material = SubResource("Mat_Wall")
+
+[node name="OfficeWestWall" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.6, 2, 7)
+use_collision = true
+size = Vector3(0.2, 4, 5)
+material = SubResource("Mat_Wall")
+
+[node name="OfficeEastWall" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 2, 7)
+use_collision = true
+size = Vector3(0.2, 4, 5)
+material = SubResource("Mat_Wall")
+
+[node name="OfficeSouthWall" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 9.6)
+use_collision = true
+size = Vector3(7.4, 4, 0.2)
+material = SubResource("Mat_Wall")
+
+[node name="KitchenToDiningWallNorth" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 2, -2.75)
+use_collision = true
+size = Vector3(0.2, 4, 3.5)
+material = SubResource("Mat_Wall")
+
+[node name="KitchenToDiningWallSouth" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 2, 2.75)
+use_collision = true
+size = Vector3(0.2, 4, 3.5)
+material = SubResource("Mat_Wall")
+
+[node name="SwingingDoorDining" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 1.44, 0)
+use_collision = true
+size = Vector3(0.12, 2.32, 2.0)
+material = SubResource("Mat_Door")
+
+[node name="KitchenToOfficeWallWest" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 2, 4.5)
+use_collision = true
+size = Vector3(2.8, 4, 0.2)
+material = SubResource("Mat_Wall")
+
+[node name="KitchenToOfficeWallEast" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.9, 2, 4.5)
+use_collision = true
+size = Vector3(1.4, 4, 0.2)
+material = SubResource("Mat_Wall")
+
+[node name="OfficeWindowLower" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 0.55, 4.5)
+use_collision = true
+size = Vector3(1.6, 1.1, 0.2)
+material = SubResource("Mat_Wall")
+
+[node name="OfficeWindowUpper" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 3.25, 4.5)
+use_collision = true
+size = Vector3(1.6, 1.5, 0.2)
+material = SubResource("Mat_Wall")
+
+[node name="OfficeDoor" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 1.44, 4.5)
+use_collision = true
+size = Vector3(1.4, 2.32, 0.12)
+material = SubResource("Mat_Door")
+
+[node name="KitchenToJanitorWallNorth" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 2, -3.7)
+use_collision = true
+size = Vector3(0.2, 4, 1.6)
+material = SubResource("Mat_Wall")
+
+[node name="KitchenToJanitorWallMid" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 2, -0.6)
+use_collision = true
+size = Vector3(0.2, 4, 1.4)
+material = SubResource("Mat_Wall")
+
+[node name="JanitorDoor" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1.44, -2.1)
+use_collision = true
+size = Vector3(0.12, 2.32, 1.6)
+material = SubResource("Mat_Door")
+
+[node name="KitchenToBackWallSouth" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 2, 3.6)
+use_collision = true
+size = Vector3(0.2, 4, 1.8)
+material = SubResource("Mat_Wall")
+
+[node name="KitchenFurniture" type="Node3D" parent="."]
+
+[node name="NorthCounter" type="CSGBox3D" parent="KitchenFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 0.65, -3.7)
+use_collision = true
+size = Vector3(6.8, 0.7, 1.2)
 material = SubResource("Mat_Counter")
 
-[node name="CounterLegLeft" type="CSGBox3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.95, 0.15, -2)
+[node name="NorthCounterLegL" type="CSGBox3D" parent="KitchenFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.45, 0.15, -3.7)
 use_collision = true
-size = Vector3(0.3, 0.3, 1.4)
+size = Vector3(0.3, 0.3, 1.2)
 material = SubResource("Mat_Counter")
 
-[node name="CounterLegRight" type="CSGBox3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.95, 0.15, -2)
+[node name="NorthCounterLegR" type="CSGBox3D" parent="KitchenFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.05, 0.15, -3.7)
 use_collision = true
-size = Vector3(0.3, 0.3, 1.4)
+size = Vector3(0.3, 0.3, 1.2)
 material = SubResource("Mat_Counter")
 
-[node name="Fridge" type="CSGBox3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 1.4, -3.5)
+[node name="Fridge" type="CSGBox3D" parent="KitchenFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 1.4, -3.6)
 use_collision = true
-size = Vector3(1.5, 2.8, 1.5)
+size = Vector3(1.6, 2.8, 1.5)
 material = SubResource("Mat_Fridge")
 
-[node name="StepBox1" type="CSGBox3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.7, 0.175, -1.5)
+[node name="KitchenIsland" type="CSGBox3D" parent="KitchenFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+use_collision = true
+size = Vector3(4.2, 0.7, 1.8)
+material = SubResource("Mat_Counter")
+
+[node name="IslandLeg1" type="CSGBox3D" parent="KitchenFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.9, 0.15, -0.75)
+use_collision = true
+size = Vector3(0.25, 0.3, 0.25)
+material = SubResource("Mat_Counter")
+
+[node name="IslandLeg2" type="CSGBox3D" parent="KitchenFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 0.15, -0.75)
+use_collision = true
+size = Vector3(0.25, 0.3, 0.25)
+material = SubResource("Mat_Counter")
+
+[node name="IslandLeg3" type="CSGBox3D" parent="KitchenFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.9, 0.15, 0.75)
+use_collision = true
+size = Vector3(0.25, 0.3, 0.25)
+material = SubResource("Mat_Counter")
+
+[node name="IslandLeg4" type="CSGBox3D" parent="KitchenFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 0.15, 0.75)
+use_collision = true
+size = Vector3(0.25, 0.3, 0.25)
+material = SubResource("Mat_Counter")
+
+[node name="StepBox1" type="CSGBox3D" parent="KitchenFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.7, 0.175, 0.4)
 use_collision = true
 size = Vector3(0.7, 0.35, 0.7)
 material = SubResource("Mat_Prop")
 
-[node name="StepPot2" type="CSGBox3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.7, 0.325, -2.35)
+[node name="StepPot2" type="CSGBox3D" parent="KitchenFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.7, 0.325, -0.45)
 use_collision = true
 size = Vector3(0.7, 0.65, 0.7)
 material = SubResource("Mat_Prop")
+
+[node name="DiningFurniture" type="Node3D" parent="."]
+
+[node name="DiningTable1" type="CSGBox3D" parent="DiningFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0.75, -2.0)
+use_collision = true
+size = Vector3(1.8, 0.15, 1.8)
+material = SubResource("Mat_Counter")
+
+[node name="DiningTable2" type="CSGBox3D" parent="DiningFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0.75, 2.0)
+use_collision = true
+size = Vector3(1.8, 0.15, 1.8)
+material = SubResource("Mat_Counter")
+
+[node name="DiningTable3" type="CSGBox3D" parent="DiningFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.0, 0.75, -2.0)
+use_collision = true
+size = Vector3(1.8, 0.15, 1.8)
+material = SubResource("Mat_Counter")
+
+[node name="DiningTable4" type="CSGBox3D" parent="DiningFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.0, 0.75, 2.0)
+use_collision = true
+size = Vector3(1.8, 0.15, 1.8)
+material = SubResource("Mat_Counter")
+
+[node name="OfficeFurniture" type="Node3D" parent="."]
+
+[node name="BossDesk" type="CSGBox3D" parent="OfficeFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 7.2)
+use_collision = true
+size = Vector3(2.4, 0.7, 1.2)
+material = SubResource("Mat_Counter")
+
+[node name="BossDeskLegL" type="CSGBox3D" parent="OfficeFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.05, 0.15, 7.2)
+use_collision = true
+size = Vector3(0.3, 0.3, 1.2)
+material = SubResource("Mat_Counter")
+
+[node name="BossDeskLegR" type="CSGBox3D" parent="OfficeFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.05, 0.15, 7.2)
+use_collision = true
+size = Vector3(0.3, 0.3, 1.2)
+material = SubResource("Mat_Counter")
+
+[node name="BossSafe" type="CSGBox3D" parent="OfficeFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 0.8, 8.6)
+use_collision = true
+size = Vector3(1.2, 1.6, 1.2)
+material = SubResource("Mat_Fridge")
+
+[node name="JanitorFurniture" type="Node3D" parent="."]
+
+[node name="MopBucket" type="CSGBox3D" parent="JanitorFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.6, 0.25, -3.5)
+use_collision = true
+size = Vector3(0.6, 0.5, 0.6)
+material = SubResource("Mat_Prop")
+
+[node name="JanitorShelf" type="CSGBox3D" parent="JanitorFurniture"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.2, 0.8, -1.2)
+use_collision = true
+size = Vector3(1.0, 1.6, 1.8)
+material = SubResource("Mat_Counter")
