@@ -6,14 +6,15 @@ signal mouse_caught_started
 signal mouse_caught_finished
 
 @export_group("Patrol")
-@export var walk_speed: float = 1.65
+@export var walk_speed: float = 1.8
 @export var waypoint_tolerance: float = 0.25
-@export var pause_at_waypoint: float = 1.1
+@export var pause_at_waypoint: float = 0.9
 @export var patrol_points: Array[Vector3] = [
-	Vector3(-2.1, 0.0, 5.5),
-	Vector3(2.1, 0.0, 5.5),
+	Vector3(2.2, 0.0, 5.6),
 	Vector3(2.2, 0.0, 8.6),
-	Vector3(-0.9, 0.0, 8.6),
+	Vector3(-1.5, 0.0, 8.6),
+	Vector3(-1.9, 0.0, 7.2),
+	Vector3(-1.9, 0.0, 5.6),
 ]
 
 @export_group("Catch")
@@ -108,15 +109,15 @@ func _process_catching(delta: float) -> void:
 func _get_raised_hand_world_pos() -> Vector3:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
-		return global_position + Vector3(-0.65, 1.92, 0.15)
+		return global_position + Vector3(-1.12, 2.55, 0.12)
 	var cam_right := cam.global_transform.basis.x
 	cam_right.y = 0.0
 	cam_right = cam_right.normalized()
 	var cam_fwd := -cam.global_transform.basis.z
 	cam_fwd.y = 0.0
 	cam_fwd = cam_fwd.normalized()
-	# In Chef Hold-Up Front view, his raised hand is on the viewer's left (-cam_right) and high up (~1.92m)
-	return global_position - cam_right * 0.68 + Vector3(0.0, 1.88, 0.0) - cam_fwd * 0.18
+	# Align directly onto the cut wrist of the 3.28m-tall Chef's raised right arm
+	return global_position - cam_right * 1.12 + Vector3(0.0, 2.55, 0.0) - cam_fwd * 0.12
 
 
 func _on_catch_area_body_entered(body: Node3D) -> void:

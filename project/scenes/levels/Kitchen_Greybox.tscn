@@ -324,9 +324,9 @@ size = Vector3(0.3, 0.3, 1.2)
 material = SubResource("Mat_Counter")
 
 [node name="BossSafe" type="CSGBox3D" parent="OfficeFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 0.8, 8.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.9, 0.8, 8.9)
 use_collision = true
-size = Vector3(1.2, 1.6, 1.2)
+size = Vector3(1, 1.6, 1)
 material = SubResource("Mat_Fridge")
 
 [node name="JanitorFurniture" type="Node3D" parent="."]

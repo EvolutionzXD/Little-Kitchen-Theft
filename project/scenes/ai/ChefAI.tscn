@@ -9,12 +9,12 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/blob_shadow.png" id="7_shad"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_chef"]
-radius = 0.42
-height = 2.0
+radius = 0.45
+height = 3.0
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_catch"]
-height = 1.0
-radius = 0.68
+height = 1.2
+radius = 0.85
 
 [node name="ChefAI" type="CharacterBody3D"]
 collision_layer = 4
@@ -22,17 +22,17 @@ collision_mask = 1
 script = ExtResource("1_ctrl")
 
 [node name="BodyCollision" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
 shape = SubResource("CapsuleShape3D_chef")
 
 [node name="BlobShadow" type="Sprite3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0, 0.01, 0)
-pixel_size = 0.019
+pixel_size = 0.026
 texture = ExtResource("7_shad")
 
 [node name="ChefBillboard" type="Sprite3D" parent="."]
-offset = Vector2(0, 122)
-pixel_size = 0.0086
+offset = Vector2(0, 248)
+pixel_size = 0.0064
 billboard = 2
 alpha_cut = 1
 texture_filter = 1
@@ -50,5 +50,5 @@ collision_layer = 0
 collision_mask = 2
 
 [node name="CatchCollision" type="CollisionShape3D" parent="CatchArea"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
 shape = SubResource("CylinderShape3D_catch")

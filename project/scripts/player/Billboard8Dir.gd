@@ -78,9 +78,9 @@ func _process(delta: float) -> void:
 	if _is_caught and caught_texture != null:
 		_set_sheet(caught_texture, 1, 1, false)
 		frame = 0
-		# Match giant Chef fist scale & panic wiggle
-		scale = Vector3(1.55, 1.55, 1.0)
-		position = Vector3(sin(_anim_time * 40.0) * 0.025, _base_y + cos(_anim_time * 48.0) * 0.015, 0.0)
+		# High-res 512px fist matched to the 3.28m Chef's raised wrist + panic wiggle
+		scale = Vector3(1.18, 1.18, 1.0)
+		position = Vector3(sin(_anim_time * 40.0) * 0.03, _base_y + cos(_anim_time * 48.0) * 0.02, 0.0)
 		return
 
 	var sector := _compute_8dir_sector()
