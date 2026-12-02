@@ -1,18 +1,26 @@
 extends Sprite3D
 class_name Billboard8Dir
-## 8-direction Y-billboard sprite with Paper 3D procedural animation (Idle, Walk, Run, Jump, Fall, Land, Crouch).
+## 8-direction Y-billboard sprite with real frame-by-frame Paper 3D animations (Idle, Crouch, Walk, Run, Jump, Fall, Land).
 
 @export var target_body: Node3D
 @export var facing_angle_rad: float = 0.0
 
-@export_group("Paper 3D Motion")
-@export var walk_hop_height: float = 0.025
-@export var run_hop_height: float = 0.048
-@export var walk_hop_freq: float = 11.0
-@export var run_hop_freq: float = 17.0
-@export var crouch_height_scale: float = 0.62
+@export_group("Sprite Sheets")
+@export var idle_texture: Texture2D
+@export var walk_texture: Texture2D
+@export var jump_texture: Texture2D
+
+@export_group("Animation FPS (Paper 3D)")
+@export var walk_fps: float = 5.0
+@export var run_fps: float = 8.0
+@export var crouch_walk_fps: float = 3.5
+@export var land_hold_seconds: float = 0.18
+@export var crouch_height_scale: float = 0.72
 
 var _anim_time: float = 0.0
+var _walk_frame: float = 0.0
+var _land_timer: float = 0.0
+
 var _horizontal_speed: float = 0.0
 var _vertical_speed: float = 0.0
 var _is_on_floor: bool = true
@@ -36,30 +44,37 @@ func set_motion_state(horiz_speed: float, vert_speed: float, on_floor: bool, spr
 
 
 func trigger_jump() -> void:
-	_squash_scale = Vector3(0.78, 1.30, 1.0)
+	_land_timer = 0.0
+	_squash_scale = Vector3(0.86, 1.18, 1.0)
 
 
 func trigger_land(impact_speed: float) -> void:
+	_land_timer = land_hold_seconds
 	var strength := clampf(impact_speed / 8.5, 0.2, 1.0)
-	var sx := lerpf(1.12, 1.36, strength)
-	var sy := lerpf(0.86, 0.62, strength)
+	var sx := lerpf(1.08, 1.24, strength)
+	var sy := lerpf(0.90, 0.74, strength)
 	_squash_scale = Vector3(sx, sy, 1.0)
 
 
 func _process(delta: float) -> void:
-	_update_8dir_frame()
-	_update_paper_animation(delta)
+	_anim_time += delta
+	if _land_timer > 0.0:
+		_land_timer = maxf(_land_timer - delta, 0.0)
+
+	var sector := _compute_8dir_sector()
+	_apply_sprite_frame(sector, delta)
+	_apply_paper_squash(delta)
 
 
-func _update_8dir_frame() -> void:
+func _compute_8dir_sector() -> int:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
-		return
+		return 0
 
 	var cam_fwd := -cam.global_transform.basis.z
 	cam_fwd.y = 0.0
 	if cam_fwd.length_squared() < 0.0001:
-		return
+		return 0
 	cam_fwd = cam_fwd.normalized()
 
 	var cam_right := cam.global_transform.basis.x
@@ -69,43 +84,90 @@ func _update_8dir_frame() -> void:
 	var char_fwd := Vector3(sin(facing_angle_rad), 0.0, cos(facing_angle_rad))
 	# 0=Front, 1=Front-Right, 2=Right, 3=Back-Right, 4=Back, 5=Back-Left, 6=Left, 7=Front-Left
 	var angle := atan2(char_fwd.dot(cam_right), char_fwd.dot(-cam_fwd))
-	var sector := int(round(angle / (PI / 4.0)))
-	frame = posmod(sector, 8)
+	return posmod(int(round(angle / (PI / 4.0))), 8)
 
 
-func _update_paper_animation(delta: float) -> void:
-	_anim_time += delta
+func _sector_to_5dir_row(sector: int) -> Vector2i:
+	# Returns Vector2i(row_0_to_4, flip_h_0_or_1)
+	match sector:
+		0:
+			return Vector2i(0, 0)
+		1:
+			return Vector2i(1, 0)
+		2:
+			return Vector2i(2, 0)
+		3:
+			return Vector2i(3, 0)
+		4:
+			return Vector2i(4, 0)
+		5:
+			return Vector2i(3, 1)
+		6:
+			return Vector2i(2, 1)
+		7:
+			return Vector2i(1, 1)
+	return Vector2i(0, 0)
+
+
+func _apply_sprite_frame(sector: int, delta: float) -> void:
+	var dir5 := _sector_to_5dir_row(sector)
+	var row5 := dir5.x
+	var should_flip := dir5.y == 1
+
+	# 1. Airborne: Jump Up (col 1) or Falling (col 2)
+	if not _is_on_floor and jump_texture != null:
+		_set_sheet(jump_texture, 4, 5, should_flip)
+		var col := 1 if _vertical_speed > 0.2 else 2
+		frame = row5 * 4 + col
+		return
+
+	# 2. Just landed: Landing Splat (col 3)
+	if _land_timer > 0.0 and jump_texture != null:
+		_set_sheet(jump_texture, 4, 5, should_flip)
+		frame = row5 * 4 + 3
+		return
+
+	# 3. Moving on floor: 4-frame Walk / Run / Crawl cycle
+	if _horizontal_speed > 0.2 and walk_texture != null:
+		_set_sheet(walk_texture, 4, 5, should_flip)
+		var fps := crouch_walk_fps if _is_crouching else (run_fps if _is_sprinting else walk_fps)
+		_walk_frame = fmod(_walk_frame + delta * fps, 4.0)
+		frame = row5 * 4 + int(floor(_walk_frame))
+		return
+
+	# 4. Crouching Idle: Crouch pose (col 0 of jump sheet)
+	if _is_crouching and jump_texture != null:
+		_set_sheet(jump_texture, 4, 5, should_flip)
+		frame = row5 * 4 + 0
+		return
+
+	# 5. Standing Idle: 8-direction idle sheet (4x2)
+	if idle_texture != null:
+		_set_sheet(idle_texture, 4, 2, false)
+		frame = sector
+
+
+func _set_sheet(tex: Texture2D, hf: int, vf: int, flip: bool) -> void:
+	if texture != tex:
+		texture = tex
+	if hframes != hf:
+		hframes = hf
+	if vframes != vf:
+		vframes = vf
+	flip_h = flip
+
+
+func _apply_paper_squash(delta: float) -> void:
 	_squash_scale = _squash_scale.lerp(Vector3.ONE, minf(12.0 * delta, 1.0))
-
 	var target_scale := Vector3.ONE
-	var hop_offset := 0.0
 
-	if not _is_on_floor:
-		# Airborne: stretch slightly when rising, elongate subtly when falling fast
-		if _vertical_speed > 0.2:
-			target_scale = Vector3(0.88, 1.15, 1.0)
-		else:
-			var fall_stretch := clampf(-_vertical_speed * 0.02, 0.0, 0.14)
-			target_scale = Vector3(1.0 - fall_stretch * 0.6, 1.0 + fall_stretch, 1.0)
-	elif _horizontal_speed > 0.2:
-		# Walking or Running: lively 4-paw scurry hop
-		var freq := run_hop_freq if _is_sprinting else walk_hop_freq
-		var amp := run_hop_height if _is_sprinting else walk_hop_height
-		if _is_crouching:
-			amp *= 0.35
-			freq *= 0.75
-		var wave := absf(sin(_anim_time * freq))
-		hop_offset = wave * amp
-		var stretch := (wave - 0.5) * (0.14 if _is_sprinting else 0.08)
-		target_scale = Vector3(1.0 - stretch * 0.5, 1.0 + stretch, 1.0)
-	else:
-		# Idle: gentle breathing
-		var breath := sin(_anim_time * 3.0) * 0.025
+	if _is_on_floor and _horizontal_speed <= 0.2 and _land_timer <= 0.0:
+		var breath := sin(_anim_time * 3.0) * 0.02
 		target_scale = Vector3(1.0 - breath * 0.5, 1.0 + breath, 1.0)
 
-	if _is_crouching:
+	if _is_crouching and _is_on_floor:
 		target_scale.y *= crouch_height_scale
-		target_scale.x *= 1.12
+		target_scale.x *= 1.08
 
 	scale = target_scale * _squash_scale
-	position.y = _base_y + hop_offset
+	position.y = _base_y
