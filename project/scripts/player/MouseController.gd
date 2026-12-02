@@ -32,6 +32,9 @@ var _last_vertical_velocity: float = 0.0
 
 
 func _ready() -> void:
+	# Face West (-X), looking directly out the Janitor door into the Kitchen
+	billboard_sprite.facing_angle_rad = -PI * 0.5
+	camera_rig.snap_behind_mouse(billboard_sprite.facing_angle_rad)
 	_apply_crouch_state(false)
 
 
@@ -95,6 +98,8 @@ func _handle_movement(delta: float) -> void:
 	_was_on_floor = on_floor_now
 
 	var horiz_speed := Vector2(velocity.x, velocity.z).length()
+	var is_moving := move_dir.length_squared() > 0.001
+	camera_rig.update_mouse_motion(billboard_sprite.facing_angle_rad, is_moving, input_dir)
 	billboard_sprite.set_motion_state(horiz_speed, velocity.y, on_floor_now, is_sprinting, is_crouching)
 
 	if is_sprinting and on_floor_now:

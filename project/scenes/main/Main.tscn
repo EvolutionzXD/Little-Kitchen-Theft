@@ -1,8 +1,8 @@
 [gd_scene load_steps=5 format=3 uid="uid://bjy07wv4w0cx1"]
 
 [ext_resource type="Script" uid="uid://dllu1ov7ddloh" path="res://scripts/main/Main.gd" id="1_main"]
-[ext_resource type="PackedScene" path="res://scenes/levels/Kitchen_Greybox.tscn" id="2_lvl"]
-[ext_resource type="PackedScene" uid="uid://bod0q11thiyow" path="res://scenes/player/MousePlayer.tscn" id="3_plr"]
+[ext_resource type="PackedScene" uid="uid://dhqrcgptufgov" path="res://scenes/levels/Kitchen_Greybox.tscn" id="2_lvl"]
+[ext_resource type="PackedScene" path="res://scenes/player/MousePlayer.tscn" id="3_plr"]
 [ext_resource type="PackedScene" path="res://scenes/ui/PrototypeHUD.tscn" id="4_hud"]
 
 [node name="Main" type="Node3D"]

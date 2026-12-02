@@ -8,3 +8,6 @@ extends Node3D
 func _ready() -> void:
 	if mouse_player and prototype_hud:
 		mouse_player.state_text_changed.connect(prototype_hud.set_state_text)
+		if mouse_player.camera_rig:
+			mouse_player.camera_rig.camera_mode_changed.connect(prototype_hud.set_camera_mode_text)
+			prototype_hud.set_camera_mode_text(mouse_player.camera_rig.get_mode_name())

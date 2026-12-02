@@ -8,22 +8,25 @@ script = ExtResource("1_hud")
 [node name="Panel" type="PanelContainer" parent="."]
 offset_left = 16.0
 offset_top = 16.0
-offset_right = 340.0
-offset_bottom = 185.0
+offset_right = 440.0
+offset_bottom = 215.0
 
 [node name="VBox" type="VBoxContainer" parent="Panel"]
 layout_mode = 2
 
 [node name="TitleLabel" type="Label" parent="Panel/VBox"]
 layout_mode = 2
-text = "Mad Kitchen — Prototype Giai đoạn 1"
+text = "Mad Kitchen — Camera Debug Mode"
 
 [node name="StateLabel" type="Label" parent="Panel/VBox"]
 layout_mode = 2
 text = "Trạng thái: Đứng"
 
+[node name="CameraModeLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+text = "Camera: [1] Smooth Camera Turn (Lái xe mượt)"
+
 [node name="ControlsLabel" type="Label" parent="Panel/VBox"]
 layout_mode = 2
-text = "WASD: Di chuyển | Shift: Chạy nhanh
-Space: Nhảy | C / Ctrl: Cúi / Chui gầm
-Chuột: Xoay Camera | Esc: Mở khóa chuột"
+text = "WASD: Di chuyển | Shift: Chạy | Space: Nhảy | C/Ctrl: Chui
+1: Smooth Turn | 2: Fixed 45° Delay | 3: Auto-Fix | V: Đổi nhanh"
