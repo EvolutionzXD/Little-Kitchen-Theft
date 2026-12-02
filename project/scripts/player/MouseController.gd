@@ -1,6 +1,6 @@
 extends CharacterBody3D
 class_name MouseController
-## Third-person 3D controller for the tiny mouse with crouch/crawl, sprint noise, and 2D billboard facing.
+## Third-person 3D controller for the tiny mouse with crouch/crawl, sprint noise, and 8-dir Paper 3D billboard animation.
 
 signal state_text_changed(state_text: String)
 
@@ -21,12 +21,14 @@ signal state_text_changed(state_text: String)
 @onready var ceiling_check: RayCast3D = $CeilingCheck
 @onready var floor_shadow_ray: RayCast3D = $FloorShadowRay
 @onready var blob_shadow: Sprite3D = $BlobShadow
-@onready var billboard_sprite: Billboard4Dir = $BillboardSprite
+@onready var billboard_sprite: Billboard8Dir = $BillboardSprite
 @onready var camera_rig: CameraRig = $CameraRig
 
 var is_crouching: bool = false
 var _noise_timer: float = 0.0
 var _last_state_text: String = ""
+var _was_on_floor: bool = true
+var _last_vertical_velocity: float = 0.0
 
 
 func _ready() -> void:
@@ -46,7 +48,6 @@ func _handle_crouch() -> void:
 		if not is_crouching:
 			_apply_crouch_state(true)
 	elif is_crouching:
-		# Only stand up if there is no low ceiling above (e.g. under a cabinet)
 		ceiling_check.force_raycast_update()
 		if not ceiling_check.is_colliding():
 			_apply_crouch_state(false)
@@ -56,22 +57,16 @@ func _apply_crouch_state(crouching: bool) -> void:
 	is_crouching = crouching
 	standing_collision.disabled = crouching
 	crouching_collision.disabled = not crouching
-
-	if crouching:
-		billboard_sprite.scale = Vector3(1.0, 0.65, 1.0)
-		billboard_sprite.position.y = 0.11
-		camera_rig.set_crouch_offset(true)
-	else:
-		billboard_sprite.scale = Vector3.ONE
-		billboard_sprite.position.y = 0.17
-		camera_rig.set_crouch_offset(false)
+	camera_rig.set_crouch_offset(crouching)
 
 
 func _handle_movement(delta: float) -> void:
+	var jumped_this_frame := false
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	elif Input.is_action_just_pressed("jump") and not is_crouching:
 		velocity.y = jump_velocity
+		jumped_this_frame = true
 
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var cam_yaw := camera_rig.get_yaw()
@@ -89,9 +84,20 @@ func _handle_movement(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0.0, acceleration * delta)
 		velocity.z = move_toward(velocity.z, 0.0, acceleration * delta)
 
+	_last_vertical_velocity = velocity.y
 	move_and_slide()
 
-	if is_sprinting and is_on_floor():
+	var on_floor_now := is_on_floor()
+	if jumped_this_frame:
+		billboard_sprite.trigger_jump()
+	elif not _was_on_floor and on_floor_now and _last_vertical_velocity < -1.0:
+		billboard_sprite.trigger_land(absf(_last_vertical_velocity))
+	_was_on_floor = on_floor_now
+
+	var horiz_speed := Vector2(velocity.x, velocity.z).length()
+	billboard_sprite.set_motion_state(horiz_speed, velocity.y, on_floor_now, is_sprinting, is_crouching)
+
+	if is_sprinting and on_floor_now:
 		_noise_timer += delta
 		if _noise_timer >= sprint_noise_interval:
 			_noise_timer = 0.0
@@ -118,7 +124,7 @@ func _update_blob_shadow() -> void:
 func _emit_state_text() -> void:
 	var state := "Đứng"
 	if not is_on_floor():
-		state = "Đang nhảy"
+		state = "Đang nhảy" if velocity.y > 0.0 else "Đang rơi"
 	elif is_crouching:
 		ceiling_check.force_raycast_update()
 		state = "Chui gầm" if ceiling_check.is_colliding() else "Cúi người"

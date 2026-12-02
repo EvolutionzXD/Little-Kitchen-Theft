@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=13 format=3 uid="uid://dhqrcgptufgov"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.22, 0.35, 0.55, 1)
@@ -14,13 +14,13 @@ ambient_light_source = 3
 ambient_light_energy = 0.75
 
 [sub_resource type="StandardMaterial3D" id="Mat_FloorKitchen"]
-albedo_color = Color(0.84, 0.80, 0.74, 1)
+albedo_color = Color(0.84, 0.8, 0.74, 1)
 
 [sub_resource type="StandardMaterial3D" id="Mat_FloorDining"]
 albedo_color = Color(0.45, 0.32, 0.24, 1)
 
 [sub_resource type="StandardMaterial3D" id="Mat_FloorOffice"]
-albedo_color = Color(0.36, 0.40, 0.48, 1)
+albedo_color = Color(0.36, 0.4, 0.48, 1)
 
 [sub_resource type="StandardMaterial3D" id="Mat_FloorJanitor"]
 albedo_color = Color(0.55, 0.58, 0.55, 1)
@@ -28,17 +28,17 @@ albedo_color = Color(0.55, 0.58, 0.55, 1)
 [sub_resource type="StandardMaterial3D" id="Mat_Wall"]
 albedo_color = Color(0.72, 0.75, 0.78, 1)
 
+[sub_resource type="StandardMaterial3D" id="Mat_Door"]
+albedo_color = Color(0.42, 0.26, 0.16, 1)
+
 [sub_resource type="StandardMaterial3D" id="Mat_Counter"]
 albedo_color = Color(0.58, 0.38, 0.24, 1)
 
 [sub_resource type="StandardMaterial3D" id="Mat_Fridge"]
-albedo_color = Color(0.86, 0.90, 0.94, 1)
+albedo_color = Color(0.86, 0.9, 0.94, 1)
 
 [sub_resource type="StandardMaterial3D" id="Mat_Prop"]
 albedo_color = Color(0.86, 0.62, 0.26, 1)
-
-[sub_resource type="StandardMaterial3D" id="Mat_Door"]
-albedo_color = Color(0.42, 0.26, 0.16, 1)
 
 [node name="Kitchen_Greybox" type="Node3D"]
 
@@ -152,7 +152,7 @@ material = SubResource("Mat_Wall")
 [node name="SwingingDoorDining" type="CSGBox3D" parent="Walls"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 1.44, 0)
 use_collision = true
-size = Vector3(0.12, 2.32, 2.0)
+size = Vector3(0.12, 2.32, 2)
 material = SubResource("Mat_Door")
 
 [node name="KitchenToOfficeWallWest" type="CSGBox3D" parent="Walls"]
@@ -280,25 +280,25 @@ material = SubResource("Mat_Prop")
 [node name="DiningFurniture" type="Node3D" parent="."]
 
 [node name="DiningTable1" type="CSGBox3D" parent="DiningFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0.75, -2.0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0.75, -2)
 use_collision = true
 size = Vector3(1.8, 0.15, 1.8)
 material = SubResource("Mat_Counter")
 
 [node name="DiningTable2" type="CSGBox3D" parent="DiningFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0.75, 2.0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0.75, 2)
 use_collision = true
 size = Vector3(1.8, 0.15, 1.8)
 material = SubResource("Mat_Counter")
 
 [node name="DiningTable3" type="CSGBox3D" parent="DiningFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.0, 0.75, -2.0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0.75, -2)
 use_collision = true
 size = Vector3(1.8, 0.15, 1.8)
 material = SubResource("Mat_Counter")
 
 [node name="DiningTable4" type="CSGBox3D" parent="DiningFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.0, 0.75, 2.0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0.75, 2)
 use_collision = true
 size = Vector3(1.8, 0.15, 1.8)
 material = SubResource("Mat_Counter")
@@ -340,5 +340,5 @@ material = SubResource("Mat_Prop")
 [node name="JanitorShelf" type="CSGBox3D" parent="JanitorFurniture"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.2, 0.8, -1.2)
 use_collision = true
-size = Vector3(1.0, 1.6, 1.8)
+size = Vector3(1, 1.6, 1.8)
 material = SubResource("Mat_Counter")

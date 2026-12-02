@@ -1,10 +1,10 @@
-[gd_scene load_steps=9 format=3 uid="uid://bod0q11thiyow"]
+[gd_scene load_steps=9 format=3]
 
-[ext_resource type="Script" uid="uid://rtaaiiktnm6p" path="res://scripts/player/MouseController.gd" id="1_ctrl"]
-[ext_resource type="Script" uid="uid://b1xjhjj0mso2f" path="res://scripts/player/Billboard4Dir.gd" id="2_bb"]
-[ext_resource type="Script" uid="uid://d4gi6766cqpit" path="res://scripts/player/CameraRig.gd" id="3_cam"]
-[ext_resource type="Texture2D" uid="uid://qk7hx5woopsi" path="res://assets/sprites/mouse_placeholder_4dir.png" id="4_tex"]
-[ext_resource type="Texture2D" uid="uid://hskdabd2mngd" path="res://assets/sprites/blob_shadow.png" id="5_shad"]
+[ext_resource type="Script" path="res://scripts/player/MouseController.gd" id="1_ctrl"]
+[ext_resource type="Script" path="res://scripts/player/Billboard8Dir.gd" id="2_bb"]
+[ext_resource type="Script" path="res://scripts/player/CameraRig.gd" id="3_cam"]
+[ext_resource type="Texture2D" path="res://assets/sprites/mouse_8dir.png" id="4_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/blob_shadow.png" id="5_shad"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_stand"]
 radius = 0.09
@@ -19,6 +19,7 @@ radius = 0.04
 
 [node name="MousePlayer" type="CharacterBody3D"]
 collision_layer = 2
+collision_mask = 1
 script = ExtResource("1_ctrl")
 
 [node name="StandingCollision" type="CollisionShape3D" parent="."]
@@ -33,10 +34,12 @@ disabled = true
 [node name="CeilingCheck" type="RayCast3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
 target_position = Vector3(0, 0.28, 0)
+collision_mask = 1
 
 [node name="FloorShadowRay" type="RayCast3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
 target_position = Vector3(0, -10, 0)
+collision_mask = 1
 
 [node name="BlobShadow" type="Sprite3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0, 0.006, 0)
@@ -44,12 +47,14 @@ pixel_size = 0.0045
 texture = ExtResource("5_shad")
 
 [node name="BillboardSprite" type="Sprite3D" parent="." node_paths=PackedStringArray("target_body")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.17, 0)
-pixel_size = 0.0055
+offset = Vector2(0, 120)
+pixel_size = 0.0014
 billboard = 2
-texture_filter = 0
+alpha_cut = 1
+texture_filter = 1
 texture = ExtResource("4_tex")
 hframes = 4
+vframes = 2
 script = ExtResource("2_bb")
 target_body = NodePath("..")
 
