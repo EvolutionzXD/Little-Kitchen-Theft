@@ -25,6 +25,9 @@ signal state_text_changed(state_text: String)
 @onready var camera_rig: CameraRig = $CameraRig
 
 var is_crouching: bool = false
+var is_caught: bool = false
+var _spawn_position: Vector3 = Vector3.ZERO
+var _spawn_facing_rad: float = -PI * 0.5
 var _noise_timer: float = 0.0
 var _last_state_text: String = ""
 var _was_on_floor: bool = true
@@ -32,16 +35,54 @@ var _last_vertical_velocity: float = 0.0
 
 
 func _ready() -> void:
+	_spawn_position = global_position
 	# Face West (-X), looking directly out the Janitor door into the Kitchen
-	billboard_sprite.facing_angle_rad = -PI * 0.5
+	_spawn_facing_rad = -PI * 0.5
+	billboard_sprite.facing_angle_rad = _spawn_facing_rad
 	camera_rig.snap_behind_mouse(billboard_sprite.facing_angle_rad)
 	_apply_crouch_state(false)
 
 
 func _physics_process(delta: float) -> void:
+	if is_caught:
+		velocity = Vector3.ZERO
+		blob_shadow.visible = false
+		return
+
 	_handle_crouch()
 	_handle_movement(delta)
 	_update_blob_shadow()
+	_emit_state_text()
+
+
+func begin_caught(hand_world_pos: Vector3) -> void:
+	is_caught = true
+	velocity = Vector3.ZERO
+	standing_collision.set_deferred("disabled", true)
+	crouching_collision.set_deferred("disabled", true)
+	blob_shadow.visible = false
+	billboard_sprite.set_caught(true)
+	global_position = hand_world_pos
+	camera_rig.update_mouse_motion(billboard_sprite.facing_angle_rad, false, Vector2.ZERO)
+	_last_state_text = "BỊ ĐẦU BẾP TÓM!!"
+	state_text_changed.emit(_last_state_text)
+
+
+func update_caught_position(hand_world_pos: Vector3) -> void:
+	if is_caught:
+		global_position = hand_world_pos
+
+
+func respawn_at_start() -> void:
+	is_caught = false
+	velocity = Vector3.ZERO
+	billboard_sprite.set_caught(false)
+	_apply_crouch_state(false)
+	global_position = _spawn_position
+	billboard_sprite.facing_angle_rad = _spawn_facing_rad
+	camera_rig.snap_behind_mouse(_spawn_facing_rad)
+	_was_on_floor = true
+	_last_state_text = ""
 	_emit_state_text()
 
 

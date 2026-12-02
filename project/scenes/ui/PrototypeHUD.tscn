@@ -16,7 +16,7 @@ layout_mode = 2
 
 [node name="TitleLabel" type="Label" parent="Panel/VBox"]
 layout_mode = 2
-text = "Mad Kitchen — Camera Debug Mode"
+text = "Mad Kitchen — Prototype"
 
 [node name="StateLabel" type="Label" parent="Panel/VBox"]
 layout_mode = 2
@@ -30,3 +30,19 @@ text = "Camera: [1] Smooth Camera Turn (Lái xe mượt)"
 layout_mode = 2
 text = "WASD: Di chuyển | Shift: Chạy | Space: Nhảy | C/Ctrl: Chui
 1: Smooth Turn | 2: Fixed 45° Delay | 3: Auto-Fix | V: Đổi nhanh"
+
+[node name="CaughtBanner" type="Label" parent="."]
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -220.0
+offset_top = 48.0
+offset_right = 220.0
+offset_bottom = 110.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 0.25, 0.2, 1)
+theme_override_font_sizes/font_size = 34
+text = "BỊ ĐẦU BẾP TÓM RỒI!!"
+horizontal_alignment = 1
+vertical_alignment = 1

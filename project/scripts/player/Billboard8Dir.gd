@@ -9,6 +9,7 @@ class_name Billboard8Dir
 @export var idle_texture: Texture2D
 @export var walk_texture: Texture2D
 @export var jump_texture: Texture2D
+@export var caught_texture: Texture2D
 
 @export_group("Animation FPS (Paper 3D)")
 @export var walk_fps: float = 5.0
@@ -26,13 +27,26 @@ var _vertical_speed: float = 0.0
 var _is_on_floor: bool = true
 var _is_sprinting: bool = false
 var _is_crouching: bool = false
+var _is_caught: bool = false
 
 var _squash_scale: Vector3 = Vector3.ONE
 var _base_y: float = 0.0
+var _base_offset: Vector2 = Vector2(0, 120)
 
 
 func _ready() -> void:
 	_base_y = position.y
+	_base_offset = offset
+
+
+func set_caught(caught: bool) -> void:
+	_is_caught = caught
+	if caught:
+		offset = Vector2.ZERO
+	else:
+		offset = _base_offset
+		position = Vector3(0.0, _base_y, 0.0)
+		scale = Vector3.ONE
 
 
 func set_motion_state(horiz_speed: float, vert_speed: float, on_floor: bool, sprinting: bool, crouching: bool) -> void:
@@ -60,6 +74,14 @@ func _process(delta: float) -> void:
 	_anim_time += delta
 	if _land_timer > 0.0:
 		_land_timer = maxf(_land_timer - delta, 0.0)
+
+	if _is_caught and caught_texture != null:
+		_set_sheet(caught_texture, 1, 1, false)
+		frame = 0
+		# Match giant Chef fist scale & panic wiggle
+		scale = Vector3(1.55, 1.55, 1.0)
+		position = Vector3(sin(_anim_time * 40.0) * 0.025, _base_y + cos(_anim_time * 48.0) * 0.015, 0.0)
+		return
 
 	var sector := _compute_8dir_sector()
 	_apply_sprite_frame(sector, delta)

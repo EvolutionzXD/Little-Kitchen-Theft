@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3 uid="uid://bjy07wv4w0cx1"]
+[gd_scene load_steps=6 format=3 uid="uid://bjy07wv4w0cx1"]
 
 [ext_resource type="Script" uid="uid://dllu1ov7ddloh" path="res://scripts/main/Main.gd" id="1_main"]
 [ext_resource type="PackedScene" uid="uid://dhqrcgptufgov" path="res://scenes/levels/Kitchen_Greybox.tscn" id="2_lvl"]
 [ext_resource type="PackedScene" uid="uid://dgrxowkuuawjf" path="res://scenes/player/MousePlayer.tscn" id="3_plr"]
 [ext_resource type="PackedScene" path="res://scenes/ui/PrototypeHUD.tscn" id="4_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ai/ChefAI.tscn" id="5_chef"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -12,5 +13,8 @@ script = ExtResource("1_main")
 
 [node name="MousePlayer" parent="." instance=ExtResource("3_plr")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.6, 0.05, -2.1)
+
+[node name="ChefAI" parent="." instance=ExtResource("5_chef")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 5.5)
 
 [node name="PrototypeHUD" parent="." instance=ExtResource("4_hud")]
