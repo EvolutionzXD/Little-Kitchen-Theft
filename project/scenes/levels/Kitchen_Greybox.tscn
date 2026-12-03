@@ -111,7 +111,7 @@ roughness = 0.85
 size = Vector3(1.3, 0.7, 2.1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Climb_DiningHighWest_"]
-size = Vector3(0.65, 2.24, 0.65)
+size = Vector3(0.056958005, 2.1121874, 0.052410886)
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_Loot_DiningHighWest_"]
 radius = 0.55
@@ -1405,6 +1405,7 @@ script = ExtResource("5_climb")
 wire_top_y = 2.14
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/Room_Dining/DiningHighWest_ClimbWire" unique_id=497961056]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.20721936, -0.06390631, 0.9048424)
 shape = SubResource("BoxShape3D_Climb_DiningHighWest_")
 
 [node name="WireVisual" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Dining/DiningHighWest_ClimbWire" unique_id=667212684 groups=["camera_ignore"]]
