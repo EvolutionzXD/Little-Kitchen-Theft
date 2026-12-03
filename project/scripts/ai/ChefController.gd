@@ -74,7 +74,7 @@ signal hunt_level_changed(level: int, total_chases: int)
 @export var turn_speed: float = 8.0
 
 @export_group("Navigation & Edge Stop")
-@export var edge_stop_distance: float = 0.75
+@export var edge_stop_distance: float = 0.22
 @export var high_target_y_threshold: float = 0.6
 @export var stuck_distance_threshold: float = 0.05
 @export var stuck_time_threshold: float = 0.4
@@ -84,8 +84,8 @@ signal hunt_level_changed(level: int, total_chases: int)
 @export var investigate_duration: float = 4.5
 @export var search_duration: float = 4.0
 @export var lose_sight_time: float = 2.5
-@export var grab_trigger_distance: float = 1.95
-@export var grab_max_height_diff: float = 1.15
+@export var grab_trigger_distance: float = 2.25
+@export var grab_max_height_diff: float = 1.65
 @export var grab_windup_time: float = 0.24
 @export var grab_active_time: float = 0.28
 @export var grab_recovery_time: float = 0.48
@@ -851,13 +851,13 @@ func _process_predict_chase(delta: float) -> void:
 
 	var dist := move_toward_target(_predicted_target, get_effective_run_speed() * 0.94, delta, ChefBillboard.AnimState.RUN, true)
 
+	var vm_in_low := (_virtual_mouse != null and _virtual_mouse.went_into_low_gap) or _is_near_hide_spot(_predicted_target) or stopped_at_hide_edge
 	var reached_or_blocked := dist <= waypoint_tolerance + 0.55 or stopped_at_edge or is_stuck
-	var sees_virtual_mouse_empty := _predict_timer >= 0.55 and dist <= vision_range * 0.75 and _has_clear_los_to_point(_predicted_target)
+	# Don't abort early from far away if VirtualMouse went into a low hide spot — run up to the cabinet edge first!
+	var sees_virtual_mouse_empty := (not vm_in_low) and _predict_timer >= 0.55 and dist <= vision_range * 0.75 and _has_clear_los_to_point(_predicted_target)
 
 	if reached_or_blocked or sees_virtual_mouse_empty:
-		# If the VirtualMouse went into a low hide spot -> crouch & grope for it under the cabinet!
-		var vm_in_low := _virtual_mouse != null and _virtual_mouse.went_into_low_gap
-		if (vm_in_low or _is_near_hide_spot(_predicted_target) or stopped_at_hide_edge) and dist <= 2.4:
+		if vm_in_low and reached_or_blocked:
 			_hide_target_pos = _predicted_target
 			transition_to(AIState.CHECK_HIDESPOT)
 			return
@@ -1084,18 +1084,10 @@ func check_catch_hitbox(use_hide_reach: bool = false, max_reach_depth: float = 0
 		return false
 
 	var in_catch := _player_in_catch_area
-	if not in_catch and catch_area != null:
-		var col := catch_area.get_node_or_null("CatchCollision") as CollisionShape3D
-		var radius := 0.85
-		var half_h := 0.6
-		if col and col.shape is CylinderShape3D:
-			var cyl := col.shape as CylinderShape3D
-			radius = cyl.radius
-			half_h = cyl.height * 0.5
+	if not in_catch:
 		var m_pos := _mouse.get_body_center_global_position()
-		var c_pos := catch_area.global_position + Vector3(0.0, 0.6, 0.0)
-		var horiz := Vector2(m_pos.x - c_pos.x, m_pos.z - c_pos.z).length()
-		if horiz <= radius + 0.12 and absf(m_pos.y - c_pos.y) <= half_h + 0.25:
+		var horiz := Vector2(m_pos.x - global_position.x, m_pos.z - global_position.z).length()
+		if horiz <= grab_trigger_distance + 0.15 and m_pos.y <= grab_max_height_diff + 0.25:
 			in_catch = true
 
 	if use_hide_reach:
@@ -1110,7 +1102,7 @@ func check_catch_hitbox(use_hide_reach: bool = false, max_reach_depth: float = 0
 		return false
 
 	if grab_line_ray:
-		grab_line_ray.position.y = 0.30 if use_hide_reach else 1.4
+		grab_line_ray.position.y = 0.15 if use_hide_reach else 1.85
 		var aim := _mouse.get_body_center_global_position()
 		grab_line_ray.target_position = grab_line_ray.to_local(aim)
 		grab_line_ray.force_raycast_update()
