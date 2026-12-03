@@ -49,14 +49,6 @@ signal hunt_level_changed(level: int, total_chases: int)
 @export var restroom_position: Vector3 = Vector3(7.4, 0.0, -2.1)
 @export var cooldown_curse_duration: float = 4.5
 
-@export_group("Hunt Experience & Rage Scaling (Đầu bếp càng điên)")
-@export var max_hunt_level: int = 5
-@export var chases_per_level: int = 2
-@export var speed_bonus_per_level: float = 0.25
-@export var pred_lead_bonus_per_level: float = 0.18
-@export var pred_dist_bonus_per_level: float = 0.55
-@export var give_up_bonus_per_level: float = 0.75
-
 @export_group("Patrol (b4105a7 Preserved)")
 @export var walk_speed: float = 1.8
 @export var waypoint_tolerance: float = 0.25
@@ -176,12 +168,26 @@ var _confused_base_facing: float = 0.0
 var _curse_timer: float = 0.0
 var _arrived_at_restroom: bool = false
 var _last_fear_intensity: float = -1.0
-var total_chase_count: int = 0
-var hunt_level: int = 1
+var _chase_skills: ChefChaseSkillTree = null
+var _prediction_skills: ChefPredictionSkillTree = null
 
 
 func _ready() -> void:
 	_init_default_timetable_if_empty()
+	_chase_skills = get_node_or_null("ChaseSkillTree") as ChefChaseSkillTree
+	if _chase_skills == null:
+		_chase_skills = ChefChaseSkillTree.new()
+		_chase_skills.name = "ChaseSkillTree"
+		_chase_skills.base_run_speed = run_speed
+		add_child(_chase_skills)
+	_prediction_skills = get_node_or_null("PredictionSkillTree") as ChefPredictionSkillTree
+	if _prediction_skills == null:
+		_prediction_skills = ChefPredictionSkillTree.new()
+		_prediction_skills.name = "PredictionSkillTree"
+		_prediction_skills.base_prediction_lead_time = prediction_lead_time
+		_prediction_skills.base_max_prediction_distance = max_prediction_distance
+		_prediction_skills.base_give_up_time = predict_give_up_time
+		add_child(_prediction_skills)
 	for ray in [vision_raycast, grab_line_ray, front_obstacle_ray_low, front_obstacle_ray_high]:
 		if ray:
 			ray.add_exception(self)
@@ -246,8 +252,6 @@ func transition_to(new_state: AIState) -> void:
 			elif _mouse:
 				_investigate_target = _mouse.global_position
 		AIState.CHASE:
-			if changed and prev_state != AIState.PREDICT_CHASE:
-				_gain_hunt_experience()
 			_lose_sight_timer = 0.0
 			_hide_check_rolled = false
 			if _mouse:
@@ -720,28 +724,12 @@ func _process_investigate(delta: float) -> void:
 			transition_to(AIState.PATROL)
 
 
-func _gain_hunt_experience() -> void:
-	total_chase_count += 1
-	var new_level := clampi(1 + int((total_chase_count - 1) / maxi(chases_per_level, 1)), 1, max_hunt_level)
-	if new_level != hunt_level:
-		hunt_level = new_level
-		hunt_level_changed.emit(hunt_level, total_chase_count)
-
-
 func get_effective_run_speed() -> float:
-	return run_speed + float(hunt_level - 1) * speed_bonus_per_level
-
-
-func get_effective_prediction_lead() -> float:
-	return prediction_lead_time + float(hunt_level - 1) * pred_lead_bonus_per_level
-
-
-func get_effective_prediction_dist() -> float:
-	return max_prediction_distance + float(hunt_level - 1) * pred_dist_bonus_per_level
+	return _chase_skills.get_chase_speed() if _chase_skills else run_speed
 
 
 func get_effective_give_up_time() -> float:
-	return predict_give_up_time + float(hunt_level - 1) * give_up_bonus_per_level
+	return _prediction_skills.get_give_up_time() if _prediction_skills else predict_give_up_time
 
 
 func _process_chase(delta: float) -> void:
@@ -759,41 +747,15 @@ func _process_chase(delta: float) -> void:
 
 	move_toward_target(_last_chase_target, get_effective_run_speed(), delta, ChefBillboard.AnimState.RUN, true)
 
-	# As soon as line-of-sight from Chef's head to Mouse is blocked by an obstacle, switch to Velocity Prediction!
+	# As soon as line-of-sight from Chef's head to Mouse is blocked by an obstacle, switch to basic Velocity Prediction
 	if _lose_sight_timer >= 0.25:
 		transition_to(AIState.PREDICT_CHASE)
 
 
 func _compute_predicted_position() -> Vector3:
-	# Higher hunt levels predict further along the mouse's velocity vector (and anticipate nearby hiding spots!)
-	var eff_lead := get_effective_prediction_lead()
-	var eff_max_dist := get_effective_prediction_dist()
-	var offset := _last_seen_mouse_vel * eff_lead
-	offset.y = 0.0
-	if offset.length() > eff_max_dist:
-		offset = offset.normalized() * eff_max_dist
-	var raw_pred := _last_seen_mouse_pos + offset
-
-	# At Hunt Level >= 2, experienced Chef anticipates if the mouse ducked into a nearby hiding spot
-	if hunt_level >= 2 and _mouse != null and _mouse.is_hidden_in_hide_zone():
-		var dist_to_hide := _last_seen_mouse_pos.distance_to(_mouse.global_position)
-		if dist_to_hide <= eff_max_dist + 1.2:
-			raw_pred = _last_seen_mouse_pos.lerp(_mouse.global_position, clampf(0.45 + float(hunt_level - 1) * 0.14, 0.45, 0.95))
-
-	# Clamp against solid walls so prediction doesn't go behind a wall
-	var space := get_world_3d().direct_space_state
-	if space != null and offset.length_squared() > 0.04:
-		var q := PhysicsRayQueryParameters3D.create(
-			_last_seen_mouse_pos + Vector3(0.0, 0.2, 0.0),
-			raw_pred + Vector3(0.0, 0.2, 0.0),
-			1
-		)
-		q.collide_with_areas = false
-		var hit := space.intersect_ray(q)
-		if not hit.is_empty():
-			var hit_pos: Vector3 = hit["position"]
-			return hit_pos - offset.normalized() * 0.25
-	return raw_pred
+	if _prediction_skills:
+		return _prediction_skills.predict_target(_last_seen_mouse_pos, _last_seen_mouse_vel, get_world_3d().direct_space_state)
+	return _last_seen_mouse_pos
 
 
 func _has_clear_los_to_point(world_point: Vector3) -> bool:
@@ -855,6 +817,8 @@ func _process_confused(delta: float) -> void:
 		return
 
 	if _confused_timer >= confused_duration:
+		if _prediction_skills:
+			_prediction_skills.record_missed_catch()
 		# Searched too long & couldn't find the mouse -> storm off to restroom, wash hands & curse!
 		transition_to(AIState.COOLDOWN_CURSE)
 
@@ -886,18 +850,12 @@ func _update_chase_fear() -> void:
 	var is_enraged := current_state in [AIState.CHASE, AIState.PREDICT_CHASE, AIState.GRAB_ATTEMPT, AIState.CHECK_HIDESPOT]
 	if is_enraged:
 		var dist := global_position.distance_to(_mouse.global_position) if _mouse else 10.0
-		var rage_bonus := float(hunt_level - 1) * 0.08
-		fear = clampf(1.0 - (dist / 12.0) + rage_bonus, 0.30, 1.0)
+		fear = clampf(1.0 - (dist / 12.0), 0.30, 1.0)
 	elif current_state in [AIState.CONFUSED, AIState.SEARCH]:
 		fear = 0.22
 
-	# Visual rage tint on Chef billboard as hunt_level escalates
 	if billboard:
-		if is_enraged and hunt_level >= 2:
-			var tint_strength := clampf(float(hunt_level - 1) * 0.12, 0.0, 0.45)
-			billboard.modulate = Color(1.0, 1.0 - tint_strength, 1.0 - tint_strength, 1.0)
-		else:
-			billboard.modulate = Color.WHITE
+		billboard.modulate = _chase_skills.get_chase_rage_tint() if (is_enraged and _chase_skills) else Color.WHITE
 
 	if not is_equal_approx(fear, _last_fear_intensity):
 		_last_fear_intensity = fear
