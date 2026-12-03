@@ -38,15 +38,20 @@ radius = 0.45
 height = 3.0
 
 [node name="BlobShadow" type="Sprite3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0, 0.01, 0)
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0, 0.018, 0)
+cast_shadow = 0
 pixel_size = 0.026
 texture = ExtResource("7_shad")
 
 [node name="ChefBillboard" type="Sprite3D" parent="."]
+cast_shadow = 0
 offset = Vector2(0, 248)
 pixel_size = 0.0064
-billboard = 2
+shaded = false
+double_sided = true
+billboard = 0
 alpha_cut = 1
+alpha_scissor_threshold = 0.5
 texture_filter = 1
 texture = ExtResource("3_idle")
 hframes = 4

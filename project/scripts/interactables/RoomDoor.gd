@@ -1,0 +1,273 @@
+extends Node3D
+class_name RoomDoor
+## House of Mouse stylized doorway (1.3m wide, 2.4m top height with configurable bottom crawl gap)
+## that swings smoothly away from approaching Chef AI in any state without blocking NavMesh paths.
+
+signal door_state_changed(is_open: bool)
+
+@export_range(0.18, 0.50, 0.01) var bottom_gap_height: float = 0.26:
+	set(value):
+		bottom_gap_height = clampf(value, 0.18, 0.50)
+		if is_node_ready():
+			_apply_door_style()
+
+@export var door_top_height: float = 2.40:
+	set(value):
+		door_top_height = maxf(value, bottom_gap_height + 0.6)
+		if is_node_ready():
+			_apply_door_style()
+
+@export var is_double_swing: bool = false:
+	set(value):
+		is_double_swing = value
+		if is_node_ready():
+			_apply_door_style()
+
+@export var open_angle_deg: float = 90.0
+@export var tween_duration: float = 0.35
+@export var close_delay: float = 2.2
+@export var door_sound_radius: float = 12.0
+@export var door_sound_loudness: float = 2.0
+@export var chef_only: bool = true
+
+@onready var hinge_left: Node3D = $HingePivotLeft
+@onready var hinge_right: Node3D = $HingePivotRight
+@onready var leaf_left: AnimatableBody3D = $HingePivotLeft/DoorLeafLeft
+@onready var leaf_right: AnimatableBody3D = $HingePivotRight/DoorLeafRight
+@onready var left_collision: CollisionShape3D = $HingePivotLeft/DoorLeafLeft/CollisionShape3D
+@onready var right_collision: CollisionShape3D = $HingePivotRight/DoorLeafRight/CollisionShape3D
+@onready var left_visual_single: Node3D = $HingePivotLeft/DoorLeafLeft/SingleVisual
+@onready var left_visual_double: Node3D = $HingePivotLeft/DoorLeafLeft/DoubleVisual
+@onready var right_visual_double: Node3D = $HingePivotRight/DoorLeafRight/DoubleVisual
+@onready var front_detector: Area3D = $FrontDetector
+@onready var back_detector: Area3D = $BackDetector
+@onready var audio_player: AudioStreamPlayer3D = $AudioStreamPlayer3D
+
+var is_open: bool = false
+var current_swing_dir: float = -1.0
+
+var _front_bodies: Array[Node3D] = []
+var _back_bodies: Array[Node3D] = []
+var _excepted_bodies: Array[PhysicsBody3D] = []
+var _close_timer: float = 0.0
+var _active_tween: Tween = null
+
+
+func _ready() -> void:
+	_apply_door_style()
+	if front_detector:
+		front_detector.body_entered.connect(_on_front_body_entered)
+		front_detector.body_exited.connect(_on_front_body_exited)
+	if back_detector:
+		back_detector.body_entered.connect(_on_back_body_entered)
+		back_detector.body_exited.connect(_on_back_body_exited)
+
+
+func _process(delta: float) -> void:
+	_prune_invalid(_front_bodies)
+	_prune_invalid(_back_bodies)
+	if is_open and _front_bodies.is_empty() and _back_bodies.is_empty():
+		_close_timer -= delta
+		if _close_timer <= 0.0:
+			_close_door()
+
+
+func _apply_door_style() -> void:
+	var leaf_height := maxf(door_top_height - bottom_gap_height, 0.5)
+	var leaf_center_y := bottom_gap_height + leaf_height * 0.5
+
+	if left_visual_single:
+		left_visual_single.visible = not is_double_swing
+		var panel := left_visual_single.get_node_or_null("Panel") as CSGBox3D
+		if panel:
+			panel.size = Vector3(1.26, leaf_height, 0.08)
+			panel.position = Vector3(0.63, leaf_center_y, 0.0)
+		var brass_inlay := left_visual_single.get_node_or_null("BrassInlay") as CSGBox3D
+		var inner_inset := left_visual_single.get_node_or_null("InnerInset") as CSGBox3D
+		var inlay_h := clampf(leaf_height - 0.36, 0.3, 1.75)
+		if brass_inlay:
+			brass_inlay.size = Vector3(1.06, inlay_h, 0.095)
+			brass_inlay.position = Vector3(0.63, leaf_center_y + 0.04, 0.0)
+		if inner_inset:
+			inner_inset.size = Vector3(0.96, maxf(inlay_h - 0.1, 0.2), 0.1)
+			inner_inset.position = Vector3(0.63, leaf_center_y + 0.04, 0.0)
+		var knob := left_visual_single.get_node_or_null("Knob") as CSGCylinder3D
+		if knob:
+			knob.position.y = maxf(bottom_gap_height + 0.72, 1.1)
+
+	if left_visual_double:
+		left_visual_double.visible = is_double_swing
+		var panel_l := left_visual_double.get_node_or_null("PanelL") as CSGBox3D
+		if panel_l:
+			panel_l.size = Vector3(0.62, leaf_height, 0.07)
+			panel_l.position = Vector3(0.31, leaf_center_y, 0.0)
+		var push_l := left_visual_double.get_node_or_null("PushPlateL") as CSGBox3D
+		if push_l:
+			push_l.position.y = maxf(bottom_gap_height + 0.72, 1.12)
+
+	if right_visual_double:
+		right_visual_double.visible = is_double_swing
+		var panel_r := right_visual_double.get_node_or_null("PanelR") as CSGBox3D
+		if panel_r:
+			panel_r.size = Vector3(0.62, leaf_height, 0.07)
+			panel_r.position = Vector3(-0.31, leaf_center_y, 0.0)
+		var push_r := right_visual_double.get_node_or_null("PushPlateR") as CSGBox3D
+		if push_r:
+			push_r.position.y = maxf(bottom_gap_height + 0.72, 1.12)
+
+	if hinge_right:
+		hinge_right.visible = is_double_swing
+	if right_collision:
+		right_collision.disabled = not is_double_swing
+		if right_collision.shape is BoxShape3D:
+			var rbox := right_collision.shape.duplicate() as BoxShape3D
+			rbox.size = Vector3(0.62, leaf_height, 0.07)
+			right_collision.shape = rbox
+			right_collision.position = Vector3(-0.31, leaf_center_y, 0.0)
+
+	if left_collision and left_collision.shape is BoxShape3D:
+		var box := left_collision.shape.duplicate() as BoxShape3D
+		if is_double_swing:
+			box.size = Vector3(0.62, leaf_height, 0.07)
+			left_collision.position = Vector3(0.31, leaf_center_y, 0.0)
+		else:
+			box.size = Vector3(1.26, leaf_height, 0.08)
+			left_collision.position = Vector3(0.63, leaf_center_y, 0.0)
+		left_collision.shape = box
+
+
+func _is_valid_opener(body: Node3D) -> bool:
+	if body == null:
+		return false
+	if chef_only:
+		return (body.collision_layer & 4) != 0 or body is ChefController
+	return (body.collision_layer & 4) != 0 or body is ChefController or body is MouseController
+
+
+func _set_chef_pass_exception(body: Node3D, allow_pass: bool) -> void:
+	if not (body is PhysicsBody3D):
+		return
+	var phys := body as PhysicsBody3D
+	if allow_pass:
+		if not _excepted_bodies.has(phys):
+			_excepted_bodies.append(phys)
+		if leaf_left:
+			phys.add_collision_exception_with(leaf_left)
+		if leaf_right:
+			phys.add_collision_exception_with(leaf_right)
+	else:
+		_excepted_bodies.erase(phys)
+		if is_instance_valid(phys):
+			if leaf_left:
+				phys.remove_collision_exception_with(leaf_left)
+			if leaf_right:
+				phys.remove_collision_exception_with(leaf_right)
+
+
+func _clear_all_pass_exceptions() -> void:
+	for phys in _excepted_bodies:
+		if is_instance_valid(phys):
+			if leaf_left:
+				phys.remove_collision_exception_with(leaf_left)
+			if leaf_right:
+				phys.remove_collision_exception_with(leaf_right)
+	_excepted_bodies.clear()
+
+
+func _on_front_body_entered(body: Node3D) -> void:
+	if not _is_valid_opener(body):
+		return
+	if not _front_bodies.has(body):
+		_front_bodies.append(body)
+	_set_chef_pass_exception(body, true)
+	if not is_open:
+		_open_door_away_from(true)
+	else:
+		_close_timer = close_delay
+
+
+func _on_front_body_exited(body: Node3D) -> void:
+	_front_bodies.erase(body)
+	if not _back_bodies.has(body):
+		_set_chef_pass_exception(body, false)
+	if _front_bodies.is_empty() and _back_bodies.is_empty():
+		_close_timer = close_delay
+
+
+func _on_back_body_entered(body: Node3D) -> void:
+	if not _is_valid_opener(body):
+		return
+	if not _back_bodies.has(body):
+		_back_bodies.append(body)
+	_set_chef_pass_exception(body, true)
+	if not is_open:
+		_open_door_away_from(false)
+	else:
+		_close_timer = close_delay
+
+
+func _on_back_body_exited(body: Node3D) -> void:
+	_back_bodies.erase(body)
+	if not _front_bodies.has(body):
+		_set_chef_pass_exception(body, false)
+	if _front_bodies.is_empty() and _back_bodies.is_empty():
+		_close_timer = close_delay
+
+
+func _open_door_away_from(from_front: bool) -> void:
+	# FrontDetector sits on +Z side -> swing door toward -Z (-1.0).
+	# BackDetector sits on -Z side -> swing door toward +Z (+1.0).
+	current_swing_dir = -1.0 if from_front else 1.0
+	is_open = true
+	_close_timer = close_delay
+
+	var angle_rad := deg_to_rad(open_angle_deg)
+	var target_left_y := -current_swing_dir * angle_rad
+	var target_right_y := current_swing_dir * angle_rad
+	_animate_hinges(target_left_y, target_right_y)
+	_emit_door_audio_and_bus()
+	door_state_changed.emit(true)
+
+
+func _close_door() -> void:
+	if not is_open:
+		return
+	is_open = false
+	_clear_all_pass_exceptions()
+	_animate_hinges(0.0, 0.0)
+	_emit_door_audio_and_bus()
+	door_state_changed.emit(false)
+
+
+func _animate_hinges(target_left_y: float, target_right_y: float) -> void:
+	if _active_tween and _active_tween.is_valid():
+		_active_tween.kill()
+	if not is_inside_tree():
+		if hinge_left:
+			hinge_left.rotation.y = target_left_y
+		if hinge_right and is_double_swing:
+			hinge_right.rotation.y = target_right_y
+		return
+
+	_active_tween = create_tween()
+	_active_tween.set_parallel(true)
+	_active_tween.set_trans(Tween.TRANS_CUBIC)
+	_active_tween.set_ease(Tween.EASE_OUT)
+	if hinge_left:
+		_active_tween.tween_property(hinge_left, "rotation:y", target_left_y, tween_duration)
+	if hinge_right and is_double_swing:
+		_active_tween.tween_property(hinge_right, "rotation:y", target_right_y, tween_duration)
+
+
+func _emit_door_audio_and_bus() -> void:
+	if audio_player and audio_player.stream != null:
+		audio_player.play()
+	var sound_bus := get_node_or_null("/root/SoundEventBus")
+	if sound_bus and sound_bus.has_method("emit_sound"):
+		sound_bus.emit_sound(global_position, door_sound_radius, door_sound_loudness, "chef_door")
+
+
+func _prune_invalid(list: Array[Node3D]) -> void:
+	for i in range(list.size() - 1, -1, -1):
+		if not is_instance_valid(list[i]):
+			list.remove_at(i)

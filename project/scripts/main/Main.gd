@@ -28,8 +28,31 @@ func _ready() -> void:
 			mouse_player.current_zone_multiplier
 		)
 		if mouse_player.camera_rig:
-			mouse_player.camera_rig.camera_mode_changed.connect(prototype_hud.set_camera_mode_text)
+			mouse_player.camera_rig.camera_mode_changed.connect(func(mode_text: String):
+				prototype_hud.set_camera_mode_text(mode_text)
+				prototype_hud.sync_camera_mode_index(int(mouse_player.camera_rig.current_mode))
+			)
 			prototype_hud.set_camera_mode_text(mouse_player.camera_rig.get_mode_name())
+			prototype_hud.sync_camera_mode_index(int(mouse_player.camera_rig.current_mode))
+			prototype_hud.sync_sensitivity_value(mouse_player.camera_rig.mouse_sensitivity)
+			prototype_hud.settings_camera_mode_selected.connect(func(idx: int):
+				mouse_player.camera_rig.set_camera_mode(idx as CameraRig.CameraMode)
+			)
+			prototype_hud.settings_sensitivity_changed.connect(func(val: float):
+				mouse_player.camera_rig.mouse_sensitivity = val
+			)
+			prototype_hud.settings_closed.connect(func():
+				var gm_c := get_node_or_null("/root/GameManager")
+				if gm_c and int(gm_c.get("current_state")) == gm_c.GameState.DEAD:
+					return
+				if DisplayServer.get_name() != "headless":
+					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if mouse_player.camera_rig.current_mode == CameraRig.CameraMode.MOUSE_ORBIT else Input.mouse_mode
+			)
+		prototype_hud.settings_restart_requested.connect(func():
+			var gm_r := get_node_or_null("/root/GameManager")
+			if gm_r and gm_r.has_method("reset_run"):
+				gm_r.reset_run()
+		)
 
 	if mouse_player and struggle_overlay:
 		mouse_player.struggle_key_pressed.connect(struggle_overlay.on_key_pressed)
@@ -39,8 +62,18 @@ func _ready() -> void:
 	if chef_suspicion and mouse_player and prototype_hud:
 		chef_suspicion.suspicion_changed.connect(prototype_hud.set_suspicion)
 		chef_suspicion.suspicion_incident_changed.connect(prototype_hud.set_incident_count)
+		chef_suspicion.hearing_zone_changed.connect(prototype_hud.set_hearing_zone)
 		chef_suspicion.bind_mouse(mouse_player)
 		prototype_hud.set_incident_count(chef_suspicion.suspicion_incident_count)
+		prototype_hud.set_hearing_zone(chef_suspicion.current_hearing_zone_text)
+
+	if chef_ai and kitchen_level:
+		var schedule_root := kitchen_level.get_node_or_null("ChefSchedulePoints")
+		if schedule_root:
+			chef_ai.set_patrol_markers(schedule_root.get_children())
+		var rooms_root := kitchen_level.get_node_or_null("RoomZones")
+		if rooms_root:
+			chef_ai.register_room_zones(rooms_root.get_children())
 
 	if chef_ai and mouse_player and chef_suspicion:
 		chef_ai.bind_references(mouse_player, chef_suspicion)
@@ -48,13 +81,11 @@ func _ready() -> void:
 			chef_ai.mouse_caught_started.connect(func(): prototype_hud.set_caught_banner_visible(true))
 			chef_ai.mouse_caught_finished.connect(func(): prototype_hud.set_caught_banner_visible(false))
 			chef_ai.ai_state_changed.connect(prototype_hud.set_chef_state)
+			chef_ai.chase_fear_changed.connect(prototype_hud.set_chase_fear)
 			prototype_hud.set_chef_state(chef_ai.get_state_name())
 
 	if kitchen_level and prototype_hud:
-		var high_shelf_loot := kitchen_level.get_node_or_null("HighShelfArea/HighShelfLoot") as HighShelfLoot
-		if high_shelf_loot:
-			high_shelf_loot.prompt_changed.connect(prototype_hud.set_prompt_text)
-			high_shelf_loot.loot_interacted.connect(func(msg: String, _ok: bool): prototype_hud.set_prompt_text(msg))
+		_bind_level_interactables(kitchen_level)
 
 	var gm := get_node_or_null("/root/GameManager")
 	if gm:
@@ -68,8 +99,26 @@ func _ready() -> void:
 			gm.struggle_escaped.connect(_on_struggle_escaped)
 		if gm.has_signal("player_died"):
 			gm.player_died.connect(_on_player_died)
+		if gm.has_signal("food_collected") and prototype_hud:
+			gm.food_collected.connect(prototype_hud.set_food_count)
+			prototype_hud.set_food_count(int(gm.get("food_count")), float(gm.get("carried_weight")))
 		if gm.has_signal("run_reset"):
 			gm.run_reset.connect(_on_run_reset)
+
+
+func _bind_level_interactables(node: Node) -> void:
+	if node is HighShelfLoot:
+		var loot := node as HighShelfLoot
+		if not loot.prompt_changed.is_connected(prototype_hud.set_prompt_text):
+			loot.prompt_changed.connect(prototype_hud.set_prompt_text)
+		loot.loot_interacted.connect(func(msg: String, _ok: bool): prototype_hud.set_prompt_text(msg))
+	elif node is ElectricalWire:
+		var wire := node as ElectricalWire
+		if not wire.prompt_changed.is_connected(prototype_hud.set_prompt_text):
+			wire.prompt_changed.connect(prototype_hud.set_prompt_text)
+
+	for child in node.get_children():
+		_bind_level_interactables(child)
 
 
 func _on_struggle_started(grab_count: int) -> void:
@@ -92,7 +141,7 @@ func _on_struggle_escaped() -> void:
 		struggle_overlay.hide_overlay()
 	if prototype_hud:
 		prototype_hud.set_caught_banner_visible(false)
-		prototype_hud.set_prompt_text("Đã vùng thoát khỏi Đầu bếp! Chạy ngay!")
+		prototype_hud.set_prompt_text("Đã vùng thoát khỏi Đầu bếp! Chạy ngay!", 3.5)
 
 
 func _on_player_died(reason: String) -> void:
@@ -100,6 +149,7 @@ func _on_player_died(reason: String) -> void:
 		struggle_overlay.hide_overlay()
 	if prototype_hud:
 		prototype_hud.set_caught_banner_visible(false)
+		prototype_hud.set_chase_fear(0.0)
 	if death_menu:
 		var gm := get_node_or_null("/root/GameManager")
 		var stats := {
@@ -118,6 +168,8 @@ func _on_run_reset() -> void:
 		death_menu.hide()
 	if prototype_hud:
 		prototype_hud.set_caught_banner_visible(false)
+		prototype_hud.set_food_count(0, 0.0)
+		prototype_hud.set_chase_fear(0.0)
 
 
 func _on_game_state_changed(new_state: int) -> void:

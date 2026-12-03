@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/interactables/HideZone.gd" id="1_hide"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hide"]
+size = Vector3(1.2, 0.28, 1.0)
+
+[node name="HideZone" type="Area3D"]
+collision_layer = 16
+collision_mask = 2
+script = ExtResource("1_hide")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_hide")

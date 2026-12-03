@@ -3,9 +3,9 @@
 [ext_resource type="Script" uid="uid://dllu1ov7ddloh" path="res://scripts/main/Main.gd" id="1_main"]
 [ext_resource type="PackedScene" uid="uid://dhqrcgptufgov" path="res://scenes/levels/Kitchen_Greybox.tscn" id="2_lvl"]
 [ext_resource type="PackedScene" uid="uid://dgrxowkuuawjf" path="res://scenes/player/MousePlayer.tscn" id="3_plr"]
-[ext_resource type="PackedScene" path="res://scenes/ui/PrototypeHUD.tscn" id="4_hud"]
+[ext_resource type="PackedScene" uid="uid://dvj6sr3265rof" path="res://scenes/ui/PrototypeHUD.tscn" id="4_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ai/ChefAI.tscn" id="5_chef"]
-[ext_resource type="Script" path="res://scripts/ai/ChefSuspicion.gd" id="6_susp"]
+[ext_resource type="Script" uid="uid://ub1dle16wq0a" path="res://scripts/ai/ChefSuspicion.gd" id="6_susp"]
 [ext_resource type="PackedScene" path="res://scenes/ui/StruggleOverlay.tscn" id="7_strug"]
 [ext_resource type="PackedScene" path="res://scenes/ui/DeathMenu.tscn" id="8_death"]
 

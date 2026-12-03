@@ -42,15 +42,20 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
 target_position = Vector3(0, -10, 0)
 
 [node name="BlobShadow" type="Sprite3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0, 0.006, 0)
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0, 0.016, 0)
+cast_shadow = 0
 pixel_size = 0.0045
 texture = ExtResource("5_shad")
 
 [node name="BillboardSprite" type="Sprite3D" parent="." node_paths=PackedStringArray("target_body")]
+cast_shadow = 0
 offset = Vector2(0, 120)
 pixel_size = 0.0014
-billboard = 2
+shaded = false
+double_sided = true
+billboard = 0
 alpha_cut = 1
+alpha_scissor_threshold = 0.5
 texture_filter = 1
 texture = ExtResource("4_tex_idle")
 hframes = 4

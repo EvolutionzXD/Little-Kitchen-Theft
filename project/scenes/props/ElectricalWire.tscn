@@ -1,0 +1,85 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/interactables/ElectricalWire.gd" id="1_wire"]
+
+[sub_resource type="Curve3D" id="Curve3D_default"]
+bake_interval = 0.15
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.5, -0.25, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0),
+"tilts": PackedFloat32Array(0, 0, 0)
+}
+point_count = 3
+
+[sub_resource type="StandardMaterial3D" id="Mat_WireCable"]
+albedo_color = Color(0.14, 0.16, 0.19, 1)
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="Mat_SparkCore"]
+albedo_color = Color(0.45, 0.9, 1, 1)
+emission_enabled = true
+emission = Color(0.35, 0.85, 1, 1)
+emission_energy_multiplier = 3.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_spark"]
+radius = 0.09
+height = 0.18
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Hazard"]
+size = Vector3(0.45, 0.35, 1.4)
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_Interact"]
+radius = 0.45
+
+[node name="ElectricalWire" type="Node3D"]
+script = ExtResource("1_wire")
+
+[node name="WirePath" type="Path3D" parent="."]
+curve = SubResource("Curve3D_default")
+
+[node name="WireMesh" type="CSGPolygon3D" parent="WirePath"]
+polygon = PackedVector2Array(0.036, 0, 0.025, 0.025, 0, 0.036, -0.025, 0.025, -0.036, 0, -0.025, -0.025, 0, -0.036, 0.025, -0.025)
+mode = 2
+path_node = NodePath("..")
+path_interval_type = 0
+path_interval = 0.2
+path_simplify_angle = 0.0
+path_rotation = 2
+path_rotation_accurate = false
+path_local = true
+path_continuous_u = true
+path_u_distance = 1.0
+path_joined = false
+material = SubResource("Mat_WireCable")
+
+[node name="WalkableBody" type="StaticBody3D" parent="." groups=["camera_ignore"]]
+collision_layer = 33
+collision_mask = 0
+
+[node name="HazardArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, -0.25, 0)
+collision_layer = 8
+collision_mask = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HazardArea"]
+shape = SubResource("BoxShape3D_Hazard")
+
+[node name="SparkLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, -0.17, 0)
+visible = false
+light_color = Color(0.45, 0.88, 1, 1)
+light_energy = 2.4
+omni_range = 3.5
+
+[node name="SparkMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, -0.25, 0)
+visible = false
+mesh = SubResource("SphereMesh_spark")
+surface_material_override/0 = SubResource("Mat_SparkCore")
+
+[node name="InteractArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 0, 0)
+collision_layer = 8
+collision_mask = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteractArea"]
+shape = SubResource("SphereShape3D_Interact")

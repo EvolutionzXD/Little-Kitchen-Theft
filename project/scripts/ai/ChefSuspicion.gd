@@ -6,6 +6,7 @@ signal suspicion_changed(suspicion: float, state_text: String)
 signal mouse_detected
 signal sound_heard(origin: Vector3, loudness: float, source_tag: String)
 signal suspicion_incident_changed(count: int)
+signal hearing_zone_changed(zone_text: String)
 
 @export_group("Suspicion Tuning")
 @export var max_suspicion_gain_rate: float = 26.0
@@ -27,8 +28,20 @@ signal suspicion_incident_changed(count: int)
 @export var chef_node: Node3D = null
 @export var max_hearing_distance: float = 12.0
 
+@export_group("Hearing Zone")
+@export var hearing_near_radius: float = 5.5
+@export var hearing_max_radius: float = 10.5
+@export var near_suspicion_multiplier: float = 2.0
+@export var far_suspicion_rate_multiplier: float = 0.0
+@export var wall_occlusion_hearing_multiplier: float = 0.55
+@export var debug_show_hearing_zone: bool = false:
+	set(value):
+		debug_show_hearing_zone = value
+		_sync_debug_hearing_rings()
+
 var suspicion: float = 0.0
 var suspicion_state_text: String = "Bình tĩnh"
+var current_hearing_zone_text: String = "Ngoài tầm nghe"
 var suspicion_incident_count: int = 0
 var is_player_in_sight: bool = false
 var has_last_known_sound: bool = false
@@ -41,6 +54,7 @@ var _decay_delay_timer: float = 0.0
 var _detected_emitted: bool = false
 var _was_calm: bool = true
 var _incident_cooldown_timer: float = 0.0
+var _debug_rings_root: Node3D = null
 
 
 func _ready() -> void:
@@ -54,11 +68,14 @@ func _ready() -> void:
 
 func bind_mouse(mouse: MouseController) -> void:
 	_mouse = mouse
+	_refresh_hearing_zone(true)
 	_update_state_and_emit(true)
 
 
 func bind_chef(chef: Node3D) -> void:
 	chef_node = chef
+	_sync_debug_hearing_rings()
+	_refresh_hearing_zone(true)
 
 
 func reset_all() -> void:
@@ -154,6 +171,112 @@ func clear_investigation_targets() -> void:
 	has_last_known_player = false
 
 
+func get_distance_to_chef(pos: Vector3) -> float:
+	if chef_node == null:
+		return INF
+	return Vector2(pos.x - chef_node.global_position.x, pos.z - chef_node.global_position.z).length()
+
+
+func compute_hearing_zone_text(dist: float) -> String:
+	if dist <= hearing_near_radius:
+		return "Trong vùng nghe (Gần)"
+	if dist <= hearing_max_radius:
+		return "Vùng nghe (Xa)"
+	return "Ngoài tầm nghe"
+
+
+func is_sound_occluded_by_wall(source_pos: Vector3) -> bool:
+	if chef_node == null or not chef_node.is_inside_tree():
+		return false
+	var world := chef_node.get_world_3d()
+	if world == null or world.direct_space_state == null:
+		return false
+	var from_pos := chef_node.global_position + Vector3(0.0, 1.4, 0.0)
+	var to_pos := source_pos + Vector3(0.0, 0.25, 0.0)
+	var query := PhysicsRayQueryParameters3D.create(from_pos, to_pos, 1)
+	var exclude: Array[RID] = []
+	if chef_node is CollisionObject3D:
+		exclude.append((chef_node as CollisionObject3D).get_rid())
+	if _mouse != null:
+		exclude.append(_mouse.get_rid())
+	query.exclude = exclude
+	var hit := world.direct_space_state.intersect_ray(query)
+	return not hit.is_empty()
+
+
+func get_hearing_multiplier(source_pos: Vector3, apply_wall_occlusion: bool = true) -> float:
+	if chef_node == null:
+		return 1.0
+	var dist := get_distance_to_chef(source_pos)
+	var mult := 1.0
+	if dist <= hearing_near_radius:
+		mult = near_suspicion_multiplier
+	elif dist <= hearing_max_radius:
+		var t := clampf((dist - hearing_near_radius) / maxf(hearing_max_radius - hearing_near_radius, 0.01), 0.0, 1.0)
+		mult = lerpf(1.0, 0.15, t)
+	else:
+		mult = far_suspicion_rate_multiplier
+	if mult > 0.0 and apply_wall_occlusion and is_sound_occluded_by_wall(source_pos):
+		mult *= wall_occlusion_hearing_multiplier
+	return mult
+
+
+func _refresh_hearing_zone(force_emit: bool = false) -> void:
+	if _mouse == null or chef_node == null:
+		return
+	var next_text := compute_hearing_zone_text(get_distance_to_chef(_mouse.global_position))
+	if force_emit or next_text != current_hearing_zone_text:
+		current_hearing_zone_text = next_text
+		hearing_zone_changed.emit(current_hearing_zone_text)
+
+
+func _sync_debug_hearing_rings() -> void:
+	if chef_node == null or not chef_node.is_inside_tree():
+		return
+	if not debug_show_hearing_zone:
+		if _debug_rings_root != null and is_instance_valid(_debug_rings_root):
+			_debug_rings_root.visible = false
+		return
+	if _debug_rings_root == null or not is_instance_valid(_debug_rings_root):
+		_debug_rings_root = chef_node.get_node_or_null("HearingZoneDebugRings") as Node3D
+		if _debug_rings_root == null:
+			_debug_rings_root = Node3D.new()
+			_debug_rings_root.name = "HearingZoneDebugRings"
+			chef_node.add_child(_debug_rings_root)
+	_debug_rings_root.visible = true
+	_rebuild_ring_node("NearRing", hearing_near_radius, Color(1.0, 0.28, 0.18, 0.55))
+	_rebuild_ring_node("MaxRing", hearing_max_radius, Color(1.0, 0.82, 0.22, 0.40))
+
+
+func _rebuild_ring_node(node_name: String, radius: float, ring_color: Color) -> void:
+	if _debug_rings_root == null:
+		return
+	var mesh_inst := _debug_rings_root.get_node_or_null(node_name) as MeshInstance3D
+	if mesh_inst == null:
+		mesh_inst = MeshInstance3D.new()
+		mesh_inst.name = node_name
+		mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_debug_rings_root.add_child(mesh_inst)
+	var imm := ImmediateMesh.new()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = ring_color
+	var inner_r := maxf(radius - 0.08, 0.05)
+	var outer_r := radius + 0.08
+	var segs := 64
+	imm.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, mat)
+	for i in range(segs + 1):
+		var a := float(i) / float(segs) * TAU
+		var ca := cos(a)
+		var sa := sin(a)
+		imm.surface_add_vertex(Vector3(ca * inner_r, 0.04, sa * inner_r))
+		imm.surface_add_vertex(Vector3(ca * outer_r, 0.04, sa * outer_r))
+	imm.surface_end()
+	mesh_inst.mesh = imm
+
+
 func _physics_process(delta: float) -> void:
 	if _mouse == null:
 		return
@@ -164,13 +287,18 @@ func step_suspicion(delta: float, detection_percent: float) -> void:
 	if _incident_cooldown_timer > 0.0:
 		_incident_cooldown_timer = maxf(_incident_cooldown_timer - delta, 0.0)
 
+	_refresh_hearing_zone(false)
+
 	var prev := suspicion
 	var prev_state := suspicion_state_text
 
-	if detection_percent > stealth_safe_threshold:
+	var mouse_silent := _mouse != null and _mouse.current_loudness <= 0.05
+	var hearing_mult := get_hearing_multiplier(_mouse.global_position, true) if (_mouse != null and chef_node != null) else 1.0
+
+	if not mouse_silent and detection_percent > stealth_safe_threshold and hearing_mult > 0.0:
 		var denom := maxf(100.0 - stealth_safe_threshold, 1.0)
 		var effective_ratio := clampf((detection_percent - stealth_safe_threshold) / denom, 0.0, 1.0)
-		suspicion = minf(suspicion + effective_ratio * max_suspicion_gain_rate * delta, 100.0)
+		suspicion = minf(suspicion + effective_ratio * max_suspicion_gain_rate * hearing_mult * delta, 100.0)
 		_decay_delay_timer = decay_delay
 	elif not is_player_in_sight:
 		if _decay_delay_timer > 0.0:
@@ -193,19 +321,29 @@ func step_suspicion(delta: float, detection_percent: float) -> void:
 
 
 func _on_sound_emitted(origin: Vector3, radius: float, loudness: float, source_tag: String) -> void:
-	if loudness <= 1.0:
+	if source_tag == "chef_door" or source_tag == "room_door":
+		return
+	if loudness <= 0.05:
 		return
 
-	var distance_factor := 1.0
-	if chef_node != null:
-		var dist := chef_node.global_position.distance_to(origin)
-		var effective_range := maxf(radius, max_hearing_distance)
-		if dist > effective_range:
+	var is_loud_env := source_tag.begins_with("wire") or source_tag.begins_with("test_") or radius > maxf(hearing_max_radius, max_hearing_distance)
+	var burst := 0.0
+	if is_loud_env:
+		var distance_factor := 1.0
+		if chef_node != null:
+			var dist := chef_node.global_position.distance_to(origin)
+			var effective_range := maxf(radius, maxf(hearing_max_radius, max_hearing_distance))
+			if dist > effective_range:
+				return
+			distance_factor = clampf(1.0 - (dist / effective_range) * 0.6, 0.25, 1.0)
+		var loud_ratio := clampf(loudness / 3.0, 0.0, 1.0)
+		burst = pow(loud_ratio, 2.0) * sound_burst_suspicion * distance_factor
+	else:
+		var hearing_mult := get_hearing_multiplier(origin, true)
+		if hearing_mult <= 0.0:
 			return
-		distance_factor = clampf(1.0 - (dist / effective_range) * 0.6, 0.25, 1.0)
+		burst = sound_burst_suspicion * clampf(loudness / 3.0, 0.25, 1.5) * hearing_mult
 
-	var loud_ratio := clampf(loudness / 3.0, 0.0, 1.0)
-	var burst := pow(loud_ratio, 2.0) * sound_burst_suspicion * distance_factor
 	var prev := suspicion
 	suspicion = minf(suspicion + burst, 100.0)
 	_decay_delay_timer = decay_delay

@@ -1,21 +1,32 @@
 extends Area3D
 class_name HideZone
-## Marks a low-gap hiding zone (Layer 5) under counters, tables, or desks.
+## Marks a low-gap hiding zone or mouse hole (Layer 5) under furniture, booths, tubs, or baseboards.
+
+signal player_entered_hide_zone(zone: HideZone)
+signal player_exited_hide_zone(zone: HideZone)
 
 @export var hide_zone_name: String = "Gầm tủ"
 @export var detection_multiplier: float = 0.45
+@export var requires_crouch: bool = true
+@export var is_mouse_hole: bool = false
 
 
 func _ready() -> void:
-	body_entered.connect(_on_body_entered)
-	body_exited.connect(_on_body_exited)
+	collision_layer = 16
+	collision_mask = 2
+	if not body_entered.is_connected(_on_body_entered):
+		body_entered.connect(_on_body_entered)
+	if not body_exited.is_connected(_on_body_exited):
+		body_exited.connect(_on_body_exited)
 
 
 func _on_body_entered(body: Node3D) -> void:
 	if body.has_method("enter_hide_zone"):
 		body.enter_hide_zone(self)
+		player_entered_hide_zone.emit(self)
 
 
 func _on_body_exited(body: Node3D) -> void:
 	if body.has_method("exit_hide_zone"):
 		body.exit_hide_zone(self)
+		player_exited_hide_zone.emit(self)

@@ -1,0 +1,183 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/interactables/RoomDoor.gd" id="1_door"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_Brass"]
+albedo_color = Color(0.85, 0.65, 0.26, 1)
+metallic = 0.78
+roughness = 0.28
+
+[sub_resource type="StandardMaterial3D" id="Mat_DoorRed"]
+albedo_color = Color(0.48, 0.1, 0.14, 1)
+roughness = 0.62
+
+[sub_resource type="StandardMaterial3D" id="Mat_FrameCream"]
+albedo_color = Color(0.92, 0.86, 0.75, 1)
+roughness = 0.7
+
+[sub_resource type="StandardMaterial3D" id="Mat_Glass"]
+transparency = 1
+albedo_color = Color(0.75, 0.9, 0.96, 0.45)
+roughness = 0.15
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_LeafLeft"]
+size = Vector3(1.26, 2.14, 0.08)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_LeafRight"]
+size = Vector3(0.62, 2.14, 0.07)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Detector"]
+size = Vector3(1.9, 3, 2)
+
+[node name="RoomDoor" type="Node3D"]
+script = ExtResource("1_door")
+
+[node name="DoorFrame" type="Node3D" parent="."]
+
+[node name="LeftJamb" type="CSGBox3D" parent="DoorFrame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.68, 1.6, 0)
+size = Vector3(0.1, 3.2, 0.36)
+material = SubResource("Mat_FrameCream")
+
+[node name="RightJamb" type="CSGBox3D" parent="DoorFrame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.68, 1.6, 0)
+size = Vector3(0.1, 3.2, 0.36)
+material = SubResource("Mat_FrameCream")
+
+[node name="BrassTrimTop" type="CSGBox3D" parent="DoorFrame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.44, 0)
+size = Vector3(1.46, 0.09, 0.38)
+material = SubResource("Mat_Brass")
+
+[node name="DecoArchL" type="CSGBox3D" parent="DoorFrame"]
+transform = Transform3D(0.906308, -0.422618, 0, 0.422618, 0.906308, 0, 0, 0, 1, -0.34, 2.82, 0)
+size = Vector3(0.62, 0.12, 0.24)
+material = SubResource("Mat_Brass")
+
+[node name="DecoArchR" type="CSGBox3D" parent="DoorFrame"]
+transform = Transform3D(0.906308, 0.422618, 0, -0.422618, 0.906308, 0, 0, 0, 1, 0.34, 2.82, 0)
+size = Vector3(0.62, 0.12, 0.24)
+material = SubResource("Mat_Brass")
+
+[node name="CrawlThresholdMarker" type="CSGBox3D" parent="DoorFrame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.009, 0)
+size = Vector3(1.26, 0.004, 0.22)
+material = SubResource("Mat_Brass")
+
+[node name="HingePivotLeft" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.63, 0, 0)
+
+[node name="DoorLeafLeft" type="AnimatableBody3D" parent="HingePivotLeft"]
+collision_layer = 1
+collision_mask = 0
+sync_to_physics = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HingePivotLeft/DoorLeafLeft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.63, 1.33, 0)
+shape = SubResource("BoxShape3D_LeafLeft")
+
+[node name="SingleVisual" type="Node3D" parent="HingePivotLeft/DoorLeafLeft"]
+
+[node name="Panel" type="CSGBox3D" parent="HingePivotLeft/DoorLeafLeft/SingleVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.63, 1.33, 0)
+size = Vector3(1.26, 2.14, 0.08)
+material = SubResource("Mat_DoorRed")
+
+[node name="BrassInlay" type="CSGBox3D" parent="HingePivotLeft/DoorLeafLeft/SingleVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.63, 1.37, 0)
+size = Vector3(1.06, 1.75, 0.095)
+material = SubResource("Mat_Brass")
+
+[node name="InnerInset" type="CSGBox3D" parent="HingePivotLeft/DoorLeafLeft/SingleVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.63, 1.37, 0)
+size = Vector3(0.96, 1.65, 0.1)
+material = SubResource("Mat_DoorRed")
+
+[node name="Knob" type="CSGCylinder3D" parent="HingePivotLeft/DoorLeafLeft/SingleVisual"]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, 1.12, 1.1, 0)
+radius = 0.045
+height = 0.18
+material = SubResource("Mat_Brass")
+
+[node name="DoubleVisual" type="Node3D" parent="HingePivotLeft/DoorLeafLeft"]
+visible = false
+
+[node name="PanelL" type="CSGBox3D" parent="HingePivotLeft/DoorLeafLeft/DoubleVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.31, 1.33, 0)
+size = Vector3(0.62, 2.14, 0.07)
+material = SubResource("Mat_DoorRed")
+
+[node name="PushPlateL" type="CSGBox3D" parent="HingePivotLeft/DoorLeafLeft/DoubleVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.45, 1.12, 0)
+size = Vector3(0.16, 0.48, 0.085)
+material = SubResource("Mat_Brass")
+
+[node name="PortholeRingL" type="CSGCylinder3D" parent="HingePivotLeft/DoorLeafLeft/DoubleVisual"]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, 0.31, 1.75, 0)
+radius = 0.16
+height = 0.085
+material = SubResource("Mat_Brass")
+
+[node name="PortholeGlassL" type="CSGCylinder3D" parent="HingePivotLeft/DoorLeafLeft/DoubleVisual"]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, 0.31, 1.75, 0)
+radius = 0.12
+height = 0.092
+material = SubResource("Mat_Glass")
+
+[node name="HingePivotRight" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.63, 0, 0)
+visible = false
+
+[node name="DoorLeafRight" type="AnimatableBody3D" parent="HingePivotRight"]
+collision_layer = 1
+collision_mask = 0
+sync_to_physics = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HingePivotRight/DoorLeafRight"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.31, 1.33, 0)
+shape = SubResource("BoxShape3D_LeafRight")
+disabled = true
+
+[node name="DoubleVisual" type="Node3D" parent="HingePivotRight/DoorLeafRight"]
+visible = false
+
+[node name="PanelR" type="CSGBox3D" parent="HingePivotRight/DoorLeafRight/DoubleVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.31, 1.33, 0)
+size = Vector3(0.62, 2.14, 0.07)
+material = SubResource("Mat_DoorRed")
+
+[node name="PushPlateR" type="CSGBox3D" parent="HingePivotRight/DoorLeafRight/DoubleVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.45, 1.12, 0)
+size = Vector3(0.16, 0.48, 0.085)
+material = SubResource("Mat_Brass")
+
+[node name="PortholeRingR" type="CSGCylinder3D" parent="HingePivotRight/DoorLeafRight/DoubleVisual"]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, -0.31, 1.75, 0)
+radius = 0.16
+height = 0.085
+material = SubResource("Mat_Brass")
+
+[node name="PortholeGlassR" type="CSGCylinder3D" parent="HingePivotRight/DoorLeafRight/DoubleVisual"]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, -0.31, 1.75, 0)
+radius = 0.12
+height = 0.092
+material = SubResource("Mat_Glass")
+
+[node name="FrontDetector" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 1.1)
+collision_layer = 0
+collision_mask = 4
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FrontDetector"]
+shape = SubResource("BoxShape3D_Detector")
+
+[node name="BackDetector" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -1.1)
+collision_layer = 0
+collision_mask = 4
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BackDetector"]
+shape = SubResource("BoxShape3D_Detector")
+
+[node name="AudioStreamPlayer3D" type="AudioStreamPlayer3D" parent="."]
+max_distance = 18.0

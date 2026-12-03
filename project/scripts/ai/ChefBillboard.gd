@@ -80,6 +80,21 @@ func _process(delta: float) -> void:
 				frame = sector
 
 	_apply_posture_transform(delta)
+	_face_camera_y()
+
+
+func _face_camera_y() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var to_cam := cam.global_position - global_position
+	to_cam.y = 0.0
+	if to_cam.length_squared() < 0.0001:
+		return
+	var world_yaw := atan2(to_cam.x, to_cam.z)
+	var parent_3d := get_parent() as Node3D
+	var parent_yaw := parent_3d.global_rotation.y if parent_3d else 0.0
+	rotation.y = world_yaw - parent_yaw
 
 
 func _apply_posture_transform(delta: float) -> void:
@@ -101,6 +116,14 @@ func _apply_posture_transform(delta: float) -> void:
 				target_scale = Vector3(1.16, 0.72, 1.0)
 				target_pos = _lunge_world_offset * 0.25 + Vector3(0.0, -0.34, 0.0)
 				target_rot_z = -0.10
+			"HIGH_WINDUP":
+				target_scale = Vector3(0.96, 1.07, 1.0)
+				target_pos = Vector3(0.0, 0.08, 0.0)
+				target_rot_z = 0.04
+			"HIGH_GRAB":
+				target_scale = Vector3(0.92, 1.18, 1.0)
+				target_pos = _lunge_world_offset * 0.22 + Vector3(0.0, 0.28, 0.0)
+				target_rot_z = -0.06
 			"HIDE_TELEGRAPH":
 				target_scale = Vector3(1.10, 0.80, 1.0)
 				target_pos = Vector3(0.0, -0.22, 0.0)

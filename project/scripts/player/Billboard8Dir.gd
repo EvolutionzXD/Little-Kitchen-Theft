@@ -74,6 +74,7 @@ func _process(delta: float) -> void:
 	_anim_time += delta
 	if _land_timer > 0.0:
 		_land_timer = maxf(_land_timer - delta, 0.0)
+	_face_camera_y()
 
 	if _is_caught and caught_texture != null:
 		_set_sheet(caught_texture, 1, 1, false)
@@ -86,6 +87,20 @@ func _process(delta: float) -> void:
 	var sector := _compute_8dir_sector()
 	_apply_sprite_frame(sector, delta)
 	_apply_paper_squash(delta)
+
+
+func _face_camera_y() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var to_cam := cam.global_position - global_position
+	to_cam.y = 0.0
+	if to_cam.length_squared() < 0.0001:
+		return
+	var world_yaw := atan2(to_cam.x, to_cam.z)
+	var parent_3d := get_parent() as Node3D
+	var parent_yaw := parent_3d.global_rotation.y if parent_3d else 0.0
+	rotation.y = world_yaw - parent_yaw
 
 
 func _compute_8dir_sector() -> int:

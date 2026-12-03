@@ -1,503 +1,2342 @@
-[gd_scene load_steps=28 format=3 uid="uid://dhqrcgptufgov"]
+[gd_scene format=3 uid="uid://dhqrcgptufgov"]
 
-[ext_resource type="Script" path="res://scripts/interactables/ClimbableWire.gd" id="1_wire"]
-[ext_resource type="Script" path="res://scripts/interactables/DetectionZone.gd" id="2_zone"]
-[ext_resource type="Script" path="res://scripts/interactables/HighShelfLoot.gd" id="3_loot"]
-[ext_resource type="Script" path="res://scripts/interactables/HideZone.gd" id="4_hide"]
+[ext_resource type="PackedScene" path="res://scenes/props/RoomDoor.tscn" id="1_door"]
+[ext_resource type="PackedScene" path="res://scenes/props/HideZone.tscn" id="2_hide"]
+[ext_resource type="PackedScene" path="res://scenes/props/ElectricalWire.tscn" id="3_wire"]
+[ext_resource type="Script" uid="uid://dmhl5gewy2c8r" path="res://scripts/interactables/ClimbableWire.gd" id="5_climb"]
+[ext_resource type="Script" uid="uid://davnttewls5cl" path="res://scripts/interactables/DetectionZone.gd" id="6_det"]
+[ext_resource type="Script" uid="uid://cupg4ysu1kequ" path="res://scripts/interactables/HighShelfLoot.gd" id="7_loot"]
+[ext_resource type="Script" uid="uid://cehydk6kdis20" path="res://scripts/interactables/RoomZone.gd" id="8_rzone"]
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
-sky_top_color = Color(0.22, 0.35, 0.55, 1)
-sky_horizon_color = Color(0.65, 0.68, 0.72, 1)
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat_HouseOfMouse"]
+sky_top_color = Color(0.16, 0.11, 0.22, 1)
+sky_horizon_color = Color(0.32, 0.2, 0.26, 1)
+ground_bottom_color = Color(0.12, 0.09, 0.1, 1)
+ground_horizon_color = Color(0.24, 0.17, 0.19, 1)
 
-[sub_resource type="Sky" id="Sky_1"]
-sky_material = SubResource("ProceduralSkyMaterial_sky")
+[sub_resource type="Sky" id="Sky_HouseOfMouse"]
+sky_material = SubResource("SkyMat_HouseOfMouse")
 
-[sub_resource type="Environment" id="Environment_1"]
+[sub_resource type="Environment" id="Env_HouseOfMouse"]
 background_mode = 2
-sky = SubResource("Sky_1")
-ambient_light_source = 3
-ambient_light_energy = 0.75
+sky = SubResource("Sky_HouseOfMouse")
+ambient_light_source = 2
+ambient_light_color = Color(0.95, 0.88, 0.78, 1)
+ambient_light_energy = 0.7
+tonemap_mode = 2
 
-[sub_resource type="StandardMaterial3D" id="Mat_FloorKitchen"]
-albedo_color = Color(0.84, 0.8, 0.74, 1)
+[sub_resource type="StandardMaterial3D" id="Mat_Cream"]
+albedo_color = Color(0.94, 0.9, 0.8, 1)
+roughness = 0.72
 
-[sub_resource type="StandardMaterial3D" id="Mat_FloorDining"]
-albedo_color = Color(0.45, 0.32, 0.24, 1)
+[sub_resource type="StandardMaterial3D" id="Mat_Teal"]
+albedo_color = Color(0.12, 0.26, 0.32, 1)
+roughness = 0.74
 
-[sub_resource type="StandardMaterial3D" id="Mat_FloorOffice"]
-albedo_color = Color(0.36, 0.4, 0.48, 1)
+[sub_resource type="StandardMaterial3D" id="Mat_VelvetRed"]
+albedo_color = Color(0.48, 0.09, 0.14, 1)
+roughness = 0.82
 
-[sub_resource type="StandardMaterial3D" id="Mat_FloorJanitor"]
-albedo_color = Color(0.55, 0.58, 0.55, 1)
+[sub_resource type="StandardMaterial3D" id="Mat_Brass"]
+albedo_color = Color(0.85, 0.65, 0.26, 1)
+metallic = 0.78
+roughness = 0.28
 
-[sub_resource type="StandardMaterial3D" id="Mat_Wall"]
-albedo_color = Color(0.72, 0.75, 0.78, 1)
+[sub_resource type="StandardMaterial3D" id="Mat_Plum"]
+albedo_color = Color(0.23, 0.13, 0.27, 1)
+roughness = 0.78
 
-[sub_resource type="StandardMaterial3D" id="Mat_Door"]
-albedo_color = Color(0.42, 0.26, 0.16, 1)
+[sub_resource type="StandardMaterial3D" id="Mat_PastelMint"]
+albedo_color = Color(0.72, 0.87, 0.83, 1)
+roughness = 0.34
 
-[sub_resource type="StandardMaterial3D" id="Mat_Counter"]
-albedo_color = Color(0.58, 0.38, 0.24, 1)
-
-[sub_resource type="StandardMaterial3D" id="Mat_Fridge"]
-albedo_color = Color(0.86, 0.9, 0.94, 1)
-
-[sub_resource type="StandardMaterial3D" id="Mat_Prop"]
-albedo_color = Color(0.86, 0.62, 0.26, 1)
-
-[sub_resource type="StandardMaterial3D" id="Mat_Shelf"]
-albedo_color = Color(0.68, 0.52, 0.36, 1)
-
-[sub_resource type="StandardMaterial3D" id="Mat_Wire"]
-albedo_color = Color(0.14, 0.16, 0.18, 1)
+[sub_resource type="StandardMaterial3D" id="Mat_TileWhite"]
+albedo_color = Color(0.92, 0.9, 0.86, 1)
 roughness = 0.35
 
+[sub_resource type="StandardMaterial3D" id="Mat_TileBlack"]
+albedo_color = Color(0.1, 0.11, 0.13, 1)
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="Mat_DarkSlate"]
+albedo_color = Color(0.16, 0.18, 0.21, 1)
+roughness = 0.65
+
+[sub_resource type="StandardMaterial3D" id="Mat_Stainless"]
+albedo_color = Color(0.72, 0.76, 0.8, 1)
+metallic = 0.65
+roughness = 0.3
+
+[sub_resource type="StandardMaterial3D" id="Mat_Walnut"]
+albedo_color = Color(0.43, 0.26, 0.15, 1)
+roughness = 0.55
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Det_KitchenHigh_"]
+size = Vector3(1.3, 0.7, 2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Climb_KitchenHigh_"]
+size = Vector3(0.65, 2.14, 0.65)
+
+[sub_resource type="StandardMaterial3D" id="Mat_Wire"]
+albedo_color = Color(0.13, 0.15, 0.18, 1)
+roughness = 0.35
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_Loot_KitchenHigh_"]
+radius = 0.55
+
 [sub_resource type="StandardMaterial3D" id="Mat_LootGold"]
-albedo_color = Color(1, 0.82, 0.22, 1)
+albedo_color = Color(1, 0.84, 0.24, 1)
+metallic = 0.4
+roughness = 0.25
 emission_enabled = true
-emission = Color(0.95, 0.68, 0.12, 1)
-emission_energy_multiplier = 0.45
+emission = Color(0.95, 0.7, 0.12, 1)
+emission_energy_multiplier = 0.55
 
 [sub_resource type="StandardMaterial3D" id="Mat_LootJunk"]
 albedo_color = Color(0.52, 0.54, 0.56, 1)
+roughness = 0.8
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_Wire"]
-size = Vector3(0.65, 2.35, 0.65)
+[sub_resource type="StandardMaterial3D" id="Mat_GlassGlow"]
+albedo_color = Color(0.98, 0.84, 0.52, 1)
+roughness = 0.2
+emission_enabled = true
+emission = Color(1, 0.82, 0.46, 1)
+emission_energy_multiplier = 1.4
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_HighShelfZone"]
-size = Vector3(4, 0.8, 1.1)
+[sub_resource type="StandardMaterial3D" id="Mat_CrimsonFabric"]
+albedo_color = Color(0.62, 0.12, 0.16, 1)
+roughness = 0.85
 
-[sub_resource type="SphereShape3D" id="SphereShape3D_Loot"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_Det_DiningHighWest_"]
+size = Vector3(1.3, 0.7, 2.1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Climb_DiningHighWest_"]
+size = Vector3(0.65, 2.24, 0.65)
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_Loot_DiningHighWest_"]
 radius = 0.55
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_HideNorthCounter"]
-size = Vector3(6.2, 0.3, 1.2)
+[sub_resource type="BoxShape3D" id="BoxShape3D_Det_Bookcase"]
+size = Vector3(1, 0.7, 2)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_HideIsland"]
-size = Vector3(3.5, 0.3, 1.8)
+[sub_resource type="SphereShape3D" id="SphereShape3D_Loot_Bookcase"]
+radius = 0.55
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_HideDesk"]
-size = Vector3(1.8, 0.3, 1.2)
+[sub_resource type="StandardMaterial3D" id="Mat_Porcelain"]
+albedo_color = Color(0.96, 0.97, 0.98, 1)
+roughness = 0.24
 
-[sub_resource type="NavigationMesh" id="NavigationMesh_Kitchen"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_Det_BathroomHigh_"]
+size = Vector3(1.2, 0.7, 1.5)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Climb_BathroomHigh_"]
+size = Vector3(0.65, 2.04, 0.65)
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_Loot_BathroomHigh_"]
+radius = 0.55
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Zone_Kitchen"]
+size = Vector3(12, 4, 10)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Zone_Dining"]
+size = Vector3(10, 4, 10)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Zone_Living"]
+size = Vector3(13, 4, 8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Zone_Bathroom"]
+size = Vector3(9, 4, 8)
+
+[sub_resource type="NavigationMesh" id="NavigationMesh_House"]
+vertices = PackedVector3Array(0.40000057, 0.20000002, -3.599999, 1, 0.20000002, -3.8999991, 1, 0.20000002, -4.199999, 0.40000057, 0.20000002, -4.499999, -2.1499996, 0.20000002, -4.349999, -2.1499996, 0.20000002, -3.599999, -5, 0.20000002, -7.499999, -5, 0.20000002, -5.099999, -3.5, 0.20000002, -5.099999, -3.1999998, 0.20000002, -4.649999, -2.4499998, 0.20000002, -4.649999, -1.3999996, 0.20000002, -7.499999, 0.40000057, 0.20000002, -8.549999, -1.0999994, 0.20000002, -8.549999, -1.0999994, 0.20000002, -7.799999, 3.1000004, 0.20000002, -5.549999, 3.4000006, 0.20000002, -5.699999, 3.4000006, 0.20000002, -6.299999, 1.75, 0.20000002, -3.599999, 1.75, 0.20000002, -4.499999, 3.4000006, 0.20000002, -7.649999, 3.4000006, 0.20000002, -8.549999, 1.75, 0.20000002, -8.549999, 3.7000008, 0.20000002, -6.5999994, 5.2, 0.20000002, -6.5999994, 5.05, 0.20000002, -7.3499994, 3.7000008, 0.20000002, -7.3499994, 3.25, 0.20000002, -3.1499991, 1.75, 0.20000002, -2.999999, 6.250001, 0.20000002, -6.5999994, 8.650001, 0.20000002, -7.3499994, 7.000001, 0.20000002, -3.2999992, 6.55, 0.20000002, -2.849999, 8.500001, 0.20000002, -2.5499988, 8.8, 0.20000002, -2.999999, 10.45, 0.20000002, -6.749999, 10.45, 0.20000002, -8.549999, 8.95, 0.20000002, -8.549999, 8.95, 0.20000002, -7.649999, 9.55, 0.20000002, -6.749999, 7.000001, 0.20000002, -5.549999, 9.250001, 0.20000002, -6.449999, 9.250001, 0.20000002, -2.999999, -10.25, 2.3000002, -8.249999, -10.25, 2.3000002, -7.9499993, -9.95, 2.3000002, -7.9499993, -9.95, 2.3000002, -8.249999, -9.2, 0.20000002, -7.049999, -10.400001, 0.20000002, -7.049999, -10.400001, 0.20000002, -6.5999994, -8.9, 0.20000002, -6.449999, -8.6, 0.20000002, -5.099999, -6.8, 0.20000002, -4.799999, -6.5, 0.20000002, -5.099999, -8.6, 0.20000002, -6.149999, -8.9, 0.20000002, -7.499999, -9.35, 0.20000002, -4.799999, -9.35, 0.20000002, -3.599999, -6.8, 0.20000002, -3.749999, 10.150001, 1.2, -5.8499994, 10.150001, 1.2, -2.999999, 10.45, 1.2, -2.999999, 10.45, 1.2, -5.8499994, 4, 1.2, -4.949999, 4, 1.2, -3.8999991, 6.1000013, 1.2, -3.8999991, 6.1000013, 1.2, -4.949999, -5.9, 1.2, -4.199999, -5.9, 1.2, -3.4499989, -4.1, 1.2, -3.4499989, -4.1, 1.2, -4.199999, -9.65, 0.20000002, -1.349999, -10.400001, 0.20000002, -1.349999, -10.400001, 0.20000002, 0.30000114, -9.35, 0.20000002, -1.6499991, -4.25, 0.20000002, 0.30000114, -4.4, 0.20000002, -2.5499988, -6.5, 0.20000002, -2.5499988, -6.8, 0.20000002, -2.849999, -2.4499998, 0.20000002, -2.999999, -3.1999998, 0.20000002, -2.999999, -3.5, 0.20000002, -2.5499988, -1.3999996, 0.20000002, 0.30000114, -1.0999994, 0.20000002, 1.0500011, 0.40000057, 0.20000002, 1.0500011, 2.8000002, 0.20000002, 0.30000114, 3.1000004, 0.20000002, 1.0500011, 3.4000006, 0.20000002, 1.0500011, 3.7000008, 0.20000002, 0.30000114, 3.7000008, 0.20000002, -2.249999, 6.55, 0.20000002, 0.30000114, 6.250001, 0.20000002, -2.249999, 1.75, 0.20000002, 0.30000114, 6.55, 0.20000002, -2.5499988, 10.45, 0.20000002, 0.30000114, 10.45, 0.20000002, -2.099999, 10.000001, 0.20000002, -1.349999, 8.500001, 0.20000002, -1.6499991, 8.8, 0.20000002, -1.349999, 3.7000008, 0.20000002, 1.6500015, 2.8000002, 0.20000002, 1.6500015, -2, 0.20000002, 4.6500015, -2.1499996, 0.20000002, 4.9500017, -1.3999996, 0.20000002, 5.250001, -1.3999996, 0.20000002, 4.3500013, 5.500001, 0.20000002, 2.4000015, 5.500001, 0.20000002, 1.6500015, -1.3999996, 0.20000002, 1.500001, 0.6999998, 0.20000002, 1.6500015, 7.1500006, 0.20000002, 6.1500015, 7.1500006, 0.20000002, 5.8500013, 6.1000013, 0.20000002, 5.8500013, 5.3500013, 0.20000002, 6.1500015, 3.8500004, 0.20000002, 6.4500017, 5.8, 0.20000002, 4.050001, 5.8, 0.20000002, 5.550001, 5.05, 0.20000002, 6.4500017, 4.6000004, 0.20000002, 6.1500015, 9.400001, 0.20000002, 8.400002, 9.250001, 0.20000002, 8.100002, 5.3500013, 0.20000002, 8.250002, 4.9000006, 0.20000002, 7.050001, 5.05, 0.20000002, 7.950001, 4.1500006, 0.20000002, 7.3500023, 6.1000013, 0.20000002, 3.750001, 7.1500006, 0.20000002, 3.750001, 7.000001, 0.20000002, 2.7000008, 5.8, 0.20000002, 2.7000008, -1.3999996, 0.20000002, 8.400002, -5.45, 0.20000002, 7.050001, -5, 0.20000002, 8.400002, -5, 0.20000002, 7.200001, -4.7, 0.20000002, 6.9000015, -2.75, 0.20000002, 4.3500013, -2.75, 0.20000002, 5.250001, -3.1999998, 0.20000002, 6.9000015, -2.8999996, 0.20000002, 7.200001, -2.75, 0.20000002, 8.400002, -9.65, 0.20000002, 6.4500017, -10.400001, 0.20000002, 6.4500017, -10.400001, 0.20000002, 8.400002, -8.45, 0.20000002, 8.400002, -8.45, 0.20000002, 7.3500023, -8.15, 0.20000002, 7.050001, -9.35, 0.20000002, 6.1500015, -2.75, 0.20000002, 1.6500015, -9.2, 0.20000002, 2.1000013, -10.400001, 0.20000002, 1.6500015, 8.350001, 0.20000002, 5.8500013, 9.100001, 0.20000002, 6.1500015, 8.650001, 0.20000002, 4.050001, 8.650001, 0.20000002, 5.550001, 8.350001, 0.20000002, 3.750001, 8.650001, 0.20000002, 2.7000008, 9.100001, 0.20000002, 1.6500015, -10.400001, 1.2, 2.7000008, -10.400001, 1.2, 4.2000017, -10.1, 1.2, 4.2000017, -10.1, 1.2, 2.7000008, 6.7, 0.59999996, 4.6500015, 6.7, 0.59999996, 4.9500017, 7.6000013, 0.59999996, 4.9500017, 7.6000013, 0.59999996, 4.6500015, -4.1, 1.2, 7.800001, -4.1, 1.2, 8.100002, -3.7999997, 1.2, 8.100002, -3.7999997, 1.2, 7.800001, -7.55, 1.1, 7.950001, -7.55, 1.1, 8.250002, -6.05, 1.1, 8.250002, -6.05, 1.1, 7.950001)
+polygons = [PackedInt32Array(1, 0, 2), PackedInt32Array(2, 0, 3), PackedInt32Array(3, 0, 4), PackedInt32Array(4, 0, 5), PackedInt32Array(8, 7, 6), PackedInt32Array(9, 8, 10), PackedInt32Array(10, 8, 11), PackedInt32Array(11, 8, 6), PackedInt32Array(14, 13, 12), PackedInt32Array(14, 12, 11), PackedInt32Array(11, 12, 3), PackedInt32Array(11, 3, 4), PackedInt32Array(11, 4, 10), PackedInt32Array(17, 16, 15), PackedInt32Array(2, 19, 1), PackedInt32Array(1, 19, 18), PackedInt32Array(22, 21, 20), PackedInt32Array(26, 25, 23), PackedInt32Array(23, 25, 24), PackedInt32Array(26, 17, 20), PackedInt32Array(20, 17, 15), PackedInt32Array(20, 15, 22), PackedInt32Array(22, 15, 19), PackedInt32Array(26, 23, 17), PackedInt32Array(18, 19, 27), PackedInt32Array(27, 19, 15), PackedInt32Array(18, 27, 28), PackedInt32Array(24, 25, 29), PackedInt32Array(29, 25, 30), PackedInt32Array(34, 33, 31), PackedInt32Array(31, 33, 32), PackedInt32Array(39, 38, 35), PackedInt32Array(35, 38, 37), PackedInt32Array(35, 37, 36), PackedInt32Array(39, 41, 30), PackedInt32Array(30, 41, 40), PackedInt32Array(30, 40, 29), PackedInt32Array(34, 31, 42), PackedInt32Array(42, 31, 40), PackedInt32Array(42, 40, 41), PackedInt32Array(30, 38, 39), PackedInt32Array(46, 45, 43), PackedInt32Array(43, 45, 44), PackedInt32Array(48, 47, 49), PackedInt32Array(49, 47, 50), PackedInt32Array(52, 51, 53), PackedInt32Array(53, 51, 54), PackedInt32Array(47, 55, 50), PackedInt32Array(50, 55, 54), PackedInt32Array(54, 55, 53), PackedInt32Array(53, 55, 7), PackedInt32Array(7, 55, 6), PackedInt32Array(56, 51, 57), PackedInt32Array(57, 51, 52), PackedInt32Array(57, 52, 58), PackedInt32Array(62, 61, 59), PackedInt32Array(59, 61, 60), PackedInt32Array(66, 65, 63), PackedInt32Array(63, 65, 64), PackedInt32Array(70, 69, 67), PackedInt32Array(67, 69, 68), PackedInt32Array(73, 72, 71), PackedInt32Array(71, 74, 73), PackedInt32Array(73, 74, 77), PackedInt32Array(73, 77, 76), PackedInt32Array(73, 76, 75), PackedInt32Array(78, 57, 58), PackedInt32Array(78, 77, 57), PackedInt32Array(57, 77, 74), PackedInt32Array(80, 79, 81), PackedInt32Array(81, 79, 75), PackedInt32Array(75, 79, 82), PackedInt32Array(83, 82, 84), PackedInt32Array(84, 82, 79), PackedInt32Array(84, 79, 5), PackedInt32Array(84, 5, 0), PackedInt32Array(75, 76, 81), PackedInt32Array(86, 85, 87), PackedInt32Array(87, 85, 88), PackedInt32Array(88, 85, 89), PackedInt32Array(89, 91, 88), PackedInt32Array(88, 91, 90), PackedInt32Array(27, 89, 28), PackedInt32Array(28, 89, 85), PackedInt32Array(28, 85, 92), PackedInt32Array(91, 93, 90), PackedInt32Array(96, 95, 94), PackedInt32Array(32, 33, 93), PackedInt32Array(93, 33, 97), PackedInt32Array(93, 98, 90), PackedInt32Array(90, 98, 94), PackedInt32Array(98, 96, 94), PackedInt32Array(93, 97, 98), PackedInt32Array(87, 99, 86), PackedInt32Array(86, 99, 100), PackedInt32Array(101, 104, 102), PackedInt32Array(102, 104, 103), PackedInt32Array(99, 106, 105), PackedInt32Array(83, 84, 107), PackedInt32Array(107, 84, 108), PackedInt32Array(107, 108, 104), PackedInt32Array(110, 109, 111), PackedInt32Array(111, 109, 112), PackedInt32Array(104, 108, 103), PackedInt32Array(103, 108, 100), PackedInt32Array(103, 100, 113), PackedInt32Array(113, 100, 114), PackedInt32Array(112, 115, 111), PackedInt32Array(116, 117, 112), PackedInt32Array(112, 117, 115), PackedInt32Array(117, 113, 115), PackedInt32Array(115, 113, 114), PackedInt32Array(120, 119, 118), PackedInt32Array(121, 117, 116), PackedInt32Array(121, 116, 122), PackedInt32Array(123, 121, 122), PackedInt32Array(125, 124, 126), PackedInt32Array(126, 124, 127), PackedInt32Array(123, 128, 113), PackedInt32Array(113, 128, 103), PackedInt32Array(124, 114, 127), PackedInt32Array(127, 114, 105), PackedInt32Array(105, 114, 99), PackedInt32Array(99, 114, 100), PackedInt32Array(122, 120, 123), PackedInt32Array(123, 120, 128), PackedInt32Array(120, 118, 128), PackedInt32Array(131, 130, 129), PackedInt32Array(132, 131, 129), PackedInt32Array(102, 134, 101), PackedInt32Array(101, 134, 133), PackedInt32Array(134, 135, 133), PackedInt32Array(133, 135, 132), PackedInt32Array(137, 136, 134), PackedInt32Array(134, 136, 135), PackedInt32Array(138, 142, 139), PackedInt32Array(139, 142, 141), PackedInt32Array(139, 141, 140), PackedInt32Array(132, 129, 143), PackedInt32Array(143, 144, 132), PackedInt32Array(132, 144, 133), PackedInt32Array(133, 144, 145), PackedInt32Array(145, 144, 146), PackedInt32Array(138, 144, 142), PackedInt32Array(142, 144, 143), PackedInt32Array(146, 147, 145), PackedInt32Array(110, 148, 109), PackedInt32Array(109, 148, 149), PackedInt32Array(149, 151, 150), PackedInt32Array(149, 148, 151), PackedInt32Array(125, 126, 152), PackedInt32Array(152, 126, 153), PackedInt32Array(153, 154, 150), PackedInt32Array(150, 154, 149), PackedInt32Array(150, 152, 153), PackedInt32Array(158, 157, 155), PackedInt32Array(155, 157, 156), PackedInt32Array(162, 161, 159), PackedInt32Array(159, 161, 160), PackedInt32Array(166, 165, 163), PackedInt32Array(163, 165, 164), PackedInt32Array(170, 169, 167), PackedInt32Array(167, 169, 168)]
 geometry_parsed_geometry_type = 1
+geometry_source_geometry_mode = 2
+geometry_source_group_name = &"nav_walkable"
+cell_size = 0.15
+cell_height = 0.1
 agent_height = 3.0
 agent_radius = 0.45
+agent_max_climb = 0.2
+agent_max_slope = 30.0
 
-[node name="Kitchen_Greybox" type="Node3D"]
+[node name="Kitchen_Greybox" type="Node3D" unique_id=1994029039]
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
-environment = SubResource("Environment_1")
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1464180534]
+environment = SubResource("Env_HouseOfMouse")
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 10, 0)
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1085293254]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 12, 0)
+light_color = Color(1, 0.94, 0.84, 1)
+light_energy = 0.95
 shadow_enabled = true
+shadow_bias = 0.06
+directional_shadow_max_distance = 45.0
 
-[node name="Floors" type="Node3D" parent="."]
+[node name="EnvironmentRoot" type="Node3D" parent="." unique_id=1592433696]
 
-[node name="KitchenFloor" type="CSGBox3D" parent="Floors"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+[node name="OuterShell" type="Node3D" parent="EnvironmentRoot" unique_id=2001772530]
+
+[node name="WallOuterNorth" type="CSGBox3D" parent="EnvironmentRoot/OuterShell" unique_id=2041591926 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -9.15)
 use_collision = true
-size = Vector3(12, 0.2, 9)
-material = SubResource("Mat_FloorKitchen")
+size = Vector3(22.6, 4, 0.3)
+material = SubResource("Mat_Cream")
 
-[node name="DiningFloor" type="CSGBox3D" parent="Floors"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, -0.1, 0)
+[node name="WallOuterSouth" type="CSGBox3D" parent="EnvironmentRoot/OuterShell" unique_id=1699805357 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 9.15)
 use_collision = true
-size = Vector3(10, 0.2, 9)
-material = SubResource("Mat_FloorDining")
+size = Vector3(22.6, 4, 0.3)
+material = SubResource("Mat_Cream")
 
-[node name="OfficeFloor" type="CSGBox3D" parent="Floors"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 7)
+[node name="WallOuterWest" type="CSGBox3D" parent="EnvironmentRoot/OuterShell" unique_id=1332449016 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.15, 2, 0)
 use_collision = true
-size = Vector3(7, 0.2, 5)
-material = SubResource("Mat_FloorOffice")
+size = Vector3(0.3, 4, 18)
+material = SubResource("Mat_Teal")
 
-[node name="JanitorFloor" type="CSGBox3D" parent="Floors"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, -0.1, -2.25)
+[node name="WallOuterEast" type="CSGBox3D" parent="EnvironmentRoot/OuterShell" unique_id=1586144045 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.15, 2, 0)
 use_collision = true
-size = Vector3(4, 0.2, 4.5)
-material = SubResource("Mat_FloorJanitor")
+size = Vector3(0.3, 4, 18)
+material = SubResource("Mat_VelvetRed")
 
-[node name="BackExitFloor" type="CSGBox3D" parent="Floors"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, -0.1, 2.25)
+[node name="CorniceNorth" type="CSGBox3D" parent="EnvironmentRoot/OuterShell" unique_id=155059472]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.85, -8.98)
+size = Vector3(22, 0.16, 0.08)
+material = SubResource("Mat_Brass")
+
+[node name="CorniceSouth" type="CSGBox3D" parent="EnvironmentRoot/OuterShell" unique_id=2003645506]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.85, 8.98)
+size = Vector3(22, 0.16, 0.08)
+material = SubResource("Mat_Brass")
+
+[node name="DividingWalls" type="Node3D" parent="EnvironmentRoot" unique_id=797516046]
+
+[node name="WallKD_Seg1" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1637938705 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, -8.675)
 use_collision = true
-size = Vector3(4, 0.2, 4.5)
-material = SubResource("Mat_FloorJanitor")
+size = Vector3(0.3, 4, 0.65)
+material = SubResource("Mat_VelvetRed")
 
-[node name="Walls" type="Node3D" parent="."]
-
-[node name="NorthWall" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 2, -4.6)
+[node name="WallKD_MouseHoleLintel" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1225811422 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2.13, -8.2)
 use_collision = true
-size = Vector3(26, 4, 0.2)
-material = SubResource("Mat_Wall")
+size = Vector3(0.3, 3.74, 0.3)
+material = SubResource("Mat_VelvetRed")
 
-[node name="DiningWestWall" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.1, 2, 0)
+[node name="WallKD_Seg2" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=280262597 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, -7.65)
 use_collision = true
-size = Vector3(0.2, 4, 9.4)
-material = SubResource("Mat_Wall")
+size = Vector3(0.3, 4, 0.8)
+material = SubResource("Mat_VelvetRed")
 
-[node name="DiningSouthWall" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.8, 2, 4.6)
+[node name="WallKD_WireLow" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1889316831 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.9, -6.9)
 use_collision = true
-size = Vector3(12.6, 4, 0.2)
-material = SubResource("Mat_Wall")
+size = Vector3(0.3, 1.8, 0.7)
+material = SubResource("Mat_VelvetRed")
 
-[node name="EastOuterWall" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.1, 2, 0)
+[node name="WallKD_WireTop" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=211370554 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 3.275, -6.9)
 use_collision = true
-size = Vector3(0.2, 4, 9.4)
-material = SubResource("Mat_Wall")
+size = Vector3(0.3, 1.45, 0.7)
+material = SubResource("Mat_VelvetRed")
 
-[node name="EastSouthWall" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.8, 2, 4.6)
+[node name="WireVent_KD_Frame" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1331978289]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2.175, -6.9)
+size = Vector3(0.34, 0.78, 0.74)
+material = SubResource("Mat_Brass")
+
+[node name="WallKD_Seg3" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=20283054 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, -5.615)
 use_collision = true
-size = Vector3(6.6, 4, 0.2)
-material = SubResource("Mat_Wall")
+size = Vector3(0.3, 4, 1.87)
+material = SubResource("Mat_VelvetRed")
 
-[node name="JanitorBackDivider" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0)
+[node name="WallKD_Door1Header" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=2017747717 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 3.6, -4)
 use_collision = true
-size = Vector3(4, 4, 0.2)
-material = SubResource("Mat_Wall")
+size = Vector3(0.3, 0.8, 1.36)
+material = SubResource("Mat_VelvetRed")
 
-[node name="OfficeWestWall" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.6, 2, 7)
+[node name="WallKD_Seg4" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1972623239 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, -1.16)
 use_collision = true
-size = Vector3(0.2, 4, 5)
-material = SubResource("Mat_Wall")
+size = Vector3(0.3, 4, 4.32)
+material = SubResource("Mat_VelvetRed")
 
-[node name="OfficeEastWall" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 2, 7)
+[node name="WallCross_Seg1" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=880821395 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.425, 2, 1)
 use_collision = true
-size = Vector3(0.2, 4, 5)
-material = SubResource("Mat_Wall")
+size = Vector3(1.15, 4, 0.3)
+material = SubResource("Mat_Teal")
 
-[node name="OfficeSouthWall" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 9.6)
+[node name="WallCross_WireBathLow" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=498820418 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 0.875, 1)
 use_collision = true
-size = Vector3(7.4, 4, 0.2)
-material = SubResource("Mat_Wall")
+size = Vector3(0.7, 1.75, 0.3)
+material = SubResource("Mat_Teal")
 
-[node name="KitchenToDiningWallNorth" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 2, -2.75)
+[node name="WallCross_WireBathTop" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1409781659 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 3.25, 1)
 use_collision = true
-size = Vector3(0.2, 4, 3.5)
-material = SubResource("Mat_Wall")
+size = Vector3(0.7, 1.5, 0.3)
+material = SubResource("Mat_Teal")
 
-[node name="KitchenToDiningWallSouth" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 2, 2.75)
+[node name="WireVent_BK_Frame" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=795824582]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 2.125, 1)
+size = Vector3(0.74, 0.78, 0.34)
+material = SubResource("Mat_Brass")
+
+[node name="WallCross_Seg2" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1260656237 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.9, 2, 1)
 use_collision = true
-size = Vector3(0.2, 4, 3.5)
-material = SubResource("Mat_Wall")
+size = Vector3(2.5, 4, 0.3)
+material = SubResource("Mat_Teal")
 
-[node name="SwingingDoorDining" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 1.44, 0)
+[node name="WallCross_MouseHoleBK" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1464772843 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 2.13, 1)
 use_collision = true
-size = Vector3(0.12, 2.32, 2)
-material = SubResource("Mat_Door")
+size = Vector3(0.3, 3.74, 0.3)
+material = SubResource("Mat_Teal")
 
-[node name="KitchenToOfficeWallWest" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 2, 4.5)
+[node name="WallCross_Seg3" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=513730380 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.975, 2, 1)
 use_collision = true
-size = Vector3(2.8, 4, 0.2)
-material = SubResource("Mat_Wall")
+size = Vector3(4.75, 4, 0.3)
+material = SubResource("Mat_Teal")
 
-[node name="KitchenToOfficeWallEast" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.9, 2, 4.5)
+[node name="WallCross_HallArchHeader" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1141195736 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.375, 3.6, 1)
 use_collision = true
-size = Vector3(1.4, 4, 0.2)
-material = SubResource("Mat_Wall")
+size = Vector3(2.45, 0.8, 0.3)
+material = SubResource("Mat_Plum")
 
-[node name="OfficeWindowLower" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 0.55, 4.5)
+[node name="HallArchTrim" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1157461543]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.375, 3.16, 1)
+size = Vector3(2.52, 0.14, 0.36)
+material = SubResource("Mat_Brass")
+
+[node name="WallCross_Seg4" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=314638068 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.685, 2, 1)
 use_collision = true
-size = Vector3(1.6, 1.1, 0.2)
-material = SubResource("Mat_Wall")
+size = Vector3(1.67, 4, 0.3)
+material = SubResource("Mat_Plum")
 
-[node name="OfficeWindowUpper" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 3.25, 4.5)
+[node name="WallCross_Door2Header" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1864767469 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 3.6, 1)
 use_collision = true
-size = Vector3(1.6, 1.5, 0.2)
-material = SubResource("Mat_Wall")
+size = Vector3(1.36, 0.8, 0.3)
+material = SubResource("Mat_Plum")
 
-[node name="OfficeDoor" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 1.44, 4.5)
+[node name="WallCross_Seg5" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=733605325 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.565, 2, 1)
 use_collision = true
-size = Vector3(1.4, 2.32, 0.12)
-material = SubResource("Mat_Door")
+size = Vector3(5.37, 4, 0.3)
+material = SubResource("Mat_Plum")
 
-[node name="KitchenToJanitorWallNorth" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 2, -3.7)
+[node name="WallCross_MouseHoleDL" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=937986869 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.4, 2.13, 1)
 use_collision = true
-size = Vector3(0.2, 4, 1.6)
-material = SubResource("Mat_Wall")
+size = Vector3(0.3, 3.74, 0.3)
+material = SubResource("Mat_Plum")
 
-[node name="KitchenToJanitorWallMid" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 2, -0.6)
+[node name="WallCross_Seg6" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=247799492 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.65, 2, 1)
 use_collision = true
-size = Vector3(0.2, 4, 1.4)
-material = SubResource("Mat_Wall")
+size = Vector3(0.2, 4, 0.3)
+material = SubResource("Mat_Plum")
 
-[node name="JanitorDoor" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1.44, -2.1)
+[node name="WallCross_WireDL_Low" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=912753595 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.15, 0.925, 1)
 use_collision = true
-size = Vector3(0.12, 2.32, 1.6)
-material = SubResource("Mat_Door")
+size = Vector3(0.8, 1.85, 0.3)
+material = SubResource("Mat_Plum")
 
-[node name="KitchenToBackWallSouth" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 2, 3.6)
+[node name="WallCross_WireDL_Top" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=94321640 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.15, 3.325, 1)
 use_collision = true
-size = Vector3(0.2, 4, 1.8)
-material = SubResource("Mat_Wall")
+size = Vector3(0.8, 1.35, 0.3)
+material = SubResource("Mat_Plum")
 
-[node name="KitchenFurniture" type="Node3D" parent="."]
+[node name="WireVent_DL_Frame" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=529775208]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.15, 2.25, 1)
+size = Vector3(0.84, 0.82, 0.34)
+material = SubResource("Mat_Brass")
 
-[node name="NorthCounter" type="CSGBox3D" parent="KitchenFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 0.65, -3.7)
+[node name="WallCross_Seg7" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=387145967 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.775, 2, 1)
 use_collision = true
-size = Vector3(6.8, 0.7, 1.2)
-material = SubResource("Mat_Counter")
+size = Vector3(0.45, 4, 0.3)
+material = SubResource("Mat_Plum")
 
-[node name="NorthCounterLegL" type="CSGBox3D" parent="KitchenFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.45, 0.15, -3.7)
+[node name="WallHB_Seg1" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1957120111 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2, 2.635)
 use_collision = true
-size = Vector3(0.3, 0.3, 1.2)
-material = SubResource("Mat_Counter")
+size = Vector3(0.3, 4, 2.97)
+material = SubResource("Mat_PastelMint")
 
-[node name="NorthCounterLegR" type="CSGBox3D" parent="KitchenFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.05, 0.15, -3.7)
+[node name="WallHB_Door3Header" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=95540120 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 3.6, 4.8)
 use_collision = true
-size = Vector3(0.3, 0.3, 1.2)
-material = SubResource("Mat_Counter")
+size = Vector3(0.3, 0.8, 1.36)
+material = SubResource("Mat_PastelMint")
 
-[node name="Fridge" type="CSGBox3D" parent="KitchenFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 1.4, -3.6)
+[node name="WallHB_Seg2" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1093479490 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2, 6.765)
 use_collision = true
-size = Vector3(1.6, 2.8, 1.5)
-material = SubResource("Mat_Fridge")
+size = Vector3(0.3, 4, 2.57)
+material = SubResource("Mat_PastelMint")
 
-[node name="KitchenIsland" type="CSGBox3D" parent="KitchenFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+[node name="WallHB_MouseHoleBL" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1200115496 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2.13, 8.2)
 use_collision = true
-size = Vector3(4.2, 0.7, 1.8)
-material = SubResource("Mat_Counter")
+size = Vector3(0.3, 3.74, 0.3)
+material = SubResource("Mat_PastelMint")
 
-[node name="IslandLeg1" type="CSGBox3D" parent="KitchenFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.9, 0.15, -0.75)
+[node name="WallHB_Seg3" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=557686904 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2, 8.675)
 use_collision = true
-size = Vector3(0.25, 0.3, 0.25)
-material = SubResource("Mat_Counter")
+size = Vector3(0.3, 4, 0.65)
+material = SubResource("Mat_PastelMint")
 
-[node name="IslandLeg2" type="CSGBox3D" parent="KitchenFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 0.15, -0.75)
+[node name="Room_Kitchen" type="Node3D" parent="EnvironmentRoot" unique_id=1619824095]
+
+[node name="Floor_Kitchen_Base" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=387034205 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, -0.1, -4)
 use_collision = true
-size = Vector3(0.25, 0.3, 0.25)
-material = SubResource("Mat_Counter")
+size = Vector3(12, 0.2, 10)
+material = SubResource("Mat_TileWhite")
 
-[node name="IslandLeg3" type="CSGBox3D" parent="KitchenFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.9, 0.15, 0.75)
+[node name="KTile_1" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=128869249]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0.004, -8.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_2" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=352521742]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0.004, -6.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_3" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1176474926]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0.004, -4.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_4" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=25187411]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0.004, -2.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_5" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1457006479]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0.004, -0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_6" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=388141200]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 0.004, -7.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_7" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=267270651]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 0.004, -5.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_8" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1974928639]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 0.004, -3.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_9" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=81749142]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 0.004, -1.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_10" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1998804572]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 0.004, 0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_11" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=849543919]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0.004, -8.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_12" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=709975675]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0.004, -6.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_13" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=2124360514]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0.004, -4.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_14" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=965713793]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0.004, -2.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_15" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=2060389282]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0.004, -0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_16" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1225929280]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0.004, -7.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_17" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=18820772]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0.004, -5.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_18" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1809780116]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0.004, -3.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_19" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=686639246]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0.004, -1.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_20" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1537542483]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0.004, 0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_21" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=662392199]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.004, -8.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_22" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1367478524]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.004, -6.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_23" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1064013818]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.004, -4.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_24" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=918514823]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.004, -2.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_25" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=760976258]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.004, -0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_26" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=253564474]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.004, -7.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_27" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=170186273]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.004, -5.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_28" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=241645864]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.004, -3.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_29" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1334886179]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.004, -1.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_30" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=513542227]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.004, 0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_31" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=2019720959]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0.004, -8.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_32" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1854812952]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0.004, -6.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_33" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=93618190]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0.004, -4.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_34" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1662126459]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0.004, -2.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_35" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=908084588]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0.004, -0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_36" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=446596398]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0.004, -7.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_37" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1927514209]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0.004, -5.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_38" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1559840053]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0.004, -3.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_39" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1012851072]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0.004, -1.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_40" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1857755269]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0.004, 0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_41" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1317629001]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.004, -8.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_42" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1835636647]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.004, -6.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_43" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=2096162504]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.004, -4.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_44" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1222776224]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.004, -2.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_45" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1793356708]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.004, -0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_46" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=559951903]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0.004, -7.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_47" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1980135933]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0.004, -5.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_48" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=135596968]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0.004, -3.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_49" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1005106562]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0.004, -1.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_50" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1286360314]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0.004, 0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_51" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=845797349]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0.004, -8.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_52" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=102406098]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0.004, -6.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_53" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=611542143]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0.004, -4.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_54" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=190941688]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0.004, -2.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_55" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=212404755]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0.004, -0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_56" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1824536016]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.004, -7.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_57" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1883402628]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.004, -5.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_58" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=504016452]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.004, -3.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_59" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1081499678]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.004, -1.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KTile_60" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=2035942946]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.004, 0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="KitchenLight_A" type="OmniLight3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=914867076]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 3.4, -5.5)
+light_color = Color(1, 0.94, 0.84, 1)
+light_energy = 2.1
+omni_range = 11.5
+
+[node name="KitchenLight_B" type="OmniLight3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1962307234]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 3.4, -2)
+light_color = Color(1, 0.92, 0.8, 1)
+light_energy = 1.6
+omni_range = 9.5
+
+[node name="KitchenCounterNorthTop" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1370565595 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.1, 0.65, -8.45)
 use_collision = true
-size = Vector3(0.25, 0.3, 0.25)
-material = SubResource("Mat_Counter")
+size = Vector3(7, 0.7, 1)
+material = SubResource("Mat_Cream")
 
-[node name="IslandLeg4" type="CSGBox3D" parent="KitchenFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 0.15, 0.75)
+[node name="KitchenCounterTrim" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=604293866]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.1, 0.98, -7.94)
+size = Vector3(7.02, 0.08, 0.04)
+material = SubResource("Mat_Brass")
+
+[node name="KitchenCounterLegL" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=260143761 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0.15, -8.45)
 use_collision = true
-size = Vector3(0.25, 0.3, 0.25)
-material = SubResource("Mat_Counter")
+size = Vector3(0.2, 0.3, 1)
+material = SubResource("Mat_DarkSlate")
 
-[node name="StepBox1" type="CSGBox3D" parent="KitchenFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.7, 0.175, 0.4)
+[node name="KitchenCounterLegMid" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1473610837 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.1, 0.15, -8.45)
 use_collision = true
-size = Vector3(0.7, 0.35, 0.7)
-material = SubResource("Mat_Prop")
+size = Vector3(0.2, 0.3, 1)
+material = SubResource("Mat_DarkSlate")
 
-[node name="StepPot2" type="CSGBox3D" parent="KitchenFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.7, 0.325, -0.45)
+[node name="KitchenCounterLegR" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1309677051 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.7, 0.15, -8.45)
 use_collision = true
-size = Vector3(0.7, 0.65, 0.7)
-material = SubResource("Mat_Prop")
+size = Vector3(0.2, 0.3, 1)
+material = SubResource("Mat_DarkSlate")
 
-[node name="DiningFurniture" type="Node3D" parent="."]
+[node name="HideZone_KitchenCounterNorth" parent="EnvironmentRoot/Room_Kitchen" unique_id=1274242909 instance=ExtResource("2_hide")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.1, 0.14, -8.45)
+hide_zone_name = "Gầm quầy bếp Bắc"
 
-[node name="DiningTable1" type="CSGBox3D" parent="DiningFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0.75, -2)
+[node name="GasStoveBody" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=834161370 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 1.05, -8.45)
 use_collision = true
-size = Vector3(1.8, 0.15, 1.8)
-material = SubResource("Mat_Counter")
+size = Vector3(1.3, 0.1, 0.85)
+material = SubResource("Mat_DarkSlate")
 
-[node name="DiningTable2" type="CSGBox3D" parent="DiningFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0.75, 2)
+[node name="Burner1" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1292967243]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.35, 1.11, -8.45)
+radius = 0.18
+height = 0.03
+material = SubResource("Mat_Brass")
+
+[node name="Burner2" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=973712389]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.65, 1.11, -8.45)
+radius = 0.18
+height = 0.03
+material = SubResource("Mat_Brass")
+
+[node name="RangeHoodCanopy" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1352235864]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 2.75, -8.5)
+size = Vector3(1.6, 0.35, 0.9)
+material = SubResource("Mat_Brass")
+
+[node name="RangeHoodChimney" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1037628295]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 3.4, -8.6)
+size = Vector3(0.55, 1, 0.5)
+material = SubResource("Mat_Stainless")
+
+[node name="KitchenSinkBasin" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=252652951 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 1.03, -8.45)
 use_collision = true
-size = Vector3(1.8, 0.15, 1.8)
-material = SubResource("Mat_Counter")
+size = Vector3(1.1, 0.06, 0.75)
+material = SubResource("Mat_Stainless")
 
-[node name="DiningTable3" type="CSGBox3D" parent="DiningFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0.75, -2)
+[node name="KitchenFaucet" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1305663798]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 1.25, -8.8)
+radius = 0.04
+height = 0.42
+material = SubResource("Mat_Brass")
+
+[node name="RetroFridgeBody" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1238519023 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.05, 1.075, -8.05)
 use_collision = true
-size = Vector3(1.8, 0.15, 1.8)
-material = SubResource("Mat_Counter")
+size = Vector3(1.1, 2.15, 1.1)
+material = SubResource("Mat_Cream")
 
-[node name="DiningTable4" type="CSGBox3D" parent="DiningFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0.75, 2)
+[node name="RetroFridgeTrim" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1349451096]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.05, 1.25, -7.49)
+size = Vector3(1.02, 0.07, 0.04)
+material = SubResource("Mat_Brass")
+
+[node name="RetroFridgeHandle" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=84207224]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.65, 1.45, -7.46)
+size = Vector3(0.06, 0.55, 0.06)
+material = SubResource("Mat_Brass")
+
+[node name="HideZone_BehindFridge" parent="EnvironmentRoot/Room_Kitchen" unique_id=1075138933 instance=ExtResource("2_hide")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.75, 0.14, -8.05)
+hide_zone_name = "Khe sau Tủ lạnh"
+
+[node name="KitchenCounterWestTop" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=167746332 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.4, 0.65, -3.9)
 use_collision = true
-size = Vector3(1.8, 0.15, 1.8)
-material = SubResource("Mat_Counter")
+size = Vector3(1, 0.7, 4.2)
+material = SubResource("Mat_Cream")
 
-[node name="OfficeFurniture" type="Node3D" parent="."]
-
-[node name="BossDesk" type="CSGBox3D" parent="OfficeFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 7.2)
+[node name="KitchenCounterWestLegA" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1512012900 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.4, 0.15, -5.9)
 use_collision = true
-size = Vector3(2.4, 0.7, 1.2)
-material = SubResource("Mat_Counter")
+size = Vector3(1, 0.3, 0.2)
+material = SubResource("Mat_DarkSlate")
 
-[node name="BossDeskLegL" type="CSGBox3D" parent="OfficeFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.05, 0.15, 7.2)
+[node name="KitchenCounterWestLegB" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1860702349 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.4, 0.15, -1.9)
 use_collision = true
-size = Vector3(0.3, 0.3, 1.2)
-material = SubResource("Mat_Counter")
+size = Vector3(1, 0.3, 0.2)
+material = SubResource("Mat_DarkSlate")
 
-[node name="BossDeskLegR" type="CSGBox3D" parent="OfficeFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.05, 0.15, 7.2)
+[node name="HideZone_KitchenCounterWest" parent="EnvironmentRoot/Room_Kitchen" unique_id=1850150200 instance=ExtResource("2_hide")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.4, 0.14, -3.9)
+hide_zone_name = "Gầm quầy bếp Tây"
+
+[node name="KitchenStepCrateW" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1259481940 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.45, 0.24, -5.6)
 use_collision = true
-size = Vector3(0.3, 0.3, 1.2)
-material = SubResource("Mat_Counter")
+size = Vector3(0.65, 0.48, 0.65)
+material = SubResource("Mat_Walnut")
 
-[node name="BossSafe" type="CSGBox3D" parent="OfficeFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.9, 0.8, 8.9)
+[node name="KitchenHighShelfWest" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=724606617 groups=["occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.8, 1.95, -0.5)
 use_collision = true
-size = Vector3(1, 1.6, 1)
-material = SubResource("Mat_Fridge")
+size = Vector3(0.9, 0.08, 2.2)
+material = SubResource("Mat_Walnut")
 
-[node name="JanitorFurniture" type="Node3D" parent="."]
-
-[node name="MopBucket" type="CSGBox3D" parent="JanitorFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.6, 0.25, -3.5)
+[node name="PrepIslandTop" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=2003288319 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0.65, -3.8)
 use_collision = true
-size = Vector3(0.6, 0.5, 0.6)
-material = SubResource("Mat_Prop")
+size = Vector3(2.6, 0.7, 1.4)
+material = SubResource("Mat_Walnut")
 
-[node name="JanitorShelf" type="CSGBox3D" parent="JanitorFurniture"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.2, 0.8, -1.2)
+[node name="PrepIslandBoard" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1654905286 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.2, 1.03, -3.8)
 use_collision = true
-size = Vector3(1, 1.6, 1.8)
-material = SubResource("Mat_Counter")
+size = Vector3(0.9, 0.06, 0.7)
+material = SubResource("Mat_Cream")
 
-[node name="HighShelfArea" type="Node3D" parent="."]
-
-[node name="HighShelf" type="CSGBox3D" parent="HighShelfArea"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 2.05, -4.05)
+[node name="PrepIslandLegL" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=121433814 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.2, 0.15, -3.8)
 use_collision = true
-size = Vector3(3.8, 0.14, 0.9)
-material = SubResource("Mat_Shelf")
+size = Vector3(0.2, 0.3, 1.4)
+material = SubResource("Mat_Brass")
 
-[node name="HighShelfBracketL" type="CSGBox3D" parent="HighShelfArea"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 1.88, -4.3)
+[node name="PrepIslandLegR" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1502605828 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 0.15, -3.8)
 use_collision = true
-size = Vector3(0.12, 0.22, 0.4)
-material = SubResource("Mat_Counter")
+size = Vector3(0.2, 0.3, 1.4)
+material = SubResource("Mat_Brass")
 
-[node name="HighShelfBracketR" type="CSGBox3D" parent="HighShelfArea"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 1.88, -4.3)
+[node name="KitchenStepStool" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1079966705 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.24, -3.8)
 use_collision = true
-size = Vector3(0.12, 0.22, 0.4)
-material = SubResource("Mat_Counter")
+size = Vector3(0.65, 0.48, 0.65)
+material = SubResource("Mat_VelvetRed")
 
-[node name="WallOutletBox" type="CSGBox3D" parent="HighShelfArea"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.55, 0.22, -4.44)
-size = Vector3(0.24, 0.28, 0.12)
-material = SubResource("Mat_Wall")
+[node name="HideZone_KitchenIsland" parent="EnvironmentRoot/Room_Kitchen" unique_id=1198512357 instance=ExtResource("2_hide")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0.14, -3.8)
+hide_zone_name = "Gầm đảo bếp"
 
-[node name="UpperJunctionBox" type="CSGBox3D" parent="HighShelfArea"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.55, 2.22, -4.44)
-size = Vector3(0.24, 0.28, 0.12)
-material = SubResource("Mat_Wall")
+[node name="KitchenHigh_ShelfPlank" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=34834668 groups=["occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 2, -7.2)
+use_collision = true
+size = Vector3(1.2, 0.08, 2)
+material = SubResource("Mat_Walnut")
 
-[node name="ElectricalWireMesh" type="CSGCylinder3D" parent="HighShelfArea"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.55, 1.12, -4.32)
-radius = 0.03
-height = 2.24
+[node name="KitchenHigh_BracketA" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=491852156]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.56, 1.92, -7.2)
+size = Vector3(0.08, 0.12, 1.6)
+material = SubResource("Mat_Brass")
+
+[node name="KitchenHigh_BracketB" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=2086401078]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.16, 1.92, -7.2)
+size = Vector3(0.08, 0.12, 1.6)
+material = SubResource("Mat_Brass")
+
+[node name="KitchenHigh_DetectionZone" type="Area3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=538953106]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 2.3, -7.2)
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("6_det")
+zone_name = "Kệ gia vị trên cao (Bếp)"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/Room_Kitchen/KitchenHigh_DetectionZone" unique_id=523726188]
+shape = SubResource("BoxShape3D_Det_KitchenHigh_")
+
+[node name="KitchenHigh_ClimbWire" type="Area3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1425782264]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 1.045, -7.6)
+collision_layer = 8
+collision_mask = 2
+script = ExtResource("5_climb")
+wire_top_y = 2.04
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/Room_Kitchen/KitchenHigh_ClimbWire" unique_id=1181556711]
+shape = SubResource("BoxShape3D_Climb_KitchenHigh_")
+
+[node name="WireVisual" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Kitchen/KitchenHigh_ClimbWire" unique_id=595832411 groups=["camera_ignore"]]
+transform = Transform3D(1, 0, 0, 0, 0.9999989, -0.0014486228, 0, 0.0014486228, 0.9999989, 1.1283646, -0.06674278, 0.7359967)
+radius = 0.025
+height = 1.99
 material = SubResource("Mat_Wire")
 
-[node name="ElectricalWireTop" type="CSGBox3D" parent="HighShelfArea"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.42, 2.18, -4.32)
-size = Vector3(0.28, 0.05, 0.05)
+[node name="WireVisual2" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Kitchen/KitchenHigh_ClimbWire" unique_id=1569187054 groups=["camera_ignore"]]
+transform = Transform3D(1, 0, 0, 0, 0.9999989, -0.0014486228, 0, 0.0014486228, 0.9999989, -3.4799998, 0.6942636, -1.3666196)
+radius = 0.025
+height = 2.3449414
 material = SubResource("Mat_Wire")
 
-[node name="ClimbableWire" type="Area3D" parent="HighShelfArea"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.55, 1.12, -4.18)
+[node name="WireVisual3" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Kitchen/KitchenHigh_ClimbWire" unique_id=1217988897 groups=["camera_ignore"]]
+transform = Transform3D(1, 0, 0, 0, 0.9999989, -0.0014486228, 0, 0.0014486228, 0.9999989, -9.660912, -0.8987087, -1.0122409)
+radius = 0.025
+height = 4.070254
+material = SubResource("Mat_Wire")
+
+[node name="TopDismountPoint" type="Marker3D" parent="EnvironmentRoot/Room_Kitchen/KitchenHigh_ClimbWire" unique_id=1949993198]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 1.055, 0.3)
+
+[node name="KitchenHigh_Loot" type="Area3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1029725451]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 2.2, -7.2)
 collision_layer = 8
 collision_mask = 2
-script = ExtResource("1_wire")
+script = ExtResource("7_loot")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HighShelfArea/ClimbableWire"]
-shape = SubResource("BoxShape3D_Wire")
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/Room_Kitchen/KitchenHigh_Loot" unique_id=692077037]
+shape = SubResource("SphereShape3D_Loot_KitchenHigh_")
 
-[node name="TopDismountPoint" type="Marker3D" parent="HighShelfArea/ClimbableWire"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.45, 1.05, 0.13)
-
-[node name="HighShelfExposureZone" type="Area3D" parent="HighShelfArea"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 2.45, -4.05)
-collision_layer = 8
-collision_mask = 2
-script = ExtResource("2_zone")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HighShelfArea/HighShelfExposureZone"]
-shape = SubResource("BoxShape3D_HighShelfZone")
-
-[node name="HighShelfLoot" type="Area3D" parent="HighShelfArea"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 2.24, -4.05)
-collision_layer = 8
-collision_mask = 2
-script = ExtResource("3_loot")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HighShelfArea/HighShelfLoot"]
-shape = SubResource("SphereShape3D_Loot")
-
-[node name="DeliciousMesh" type="CSGBox3D" parent="HighShelfArea/HighShelfLoot"]
-size = Vector3(0.32, 0.22, 0.28)
+[node name="DeliciousMesh" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen/KitchenHigh_Loot" unique_id=1501560964]
+size = Vector3(0.32, 0.22, 0.32)
 material = SubResource("Mat_LootGold")
 
-[node name="EmptyMesh" type="CSGBox3D" parent="HighShelfArea/HighShelfLoot"]
+[node name="EmptyMesh" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen/KitchenHigh_Loot" unique_id=27990790]
 visible = false
-size = Vector3(0.28, 0.14, 0.24)
+size = Vector3(0.26, 0.16, 0.26)
 material = SubResource("Mat_LootJunk")
 
-[node name="HideZones" type="Node3D" parent="."]
+[node name="KitchenEscapeVent" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=478432838]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.4, 2.35, -8.92)
+size = Vector3(0.9, 0.75, 0.12)
+material = SubResource("Mat_Stainless")
 
-[node name="HideZone_NorthCounter" type="Area3D" parent="HideZones"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 0.15, -3.7)
-collision_layer = 16
+[node name="KitchenEscapeVentTrim" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1895975465]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.4, 2.35, -8.88)
+size = Vector3(0.98, 0.83, 0.06)
+material = SubResource("Mat_Brass")
+
+[node name="Room_Dining" type="Node3D" parent="EnvironmentRoot" unique_id=1836497356]
+
+[node name="Floor_Dining_Base" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1823853213 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, -0.1, -4)
+use_collision = true
+size = Vector3(10, 0.2, 10)
+material = SubResource("Mat_TileWhite")
+
+[node name="DTile_1" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=347067952]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.004, -8.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_2" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=146124356]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.004, -6.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_3" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=452490254]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.004, -4.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_4" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1260236074]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.004, -2.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_5" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=160020688]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.004, -0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_6" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1165144555]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0.004, -7.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_7" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1843315040]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0.004, -5.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_8" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=621202661]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0.004, -3.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_9" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=853697119]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0.004, -1.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_10" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=947045337]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0.004, 0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_11" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1576987565]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0.004, -8.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_12" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1600991169]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0.004, -6.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_13" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=674574457]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0.004, -4.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_14" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=776011832]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0.004, -2.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_15" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1299659117]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0.004, -0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_16" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1382759234]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.004, -7.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_17" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1670720265]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.004, -5.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_18" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1573562536]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.004, -3.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_19" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=247869443]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.004, -1.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_20" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1711612787]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.004, 0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_21" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=799589016]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.004, -8.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_22" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1512350408]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.004, -6.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_23" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=306087223]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.004, -4.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_24" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=376000293]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.004, -2.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_25" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=830174385]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.004, -0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_26" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1451202937]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 0.004, -7.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_27" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1405850499]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 0.004, -5.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_28" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=337721684]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 0.004, -3.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_29" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1957080772]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 0.004, -1.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_30" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1117148377]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 0.004, 0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_31" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=472278940]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 0.004, -8.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_32" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=132477642]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 0.004, -6.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_33" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=366545431]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 0.004, -4.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_34" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1945704380]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 0.004, -2.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_35" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=2142963004]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 0.004, -0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_36" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=635330447]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.5, 0.004, -7.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_37" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=594988404]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.5, 0.004, -5.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_38" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1543382896]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.5, 0.004, -3.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_39" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1623577283]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.5, 0.004, -1.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_40" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1759329439]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.5, 0.004, 0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_41" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1403117979]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.5, 0.004, -8.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_42" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1573090138]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.5, 0.004, -6.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_43" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1191968523]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.5, 0.004, -4.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_44" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=750129287]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.5, 0.004, -2.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_45" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1314957949]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.5, 0.004, -0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_46" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=2093374049]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.5, 0.004, -7.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_47" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1090691812]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.5, 0.004, -5.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_48" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1917953044]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.5, 0.004, -3.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_49" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1153712740]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.5, 0.004, -1.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DTile_50" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1326539878]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.5, 0.004, 0.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_TileBlack")
+
+[node name="DiningChandelierLight" type="OmniLight3D" parent="EnvironmentRoot/Room_Dining" unique_id=2128336988]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.2, 3.2, -4.4)
+light_color = Color(1, 0.84, 0.58, 1)
+light_energy = 2.3
+omni_range = 12.0
+
+[node name="ChandelierRing" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Dining" unique_id=1817435479]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.2, 3.35, -4.4)
+radius = 0.75
+height = 0.12
+material = SubResource("Mat_Brass")
+
+[node name="ChandelierCore" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Dining" unique_id=1909347781]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.2, 3.22, -4.4)
+radius = 0.35
+height = 0.22
+material = SubResource("Mat_GlassGlow")
+
+[node name="DiningBoothSeat" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=2035603659 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2, 0.48, -8.4)
+use_collision = true
+size = Vector3(4.6, 0.36, 0.95)
+material = SubResource("Mat_VelvetRed")
+
+[node name="DiningBoothBack" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=699684249 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2, 1.02, -8.8)
+use_collision = true
+size = Vector3(4.6, 0.72, 0.24)
+material = SubResource("Mat_VelvetRed")
+
+[node name="DiningBoothLegL" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=906887978 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.15, -8.4)
+use_collision = true
+size = Vector3(0.2, 0.3, 0.95)
+material = SubResource("Mat_Brass")
+
+[node name="DiningBoothLegR" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=547072455 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.4, 0.15, -8.4)
+use_collision = true
+size = Vector3(0.2, 0.3, 0.95)
+material = SubResource("Mat_Brass")
+
+[node name="HideZone_DiningBooth" parent="EnvironmentRoot/Room_Dining" unique_id=1983809582 instance=ExtResource("2_hide")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2, 0.14, -8.4)
+hide_zone_name = "Gầm ghế Booth Nhà ăn"
+
+[node name="DiningTableTop" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1051285509 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0.88, -4.4)
+use_collision = true
+size = Vector3(2.8, 0.24, 1.8)
+material = SubResource("Mat_Walnut")
+
+[node name="DiningTableCloth" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=511655483 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 1.01, -4.4)
+use_collision = true
+size = Vector3(2.86, 0.04, 1.86)
+material = SubResource("Mat_CrimsonFabric")
+
+[node name="TableclothDrapeNorth" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1502199662 groups=["occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0.56, -5.32)
+size = Vector3(2.2, 0.86, 0.04)
+material = SubResource("Mat_CrimsonFabric")
+
+[node name="TableclothDrapeSouth" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=2046253488 groups=["occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0.56, -3.48)
+size = Vector3(2.2, 0.86, 0.04)
+material = SubResource("Mat_CrimsonFabric")
+
+[node name="DiningLegFL" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Dining" unique_id=1993026252 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.75, 0.4, -3.65)
+use_collision = true
+radius = 0.1
+height = 0.8
+material = SubResource("Mat_Brass")
+
+[node name="DiningLegFR" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Dining" unique_id=444043196 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.25, 0.4, -3.65)
+use_collision = true
+radius = 0.1
+height = 0.8
+material = SubResource("Mat_Brass")
+
+[node name="DiningLegBL" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Dining" unique_id=430204146 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.75, 0.4, -5.15)
+use_collision = true
+radius = 0.1
+height = 0.8
+material = SubResource("Mat_Brass")
+
+[node name="DiningLegBR" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Dining" unique_id=573816339 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.25, 0.4, -5.15)
+use_collision = true
+radius = 0.1
+height = 0.8
+material = SubResource("Mat_Brass")
+
+[node name="HideZone_DiningTable" parent="EnvironmentRoot/Room_Dining" unique_id=1935834420 instance=ExtResource("2_hide")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0.14, -4.4)
+hide_zone_name = "Gầm Bàn ăn lớn (Khăn rủ)"
+
+[node name="ChairN1" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1219881366 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.3, 0.25, -5.7)
+use_collision = true
+size = Vector3(0.62, 0.5, 0.62)
+material = SubResource("Mat_VelvetRed")
+
+[node name="ChairN2" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=2139708375 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.7, 0.25, -5.7)
+use_collision = true
+size = Vector3(0.62, 0.5, 0.62)
+material = SubResource("Mat_VelvetRed")
+
+[node name="ChairS1" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=629087065 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.3, 0.25, -3.1)
+use_collision = true
+size = Vector3(0.62, 0.5, 0.62)
+material = SubResource("Mat_VelvetRed")
+
+[node name="ChairS2" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=414746560 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.7, 0.25, -3.1)
+use_collision = true
+size = Vector3(0.62, 0.5, 0.62)
+material = SubResource("Mat_VelvetRed")
+
+[node name="BuffetCabinetBody" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=771343223 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.3, 0.65, -4.4)
+use_collision = true
+size = Vector3(1.1, 0.7, 3.6)
+material = SubResource("Mat_Walnut")
+
+[node name="BuffetCabinetLegA" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=2127239854 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.3, 0.15, -6.05)
+use_collision = true
+size = Vector3(1.1, 0.3, 0.22)
+material = SubResource("Mat_Brass")
+
+[node name="BuffetCabinetLegB" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=773203794 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.3, 0.15, -2.75)
+use_collision = true
+size = Vector3(1.1, 0.3, 0.22)
+material = SubResource("Mat_Brass")
+
+[node name="HideZone_DiningBuffet" parent="EnvironmentRoot/Room_Dining" unique_id=1311195685 instance=ExtResource("2_hide")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.3, 0.14, -4.4)
+hide_zone_name = "Gầm tủ chén bát"
+
+[node name="DiningHighWest_ShelfPlank" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=494768984 groups=["occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.3, 2.1, -7.2)
+use_collision = true
+size = Vector3(1.3, 0.08, 2.2)
+material = SubResource("Mat_Walnut")
+
+[node name="DiningHighWest_BracketA" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=829711778]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.91, 2.02, -7.2)
+size = Vector3(0.08, 0.12, 1.76)
+material = SubResource("Mat_Brass")
+
+[node name="DiningHighWest_BracketB" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=363999235]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.69, 2.02, -7.2)
+size = Vector3(0.08, 0.12, 1.76)
+material = SubResource("Mat_Brass")
+
+[node name="DiningHighWest_DetectionZone" type="Area3D" parent="EnvironmentRoot/Room_Dining" unique_id=1458432383]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.3, 2.4, -7.2)
+collision_layer = 0
 collision_mask = 2
-script = ExtResource("4_hide")
-hide_zone_name = "Gầm bàn bếp Bắc"
+script = ExtResource("6_det")
+zone_name = "Kệ treo cao (Nhà ăn)"
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HideZones/HideZone_NorthCounter"]
-shape = SubResource("BoxShape3D_HideNorthCounter")
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/Room_Dining/DiningHighWest_DetectionZone" unique_id=1798890482]
+shape = SubResource("BoxShape3D_Det_DiningHighWest_")
 
-[node name="HideZone_KitchenIsland" type="Area3D" parent="HideZones"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
-collision_layer = 16
+[node name="DiningHighWest_ClimbWire" type="Area3D" parent="EnvironmentRoot/Room_Dining" unique_id=1262853190]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 1.095, -7.8)
+collision_layer = 8
 collision_mask = 2
-script = ExtResource("4_hide")
-hide_zone_name = "Gầm bàn đảo"
+script = ExtResource("5_climb")
+wire_top_y = 2.14
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HideZones/HideZone_KitchenIsland"]
-shape = SubResource("BoxShape3D_HideIsland")
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/Room_Dining/DiningHighWest_ClimbWire" unique_id=497961056]
+shape = SubResource("BoxShape3D_Climb_DiningHighWest_")
 
-[node name="HideZone_BossDesk" type="Area3D" parent="HideZones"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 7.2)
-collision_layer = 16
+[node name="WireVisual" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Dining/DiningHighWest_ClimbWire" unique_id=667212684 groups=["camera_ignore"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.20794058, -0.060887456, 0.9049282)
+radius = 0.025
+height = 2.09
+material = SubResource("Mat_Wire")
+
+[node name="TopDismountPoint" type="Marker3D" parent="EnvironmentRoot/Room_Dining/DiningHighWest_ClimbWire" unique_id=579198549]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 1.105, 0.4)
+
+[node name="DiningHighWest_Loot" type="Area3D" parent="EnvironmentRoot/Room_Dining" unique_id=1643331626]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.3, 2.3, -7.2)
+collision_layer = 8
 collision_mask = 2
-script = ExtResource("4_hide")
-hide_zone_name = "Gầm bàn làm việc"
+script = ExtResource("7_loot")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HideZones/HideZone_BossDesk"]
-shape = SubResource("BoxShape3D_HideDesk")
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/Room_Dining/DiningHighWest_Loot" unique_id=605973066]
+shape = SubResource("SphereShape3D_Loot_DiningHighWest_")
 
-[node name="KitchenNavRegion" type="NavigationRegion3D" parent="."]
-navigation_mesh = SubResource("NavigationMesh_Kitchen")
+[node name="DeliciousMesh" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining/DiningHighWest_Loot" unique_id=1086090120]
+size = Vector3(0.32, 0.22, 0.32)
+material = SubResource("Mat_LootGold")
+
+[node name="EmptyMesh" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining/DiningHighWest_Loot" unique_id=1826831137]
+visible = false
+size = Vector3(0.26, 0.16, 0.26)
+material = SubResource("Mat_LootJunk")
+
+[node name="DiningHighEastShelf" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1439137716 groups=["occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.25, 2.1, -0.3)
+use_collision = true
+size = Vector3(1.1, 0.08, 2.2)
+material = SubResource("Mat_Walnut")
+
+[node name="DiningStepBox" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=2019080391 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.4, 0.75, -2.2)
+use_collision = true
+size = Vector3(0.65, 1.5, 0.65)
+material = SubResource("Mat_Walnut")
+
+[node name="Room_Living" type="Node3D" parent="EnvironmentRoot" unique_id=555643077]
+
+[node name="Floor_Living" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=162400628 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, -0.1, 5)
+use_collision = true
+size = Vector3(13, 0.2, 8)
+material = SubResource("Mat_Walnut")
+
+[node name="LivingRugBorder" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=869756357]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 0.0055, 5)
+size = Vector3(5.4, 0.005, 4.4)
+material = SubResource("Mat_Brass")
+
+[node name="LivingRugCrimson" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=310801319]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 0.0105, 5)
+size = Vector3(5, 0.005, 4)
+material = SubResource("Mat_VelvetRed")
+
+[node name="LivingAmbientLight" type="OmniLight3D" parent="EnvironmentRoot/Room_Living" unique_id=2132874644]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 3.4, 4.5)
+light_color = Color(1, 0.88, 0.68, 1)
+light_energy = 1.9
+omni_range = 12.0
+
+[node name="SofaSeat" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=1180804975 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 0.48, 7.2)
+use_collision = true
+size = Vector3(3.2, 0.36, 1.1)
+material = SubResource("Mat_VelvetRed")
+
+[node name="SofaBack" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=1602019262 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 0.96, 7.65)
+use_collision = true
+size = Vector3(3.2, 0.7, 0.24)
+material = SubResource("Mat_VelvetRed")
+
+[node name="SofaArmL" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=1830053919 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.72, 0.72, 7.2)
+use_collision = true
+size = Vector3(0.24, 0.42, 1.1)
+material = SubResource("Mat_VelvetRed")
+
+[node name="SofaArmR" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=2128054380 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.68, 0.72, 7.2)
+use_collision = true
+size = Vector3(0.24, 0.42, 1.1)
+material = SubResource("Mat_VelvetRed")
+
+[node name="SofaLegFL" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Living" unique_id=2118013958 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.75, 0.15, 6.75)
+use_collision = true
+radius = 0.08
+height = 0.3
+material = SubResource("Mat_Brass")
+
+[node name="SofaLegFR" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Living" unique_id=1053079012 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.65, 0.15, 6.75)
+use_collision = true
+radius = 0.08
+height = 0.3
+material = SubResource("Mat_Brass")
+
+[node name="SofaLegBL" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Living" unique_id=2103336498 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.75, 0.15, 7.65)
+use_collision = true
+radius = 0.08
+height = 0.3
+material = SubResource("Mat_Brass")
+
+[node name="SofaLegBR" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Living" unique_id=2049948413 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.65, 0.15, 7.65)
+use_collision = true
+radius = 0.08
+height = 0.3
+material = SubResource("Mat_Brass")
+
+[node name="HideZone_LivingSofa" parent="EnvironmentRoot/Room_Living" unique_id=1370469734 instance=ExtResource("2_hide")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 0.14, 7.2)
+hide_zone_name = "Gầm Sofa rộng"
+
+[node name="CoffeeTableTop" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=366437941 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 0.39, 4.8)
+use_collision = true
+size = Vector3(1.7, 0.12, 0.95)
+material = SubResource("Mat_Walnut")
+
+[node name="CoffeeTableRim" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=69673108]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 0.44, 4.8)
+size = Vector3(1.74, 0.04, 0.99)
+material = SubResource("Mat_Brass")
+
+[node name="CoffeeLeg1" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Living" unique_id=1825091571 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 0.165, 4.45)
+use_collision = true
+radius = 0.06
+height = 0.33
+material = SubResource("Mat_Brass")
+
+[node name="CoffeeLeg2" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Living" unique_id=1765189208 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.9, 0.165, 4.45)
+use_collision = true
+radius = 0.06
+height = 0.33
+material = SubResource("Mat_Brass")
+
+[node name="CoffeeLeg3" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Living" unique_id=2107454021 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 0.165, 5.15)
+use_collision = true
+radius = 0.06
+height = 0.33
+material = SubResource("Mat_Brass")
+
+[node name="CoffeeLeg4" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Living" unique_id=544503591 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.9, 0.165, 5.15)
+use_collision = true
+radius = 0.06
+height = 0.33
+material = SubResource("Mat_Brass")
+
+[node name="TVStandTop" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=576695870 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 0.625, 1.85)
+use_collision = true
+size = Vector3(2.4, 0.65, 0.7)
+material = SubResource("Mat_Walnut")
+
+[node name="TVStandLegL" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=1907049628 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.1, 0.15, 1.85)
+use_collision = true
+size = Vector3(0.2, 0.3, 0.7)
+material = SubResource("Mat_Brass")
+
+[node name="TVStandLegR" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=1562330367 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.3, 0.15, 1.85)
+use_collision = true
+size = Vector3(0.2, 0.3, 0.7)
+material = SubResource("Mat_Brass")
+
+[node name="RetroTVBody" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=1621775346 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 1.3, 1.85)
+use_collision = true
+size = Vector3(1.1, 0.7, 0.45)
+material = SubResource("Mat_DarkSlate")
+
+[node name="RetroTVScreen" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=1447705781]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 1.3, 2.09)
+size = Vector3(0.85, 0.5, 0.04)
+material = SubResource("Mat_PastelMint")
+
+[node name="HideZone_LivingTV" parent="EnvironmentRoot/Room_Living" unique_id=1154799063 instance=ExtResource("2_hide")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 0.14, 1.85)
+hide_zone_name = "Gầm kệ TV"
+
+[node name="BookcaseStep1" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=1898930166 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.1, 0.25, 7.2)
+use_collision = true
+size = Vector3(0.95, 0.5, 1.4)
+material = SubResource("Mat_Walnut")
+
+[node name="BookcaseStep2" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=287119263 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.1, 0.5, 5.8)
+use_collision = true
+size = Vector3(0.95, 1, 1.4)
+material = SubResource("Mat_Walnut")
+
+[node name="BookcaseStep3" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=1497948154 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.1, 0.75, 4.4)
+use_collision = true
+size = Vector3(0.95, 1.5, 1.4)
+material = SubResource("Mat_Walnut")
+
+[node name="BookcaseStep4" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=1208462781 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.1, 1.05, 2.7)
+use_collision = true
+size = Vector3(0.95, 2.1, 2)
+material = SubResource("Mat_Walnut")
+
+[node name="HideZone_BehindBookcase" parent="EnvironmentRoot/Room_Living" unique_id=1636630076 instance=ExtResource("2_hide")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.76, 0.14, 4.8)
+hide_zone_name = "Khe sau Tủ sách"
+
+[node name="BookcaseDetectionZone" type="Area3D" parent="EnvironmentRoot/Room_Living" unique_id=1631764495]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.1, 2.4, 2.7)
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("6_det")
+zone_name = "Đỉnh Tủ sách (Phòng khách)"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/Room_Living/BookcaseDetectionZone" unique_id=114577762]
+shape = SubResource("BoxShape3D_Det_Bookcase")
+
+[node name="BookcaseHighLoot" type="Area3D" parent="EnvironmentRoot/Room_Living" unique_id=1668624629]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.1, 2.3, 3)
+collision_layer = 8
+collision_mask = 2
+script = ExtResource("7_loot")
+delicious_item_name = "Bánh Macaron Vàng (Phòng khách)"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/Room_Living/BookcaseHighLoot" unique_id=785733861]
+shape = SubResource("SphereShape3D_Loot_Bookcase")
+
+[node name="DeliciousMesh" type="CSGBox3D" parent="EnvironmentRoot/Room_Living/BookcaseHighLoot" unique_id=973506538]
+size = Vector3(0.32, 0.22, 0.32)
+material = SubResource("Mat_LootGold")
+
+[node name="EmptyMesh" type="CSGBox3D" parent="EnvironmentRoot/Room_Living/BookcaseHighLoot" unique_id=1276281744]
+visible = false
+size = Vector3(0.26, 0.16, 0.26)
+material = SubResource("Mat_LootJunk")
+
+[node name="LivingFloorLampBase" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Living" unique_id=1994166448 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 0.04, 6.8)
+use_collision = true
+radius = 0.28
+height = 0.08
+material = SubResource("Mat_Brass")
+
+[node name="LivingFloorLampPole" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Living" unique_id=50608684 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 0.95, 6.8)
+use_collision = true
+radius = 0.05
+height = 1.8
+material = SubResource("Mat_Brass")
+
+[node name="LivingFloorLampShade" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Living" unique_id=978109188]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 1.9, 6.8)
+radius = 0.32
+height = 0.36
+material = SubResource("Mat_GlassGlow")
+
+[node name="LivingLampLight" type="OmniLight3D" parent="EnvironmentRoot/Room_Living" unique_id=1112270256]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 1.95, 6.8)
+light_color = Color(1, 0.78, 0.42, 1)
+light_energy = 2.4
+omni_range = 8.5
+
+[node name="Room_Bathroom" type="Node3D" parent="EnvironmentRoot" unique_id=1647546427]
+
+[node name="Floor_Bathroom" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=330928364 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, -0.1, 5)
+use_collision = true
+size = Vector3(9, 0.2, 8)
+material = SubResource("Mat_Porcelain")
+
+[node name="BTile_1" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=611157680]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0.004, 1.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_2" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1061765864]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0.004, 3.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_3" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=712266454]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0.004, 5.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_4" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=982434936]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0.004, 7.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_5" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1343565972]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 0.004, 2.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_6" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1362037422]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 0.004, 4.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_7" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=55975900]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 0.004, 6.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_8" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=621326425]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 0.004, 8.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_9" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1776621125]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0.004, 1.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_10" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=182435203]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0.004, 3.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_11" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=553172955]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0.004, 5.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_12" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1924169828]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0.004, 7.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_13" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=237414703]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0.004, 2.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_14" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=836050248]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0.004, 4.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_15" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=200744962]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0.004, 6.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_16" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1966318825]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0.004, 8.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_17" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1572081862]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.004, 1.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_18" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1265769095]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.004, 3.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_19" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=2024848234]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.004, 5.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_20" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=2140066696]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.004, 7.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_21" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=732301344]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.004, 2.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_22" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1410134392]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.004, 4.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_23" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=940047587]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.004, 6.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_24" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=916577812]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.004, 8.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_25" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1175454811]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0.004, 1.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_26" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=771627713]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0.004, 3.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_27" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1109345376]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0.004, 5.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_28" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1195648707]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0.004, 7.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_29" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1523443165]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0.004, 2.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_30" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1222937434]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0.004, 4.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_31" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=423925948]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0.004, 6.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_32" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1550670892]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0.004, 8.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_33" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=237162949]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.004, 1.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_34" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=2070494374]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.004, 3.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_35" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=511190428]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.004, 5.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BTile_36" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1073461024]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.004, 7.5)
+size = Vector3(0.98, 0.004, 0.98)
+material = SubResource("Mat_PastelMint")
+
+[node name="BathroomLight" type="OmniLight3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1965432963]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 3.4, 4.8)
+light_color = Color(0.88, 0.98, 0.96, 1)
+light_energy = 2.0
+omni_range = 10.5
+
+[node name="VanityBody" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1395779897 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.3, 0.65, 3.4)
+use_collision = true
+size = Vector3(1.1, 0.7, 2.2)
+material = SubResource("Mat_PastelMint")
+
+[node name="VanityCounterTop" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1238270208 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.3, 1.02, 3.4)
+use_collision = true
+size = Vector3(1.14, 0.06, 2.24)
+material = SubResource("Mat_Porcelain")
+
+[node name="VanityLegA" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=882176964 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.3, 0.15, 2.4)
+use_collision = true
+size = Vector3(1.1, 0.3, 0.2)
+material = SubResource("Mat_Brass")
+
+[node name="VanityLegB" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=506728257 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.3, 0.15, 4.4)
+use_collision = true
+size = Vector3(1.1, 0.3, 0.2)
+material = SubResource("Mat_Brass")
+
+[node name="VanityMirrorFrame" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=100630634]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.92, 1.8, 3.4)
+size = Vector3(0.08, 1.1, 1.5)
+material = SubResource("Mat_Brass")
+
+[node name="HideZone_BathroomVanity" parent="EnvironmentRoot/Room_Bathroom" unique_id=181832913 instance=ExtResource("2_hide")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.3, 0.14, 3.4)
+hide_zone_name = "Gầm tủ Lavabo"
+
+[node name="ToiletBowl" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1248839399 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.3, 0.225, 5.6)
+use_collision = true
+size = Vector3(0.75, 0.45, 0.65)
+material = SubResource("Mat_Porcelain")
+
+[node name="ToiletTank" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=275234330 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.72, 0.55, 5.6)
+use_collision = true
+size = Vector3(0.28, 0.6, 0.65)
+material = SubResource("Mat_Porcelain")
+
+[node name="BathtubBody" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=131908564 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.8, 0.625, 8.1)
+use_collision = true
+size = Vector3(2.4, 0.65, 1.15)
+material = SubResource("Mat_Porcelain")
+
+[node name="BathtubRim" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1714768716]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.8, 0.96, 8.1)
+size = Vector3(2.48, 0.06, 1.22)
+material = SubResource("Mat_Brass")
+
+[node name="TubFoot_0_0" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1780558585 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.8, 0.15, 7.65)
+use_collision = true
+radius = 0.09
+height = 0.3
+material = SubResource("Mat_Brass")
+
+[node name="TubFoot_0_1" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=30572090 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.8, 0.15, 8.55)
+use_collision = true
+radius = 0.09
+height = 0.3
+material = SubResource("Mat_Brass")
+
+[node name="TubFoot_1_0" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1984082744 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.8, 0.15, 7.65)
+use_collision = true
+radius = 0.09
+height = 0.3
+material = SubResource("Mat_Brass")
+
+[node name="TubFoot_1_1" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1056218545 groups=["nav_walkable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.8, 0.15, 8.55)
+use_collision = true
+radius = 0.09
+height = 0.3
+material = SubResource("Mat_Brass")
+
+[node name="HideZone_BathroomTub" parent="EnvironmentRoot/Room_Bathroom" unique_id=27754534 instance=ExtResource("2_hide")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.8, 0.14, 8.1)
+hide_zone_name = "Gầm Bồn tắm chân sư tử"
+
+[node name="WashingMachine" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1561352580 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.9, 0.525, 7.95)
+use_collision = true
+size = Vector3(1.05, 1.05, 1)
+material = SubResource("Mat_Cream")
+
+[node name="WasherDoorRing" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=874615953]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, -3.9, 0.55, 7.44)
+radius = 0.32
+height = 0.05
+material = SubResource("Mat_Brass")
+
+[node name="HideZone_BathroomWasher" parent="EnvironmentRoot/Room_Bathroom" unique_id=1887383665 instance=ExtResource("2_hide")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.9, 0.14, 8.68)
+hide_zone_name = "Khe sau Máy giặt"
+
+[node name="BathroomHigh_ShelfPlank" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=90859889 groups=["occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.6, 1.9, 2)
+use_collision = true
+size = Vector3(1.2, 0.08, 1.5)
+material = SubResource("Mat_Walnut")
+
+[node name="BathroomHigh_BracketA" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=66967651]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.96, 1.82, 2)
+size = Vector3(0.08, 0.12, 1.2)
+material = SubResource("Mat_Brass")
+
+[node name="BathroomHigh_BracketB" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=404445346]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.24, 1.82, 2)
+size = Vector3(0.08, 0.12, 1.2)
+material = SubResource("Mat_Brass")
+
+[node name="BathroomHigh_DetectionZone" type="Area3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1925774561]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.6, 2.2, 2)
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("6_det")
+zone_name = "Kệ mỹ phẩm trên cao (Nhà tắm)"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/Room_Bathroom/BathroomHigh_DetectionZone" unique_id=26486511]
+shape = SubResource("BoxShape3D_Det_BathroomHigh_")
+
+[node name="BathroomHigh_ClimbWire" type="Area3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1328672925]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 0.995, 2.9)
+collision_layer = 8
+collision_mask = 2
+script = ExtResource("5_climb")
+wire_top_y = 1.94
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/Room_Bathroom/BathroomHigh_ClimbWire" unique_id=1682735167]
+shape = SubResource("BoxShape3D_Climb_BathroomHigh_")
+
+[node name="WireVisual" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Bathroom/BathroomHigh_ClimbWire" unique_id=1943475058 groups=["camera_ignore"]]
+radius = 0.025
+height = 1.89
+material = SubResource("Mat_Wire")
+
+[node name="TopDismountPoint" type="Marker3D" parent="EnvironmentRoot/Room_Bathroom/BathroomHigh_ClimbWire" unique_id=1753494319]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.005, -0.6)
+
+[node name="BathroomHigh_Loot" type="Area3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=178035822]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.6, 2.1, 2)
+collision_layer = 8
+collision_mask = 2
+script = ExtResource("7_loot")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/Room_Bathroom/BathroomHigh_Loot" unique_id=1341518463]
+shape = SubResource("SphereShape3D_Loot_BathroomHigh_")
+
+[node name="DeliciousMesh" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom/BathroomHigh_Loot" unique_id=1068843557]
+size = Vector3(0.32, 0.22, 0.32)
+material = SubResource("Mat_LootGold")
+
+[node name="EmptyMesh" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom/BathroomHigh_Loot" unique_id=1149768380]
+visible = false
+size = Vector3(0.26, 0.16, 0.26)
+material = SubResource("Mat_LootJunk")
+
+[node name="BathroomFloorDrain" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1657389097]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.005, 1.55)
+radius = 0.22
+height = 0.01
+material = SubResource("Mat_DarkSlate")
+
+[node name="Doors" type="Node3D" parent="EnvironmentRoot" unique_id=635210636]
+
+[node name="RoomDoor_KitchenDining" parent="EnvironmentRoot/Doors" unique_id=943355673 instance=ExtResource("1_door")]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, 1, 0, -4)
+is_double_swing = true
+
+[node name="RoomDoor_DiningLiving" parent="EnvironmentRoot/Doors" unique_id=735986305 instance=ExtResource("1_door")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 0, 1)
+
+[node name="RoomDoor_HallBathroom" parent="EnvironmentRoot/Doors" unique_id=444847881 instance=ExtResource("1_door")]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, -2, 0, 4.8)
+
+[node name="MouseHoles" type="Node3D" parent="EnvironmentRoot" unique_id=2160853]
+
+[node name="MouseHole_Kitchen_Dining" type="Node3D" parent="EnvironmentRoot/MouseHoles" unique_id=1796476464]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, 1, 0, -8.2)
+
+[node name="TrimL" type="CSGBox3D" parent="EnvironmentRoot/MouseHoles/MouseHole_Kitchen_Dining" unique_id=434513110]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.17, 0.13, 0)
+size = Vector3(0.04, 0.26, 0.34)
+material = SubResource("Mat_Brass")
+
+[node name="TrimR" type="CSGBox3D" parent="EnvironmentRoot/MouseHoles/MouseHole_Kitchen_Dining" unique_id=777108856]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.17, 0.13, 0)
+size = Vector3(0.04, 0.26, 0.34)
+material = SubResource("Mat_Brass")
+
+[node name="ArchTop" type="CSGCylinder3D" parent="EnvironmentRoot/MouseHoles/MouseHole_Kitchen_Dining" unique_id=606708509]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0.26, 0)
+radius = 0.17
+height = 0.34
+material = SubResource("Mat_Brass")
+
+[node name="FloorSill" type="CSGBox3D" parent="EnvironmentRoot/MouseHoles/MouseHole_Kitchen_Dining" unique_id=1263204022]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.005, 0)
+size = Vector3(0.3, 0.006, 0.34)
+material = SubResource("Mat_DarkSlate")
+
+[node name="HideZone" parent="EnvironmentRoot/MouseHoles/MouseHole_Kitchen_Dining" unique_id=835944121 instance=ExtResource("2_hide")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.13, 0)
+hide_zone_name = "Lỗ chuột (Bếp <-> Nhà ăn)"
+is_mouse_hole = true
+
+[node name="MouseHole_Bathroom_Kitchen" type="Node3D" parent="EnvironmentRoot/MouseHoles" unique_id=954561851]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0, 1)
+
+[node name="TrimL" type="CSGBox3D" parent="EnvironmentRoot/MouseHoles/MouseHole_Bathroom_Kitchen" unique_id=1803571445]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.17, 0.13, 0)
+size = Vector3(0.04, 0.26, 0.34)
+material = SubResource("Mat_Brass")
+
+[node name="TrimR" type="CSGBox3D" parent="EnvironmentRoot/MouseHoles/MouseHole_Bathroom_Kitchen" unique_id=1272053695]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.17, 0.13, 0)
+size = Vector3(0.04, 0.26, 0.34)
+material = SubResource("Mat_Brass")
+
+[node name="ArchTop" type="CSGCylinder3D" parent="EnvironmentRoot/MouseHoles/MouseHole_Bathroom_Kitchen" unique_id=784514053]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0.26, 0)
+radius = 0.17
+height = 0.34
+material = SubResource("Mat_Brass")
+
+[node name="FloorSill" type="CSGBox3D" parent="EnvironmentRoot/MouseHoles/MouseHole_Bathroom_Kitchen" unique_id=177534845]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.005, 0)
+size = Vector3(0.3, 0.006, 0.34)
+material = SubResource("Mat_DarkSlate")
+
+[node name="HideZone" parent="EnvironmentRoot/MouseHoles/MouseHole_Bathroom_Kitchen" unique_id=1366877137 instance=ExtResource("2_hide")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.13, 0)
+hide_zone_name = "Lỗ thông gió (Nhà tắm <-> Bếp)"
+is_mouse_hole = true
+
+[node name="MouseHole_Dining_Living" type="Node3D" parent="EnvironmentRoot/MouseHoles" unique_id=616570434]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.4, 0, 1)
+
+[node name="TrimL" type="CSGBox3D" parent="EnvironmentRoot/MouseHoles/MouseHole_Dining_Living" unique_id=1777633880]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.17, 0.13, 0)
+size = Vector3(0.04, 0.26, 0.34)
+material = SubResource("Mat_Brass")
+
+[node name="TrimR" type="CSGBox3D" parent="EnvironmentRoot/MouseHoles/MouseHole_Dining_Living" unique_id=1447975010]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.17, 0.13, 0)
+size = Vector3(0.04, 0.26, 0.34)
+material = SubResource("Mat_Brass")
+
+[node name="ArchTop" type="CSGCylinder3D" parent="EnvironmentRoot/MouseHoles/MouseHole_Dining_Living" unique_id=1208197080]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0.26, 0)
+radius = 0.17
+height = 0.34
+material = SubResource("Mat_Brass")
+
+[node name="FloorSill" type="CSGBox3D" parent="EnvironmentRoot/MouseHoles/MouseHole_Dining_Living" unique_id=1830530252]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.005, 0)
+size = Vector3(0.3, 0.006, 0.34)
+material = SubResource("Mat_DarkSlate")
+
+[node name="HideZone" parent="EnvironmentRoot/MouseHoles/MouseHole_Dining_Living" unique_id=2145386955 instance=ExtResource("2_hide")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.13, 0)
+hide_zone_name = "Lỗ chuột (Nhà ăn <-> Phòng khách)"
+is_mouse_hole = true
+
+[node name="MouseHole_Bathroom_Living" type="Node3D" parent="EnvironmentRoot/MouseHoles" unique_id=1810161724]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, -2, 0, 8.2)
+
+[node name="TrimL" type="CSGBox3D" parent="EnvironmentRoot/MouseHoles/MouseHole_Bathroom_Living" unique_id=1912521455]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.17, 0.13, 0)
+size = Vector3(0.04, 0.26, 0.34)
+material = SubResource("Mat_Brass")
+
+[node name="TrimR" type="CSGBox3D" parent="EnvironmentRoot/MouseHoles/MouseHole_Bathroom_Living" unique_id=44586484]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.17, 0.13, 0)
+size = Vector3(0.04, 0.26, 0.34)
+material = SubResource("Mat_Brass")
+
+[node name="ArchTop" type="CSGCylinder3D" parent="EnvironmentRoot/MouseHoles/MouseHole_Bathroom_Living" unique_id=704941401]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0.26, 0)
+radius = 0.17
+height = 0.34
+material = SubResource("Mat_Brass")
+
+[node name="FloorSill" type="CSGBox3D" parent="EnvironmentRoot/MouseHoles/MouseHole_Bathroom_Living" unique_id=629762725]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.005, 0)
+size = Vector3(0.3, 0.006, 0.34)
+material = SubResource("Mat_DarkSlate")
+
+[node name="HideZone" parent="EnvironmentRoot/MouseHoles/MouseHole_Bathroom_Living" unique_id=1854809965 instance=ExtResource("2_hide")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.13, 0)
+hide_zone_name = "Lỗ chuột (Nhà tắm <-> Phòng khách)"
+is_mouse_hole = true
+
+[node name="ElectricalWires" type="Node3D" parent="EnvironmentRoot" unique_id=503889565]
+
+[node name="Wire_KitchenToDining" parent="EnvironmentRoot/ElectricalWires" unique_id=2061100370 instance=ExtResource("3_wire")]
+transform = Transform3D(0.9999957, -0.0026318955, 0.0012772043, 0.002632377, 0.9999965, -0.0003751869, -0.0012762119, 0.00037854823, 0.9999991, -0.01851742, 1.9966543, -6.9)
+end_point = Vector3(1.6, 0.08, 0)
+sag_amount = 0.16
+
+[node name="Wire_LivingToDining" parent="EnvironmentRoot/ElectricalWires" unique_id=396906305 instance=ExtResource("3_wire")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.15, 2.12, 1.9)
+end_point = Vector3(0, 0, -1.6)
+sag_amount = 0.16
+
+[node name="Wire_BathroomToKitchen" parent="EnvironmentRoot/ElectricalWires" unique_id=600040681 instance=ExtResource("3_wire")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.48995, 1.94, 1.1967075)
+wire_type = 1
+end_point = Vector3(0, 0.05, -1.6)
+sag_amount = 0.18
+
+[node name="Wire_LivingLampSwitch" parent="EnvironmentRoot/ElectricalWires" unique_id=1588866751 instance=ExtResource("3_wire")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 0.2, 6.25)
+wire_type = 2
+end_point = Vector3(0, 1.25, 0.55)
+sag_amount = 0.14
+target_light_path = NodePath("../../Room_Living/LivingLampLight")
+
+[node name="RoomZones" type="Node3D" parent="." unique_id=1275022851]
+
+[node name="Zone_Kitchen" type="Area3D" parent="RoomZones" unique_id=2006904024]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 2, -4)
+collision_layer = 0
+collision_mask = 6
+script = ExtResource("8_rzone")
+adjacent_rooms = Array[String](["Room_Dining", "Room_Living", "Room_Bathroom"])
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_Kitchen" unique_id=1681914633]
+shape = SubResource("BoxShape3D_Zone_Kitchen")
+
+[node name="SearchPoints" type="Node3D" parent="RoomZones/Zone_Kitchen" unique_id=245913135]
+
+[node name="Search_Kitchen_Door1" type="Marker3D" parent="RoomZones/Zone_Kitchen/SearchPoints" unique_id=1647303720]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.8, -2, 0)
+
+[node name="Search_Kitchen_NorthCounter" type="Marker3D" parent="RoomZones/Zone_Kitchen/SearchPoints" unique_id=950907767]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2, -3.1)
+
+[node name="Search_Kitchen_Island" type="Marker3D" parent="RoomZones/Zone_Kitchen/SearchPoints" unique_id=1323574696]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2, 2)
+
+[node name="Search_Kitchen_Fridge" type="Marker3D" parent="RoomZones/Zone_Kitchen/SearchPoints" unique_id=384691862]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, -2, -2.5)
+
+[node name="Zone_Dining" type="Area3D" parent="RoomZones" unique_id=243726813]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 2, -4)
+collision_layer = 0
+collision_mask = 6
+script = ExtResource("8_rzone")
+room_id = "Room_Dining"
+display_name = "Nhà ăn"
+room_bounds_size = Vector3(10, 4, 10)
+adjacent_rooms = Array[String](["Room_Kitchen", "Room_Living"])
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_Dining" unique_id=286048639]
+shape = SubResource("BoxShape3D_Zone_Dining")
+
+[node name="SearchPoints" type="Node3D" parent="RoomZones/Zone_Dining" unique_id=1229067798]
+
+[node name="Search_Dining_Door1" type="Marker3D" parent="RoomZones/Zone_Dining/SearchPoints" unique_id=896066769]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, -2, 0)
+
+[node name="Search_Dining_TableEdge" type="Marker3D" parent="RoomZones/Zone_Dining/SearchPoints" unique_id=1377400517]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, -2, 1.8)
+
+[node name="Search_Dining_Booth" type="Marker3D" parent="RoomZones/Zone_Dining/SearchPoints" unique_id=1731041461]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, -2, -3)
+
+[node name="Search_Dining_Buffet" type="Marker3D" parent="RoomZones/Zone_Dining/SearchPoints" unique_id=705402177]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, -2, 0)
+
+[node name="Zone_Living" type="Area3D" parent="RoomZones" unique_id=63999539]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 2, 5)
+collision_layer = 0
+collision_mask = 6
+script = ExtResource("8_rzone")
+room_id = "Room_Living"
+display_name = "Phòng khách"
+room_bounds_size = Vector3(13, 4, 8)
+adjacent_rooms = Array[String](["Room_Dining", "Room_Kitchen", "Room_Bathroom"])
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_Living" unique_id=1579491741]
+shape = SubResource("BoxShape3D_Zone_Living")
+
+[node name="SearchPoints" type="Node3D" parent="RoomZones/Zone_Living" unique_id=1477287007]
+
+[node name="Search_Living_Hallway" type="Marker3D" parent="RoomZones/Zone_Living/SearchPoints" unique_id=1428215639]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, -2, -1.8)
+
+[node name="Search_Living_Door2" type="Marker3D" parent="RoomZones/Zone_Living/SearchPoints" unique_id=895907070]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.3, -2, -2.7)
+
+[node name="Search_Living_SofaEdge" type="Marker3D" parent="RoomZones/Zone_Living/SearchPoints" unique_id=1821671759]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.7, -2, 0.7)
+
+[node name="Search_Living_TVBookcase" type="Marker3D" parent="RoomZones/Zone_Living/SearchPoints" unique_id=1634495718]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.7, -2, -2.1)
+
+[node name="Zone_Bathroom" type="Area3D" parent="RoomZones" unique_id=989626382]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 2, 5)
+collision_layer = 0
+collision_mask = 6
+script = ExtResource("8_rzone")
+room_id = "Room_Bathroom"
+display_name = "Nhà tắm"
+room_bounds_size = Vector3(9, 4, 8)
+adjacent_rooms = Array[String](["Room_Living", "Room_Kitchen"])
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_Bathroom" unique_id=559125597]
+shape = SubResource("BoxShape3D_Zone_Bathroom")
+
+[node name="SearchPoints" type="Node3D" parent="RoomZones/Zone_Bathroom" unique_id=489792732]
+
+[node name="Search_Bathroom_Door3" type="Marker3D" parent="RoomZones/Zone_Bathroom/SearchPoints" unique_id=1423994559]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.3, -2, -0.2)
+
+[node name="Search_Bathroom_Vanity" type="Marker3D" parent="RoomZones/Zone_Bathroom/SearchPoints" unique_id=1905245097]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, -2, -1.4)
+
+[node name="Search_Bathroom_Tub" type="Marker3D" parent="RoomZones/Zone_Bathroom/SearchPoints" unique_id=783298859]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, -2, 1.6)
+
+[node name="Search_Bathroom_DrainVent" type="Marker3D" parent="RoomZones/Zone_Bathroom/SearchPoints" unique_id=1233894373]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2, -2.6)
+
+[node name="ChefSchedulePoints" type="Node3D" parent="." unique_id=111751106]
+
+[node name="ChefPoint_Sofa" type="Marker3D" parent="ChefSchedulePoints" unique_id=1001364707]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 0, 5.2)
+
+[node name="ChefPoint_TVStand" type="Marker3D" parent="ChefSchedulePoints" unique_id=1855707861]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 0, 3)
+
+[node name="ChefPoint_DiningCenter" type="Marker3D" parent="ChefSchedulePoints" unique_id=1587539245]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 0, -2)
+
+[node name="ChefPoint_BuffetCabinet" type="Marker3D" parent="ChefSchedulePoints" unique_id=163064000]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.6, 0, -4.4)
+
+[node name="ChefPoint_Sink" type="Marker3D" parent="ChefSchedulePoints" unique_id=715778367]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0, -7)
+
+[node name="ChefPoint_Stove" type="Marker3D" parent="ChefSchedulePoints" unique_id=1789897173]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0, -7)
+
+[node name="ChefPoint_Fridge" type="Marker3D" parent="ChefSchedulePoints" unique_id=1898461032]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0, -6.2)
+
+[node name="ChefPoint_PrepTable" type="Marker3D" parent="ChefSchedulePoints" unique_id=2032698998]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0, -1.4)
+
+[node name="ChefPoint_BathroomSink" type="Marker3D" parent="ChefSchedulePoints" unique_id=1960418929]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.2, 0, 4.8)
+
+[node name="KitchenNavRegion" type="NavigationRegion3D" parent="." unique_id=827917166]
+navigation_mesh = SubResource("NavigationMesh_House")

@@ -667,7 +667,7 @@ func _update_blob_shadow() -> void:
 	if floor_shadow_ray.is_colliding():
 		blob_shadow.visible = true
 		var hit_point := floor_shadow_ray.get_collision_point()
-		blob_shadow.global_position = hit_point + Vector3(0.0, 0.006, 0.0)
+		blob_shadow.global_position = hit_point + Vector3(0.0, 0.016, 0.0)
 		var height_above := maxf(global_position.y - hit_point.y, 0.0)
 		var s := clampf(1.0 - height_above * 0.35, 0.45, 1.0)
 		blob_shadow.scale = Vector3(s, s, s)

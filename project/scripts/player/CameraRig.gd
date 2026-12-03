@@ -78,6 +78,15 @@ func _ready() -> void:
 		gm.run_reset.connect(_on_run_reset)
 
 	call_deferred("_emit_mode_name")
+	call_deferred("_register_camera_ignore_colliders")
+
+
+func _register_camera_ignore_colliders() -> void:
+	if spring_arm == null or not is_inside_tree():
+		return
+	for node in get_tree().get_nodes_in_group("camera_ignore"):
+		if node is CollisionObject3D:
+			spring_arm.add_excluded_object((node as CollisionObject3D).get_rid())
 
 
 func _on_run_reset() -> void:
@@ -274,6 +283,7 @@ func _update_occlusion_fade(target_pos: Vector3) -> void:
 	for geo in _faded_geometries:
 		if is_instance_valid(geo):
 			geo.transparency = 0.0
+			_set_dither_fade(geo, 1.0)
 	_faded_geometries.clear()
 
 	var space_state := get_world_3d().direct_space_state
@@ -285,13 +295,24 @@ func _update_occlusion_fade(target_pos: Vector3) -> void:
 		return
 
 	var collider: Object = hit.get("collider")
+	if collider is Node and (collider as Node).is_in_group("camera_ignore"):
+		return
 	if collider is GeometryInstance3D:
 		var geo := collider as GeometryInstance3D
 		geo.transparency = occlusion_transparency
+		_set_dither_fade(geo, 1.0 - occlusion_transparency)
 		_faded_geometries.append(geo)
 	elif collider is Node:
 		for child in (collider as Node).get_children():
 			if child is GeometryInstance3D:
 				var geo := child as GeometryInstance3D
 				geo.transparency = occlusion_transparency
+				_set_dither_fade(geo, 1.0 - occlusion_transparency)
 				_faded_geometries.append(geo)
+
+
+func _set_dither_fade(geo: GeometryInstance3D, alpha_val: float) -> void:
+	if geo.material_override is ShaderMaterial:
+		(geo.material_override as ShaderMaterial).set_shader_parameter("fade_alpha", alpha_val)
+	elif geo is CSGShape3D and (geo as CSGShape3D).material is ShaderMaterial:
+		((geo as CSGShape3D).material as ShaderMaterial).set_shader_parameter("fade_alpha", alpha_val)
