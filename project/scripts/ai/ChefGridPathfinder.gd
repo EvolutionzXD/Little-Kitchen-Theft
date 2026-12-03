@@ -1,0 +1,137 @@
+extends Node
+class_name ChefGridPathfinder
+## Simple 2D A* shortest-path finder (AStarGrid2D on the XZ floor plane) for Chef AI.
+## Automatically scans World obstacles while treating unlocked KitchenDoors as passable — no NavMesh bake required!
+
+@export var bounds_min: Vector2 = Vector2(-16.5, -5.0)
+@export var bounds_max: Vector2 = Vector2(10.5, 10.0)
+@export var cell_size: float = 0.5
+@export var chef_clearance_radius: float = 0.42
+@export var sample_height_y: float = 1.25
+
+var _astar: AStarGrid2D = AStarGrid2D.new()
+var _grid_size: Vector2i = Vector2i.ZERO
+var _is_built: bool = false
+
+
+func build_grid(world_3d: World3D) -> void:
+	if world_3d == null:
+		return
+	var space_state := world_3d.direct_space_state
+	if space_state == null:
+		return
+
+	var cols := int(ceil((bounds_max.x - bounds_min.x) / cell_size))
+	var rows := int(ceil((bounds_max.y - bounds_min.y) / cell_size))
+	_grid_size = Vector2i(cols, rows)
+
+	_astar = AStarGrid2D.new()
+	_astar.region = Rect2i(Vector2i.ZERO, _grid_size)
+	_astar.cell_size = Vector2(cell_size, cell_size)
+	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+	_astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+	_astar.update()
+
+	var probe_shape := CylinderShape3D.new()
+	probe_shape.radius = chef_clearance_radius
+	probe_shape.height = 1.6
+
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = probe_shape
+	query.collision_mask = 1 # World layer only
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+
+	for gx in range(cols):
+		for gz in range(rows):
+			var world_pos := grid_to_world(Vector2i(gx, gz))
+			query.transform = Transform3D(Basis.IDENTITY, Vector3(world_pos.x, sample_height_y, world_pos.z))
+			var hits := space_state.intersect_shape(query, 8)
+			var blocked := false
+			for h in hits:
+				var col: Object = h.get("collider")
+				if _is_unlocked_door_collider(col):
+					continue
+				blocked = true
+				break
+			if blocked:
+				_astar.set_point_solid(Vector2i(gx, gz), true)
+
+	_is_built = true
+
+
+func find_shortest_path(from_world: Vector3, to_world: Vector3, world_3d: World3D = null) -> PackedVector3Array:
+	if not _is_built and world_3d != null:
+		build_grid(world_3d)
+	if not _is_built:
+		return PackedVector3Array([to_world])
+
+	var start_cell := _find_nearest_walkable(world_to_grid(from_world))
+	var end_cell := _find_nearest_walkable(world_to_grid(to_world))
+	if start_cell.x < 0 or end_cell.x < 0:
+		return PackedVector3Array([to_world])
+
+	var id_path := _astar.get_id_path(start_cell, end_cell)
+	if id_path.is_empty():
+		return PackedVector3Array([to_world])
+
+	var out := PackedVector3Array()
+	for i in range(id_path.size()):
+		var pt := grid_to_world(id_path[i])
+		pt.y = from_world.y
+		out.append(pt)
+	# Replace final grid center with exact target XZ if very close
+	if out.size() > 0:
+		out[out.size() - 1] = Vector3(to_world.x, from_world.y, to_world.z)
+	return out
+
+
+func world_to_grid(pos: Vector3) -> Vector2i:
+	var gx := int(floor((pos.x - bounds_min.x) / cell_size))
+	var gz := int(floor((pos.z - bounds_min.y) / cell_size))
+	return Vector2i(clampi(gx, 0, _grid_size.x - 1), clampi(gz, 0, _grid_size.y - 1))
+
+
+func grid_to_world(cell: Vector2i) -> Vector3:
+	return Vector3(
+		bounds_min.x + (float(cell.x) + 0.5) * cell_size,
+		0.0,
+		bounds_min.y + (float(cell.y) + 0.5) * cell_size
+	)
+
+
+func _find_nearest_walkable(cell: Vector2i) -> Vector2i:
+	if not _astar.is_point_solid(cell):
+		return cell
+	for radius in range(1, 7):
+		var best := Vector2i(-1, -1)
+		var best_dist := 999999.0
+		for dx in range(-radius, radius + 1):
+			for dz in range(-radius, radius + 1):
+				if abs(dx) != radius and abs(dz) != radius:
+					continue
+				var c := Vector2i(cell.x + dx, cell.y + dz)
+				if c.x < 0 or c.y < 0 or c.x >= _grid_size.x or c.y >= _grid_size.y:
+					continue
+				if not _astar.is_point_solid(c):
+					var d := float(dx * dx + dz * dz)
+					if d < best_dist:
+						best_dist = d
+						best = c
+		if best.x >= 0:
+			return best
+	return Vector2i(-1, -1)
+
+
+func _is_unlocked_door_collider(col: Object) -> bool:
+	if not (col is Node):
+		return false
+	var cur := col as Node
+	for _i in range(4):
+		if cur == null:
+			break
+		if cur is KitchenDoor:
+			return not (cur as KitchenDoor).is_locked
+		cur = cur.get_parent()
+	return false

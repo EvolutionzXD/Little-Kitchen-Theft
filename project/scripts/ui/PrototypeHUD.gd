@@ -56,7 +56,7 @@ func _ready() -> void:
 
 	if camera_option:
 		camera_option.clear()
-		camera_option.add_item("Mouse Orbit (Xoay chuột 3D)", 0)
+		camera_option.add_item("Roblox Drag (Giữ Chuột Phải xoay)", 0)
 		camera_option.add_item("Smooth Camera Turn (Lái xe mượt)", 1)
 		camera_option.add_item("Fixed 45° Angle Delay", 2)
 		camera_option.add_item("Auto-Fix Behind", 3)

@@ -46,6 +46,7 @@ var _is_panic_mode: bool = false
 var _panic_time: float = 0.0
 var _chase_fear: float = 0.0
 var _base_fov: float = 82.0
+var _is_right_dragging: bool = false
 
 # Motion info fed by MouseController
 var _mouse_facing_rad: float = PI
@@ -75,7 +76,7 @@ func _ready() -> void:
 	_pending_45_yaw = _locked_45_yaw
 
 	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if current_mode == CameraMode.MOUSE_ORBIT else Input.MOUSE_MODE_VISIBLE
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_signal("run_reset"):
@@ -86,7 +87,7 @@ func _ready() -> void:
 
 func _on_run_reset() -> void:
 	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if current_mode == CameraMode.MOUSE_ORBIT else Input.MOUSE_MODE_VISIBLE
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func trigger_shake(intensity: float = 0.08, duration: float = 0.2) -> void:
@@ -111,18 +112,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if gm and int(gm.get("current_state")) == gm.GameState.DEAD:
 		return
 
-	if current_mode == CameraMode.MOUSE_ORBIT and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		apply_mouse_look_delta(event.relative)
-	elif current_mode == CameraMode.MOUSE_ORBIT and event.is_action_pressed("pause"):
-		if DisplayServer.get_name() != "headless":
-			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-			else:
-				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif current_mode == CameraMode.MOUSE_ORBIT and event is InputEventMouseButton and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
-		if DisplayServer.get_name() != "headless":
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event is InputEventKey and event.pressed and not event.echo:
+	if current_mode == CameraMode.MOUSE_ORBIT:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+			_is_right_dragging = event.pressed
+			return
+		if event is InputEventMouseMotion and _is_right_dragging:
+			apply_mouse_look_delta(event.relative)
+			return
+
+	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_1:
 				set_camera_mode(CameraMode.MOUSE_ORBIT)
@@ -138,13 +136,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func set_camera_mode(mode: CameraMode) -> void:
 	current_mode = mode
-	if mode == CameraMode.MOUSE_ORBIT:
-		if DisplayServer.get_name() != "headless":
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	else:
+	_is_right_dragging = false
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if mode != CameraMode.MOUSE_ORBIT:
 		_pitch = deg_to_rad(fixed_pitch_deg)
-		if DisplayServer.get_name() != "headless":
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		if mode == CameraMode.FIXED_45_DELAY:
 			_locked_45_yaw = _snap_to_45(_yaw)
 			_pending_45_yaw = _locked_45_yaw
@@ -157,7 +153,7 @@ func set_camera_mode(mode: CameraMode) -> void:
 func get_mode_name() -> String:
 	match current_mode:
 		CameraMode.MOUSE_ORBIT:
-			return "[1] Mouse Orbit (Xoay theo chuột)"
+			return "[1] Roblox Drag (Giữ Chuột Phải xoay)"
 		CameraMode.SMOOTH_TURN:
 			return "[2] Smooth Camera Turn (Lái xe mượt)"
 		CameraMode.FIXED_45_DELAY:

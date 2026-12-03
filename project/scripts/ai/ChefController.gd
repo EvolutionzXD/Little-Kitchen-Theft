@@ -171,6 +171,11 @@ var _arrived_at_restroom: bool = false
 var _last_fear_intensity: float = -1.0
 var _chase_skills: ChefChaseSkillTree = null
 var _prediction_skills: ChefPredictionSkillTree = null
+var _grid_pathfinder: ChefGridPathfinder = null
+var _cached_2d_path: PackedVector3Array = PackedVector3Array()
+var _cached_2d_path_idx: int = 0
+var _path_recalc_timer: float = 0.0
+var _last_path_goal: Vector3 = Vector3(9999, 0, 9999)
 var _oop_states: Dictionary = {}
 var _active_oop_state: ChefStateBase = null
 
@@ -178,6 +183,10 @@ var _active_oop_state: ChefStateBase = null
 func _ready() -> void:
 	_init_default_timetable_if_empty()
 	_init_oop_states()
+	_grid_pathfinder = ChefGridPathfinder.new()
+	_grid_pathfinder.name = "GridPathfinder2D"
+	add_child(_grid_pathfinder)
+	_grid_pathfinder.call_deferred("build_grid", get_world_3d())
 	_chase_skills = get_node_or_null("ChaseSkillTree") as ChefChaseSkillTree
 	if _chase_skills == null:
 		_chase_skills = ChefChaseSkillTree.new()
@@ -551,7 +560,25 @@ func move_toward_target(target_pos: Vector3, speed: float, delta: float, anim_wh
 			return dist_to_raw
 
 	var steer_target := effective_target
-	if nav_agent != null:
+	# Primary: 2D A* shortest-path grid (finds shortest path around walls/desks/counters & through unlocked doors!)
+	if _grid_pathfinder != null:
+		_path_recalc_timer -= delta
+		var goal_moved := Vector2(effective_target.x - _last_path_goal.x, effective_target.z - _last_path_goal.z).length() > 0.35
+		if _path_recalc_timer <= 0.0 or goal_moved or _cached_2d_path.is_empty():
+			_path_recalc_timer = 0.25
+			_last_path_goal = effective_target
+			_cached_2d_path = _grid_pathfinder.find_shortest_path(global_position, effective_target, get_world_3d())
+			_cached_2d_path_idx = 1 if _cached_2d_path.size() > 1 else 0
+
+		while _cached_2d_path_idx < _cached_2d_path.size() - 1:
+			var wp := _cached_2d_path[_cached_2d_path_idx]
+			if Vector2(wp.x - global_position.x, wp.z - global_position.z).length() <= 0.38:
+				_cached_2d_path_idx += 1
+			else:
+				break
+		if _cached_2d_path_idx < _cached_2d_path.size():
+			steer_target = _cached_2d_path[_cached_2d_path_idx]
+	elif nav_agent != null:
 		nav_agent.target_position = effective_target
 		var next_pt := nav_agent.get_next_path_position()
 		var path := nav_agent.get_current_navigation_path()
