@@ -28,8 +28,23 @@ func _ready() -> void:
 			mouse_player.current_zone_multiplier
 		)
 		if mouse_player.camera_rig:
-			mouse_player.camera_rig.camera_mode_changed.connect(prototype_hud.set_camera_mode_text)
+			mouse_player.camera_rig.camera_mode_changed.connect(func(mode_text: String):
+				prototype_hud.set_camera_mode_text(mode_text)
+				prototype_hud.sync_camera_mode_index(int(mouse_player.camera_rig.current_mode))
+			)
 			prototype_hud.set_camera_mode_text(mouse_player.camera_rig.get_mode_name())
+			prototype_hud.sync_camera_mode_index(int(mouse_player.camera_rig.current_mode))
+			prototype_hud.settings_camera_mode_selected.connect(func(idx: int):
+				mouse_player.camera_rig.set_camera_mode(idx as CameraRig.CameraMode)
+			)
+			prototype_hud.settings_sensitivity_changed.connect(func(val: float):
+				mouse_player.camera_rig.mouse_sensitivity = val
+			)
+		prototype_hud.settings_restart_requested.connect(func():
+			var gm_r := get_node_or_null("/root/GameManager")
+			if gm_r and gm_r.has_method("reset_run"):
+				gm_r.reset_run()
+		)
 
 	if mouse_player and struggle_overlay:
 		mouse_player.struggle_key_pressed.connect(struggle_overlay.on_key_pressed)
@@ -48,6 +63,11 @@ func _ready() -> void:
 			chef_ai.mouse_caught_started.connect(func(): prototype_hud.set_caught_banner_visible(true))
 			chef_ai.mouse_caught_finished.connect(func(): prototype_hud.set_caught_banner_visible(false))
 			chef_ai.ai_state_changed.connect(prototype_hud.set_chef_state)
+			chef_ai.chase_fear_changed.connect(func(intensity: float):
+				prototype_hud.set_chase_fear(intensity)
+				if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("set_chase_fear"):
+					mouse_player.camera_rig.set_chase_fear(intensity)
+			)
 			prototype_hud.set_chef_state(chef_ai.get_state_name())
 
 	if kitchen_level and prototype_hud:
@@ -68,6 +88,8 @@ func _ready() -> void:
 			gm.struggle_escaped.connect(_on_struggle_escaped)
 		if gm.has_signal("player_died"):
 			gm.player_died.connect(_on_player_died)
+		if gm.has_signal("food_collected") and prototype_hud:
+			gm.food_collected.connect(prototype_hud.set_food_count)
 		if gm.has_signal("run_reset"):
 			gm.run_reset.connect(_on_run_reset)
 

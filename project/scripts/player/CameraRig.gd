@@ -44,6 +44,7 @@ var _target_height: float = 0.18
 var _faded_geometries: Array[GeometryInstance3D] = []
 var _is_panic_mode: bool = false
 var _panic_time: float = 0.0
+var _chase_fear: float = 0.0
 var _base_fov: float = 82.0
 
 # Motion info fed by MouseController
@@ -186,6 +187,10 @@ func set_panic_mode(active: bool) -> void:
 		_panic_time = 0.0
 
 
+func set_chase_fear(intensity: float) -> void:
+	_chase_fear = clampf(intensity, 0.0, 1.0)
+
+
 func _physics_process(delta: float) -> void:
 	var parent_node := get_parent() as Node3D
 	if parent_node == null:
@@ -202,10 +207,13 @@ func _physics_process(delta: float) -> void:
 	if _is_panic_mode:
 		_panic_time += delta
 		panic_roll = sin(_panic_time * 16.0) * 0.045
+	elif _chase_fear > 0.05:
+		_panic_time += delta
+		panic_roll = sin(_panic_time * lerpf(6.0, 12.0, _chase_fear)) * 0.018 * _chase_fear
 	rotation = Vector3(active_pitch, _yaw, panic_roll)
 
 	if camera:
-		var target_fov := 66.0 if _is_panic_mode else _base_fov
+		var target_fov := 66.0 if _is_panic_mode else (_base_fov + _chase_fear * 8.0)
 		camera.fov = lerpf(camera.fov, target_fov, minf(8.0 * delta, 1.0))
 
 		var h_off := 0.0
@@ -221,6 +229,10 @@ func _physics_process(delta: float) -> void:
 		if _is_panic_mode:
 			h_off += randf_range(-0.018, 0.018)
 			v_off += randf_range(-0.018, 0.018)
+		elif _chase_fear > 0.15:
+			var f_mag := 0.009 * _chase_fear
+			h_off += randf_range(-f_mag, f_mag)
+			v_off += randf_range(-f_mag, f_mag)
 		camera.h_offset = h_off
 		camera.v_offset = v_off
 

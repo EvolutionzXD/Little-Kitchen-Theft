@@ -1,7 +1,13 @@
 extends CanvasLayer
 class_name PrototypeHUD
-## Debug HUD showing controls, stamina, loudness, detection %, Chef suspicion, camera mode, and prompts.
+## Clean gameplay HUD with Settings button/modal, optional hidden Debug panel, and Chase Fear heartbeat overlay.
 
+signal settings_camera_mode_selected(mode_index: int)
+signal settings_sensitivity_changed(value: float)
+signal settings_restart_requested
+
+# Hidden Debug Panel references (preserved for optional Debug toggle)
+@onready var debug_panel: PanelContainer = $Panel
 @onready var state_label: Label = $Panel/VBox/StateLabel
 @onready var stamina_label: Label = $Panel/VBox/StaminaLabel
 @onready var stamina_bar: ProgressBar = $Panel/VBox/StaminaBar
@@ -13,7 +19,128 @@ class_name PrototypeHUD
 @onready var chef_state_label: Label = $Panel/VBox/ChefStateLabel
 @onready var camera_mode_label: Label = $Panel/VBox/CameraModeLabel
 @onready var prompt_label: Label = $Panel/VBox/PromptLabel
+
+# Clean Gameplay HUD references
+@onready var compact_stamina_bar: ProgressBar = $CleanHUD/BottomLeft/VBox/CompactStaminaBar
+@onready var food_label: Label = $CleanHUD/BottomLeft/VBox/FoodLabel
+@onready var center_prompt_label: Label = $CleanHUD/CenterPrompt
+@onready var settings_button: Button = $CleanHUD/SettingsButton
 @onready var caught_banner: Label = $CaughtBanner
+
+# Chase Fear Overlay
+@onready var fear_vignette: ColorRect = $FearOverlay/FearVignette
+@onready var fear_warning_label: Label = $FearOverlay/FearWarningLabel
+
+# Settings Modal
+@onready var settings_modal: PanelContainer = $SettingsModal
+@onready var camera_option: OptionButton = $SettingsModal/VBox/CameraOption
+@onready var debug_toggle: CheckButton = $SettingsModal/VBox/DebugToggle
+@onready var sens_slider: HSlider = $SettingsModal/VBox/SensSlider
+@onready var resume_button: Button = $SettingsModal/VBox/ButtonRow/ResumeButton
+@onready var restart_button: Button = $SettingsModal/VBox/ButtonRow/RestartButton
+
+var _fear_intensity: float = 0.0
+var _fear_time: float = 0.0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if debug_panel:
+		debug_panel.visible = false
+	if settings_modal:
+		settings_modal.visible = false
+	if fear_vignette:
+		fear_vignette.color = Color(0.55, 0.02, 0.02, 0.0)
+	if fear_warning_label:
+		fear_warning_label.visible = false
+
+	if camera_option:
+		camera_option.clear()
+		camera_option.add_item("Mouse Orbit (Xoay chuột 3D)", 0)
+		camera_option.add_item("Smooth Camera Turn (Lái xe mượt)", 1)
+		camera_option.add_item("Fixed 45° Angle Delay", 2)
+		camera_option.add_item("Auto-Fix Behind", 3)
+		camera_option.selected = 1
+		camera_option.item_selected.connect(func(idx: int): settings_camera_mode_selected.emit(idx))
+
+	if debug_toggle:
+		debug_toggle.button_pressed = false
+		debug_toggle.toggled.connect(func(on: bool):
+			if debug_panel:
+				debug_panel.visible = on
+		)
+
+	if sens_slider:
+		sens_slider.value_changed.connect(func(val: float): settings_sensitivity_changed.emit(val))
+
+	if settings_button:
+		settings_button.pressed.connect(toggle_settings)
+	if resume_button:
+		resume_button.pressed.connect(close_settings)
+	if restart_button:
+		restart_button.pressed.connect(func():
+			close_settings()
+			settings_restart_requested.emit()
+		)
+
+
+func _process(delta: float) -> void:
+	if _fear_intensity > 0.01:
+		_fear_time += delta
+		var beat_freq := lerpf(6.0, 14.0, _fear_intensity)
+		var pulse := pow(maxf(sin(_fear_time * beat_freq), 0.0), 2.0)
+		if fear_vignette:
+			var alpha := clampf(_fear_intensity * (0.14 + pulse * 0.24), 0.0, 0.45)
+			fear_vignette.color = Color(0.65, 0.02, 0.03, alpha)
+		if fear_warning_label:
+			fear_warning_label.visible = _fear_intensity >= 0.35
+			fear_warning_label.modulate = Color(1.0, 0.25, 0.2, 0.55 + pulse * 0.45)
+	else:
+		if fear_vignette and fear_vignette.color.a > 0.001:
+			fear_vignette.color.a = move_toward(fear_vignette.color.a, 0.0, delta * 1.5)
+		if fear_warning_label:
+			fear_warning_label.visible = false
+
+
+func toggle_settings() -> void:
+	if settings_modal == null:
+		return
+	if settings_modal.visible:
+		close_settings()
+	else:
+		open_settings()
+
+
+func open_settings() -> void:
+	if settings_modal:
+		settings_modal.visible = true
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_method("set_state"):
+		gm.set_state(gm.GameState.PAUSED)
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func close_settings() -> void:
+	if settings_modal:
+		settings_modal.visible = false
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_method("set_state") and int(gm.get("current_state")) == gm.GameState.PAUSED:
+		gm.set_state(gm.GameState.PLAYING)
+
+
+func set_chase_fear(intensity: float) -> void:
+	_fear_intensity = clampf(intensity, 0.0, 1.0)
+
+
+func set_food_count(count: int, weight: float) -> void:
+	if food_label:
+		food_label.text = "Đồ ăn: %d | Nặng: %.1f" % [count, weight]
+
+
+func sync_camera_mode_index(mode_idx: int) -> void:
+	if camera_option and mode_idx >= 0 and mode_idx < camera_option.item_count:
+		camera_option.selected = mode_idx
 
 
 func set_state_text(state_text: String) -> void:
@@ -25,22 +152,23 @@ func set_stamina(current: float, max_value: float, is_exhausted: bool) -> void:
 	if stamina_label:
 		var suffix := " (Hết sức)" if is_exhausted else ""
 		stamina_label.text = "Thể lực: %.1f / %.1f%s" % [current, max_value, suffix]
-	if stamina_bar:
-		stamina_bar.max_value = maxf(max_value, 0.001)
-		stamina_bar.value = clampf(current, 0.0, stamina_bar.max_value)
-		stamina_bar.modulate = Color(1.0, 0.45, 0.45, 1.0) if is_exhausted else Color(1.0, 1.0, 1.0, 1.0)
+	for bar in [stamina_bar, compact_stamina_bar]:
+		if bar:
+			bar.max_value = maxf(max_value, 0.001)
+			bar.value = clampf(current, 0.0, bar.max_value)
+			bar.modulate = Color(1.0, 0.35, 0.35, 1.0) if is_exhausted else Color(0.45, 0.92, 0.55, 1.0)
 
 
 func set_detection_info(loudness: float, detection_percent: float, zone_name: String, zone_multiplier: float) -> void:
 	if loudness_label:
-		loudness_label.text = "Độ ồn (Loudness): %.1f / 3.0 | Khu vực: %s (x%.2f)" % [loudness, zone_name, zone_multiplier]
+		loudness_label.text = "Độ ồn: %.1f / 3.0 | %s (x%.2f)" % [loudness, zone_name, zone_multiplier]
 	if detection_label:
-		detection_label.text = "Nguy cơ bị phát hiện: %.1f%%" % detection_percent
+		detection_label.text = "Nguy cơ phát hiện: %.1f%%" % detection_percent
 
 
 func set_suspicion(suspicion: float, state_text: String) -> void:
 	if suspicion_label:
-		suspicion_label.text = "Nghi ngờ của Đầu bếp: %.1f%% — %s" % [suspicion, state_text]
+		suspicion_label.text = "Nghi ngờ: %.1f%% — %s" % [suspicion, state_text]
 	if suspicion_bar:
 		suspicion_bar.value = clampf(suspicion, 0.0, 100.0)
 		if suspicion >= 100.0:
@@ -55,12 +183,7 @@ func set_suspicion(suspicion: float, state_text: String) -> void:
 
 func set_incident_count(count: int) -> void:
 	if incident_label:
-		if count > 3:
-			incident_label.text = "Số lần khả nghi: %d (Cảnh giác gầm tủ!)" % count
-			incident_label.modulate = Color(1.0, 0.55, 0.2, 1.0)
-		else:
-			incident_label.text = "Số lần khả nghi: %d" % count
-			incident_label.modulate = Color(1.0, 1.0, 1.0, 1.0)
+		incident_label.text = "Số lần khả nghi: %d" % count
 
 
 func set_chef_state(state_name: String) -> void:
@@ -76,6 +199,9 @@ func set_camera_mode_text(mode_text: String) -> void:
 func set_prompt_text(text: String) -> void:
 	if prompt_label:
 		prompt_label.text = text
+	if center_prompt_label:
+		center_prompt_label.text = text
+		center_prompt_label.visible = not text.is_empty()
 
 
 func set_caught_banner_visible(show_banner: bool) -> void:

@@ -1,9 +1,10 @@
-[gd_scene load_steps=28 format=3 uid="uid://dhqrcgptufgov"]
+[gd_scene load_steps=29 format=3 uid="uid://dhqrcgptufgov"]
 
 [ext_resource type="Script" path="res://scripts/interactables/ClimbableWire.gd" id="1_wire"]
 [ext_resource type="Script" path="res://scripts/interactables/DetectionZone.gd" id="2_zone"]
 [ext_resource type="Script" path="res://scripts/interactables/HighShelfLoot.gd" id="3_loot"]
 [ext_resource type="Script" path="res://scripts/interactables/HideZone.gd" id="4_hide"]
+[ext_resource type="PackedScene" path="res://scenes/props/KitchenDoor.tscn" id="5_door"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.22, 0.35, 0.55, 1)
@@ -193,11 +194,10 @@ use_collision = true
 size = Vector3(0.2, 4, 3.5)
 material = SubResource("Mat_Wall")
 
-[node name="SwingingDoorDining" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 1.44, 0)
-use_collision = true
-size = Vector3(0.12, 2.32, 2)
-material = SubResource("Mat_Door")
+[node name="SwingingDoorDining" parent="Walls" instance=ExtResource("5_door")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -6, 0, 0)
+door_name = "Cửa Phòng Ăn"
+door_width = 2.0
 
 [node name="KitchenToOfficeWallWest" type="CSGBox3D" parent="Walls"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 2, 4.5)
@@ -223,11 +223,10 @@ use_collision = true
 size = Vector3(1.6, 1.5, 0.2)
 material = SubResource("Mat_Wall")
 
-[node name="OfficeDoor" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 1.44, 4.5)
-use_collision = true
-size = Vector3(1.4, 2.32, 0.12)
-material = SubResource("Mat_Door")
+[node name="OfficeDoor" parent="Walls" instance=ExtResource("5_door")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 0, 4.5)
+door_name = "Cửa Phòng Sếp"
+door_width = 1.4
 
 [node name="KitchenToJanitorWallNorth" type="CSGBox3D" parent="Walls"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 2, -3.7)
@@ -241,11 +240,10 @@ use_collision = true
 size = Vector3(0.2, 4, 1.4)
 material = SubResource("Mat_Wall")
 
-[node name="JanitorDoor" type="CSGBox3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1.44, -2.1)
-use_collision = true
-size = Vector3(0.12, 2.32, 1.6)
-material = SubResource("Mat_Door")
+[node name="JanitorDoor" parent="Walls" instance=ExtResource("5_door")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 0, -2.1)
+door_name = "Cửa Phòng Vệ Sinh"
+door_width = 1.6
 
 [node name="KitchenToBackWallSouth" type="CSGBox3D" parent="Walls"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 2, 3.6)

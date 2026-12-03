@@ -5,11 +5,113 @@
 [node name="PrototypeHUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
 
+[node name="FearOverlay" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="FearVignette" type="ColorRect" parent="FearOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.65, 0.02, 0.03, 0)
+
+[node name="FearWarningLabel" type="Label" parent="FearOverlay"]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -220.0
+offset_top = 18.0
+offset_right = 220.0
+offset_bottom = 52.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 0.25, 0.2, 1)
+theme_override_font_sizes/font_size = 20
+text = "⚠ CHẠY NGAY! ĐẦU BẾP ĐANG ĐUỔI THEO!!"
+horizontal_alignment = 1
+
+[node name="CleanHUD" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="SettingsButton" type="Button" parent="CleanHUD"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -136.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 50.0
+grow_horizontal = 0
+text = "⚙ Cài đặt"
+
+[node name="BottomLeft" type="PanelContainer" parent="CleanHUD"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -84.0
+offset_right = 240.0
+offset_bottom = -16.0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="VBox" type="VBoxContainer" parent="CleanHUD/BottomLeft"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="FoodLabel" type="Label" parent="CleanHUD/BottomLeft/VBox"]
+layout_mode = 2
+text = "Đồ ăn: 0 | Nặng: 0.0"
+
+[node name="CompactStaminaBar" type="ProgressBar" parent="CleanHUD/BottomLeft/VBox"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+max_value = 20.0
+value = 20.0
+show_percentage = false
+
+[node name="CenterPrompt" type="Label" parent="CleanHUD"]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -260.0
+offset_top = -72.0
+offset_right = 260.0
+offset_bottom = -36.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+vertical_alignment = 1
+
 [node name="Panel" type="PanelContainer" parent="."]
+visible = false
 offset_left = 16.0
 offset_top = 16.0
-offset_right = 460.0
-offset_bottom = 420.0
+offset_right = 440.0
+offset_bottom = 370.0
 mouse_filter = 2
 
 [node name="VBox" type="VBoxContainer" parent="Panel"]
@@ -17,7 +119,7 @@ layout_mode = 2
 
 [node name="TitleLabel" type="Label" parent="Panel/VBox"]
 layout_mode = 2
-text = "Mad Kitchen — Prototype"
+text = "Mad Kitchen — Debug Panel"
 
 [node name="StateLabel" type="Label" parent="Panel/VBox"]
 layout_mode = 2
@@ -28,7 +130,7 @@ layout_mode = 2
 text = "Thể lực: 20.0 / 20.0"
 
 [node name="StaminaBar" type="ProgressBar" parent="Panel/VBox"]
-custom_minimum_size = Vector2(0, 14)
+custom_minimum_size = Vector2(0, 12)
 layout_mode = 2
 max_value = 20.0
 value = 20.0
@@ -36,18 +138,18 @@ show_percentage = false
 
 [node name="LoudnessLabel" type="Label" parent="Panel/VBox"]
 layout_mode = 2
-text = "Độ ồn (Loudness): 0.0 / 3.0 | Khu vực: Sàn bếp (x1.00)"
+text = "Độ ồn: 0.0 / 3.0"
 
 [node name="DetectionLabel" type="Label" parent="Panel/VBox"]
 layout_mode = 2
-text = "Nguy cơ bị phát hiện: 0.0%"
+text = "Nguy cơ phát hiện: 0.0%"
 
 [node name="SuspicionLabel" type="Label" parent="Panel/VBox"]
 layout_mode = 2
-text = "Nghi ngờ của Đầu bếp: 0.0% — Bình tĩnh"
+text = "Nghi ngờ: 0.0% — Bình tĩnh"
 
 [node name="SuspicionBar" type="ProgressBar" parent="Panel/VBox"]
-custom_minimum_size = Vector2(0, 14)
+custom_minimum_size = Vector2(0, 12)
 layout_mode = 2
 max_value = 100.0
 value = 0.0
@@ -63,17 +165,72 @@ text = "Đầu bếp: PATROL"
 
 [node name="CameraModeLabel" type="Label" parent="Panel/VBox"]
 layout_mode = 2
-text = "Camera: [1] Mouse Orbit (Xoay theo chuột)"
+text = "Camera: Smooth Turn"
 
 [node name="PromptLabel" type="Label" parent="Panel/VBox"]
 layout_mode = 2
 text = ""
 
-[node name="ControlsLabel" type="Label" parent="Panel/VBox"]
+[node name="SettingsModal" type="PanelContainer" parent="."]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -210.0
+offset_top = -155.0
+offset_right = 210.0
+offset_bottom = 155.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="SettingsModal"]
 layout_mode = 2
-text = "WASD: Di chuyển | Chuột: Xoay Camera (ESC mở khóa chuột) | Shift: Chạy | Space: Nhảy | C/Ctrl: Chui
-E: Tương tác | W/S (gần dây điện): Leo lên/xuống
-1: Mouse Orbit | 2: Smooth | 3: Fixed 45° | 4: Auto-Fix | V: Đổi Camera"
+theme_override_constants/separation = 10
+
+[node name="SettingsTitle" type="Label" parent="SettingsModal/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "⚙ CÀI ĐẶT"
+horizontal_alignment = 1
+
+[node name="CameraLabel" type="Label" parent="SettingsModal/VBox"]
+layout_mode = 2
+text = "Chế độ Camera:"
+
+[node name="CameraOption" type="OptionButton" parent="SettingsModal/VBox"]
+layout_mode = 2
+
+[node name="SensLabel" type="Label" parent="SettingsModal/VBox"]
+layout_mode = 2
+text = "Độ nhạy chuột (chế độ Mouse Orbit):"
+
+[node name="SensSlider" type="HSlider" parent="SettingsModal/VBox"]
+layout_mode = 2
+min_value = 0.001
+max_value = 0.006
+step = 0.0002
+value = 0.0025
+
+[node name="DebugToggle" type="CheckButton" parent="SettingsModal/VBox"]
+layout_mode = 2
+text = "Hiện bảng Debug thông số"
+
+[node name="ButtonRow" type="HBoxContainer" parent="SettingsModal/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="ResumeButton" type="Button" parent="SettingsModal/VBox/ButtonRow"]
+custom_minimum_size = Vector2(120, 36)
+layout_mode = 2
+text = "Tiếp tục"
+
+[node name="RestartButton" type="Button" parent="SettingsModal/VBox/ButtonRow"]
+custom_minimum_size = Vector2(120, 36)
+layout_mode = 2
+text = "Chơi lại"
 
 [node name="CaughtBanner" type="Label" parent="."]
 visible = false

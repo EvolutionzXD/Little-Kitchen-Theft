@@ -6,6 +6,8 @@ enum AIState {
 	PATROL,
 	INVESTIGATE,
 	CHASE,
+	PREDICT_CHASE,
+	CONFUSED,
 	SEARCH,
 	GRAB_ATTEMPT,
 	CHECK_HIDESPOT,
@@ -30,6 +32,18 @@ enum HideCheckPhase {
 signal mouse_caught_started
 signal mouse_caught_finished
 signal ai_state_changed(state_name: String)
+signal chase_fear_changed(intensity: float)
+signal timetable_stop_changed(stop_name: String)
+
+@export_group("Manual Timetable (Chỉnh bằng tay trong Inspector)")
+@export var use_manual_timetable: bool = true
+@export var timetable: Array[ChefScheduleStop] = []
+
+@export_group("Velocity Prediction & Confused")
+@export var prediction_lead_time: float = 0.85
+@export var max_prediction_distance: float = 3.5
+@export var predict_give_up_time: float = 6.0
+@export var confused_duration: float = 3.4
 
 @export_group("Patrol (b4105a7 Preserved)")
 @export var walk_speed: float = 1.8
@@ -139,8 +153,19 @@ var _alert_flash_mode: String = ""
 var _stuck_anchor_pos: Vector3 = Vector3.ZERO
 var _stuck_timer: float = 0.0
 
+# Timetable, Velocity Prediction & Confused state
+var _current_stop_idx: int = 0
+var _last_seen_mouse_pos: Vector3 = Vector3.ZERO
+var _last_seen_mouse_vel: Vector3 = Vector3.ZERO
+var _predicted_target: Vector3 = Vector3.ZERO
+var _predict_timer: float = 0.0
+var _confused_timer: float = 0.0
+var _confused_base_facing: float = 0.0
+var _last_fear_intensity: float = -1.0
+
 
 func _ready() -> void:
+	_init_default_timetable_if_empty()
 	for ray in [vision_raycast, grab_line_ray, front_obstacle_ray_low, front_obstacle_ray_high]:
 		if ray:
 			ray.add_exception(self)
@@ -168,12 +193,14 @@ func bind_references(mouse: MouseController, suspicion: ChefSuspicion) -> void:
 
 func get_state_name(state: AIState = current_state) -> String:
 	match state:
-		AIState.PATROL: return "PATROL"
+		AIState.PATROL: return "PATROL (Lịch trình)"
 		AIState.INVESTIGATE: return "INVESTIGATE"
-		AIState.CHASE: return "CHASE"
+		AIState.CHASE: return "CHASE (Đuổi bắt!)"
+		AIState.PREDICT_CHASE: return "PREDICT (Suy đoán vận tốc)"
+		AIState.CONFUSED: return "CONFUSED (Khó hiểu ???)"
 		AIState.SEARCH: return "SEARCH"
 		AIState.GRAB_ATTEMPT: return "GRAB_ATTEMPT"
-		AIState.CHECK_HIDESPOT: return "CHECK_HIDESPOT"
+		AIState.CHECK_HIDESPOT: return "CHECK_HIDESPOT (Mò gầm)"
 		AIState.HOLDING_PLAYER: return "HOLDING_PLAYER"
 		AIState.STUNNED: return "STUNNED"
 	return "UNKNOWN"
@@ -205,8 +232,20 @@ func transition_to(new_state: AIState) -> void:
 			_hide_check_rolled = false
 			if _mouse:
 				_last_chase_target = _mouse.global_position
+				_last_seen_mouse_pos = _mouse.global_position
+				_last_seen_mouse_vel = Vector3(_mouse.velocity.x, 0.0, _mouse.velocity.z)
 			elif _suspicion and _suspicion.has_last_known_player:
 				_last_chase_target = _suspicion.last_known_player_position
+				_last_seen_mouse_pos = _suspicion.last_known_player_position
+				_last_seen_mouse_vel = Vector3.ZERO
+		AIState.PREDICT_CHASE:
+			_predict_timer = 0.0
+			_predicted_target = _compute_predicted_position()
+			_last_chase_target = _predicted_target
+		AIState.CONFUSED:
+			_confused_timer = 0.0
+			_confused_base_facing = billboard.facing_angle_rad if billboard else 0.0
+			set_alert_flash("CONFUSED", 0.0)
 		AIState.SEARCH:
 			_arrived_at_search = false
 			_search_timer = 0.0
@@ -252,6 +291,7 @@ func _physics_process(delta: float) -> void:
 	_sync_sensor_pivot()
 	evaluate_vision(delta)
 	tick_ai(delta)
+	_update_chase_fear()
 
 
 func tick_ai(delta: float) -> void:
@@ -263,6 +303,10 @@ func tick_ai(delta: float) -> void:
 			_process_investigate(delta)
 		AIState.CHASE:
 			_process_chase(delta)
+		AIState.PREDICT_CHASE:
+			_process_predict_chase(delta)
+		AIState.CONFUSED:
+			_process_confused(delta)
 		AIState.SEARCH:
 			_process_search(delta)
 		AIState.GRAB_ATTEMPT:
@@ -544,12 +588,44 @@ func _reset_stuck_tracker() -> void:
 	_stuck_timer = 0.0
 
 
+func _init_default_timetable_if_empty() -> void:
+	if not timetable.is_empty():
+		return
+	timetable = [
+		ChefScheduleStop.create("Nấu bếp", Vector3(-1.2, 0.0, -2.4), 4.5, 180.0, ChefScheduleStop.Activity.COOK_STOVE),
+		ChefScheduleStop.create("Kiểm tra đảo bếp", Vector3(3.1, 0.0, -1.8), 3.5, -90.0, ChefScheduleStop.Activity.STAND_IDLE),
+		ChefScheduleStop.create("Đi ra cửa Phòng Sếp", Vector3(-0.1, 0.0, 3.4), 0.2, 0.0, ChefScheduleStop.Activity.STAND_IDLE),
+		ChefScheduleStop.create("Ngồi vô bàn Phòng Sếp", Vector3(0.0, 0.0, 8.5), 5.5, 180.0, ChefScheduleStop.Activity.SIT_DESK),
+		ChefScheduleStop.create("Ra khỏi Phòng Sếp", Vector3(-0.1, 0.0, 3.4), 0.2, 180.0, ChefScheduleStop.Activity.STAND_IDLE),
+		ChefScheduleStop.create("Đi vệ sinh / Phòng Lao Công", Vector3(7.4, 0.0, -2.1), 4.5, 90.0, ChefScheduleStop.Activity.RESTROOM),
+	]
+
+
 func _process_patrol(delta: float) -> void:
 	if _suspicion and _suspicion.suspicion >= 100.0:
 		transition_to(AIState.CHASE)
 		return
 	if _suspicion and _suspicion.suspicion >= _suspicion.suspicious_threshold:
 		transition_to(AIState.INVESTIGATE)
+		return
+
+	if use_manual_timetable and not timetable.is_empty():
+		var stop := timetable[_current_stop_idx % timetable.size()]
+		if stop == null:
+			_current_stop_idx = (_current_stop_idx + 1) % timetable.size()
+			return
+		if _pause_timer > 0.0:
+			_pause_timer -= delta
+			stop_moving(delta)
+			_set_facing_angle(lerp_angle(billboard.facing_angle_rad, deg_to_rad(stop.facing_angle_deg), minf(turn_speed * delta, 1.0)))
+			return
+
+		var dist_stop := move_toward_target(stop.target_position, walk_speed, delta, ChefBillboard.AnimState.WALK, false)
+		if dist_stop <= waypoint_tolerance + 0.15:
+			timetable_stop_changed.emit(stop.stop_name)
+			_pause_timer = maxf(stop.stay_duration, 0.0)
+			_current_stop_idx = (_current_stop_idx + 1) % timetable.size()
+			stop_moving(delta)
 		return
 
 	if patrol_points.is_empty():
@@ -618,6 +694,8 @@ func _process_investigate(delta: float) -> void:
 func _process_chase(delta: float) -> void:
 	if _mouse != null and _suspicion != null and _suspicion.is_player_in_sight:
 		_last_chase_target = _mouse.global_position
+		_last_seen_mouse_pos = _mouse.global_position
+		_last_seen_mouse_vel = Vector3(_mouse.velocity.x, 0.0, _mouse.velocity.z)
 		_lose_sight_timer = 0.0
 	else:
 		_lose_sight_timer += delta
@@ -628,11 +706,109 @@ func _process_chase(delta: float) -> void:
 
 	move_toward_target(_last_chase_target, run_speed, delta, ChefBillboard.AnimState.RUN, true)
 
-	var max_lose_time := hide_lose_sight_time if (_mouse != null and _mouse.is_hidden_in_hide_zone()) else lose_sight_time
-	if _lose_sight_timer >= max_lose_time:
+	# As soon as line-of-sight from Chef's head to Mouse is blocked by an obstacle, switch to Velocity Prediction!
+	if _lose_sight_timer >= 0.25:
+		transition_to(AIState.PREDICT_CHASE)
+
+
+func _compute_predicted_position() -> Vector3:
+	var offset := _last_seen_mouse_vel * prediction_lead_time
+	offset.y = 0.0
+	if offset.length() > max_prediction_distance:
+		offset = offset.normalized() * max_prediction_distance
+	var raw_pred := _last_seen_mouse_pos + offset
+
+	# Clamp against solid walls so prediction doesn't go behind a wall
+	var space := get_world_3d().direct_space_state
+	if space != null and offset.length_squared() > 0.04:
+		var q := PhysicsRayQueryParameters3D.create(
+			_last_seen_mouse_pos + Vector3(0.0, 0.2, 0.0),
+			raw_pred + Vector3(0.0, 0.2, 0.0),
+			1
+		)
+		q.collide_with_areas = false
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			var hit_pos: Vector3 = hit["position"]
+			return hit_pos - offset.normalized() * 0.25
+	return raw_pred
+
+
+func _has_clear_los_to_point(world_point: Vector3) -> bool:
+	if vision_raycast == null:
+		return false
+	var target := Vector3(world_point.x, 0.25, world_point.z)
+	vision_raycast.position.y = standing_eye_y
+	vision_raycast.target_position = vision_raycast.to_local(target)
+	vision_raycast.force_raycast_update()
+	if not vision_raycast.is_colliding():
+		return true
+	var hit_dist := vision_raycast.global_position.distance_to(vision_raycast.get_collision_point())
+	var target_dist := vision_raycast.global_position.distance_to(target)
+	return hit_dist >= target_dist - 0.35
+
+
+func _process_predict_chase(delta: float) -> void:
+	# Regained direct sight of the mouse -> back to furious CHASE!
+	if _suspicion and _suspicion.is_player_in_sight:
+		transition_to(AIState.CHASE)
+		return
+
+	if _can_trigger_grab():
+		transition_to(AIState.GRAB_ATTEMPT)
+		return
+
+	_predict_timer += delta
+	var dist := move_toward_target(_predicted_target, run_speed * 0.92, delta, ChefBillboard.AnimState.RUN, true)
+
+	var reached_or_blocked := dist <= waypoint_tolerance + 0.55 or stopped_at_edge or is_stuck
+	var clearly_sees_empty_spot := _predict_timer >= 0.45 and dist <= 3.6 and _has_clear_los_to_point(_predicted_target)
+
+	if reached_or_blocked or clearly_sees_empty_spot:
+		# If the mouse is hiding under a cabinet nearby -> crouch & grope under the cabinet!
+		if _is_near_hide_spot(_predicted_target) or stopped_at_hide_edge:
+			_hide_target_pos = _mouse.global_position if (_mouse and _mouse.is_hidden_in_hide_zone()) else _predicted_target
+			transition_to(AIState.CHECK_HIDESPOT)
+			return
+		# Looked at predicted position and mouse isn't there -> CONFUSED (???)!
+		transition_to(AIState.CONFUSED)
+		return
+
+	if _predict_timer >= predict_give_up_time:
+		transition_to(AIState.CONFUSED)
+
+
+func _process_confused(delta: float) -> void:
+	stop_moving(delta)
+	_confused_timer += delta
+	set_alert_flash("CONFUSED", _confused_timer)
+
+	# Look left and right in confusion
+	var look_offset := sin(_confused_timer * 3.4) * 0.95
+	_set_facing_angle(lerp_angle(billboard.facing_angle_rad, _confused_base_facing + look_offset, minf(6.0 * delta, 1.0)))
+
+	# If mouse pops into view while Chef is confused -> instant CHASE!
+	if _suspicion and _suspicion.is_player_in_sight:
+		transition_to(AIState.CHASE)
+		return
+
+	if _confused_timer >= confused_duration:
 		if _suspicion:
-			_suspicion.notify_lost_sight(85.0)
-		transition_to(AIState.SEARCH)
+			_suspicion.cool_down_to_patrol()
+			_suspicion.clear_investigation_targets()
+		transition_to(AIState.PATROL)
+
+
+func _update_chase_fear() -> void:
+	var fear := 0.0
+	if current_state in [AIState.CHASE, AIState.PREDICT_CHASE, AIState.GRAB_ATTEMPT, AIState.CHECK_HIDESPOT]:
+		var dist := global_position.distance_to(_mouse.global_position) if _mouse else 10.0
+		fear = clampf(1.0 - (dist / 12.0), 0.30, 1.0)
+	elif current_state in [AIState.CONFUSED, AIState.SEARCH]:
+		fear = 0.22
+	if not is_equal_approx(fear, _last_fear_intensity):
+		_last_fear_intensity = fear
+		chase_fear_changed.emit(fear)
 
 
 func _process_search(delta: float) -> void:
@@ -756,10 +932,7 @@ func _process_check_hidespot(delta: float) -> void:
 		HideCheckPhase.STANDUP:
 			billboard.set_posture_pose("NORMAL")
 			if _hide_phase_timer >= hide_standup_time:
-				if _suspicion:
-					_suspicion.cool_down_to_patrol()
-					_suspicion.clear_investigation_targets()
-				transition_to(AIState.PATROL)
+				transition_to(AIState.CONFUSED)
 
 
 func _process_holding_player(delta: float) -> void:
@@ -918,6 +1091,9 @@ func set_alert_flash(mode: String, time_sec: float = 0.0) -> void:
 	elif mode == "HIDE_TELEGRAPH":
 		alert_indicator.text = "?!"
 		alert_indicator.modulate = Color(1.0, 0.25, 0.15, 1.0) if pulse else Color(1.0, 0.65, 0.15, 1.0)
+	elif mode == "CONFUSED":
+		alert_indicator.text = "???"
+		alert_indicator.modulate = Color(1.0, 0.92, 0.25, 1.0) if pulse else Color(1.0, 0.72, 0.15, 1.0)
 
 
 func _on_suspicion_changed(suspicion: float, _state_text: String) -> void:
