@@ -37,6 +37,10 @@ albedo_color = Color(0.72, 0.75, 0.78, 1)
 [sub_resource type="StandardMaterial3D" id="Mat_Door"]
 albedo_color = Color(0.42, 0.26, 0.16, 1)
 
+[sub_resource type="StandardMaterial3D" id="Mat_Glass"]
+transparency = 1
+albedo_color = Color(0.75, 0.88, 0.96, 0.32)
+
 [sub_resource type="StandardMaterial3D" id="Mat_Counter"]
 albedo_color = Color(0.58, 0.38, 0.24, 1)
 
@@ -222,6 +226,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 3.25, 4.5)
 use_collision = true
 size = Vector3(1.6, 1.5, 0.2)
 material = SubResource("Mat_Wall")
+
+[node name="OfficeWindowGlass" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 1.8, 4.5)
+use_collision = true
+size = Vector3(1.6, 1.4, 0.08)
+material = SubResource("Mat_Glass")
 
 [node name="OfficeDoor" parent="Walls" instance=ExtResource("5_door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 0, 4.5)

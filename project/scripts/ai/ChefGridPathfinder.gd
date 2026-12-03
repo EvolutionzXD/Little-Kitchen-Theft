@@ -6,7 +6,7 @@ class_name ChefGridPathfinder
 @export var bounds_min: Vector2 = Vector2(-16.5, -5.0)
 @export var bounds_max: Vector2 = Vector2(10.5, 10.0)
 @export var cell_size: float = 0.5
-@export var chef_clearance_radius: float = 0.42
+@export var chef_clearance_radius: float = 0.34
 @export var sample_height_y: float = 1.25
 
 var _astar: AStarGrid2D = AStarGrid2D.new()
@@ -58,7 +58,25 @@ func build_grid(world_3d: World3D) -> void:
 			if blocked:
 				_astar.set_point_solid(Vector2i(gx, gz), true)
 
+	# Explicitly carve clean walkable corridors through every unlocked KitchenDoor so Chef never snags on door frames
+	_carve_unlocked_doors()
 	_is_built = true
+
+
+func _carve_unlocked_doors() -> void:
+	var root := get_tree().current_scene if get_tree() else null
+	if root == null:
+		return
+	for node in root.find_children("*", "KitchenDoor", true, false):
+		var door := node as KitchenDoor
+		if door == null or door.is_locked:
+			continue
+		var center_cell := world_to_grid(door.global_position)
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				var c := Vector2i(center_cell.x + dx, center_cell.y + dz)
+				if c.x >= 0 and c.y >= 0 and c.x < _grid_size.x and c.y < _grid_size.y:
+					_astar.set_point_solid(c, false)
 
 
 func find_shortest_path(from_world: Vector3, to_world: Vector3, world_3d: World3D = null) -> PackedVector3Array:

@@ -75,7 +75,11 @@ func _process(delta: float) -> void:
 	elif _posture_pose in ["HIDE_TELEGRAPH", "WINDUP"] and bend_texture != null:
 		_set_sheet(bend_texture, 4, 2, false)
 		frame = sector
-	elif (_posture_pose in ["BEND_GRAB", "HOLD_SHAKE"] or current_state == AnimState.HOLD_UP) and armless_texture != null:
+	elif (_posture_pose == "HOLD_SHAKE" or current_state == AnimState.HOLD_UP) and hold_up_texture != null:
+		# 1 arm lowered/back + raised arm erased so caught-mouse fist sits cleanly on his raised side!
+		_set_sheet(hold_up_texture, 4, 2, false)
+		frame = 0
+	elif _posture_pose == "BEND_GRAB" and armless_texture != null:
 		_set_sheet(armless_texture, 4, 2, false)
 		frame = sector
 	else:
@@ -172,7 +176,7 @@ func _update_detached_reaching_hand(delta: float, sector: int) -> void:
 		reach_dir = reach_dir.normalized()
 
 	var is_low := (_posture_pose == "HIDE_GRAB")
-	var reach_dist := lerpf(0.28, 1.15 if is_low else 0.95, _reach_progress)
+	var reach_dist := lerpf(0.32, 1.60 if is_low else 1.25, _reach_progress)
 	var hand_y := 0.22 if is_low else 1.05
 
 	var chef_node := get_parent() as Node3D

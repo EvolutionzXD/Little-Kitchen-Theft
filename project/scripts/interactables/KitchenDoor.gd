@@ -62,6 +62,8 @@ func open_door(swing_sign: float = 1.0) -> void:
 	is_open = true
 	_close_timer = auto_close_delay
 	_target_angle_rad = deg_to_rad(open_angle_deg * (1.0 if swing_sign >= 0.0 else -1.0))
+	if door_panel:
+		door_panel.use_collision = false
 	if not was_open:
 		door_opened.emit(door_name)
 
@@ -71,6 +73,8 @@ func close_door() -> void:
 		return
 	is_open = false
 	_target_angle_rad = 0.0
+	if door_panel:
+		door_panel.use_collision = true
 	door_closed.emit(door_name)
 
 

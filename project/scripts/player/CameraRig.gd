@@ -47,6 +47,7 @@ var _panic_time: float = 0.0
 var _chase_fear: float = 0.0
 var _base_fov: float = 82.0
 var _is_right_dragging: bool = false
+var _drag_start_mouse_pos: Vector2 = Vector2.ZERO
 
 # Motion info fed by MouseController
 var _mouse_facing_rad: float = PI
@@ -114,7 +115,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if current_mode == CameraMode.MOUSE_ORBIT:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
-			_is_right_dragging = event.pressed
+			if event.pressed:
+				_is_right_dragging = true
+				_drag_start_mouse_pos = get_viewport().get_mouse_position()
+				if DisplayServer.get_name() != "headless":
+					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			else:
+				_stop_right_drag()
 			return
 		if event is InputEventMouseMotion and _is_right_dragging:
 			apply_mouse_look_delta(event.relative)
@@ -134,9 +141,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_camera_mode(((current_mode + 1) % 4) as CameraMode)
 
 
+func _stop_right_drag() -> void:
+	if not _is_right_dragging:
+		return
+	_is_right_dragging = false
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		get_viewport().warp_mouse(_drag_start_mouse_pos)
+
+
 func set_camera_mode(mode: CameraMode) -> void:
 	current_mode = mode
-	_is_right_dragging = false
+	_stop_right_drag()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if mode != CameraMode.MOUSE_ORBIT:

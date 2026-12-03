@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/interactables/KitchenDoor.gd" id="1_door"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_detect"]
-size = Vector3(2.2, 3.0, 2.8)
+size = Vector3(3.0, 3.2, 3.8)
 
 [node name="KitchenDoor" type="Node3D"]
 script = ExtResource("1_door")

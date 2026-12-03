@@ -84,11 +84,11 @@ signal hunt_level_changed(level: int, total_chases: int)
 @export var investigate_duration: float = 4.5
 @export var search_duration: float = 4.0
 @export var lose_sight_time: float = 2.5
-@export var grab_trigger_distance: float = 1.6
+@export var grab_trigger_distance: float = 1.95
 @export var grab_max_height_diff: float = 1.15
-@export var grab_windup_time: float = 0.26
-@export var grab_active_time: float = 0.22
-@export var grab_recovery_time: float = 0.50
+@export var grab_windup_time: float = 0.24
+@export var grab_active_time: float = 0.28
+@export var grab_recovery_time: float = 0.48
 @export var chef_stun_duration: float = 1.8
 
 @export_group("Hide Spot & Incident Rule")
@@ -96,11 +96,11 @@ signal hunt_level_changed(level: int, total_chases: int)
 @export var hide_spot_search_time: float = 3.2
 @export var hide_check_min_incidents: int = 3
 @export_range(0.0, 1.0, 0.05) var hide_check_bend_chance: float = 0.55
-@export var hide_bend_telegraph_time: float = 0.65
-@export var hide_peek_duration: float = 1.2
-@export var hide_reach_depth: float = 0.95
-@export var hide_grab_windup_time: float = 0.25
-@export var hide_grab_active_time: float = 0.22
+@export var hide_bend_telegraph_time: float = 0.55
+@export var hide_peek_duration: float = 0.95
+@export var hide_reach_depth: float = 1.55
+@export var hide_grab_windup_time: float = 0.22
+@export var hide_grab_active_time: float = 0.34
 @export var hide_standup_time: float = 0.50
 
 @export_group("Legacy Catch (Fallback)")
@@ -773,6 +773,12 @@ func _process_chase(delta: float) -> void:
 
 	move_toward_target(_last_chase_target, get_effective_run_speed(), delta, ChefBillboard.AnimState.RUN, true)
 
+	# If mouse ducks under a low unreachable spot (height/hide zone) while being chased, Chef recognizes mouse went underneath (loses direct sight -> PREDICT_CHASE)
+	if _mouse != null and _mouse.is_hidden_in_hide_zone() and _lose_sight_timer >= 0.12:
+		_last_seen_mouse_pos = _mouse.global_position
+		transition_to(AIState.PREDICT_CHASE)
+		return
+
 	# As soon as line-of-sight from Chef's head to Mouse is blocked by an obstacle, switch to basic Velocity Prediction
 	if _lose_sight_timer >= 0.25:
 		transition_to(AIState.PREDICT_CHASE)
@@ -985,11 +991,9 @@ func _process_check_hidespot(delta: float) -> void:
 				_hide_phase_timer = 0.0
 				return
 			if _hide_phase_timer >= hide_peek_duration:
-				current_hide_phase = HideCheckPhase.STANDUP
+				# Even if Chef doesn't directly see the mouse, blindly reach out to grab the 'imaginary/predicted' mouse!
+				current_hide_phase = HideCheckPhase.GRAB_WINDUP
 				_hide_phase_timer = 0.0
-				set_low_vision_mode(false)
-				set_alert_flash("", 0.0)
-				billboard.set_posture_pose("NORMAL")
 		HideCheckPhase.GRAB_WINDUP:
 			billboard.set_posture_pose("HIDE_PEEK")
 			set_alert_flash("GRAB_WINDUP", _hide_phase_timer)
@@ -1114,15 +1118,15 @@ func get_raised_hand_world_pos() -> Vector3:
 func _get_raised_hand_world_pos() -> Vector3:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
-		return global_position + Vector3(-1.12, 2.55, 0.12)
+		return global_position + Vector3(-1.32, 2.38, 0.24)
 	var cam_right := cam.global_transform.basis.x
 	cam_right.y = 0.0
 	cam_right = cam_right.normalized()
 	var cam_fwd := -cam.global_transform.basis.z
 	cam_fwd.y = 0.0
 	cam_fwd = cam_fwd.normalized()
-	# Align directly onto the cut wrist of the 3.28m-tall Chef's raised right arm
-	return global_position - cam_right * 1.12 + Vector3(0.0, 2.55, 0.0) - cam_fwd * 0.12
+	# Place caught-mouse fist clearly off to the side of his missing raised arm (not centered over his chest)
+	return global_position - cam_right * 1.32 + Vector3(0.0, 2.38, 0.0) - cam_fwd * 0.24
 
 
 func _can_trigger_grab() -> bool:
