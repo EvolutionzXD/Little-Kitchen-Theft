@@ -167,10 +167,24 @@ func step_suspicion(delta: float, detection_percent: float) -> void:
 	var prev := suspicion
 	var prev_state := suspicion_state_text
 
-	if detection_percent > stealth_safe_threshold:
+	# Only raise suspicion from passive detection when:
+	# 1) Chef actually SEES the mouse in his forward FOV (is_player_in_sight), OR
+	# 2) Mouse is actively making LOUD noise (sprinting) close behind/near Chef (capped below 100% so he turns to investigate instead of telepathically seeing behind his head!)
+	var close_loud_noise := false
+	if not is_player_in_sight and _mouse != null and chef_node != null:
+		var dist := chef_node.global_position.distance_to(_mouse.global_position)
+		if _mouse.current_loudness >= 2.0 and dist <= 5.5:
+			close_loud_noise = true
+
+	if is_player_in_sight and detection_percent > stealth_safe_threshold:
 		var denom := maxf(100.0 - stealth_safe_threshold, 1.0)
 		var effective_ratio := clampf((detection_percent - stealth_safe_threshold) / denom, 0.0, 1.0)
 		suspicion = minf(suspicion + effective_ratio * max_suspicion_gain_rate * delta, 100.0)
+		_decay_delay_timer = decay_delay
+	elif close_loud_noise and detection_percent > stealth_safe_threshold:
+		var denom := maxf(100.0 - stealth_safe_threshold, 1.0)
+		var effective_ratio := clampf((detection_percent - stealth_safe_threshold) / denom, 0.0, 1.0)
+		suspicion = minf(suspicion + effective_ratio * max_suspicion_gain_rate * 0.55 * delta, 80.0)
 		_decay_delay_timer = decay_delay
 	elif not is_player_in_sight:
 		if _decay_delay_timer > 0.0:
@@ -178,7 +192,7 @@ func step_suspicion(delta: float, detection_percent: float) -> void:
 		elif suspicion > 0.0:
 			suspicion = maxf(suspicion - suspicion_decay_rate * delta, 0.0)
 
-	if suspicion >= 100.0 and not _detected_emitted:
+	if is_player_in_sight and suspicion >= 100.0 and not _detected_emitted:
 		_detected_emitted = true
 		mouse_detected.emit()
 	elif suspicion < alert_threshold:
@@ -207,15 +221,12 @@ func _on_sound_emitted(origin: Vector3, radius: float, loudness: float, source_t
 	var loud_ratio := clampf(loudness / 3.0, 0.0, 1.0)
 	var burst := pow(loud_ratio, 2.0) * sound_burst_suspicion * distance_factor
 	var prev := suspicion
-	suspicion = minf(suspicion + burst, 100.0)
+	# Hearing a sound behind his back raises suspicion to investigate (cap at 85%), never instant telepathic sight-chase
+	suspicion = minf(suspicion + burst, 85.0)
 	_decay_delay_timer = decay_delay
 	last_known_sound_position = origin
 	has_last_known_sound = true
 	sound_heard.emit(origin, loudness, source_tag)
-
-	if suspicion >= 100.0 and not _detected_emitted:
-		_detected_emitted = true
-		mouse_detected.emit()
 
 	_check_incident_increment()
 
