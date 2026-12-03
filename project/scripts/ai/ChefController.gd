@@ -9,6 +9,7 @@ enum AIState {
 	PREDICT_CHASE,
 	CONFUSED,
 	COOLDOWN_CURSE,
+	TRAP_AMBUSH,
 	SEARCH,
 	GRAB_ATTEMPT,
 	CHECK_HIDESPOT,
@@ -170,10 +171,13 @@ var _arrived_at_restroom: bool = false
 var _last_fear_intensity: float = -1.0
 var _chase_skills: ChefChaseSkillTree = null
 var _prediction_skills: ChefPredictionSkillTree = null
+var _oop_states: Dictionary = {}
+var _active_oop_state: ChefStateBase = null
 
 
 func _ready() -> void:
 	_init_default_timetable_if_empty()
+	_init_oop_states()
 	_chase_skills = get_node_or_null("ChaseSkillTree") as ChefChaseSkillTree
 	if _chase_skills == null:
 		_chase_skills = ChefChaseSkillTree.new()
@@ -221,6 +225,7 @@ func get_state_name(state: AIState = current_state) -> String:
 		AIState.PREDICT_CHASE: return "PREDICT (Suy đoán vận tốc)"
 		AIState.CONFUSED: return "CONFUSED (Khó hiểu ???)"
 		AIState.COOLDOWN_CURSE: return "COOLDOWN (Rửa tay / Chửi rủa)"
+		AIState.TRAP_AMBUSH: return "TRAP_AMBUSH (Canh me / Đặt bẫy)"
 		AIState.SEARCH: return "SEARCH"
 		AIState.GRAB_ATTEMPT: return "GRAB_ATTEMPT"
 		AIState.CHECK_HIDESPOT: return "CHECK_HIDESPOT (Mò gầm)"
@@ -314,6 +319,13 @@ func transition_to(new_state: AIState) -> void:
 				billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
 				billboard.set_posture_pose("STUNNED")
 
+	if _active_oop_state != null and changed:
+		_active_oop_state.exit(self)
+
+	_active_oop_state = _oop_states.get(new_state, null)
+	if _active_oop_state != null:
+		_active_oop_state.enter(self)
+
 	if changed:
 		ai_state_changed.emit(get_state_name(current_state))
 
@@ -327,27 +339,14 @@ func _physics_process(delta: float) -> void:
 
 func tick_ai(delta: float) -> void:
 	_sync_sensor_pivot()
+	if _active_oop_state != null:
+		_active_oop_state.physics_update(self, delta)
+		return
 	match current_state:
-		AIState.PATROL:
-			_process_patrol(delta)
 		AIState.INVESTIGATE:
 			_process_investigate(delta)
-		AIState.CHASE:
-			_process_chase(delta)
-		AIState.PREDICT_CHASE:
-			_process_predict_chase(delta)
-		AIState.CONFUSED:
-			_process_confused(delta)
-		AIState.COOLDOWN_CURSE:
-			_process_cooldown_curse(delta)
 		AIState.SEARCH:
 			_process_search(delta)
-		AIState.GRAB_ATTEMPT:
-			_process_grab_attempt(delta)
-		AIState.CHECK_HIDESPOT:
-			_process_check_hidespot(delta)
-		AIState.HOLDING_PLAYER:
-			_process_holding_player(delta)
 		AIState.STUNNED:
 			_process_stunned(delta)
 
@@ -819,6 +818,9 @@ func _process_confused(delta: float) -> void:
 	if _confused_timer >= confused_duration:
 		if _prediction_skills:
 			_prediction_skills.record_missed_catch()
+			if _prediction_skills.should_enter_trap_ambush():
+				transition_to(AIState.TRAP_AMBUSH)
+				return
 		# Searched too long & couldn't find the mouse -> storm off to restroom, wash hands & curse!
 		transition_to(AIState.COOLDOWN_CURSE)
 
@@ -1149,6 +1151,94 @@ func set_alert_flash(mode: String, time_sec: float = 0.0) -> void:
 		var curses := ["#@$%!! Đồ chuột ranh!", "Tức chết đi được!!", "Đi rửa tay cái đã...", "Để tao bắt được thì biết tay!"]
 		alert_indicator.text = curses[int(floor(time_sec * 0.7)) % curses.size()]
 		alert_indicator.modulate = Color(1.0, 0.45, 0.25, 1.0)
+	elif mode == "AMBUSH":
+		alert_indicator.text = "ĐẶT BẪY!! M CHẾT!"
+		alert_indicator.modulate = Color(1.0, 0.12, 0.12, 1.0) if pulse else Color(0.75, 0.05, 0.05, 1.0)
+
+
+func _init_oop_states() -> void:
+	var patrol_state := ChefPatrolState.new()
+	var chase_state := ChefChaseState.new()
+	var predict_confused_state := ChefPredictConfusedState.new()
+	var cooldown_curse_state := ChefCooldownCurseState.new()
+	var trap_ambush_state := ChefTrapAmbushState.new()
+	var catch_state := ChefCatchState.new()
+
+	for st in [patrol_state, chase_state, predict_confused_state, cooldown_curse_state, trap_ambush_state, catch_state]:
+		add_child(st)
+
+	_oop_states = {
+		AIState.PATROL: patrol_state,
+		AIState.CHASE: chase_state,
+		AIState.PREDICT_CHASE: predict_confused_state,
+		AIState.CONFUSED: predict_confused_state,
+		AIState.COOLDOWN_CURSE: cooldown_curse_state,
+		AIState.TRAP_AMBUSH: trap_ambush_state,
+		AIState.GRAB_ATTEMPT: catch_state,
+		AIState.CHECK_HIDESPOT: catch_state,
+		AIState.HOLDING_PLAYER: catch_state,
+	}
+
+
+func reset_patrol_pause() -> void:
+	_pause_timer = 0.0
+	_hide_check_rolled = false
+
+
+func is_mouse_visible_now() -> bool:
+	return _suspicion != null and _suspicion.is_player_in_sight
+
+
+func on_enter_chase() -> void:
+	_lose_sight_timer = 0.0
+
+
+func on_enter_predict() -> void:
+	_predict_timer = 0.0
+	_predicted_target = _compute_predicted_position()
+	_last_chase_target = _predicted_target
+
+
+func on_enter_confused() -> void:
+	_confused_timer = 0.0
+	_confused_base_facing = billboard.facing_angle_rad if billboard else 0.0
+
+
+func on_enter_cooldown_curse() -> void:
+	_curse_timer = 0.0
+	_arrived_at_restroom = false
+
+
+func step_patrol_behavior(delta: float) -> void:
+	_process_patrol(delta)
+
+
+func step_chase_behavior(delta: float) -> void:
+	_process_chase(delta)
+
+
+func step_predict_behavior(delta: float) -> void:
+	_process_predict_chase(delta)
+
+
+func step_confused_behavior(delta: float) -> void:
+	_process_confused(delta)
+
+
+func step_cooldown_curse_behavior(delta: float) -> void:
+	_process_cooldown_curse(delta)
+
+
+func step_grab_attempt_behavior(delta: float) -> void:
+	_process_grab_attempt(delta)
+
+
+func step_check_hidespot_behavior(delta: float) -> void:
+	_process_check_hidespot(delta)
+
+
+func step_holding_player_behavior(delta: float) -> void:
+	_process_holding_player(delta)
 
 
 func _on_suspicion_changed(suspicion: float, _state_text: String) -> void:
