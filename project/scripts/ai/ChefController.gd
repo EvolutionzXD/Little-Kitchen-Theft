@@ -45,7 +45,7 @@ signal hunt_level_changed(level: int, total_chases: int)
 @export_group("Velocity Prediction, Confused & Cooldown Curse")
 @export var prediction_lead_time: float = 0.75
 @export var max_prediction_distance: float = 3.0
-@export var predict_give_up_time: float = 5.0
+@export var predict_give_up_time: float = 10.0
 @export var confused_duration: float = 3.4
 @export var restroom_position: Vector3 = Vector3(7.4, 0.0, -2.1)
 @export var cooldown_curse_duration: float = 4.5
@@ -70,7 +70,7 @@ signal hunt_level_changed(level: int, total_chases: int)
 @export var vision_range: float = 9.0
 @export var vision_fov_deg: float = 110.0
 @export var standing_eye_y: float = 2.7
-@export var bend_eye_y: float = 0.35
+@export var bend_eye_y: float = 0.15
 @export var turn_speed: float = 8.0
 
 @export_group("Navigation & Edge Stop")
@@ -406,7 +406,8 @@ func evaluate_vision(delta: float) -> bool:
 	var dist := to_mouse.length()
 	var dist_xz := Vector2(to_mouse.x, to_mouse.z).length()
 
-	var in_frustum := dist <= vision_range and to_mouse.y >= -0.25 and to_mouse.y <= 3.4
+	var max_vis_y := 0.45 if is_peeking_low else 3.4
+	var in_frustum := dist <= vision_range and to_mouse.y >= -0.25 and to_mouse.y <= max_vis_y
 	if in_frustum and dist_xz > 0.35:
 		var ang := billboard.facing_angle_rad if billboard else 0.0
 		var forward_xz := Vector3(sin(ang), 0.0, cos(ang))
@@ -501,7 +502,13 @@ func resolve_reachable_target(raw_target: Vector3) -> Dictionary:
 	var reachable := Vector3(raw_target.x, 0.0, raw_target.z)
 	var projected_unreachable := false
 	var world := get_world_3d()
-	if world != null and world.navigation_map.is_valid():
+	if _grid_pathfinder != null:
+		var nearest_2d := _grid_pathfinder.get_nearest_walkable_world_pos(raw_target, world)
+		var proj_xz := Vector2(nearest_2d.x - raw_target.x, nearest_2d.z - raw_target.z).length()
+		if proj_xz > 0.35:
+			projected_unreachable = true
+		reachable = nearest_2d
+	elif world != null and world.navigation_map.is_valid():
 		var regions := NavigationServer3D.map_get_regions(world.navigation_map)
 		if not regions.is_empty():
 			var closest := NavigationServer3D.map_get_closest_point(world.navigation_map, raw_target)
@@ -818,15 +825,15 @@ func _process_predict_chase(delta: float) -> void:
 	var dist := move_toward_target(_predicted_target, get_effective_run_speed() * 0.94, delta, ChefBillboard.AnimState.RUN, true)
 
 	var reached_or_blocked := dist <= waypoint_tolerance + 0.55 or stopped_at_edge or is_stuck
-	var clearly_sees_empty_spot := _predict_timer >= 0.45 and dist <= 3.6 and _has_clear_los_to_point(_predicted_target)
+	var clearly_sees_empty_spot := _predict_timer >= 0.45 and dist <= vision_range * 0.75 and _has_clear_los_to_point(_predicted_target)
 
 	if reached_or_blocked or clearly_sees_empty_spot:
 		# If the mouse is hiding under a cabinet nearby -> crouch & grope under the cabinet!
-		if _is_near_hide_spot(_predicted_target) or stopped_at_hide_edge:
+		if (_is_near_hide_spot(_predicted_target) or stopped_at_hide_edge) and dist <= 2.4:
 			_hide_target_pos = _mouse.global_position if (_mouse and _mouse.is_hidden_in_hide_zone()) else _predicted_target
 			transition_to(AIState.CHECK_HIDESPOT)
 			return
-		# Looked at predicted position and mouse isn't there -> CONFUSED (???)!
+		# Looked at the 'imaginary/predicted' mouse spot and confirmed no mouse is there -> give up (CONFUSED -> COOLDOWN_CURSE)!
 		transition_to(AIState.CONFUSED)
 		return
 

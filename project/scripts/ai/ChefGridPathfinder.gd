@@ -79,28 +79,44 @@ func _carve_unlocked_doors() -> void:
 					_astar.set_point_solid(c, false)
 
 
+func get_nearest_walkable_world_pos(world_pos: Vector3, world_3d: World3D = null) -> Vector3:
+	if not _is_built and world_3d != null:
+		build_grid(world_3d)
+	if not _is_built:
+		return world_pos
+	var raw_cell := world_to_grid(world_pos)
+	if not _astar.is_point_solid(raw_cell):
+		return Vector3(world_pos.x, 0.0, world_pos.z)
+	var nearest := _find_nearest_walkable(raw_cell)
+	if nearest.x >= 0:
+		return grid_to_world(nearest)
+	return world_pos
+
+
 func find_shortest_path(from_world: Vector3, to_world: Vector3, world_3d: World3D = null) -> PackedVector3Array:
 	if not _is_built and world_3d != null:
 		build_grid(world_3d)
 	if not _is_built:
 		return PackedVector3Array([to_world])
 
+	var raw_end_cell := world_to_grid(to_world)
+	var end_is_solid := _astar.is_point_solid(raw_end_cell)
 	var start_cell := _find_nearest_walkable(world_to_grid(from_world))
-	var end_cell := _find_nearest_walkable(world_to_grid(to_world))
+	var end_cell := _find_nearest_walkable(raw_end_cell)
 	if start_cell.x < 0 or end_cell.x < 0:
 		return PackedVector3Array([to_world])
 
 	var id_path := _astar.get_id_path(start_cell, end_cell)
 	if id_path.is_empty():
-		return PackedVector3Array([to_world])
+		return PackedVector3Array([grid_to_world(end_cell)])
 
 	var out := PackedVector3Array()
 	for i in range(id_path.size()):
 		var pt := grid_to_world(id_path[i])
 		pt.y = from_world.y
 		out.append(pt)
-	# Replace final grid center with exact target XZ if very close
-	if out.size() > 0:
+	# Only snap final point to exact to_world if that cell is actually walkable (never walk into a table/fridge!)
+	if out.size() > 0 and not end_is_solid:
 		out[out.size() - 1] = Vector3(to_world.x, from_world.y, to_world.z)
 	return out
 

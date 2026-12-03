@@ -5,7 +5,7 @@ class_name ChefPredictionSkillTree
 
 @export var base_prediction_lead_time: float = 0.75
 @export var base_max_prediction_distance: float = 3.0
-@export var base_give_up_time: float = 5.0
+@export var base_give_up_time: float = 10.0
 
 ## Số lần bắt hụt chuột & độ khó chịu của Đầu bếp
 var missed_catch_count: int = 0
