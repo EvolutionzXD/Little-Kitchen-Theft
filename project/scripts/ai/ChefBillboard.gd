@@ -1,6 +1,6 @@
 extends Sprite3D
 class_name ChefBillboard
-## 8-direction Y-billboard for the giant 3.28m Chef villain with 2D-compatible bend/grab postures.
+## 8-direction Y-billboard for the giant 3.28m Chef villain with real 2D bend/armless/prone sprites + detached reaching hand.
 
 enum AnimState {
 	IDLE,
@@ -16,10 +16,16 @@ enum AnimState {
 @export var walk_texture: Texture2D
 @export var run_texture: Texture2D
 @export var hold_up_texture: Texture2D
+@export var bend_texture: Texture2D
+@export var armless_texture: Texture2D
+@export var prone_texture: Texture2D
+@export var reach_hand_texture: Texture2D
 
 @export_group("Animation FPS")
 @export var walk_fps: float = 5.0
 @export var run_fps: float = 8.0
+
+@export var reaching_hand_path: NodePath = NodePath("../ReachingHandSprite")
 
 var current_state: AnimState = AnimState.IDLE
 var _cycle_frame: float = 0.0
@@ -28,6 +34,9 @@ var _posture_pose: String = "NORMAL"
 var _lunge_world_offset: Vector3 = Vector3.ZERO
 var _hold_shake_impulse: float = 0.0
 var _is_crushing: bool = false
+var _reach_progress: float = 0.0
+
+@onready var _reaching_hand: Sprite3D = get_node_or_null(reaching_hand_path) as Sprite3D
 
 
 func set_anim_state(new_state: AnimState) -> void:
@@ -37,7 +46,9 @@ func set_anim_state(new_state: AnimState) -> void:
 
 
 func set_posture_pose(pose: String, lunge_world_dir: Vector3 = Vector3.ZERO) -> void:
-	_posture_pose = pose
+	if _posture_pose != pose:
+		_posture_pose = pose
+		_reach_progress = 0.0
 	_lunge_world_offset = lunge_world_dir
 	if pose != "HOLD_SHAKE":
 		_is_crushing = false
@@ -56,30 +67,42 @@ func _process(delta: float) -> void:
 	_hold_shake_impulse = maxf(_hold_shake_impulse - delta * 4.5, 0.0)
 	var sector := _compute_8dir_sector()
 
-	match current_state:
-		AnimState.HOLD_UP:
-			if hold_up_texture != null:
-				_set_sheet(hold_up_texture, 4, 2, false)
-				# Lock to Front view during the dramatic caught pose
-				frame = 0
-		AnimState.WALK:
-			if walk_texture != null:
-				var dir5 := _sector_to_5dir_row(sector)
-				_set_sheet(walk_texture, 4, 5, dir5.y == 1)
-				_cycle_frame = fmod(_cycle_frame + delta * walk_fps, 4.0)
-				frame = dir5.x * 4 + int(floor(_cycle_frame))
-		AnimState.RUN:
-			if run_texture != null:
-				var dir5 := _sector_to_5dir_row(sector)
-				_set_sheet(run_texture, 4, 5, dir5.y == 1)
-				_cycle_frame = fmod(_cycle_frame + delta * run_fps, 4.0)
-				frame = dir5.x * 4 + int(floor(_cycle_frame))
-		AnimState.IDLE:
-			if idle_texture != null:
-				_set_sheet(idle_texture, 4, 2, false)
-				frame = sector
+	# Priority: specialized 2D Paper-3D posture sheets
+	if _posture_pose in ["HIDE_PEEK", "HIDE_GRAB"] and prone_texture != null:
+		var dir4 := _sector_to_4dir_col(sector)
+		_set_sheet(prone_texture, 4, 1, dir4.y == 1)
+		frame = dir4.x
+	elif _posture_pose in ["HIDE_TELEGRAPH", "WINDUP"] and bend_texture != null:
+		_set_sheet(bend_texture, 4, 2, false)
+		frame = sector
+	elif (_posture_pose in ["BEND_GRAB", "HOLD_SHAKE"] or current_state == AnimState.HOLD_UP) and armless_texture != null:
+		_set_sheet(armless_texture, 4, 2, false)
+		frame = sector
+	else:
+		match current_state:
+			AnimState.HOLD_UP:
+				if hold_up_texture != null:
+					_set_sheet(hold_up_texture, 4, 2, false)
+					frame = 0
+			AnimState.WALK:
+				if walk_texture != null:
+					var dir5 := _sector_to_5dir_row(sector)
+					_set_sheet(walk_texture, 4, 5, dir5.y == 1)
+					_cycle_frame = fmod(_cycle_frame + delta * walk_fps, 4.0)
+					frame = dir5.x * 4 + int(floor(_cycle_frame))
+			AnimState.RUN:
+				if run_texture != null:
+					var dir5 := _sector_to_5dir_row(sector)
+					_set_sheet(run_texture, 4, 5, dir5.y == 1)
+					_cycle_frame = fmod(_cycle_frame + delta * run_fps, 4.0)
+					frame = dir5.x * 4 + int(floor(_cycle_frame))
+			AnimState.IDLE:
+				if idle_texture != null:
+					_set_sheet(idle_texture, 4, 2, false)
+					frame = sector
 
 	_apply_posture_transform(delta)
+	_update_detached_reaching_hand(delta, sector)
 
 
 func _apply_posture_transform(delta: float) -> void:
@@ -95,26 +118,27 @@ func _apply_posture_transform(delta: float) -> void:
 	else:
 		match _posture_pose:
 			"WINDUP":
-				target_scale = Vector3(1.08, 0.90, 1.0)
-				target_pos = Vector3(0.0, -0.06, 0.0)
+				# Real bent sprite: subtle anticipation squash without ugly distortion
+				target_scale = Vector3(1.04, 0.94, 1.0)
+				target_pos = Vector3(0.0, -0.04, 0.0)
 			"BEND_GRAB":
-				target_scale = Vector3(1.16, 0.72, 1.0)
-				target_pos = _lunge_world_offset * 0.25 + Vector3(0.0, -0.34, 0.0)
-				target_rot_z = -0.10
+				target_scale = Vector3(1.05, 0.96, 1.0)
+				target_pos = _lunge_world_offset * 0.18
 			"HIDE_TELEGRAPH":
-				target_scale = Vector3(1.10, 0.80, 1.0)
-				target_pos = Vector3(0.0, -0.22, 0.0)
+				target_scale = Vector3(1.03, 0.94, 1.0)
+				target_pos = Vector3(sin(_anim_time * 18.0) * 0.02, -0.05, 0.0)
 			"HIDE_PEEK":
-				target_scale = Vector3(1.18, 0.62, 1.0)
-				target_pos = Vector3(sin(_anim_time * 3.0) * 0.04, -0.45, 0.0)
+				# Real prone sprite on floor peering under cabinet
+				target_scale = Vector3(0.82, 0.82, 1.0)
+				target_pos = Vector3(sin(_anim_time * 3.0) * 0.03, 0.0, 0.0)
 			"HIDE_GRAB":
-				target_scale = Vector3(1.22, 0.58, 1.0)
-				target_pos = _lunge_world_offset * 0.28 + Vector3(0.0, -0.50, 0.0)
-				target_rot_z = -0.12
+				# Real prone sprite on floor while detached hand thrusts under cabinet!
+				target_scale = Vector3(0.84, 0.80, 1.0)
+				target_pos = _lunge_world_offset * 0.14
 			"HOLD_SHAKE":
 				var j := sin(_anim_time * 32.0) * (0.012 + _hold_shake_impulse * 0.035)
-				target_scale = Vector3(1.05, 0.96, 1.0) if _is_crushing else Vector3(1.0 + j * 0.4, 1.0 - j * 0.4, 1.0)
-				target_pos = Vector3(j, -0.04 if _is_crushing else absf(j) * 0.5, 0.0)
+				target_scale = Vector3(1.05, 0.96, 1.0) if _is_crushing else Vector3(1.0 + j * 0.35, 1.0 - j * 0.35, 1.0)
+				target_pos = Vector3(j, -0.04 if _is_crushing else absf(j) * 0.4, 0.0)
 			"STUNNED":
 				var sway := sin(_anim_time * 14.0) * 0.05
 				target_scale = Vector3(0.96, 1.04, 1.0)
@@ -124,6 +148,45 @@ func _apply_posture_transform(delta: float) -> void:
 	scale = scale.lerp(target_scale, blend)
 	position = position.lerp(target_pos, blend)
 	rotation.z = lerpf(rotation.z, target_rot_z, blend)
+
+
+func _update_detached_reaching_hand(delta: float, sector: int) -> void:
+	if _reaching_hand == null:
+		return
+
+	var show_hand := _posture_pose in ["HIDE_GRAB", "BEND_GRAB"] and reach_hand_texture != null
+	_reaching_hand.visible = show_hand
+	if not show_hand:
+		return
+
+	_reach_progress = minf(_reach_progress + delta * 5.2, 1.0)
+	if _reaching_hand.texture != reach_hand_texture:
+		_reaching_hand.texture = reach_hand_texture
+		_reaching_hand.hframes = 4
+		_reaching_hand.vframes = 1
+
+	var reach_dir := _lunge_world_offset
+	if reach_dir.length_squared() < 0.001:
+		reach_dir = Vector3(sin(facing_angle_rad), 0.0, cos(facing_angle_rad))
+	else:
+		reach_dir = reach_dir.normalized()
+
+	var is_low := (_posture_pose == "HIDE_GRAB")
+	var reach_dist := lerpf(0.28, 1.15 if is_low else 0.95, _reach_progress)
+	var hand_y := 0.22 if is_low else 1.05
+
+	var chef_node := get_parent() as Node3D
+	if chef_node != null:
+		var world_target := chef_node.global_position + reach_dir * reach_dist + Vector3(0.0, hand_y, 0.0)
+		_reaching_hand.global_position = world_target
+
+	# Pick Front Claw (0) when facing camera, else Side Open (1) -> Side Snatch (2)
+	if sector == 0 or sector == 4:
+		_reaching_hand.frame = 0
+		_reaching_hand.flip_h = false
+	else:
+		_reaching_hand.frame = 2 if _reach_progress > 0.65 else 1
+		_reaching_hand.flip_h = sector in [5, 6, 7]
 
 
 func _compute_8dir_sector() -> int:
@@ -153,6 +216,20 @@ func _sector_to_5dir_row(sector: int) -> Vector2i:
 		2: return Vector2i(2, 0)
 		3: return Vector2i(3, 0)
 		4: return Vector2i(4, 0)
+		5: return Vector2i(3, 1)
+		6: return Vector2i(2, 1)
+		7: return Vector2i(1, 1)
+	return Vector2i(0, 0)
+
+
+func _sector_to_4dir_col(sector: int) -> Vector2i:
+	# Maps 8 sectors onto 4 prone views (0=Front, 1=Front-Right, 2=Right, 3=Back-Right) with flip_h for left
+	match sector:
+		0: return Vector2i(0, 0)
+		1: return Vector2i(1, 0)
+		2: return Vector2i(2, 0)
+		3: return Vector2i(3, 0)
+		4: return Vector2i(3, 0)
 		5: return Vector2i(3, 1)
 		6: return Vector2i(2, 1)
 		7: return Vector2i(1, 1)

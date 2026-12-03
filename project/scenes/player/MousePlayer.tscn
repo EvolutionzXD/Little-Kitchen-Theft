@@ -7,7 +7,7 @@
 [ext_resource type="Texture2D" uid="uid://hskdabd2mngd" path="res://assets/sprites/blob_shadow.png" id="5_shad"]
 [ext_resource type="Texture2D" uid="uid://baa0fgbvage8w" path="res://assets/sprites/mouse_walk_5dir.png" id="6_tex_walk"]
 [ext_resource type="Texture2D" uid="uid://beddbarynk8xv" path="res://assets/sprites/mouse_jump_5dir.png" id="7_tex_jump"]
-[ext_resource type="Texture2D" uid="uid://ct0n3emt0quyi" path="res://assets/sprites/mouse_caught_fist.png" id="8_tex_caught"]
+[ext_resource type="Texture2D" path="res://assets/sprites/mouse_caught_fist_8dir.png" id="8_tex_caught"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_stand"]
 radius = 0.09
@@ -61,6 +61,17 @@ idle_texture = ExtResource("4_tex_idle")
 walk_texture = ExtResource("6_tex_walk")
 jump_texture = ExtResource("7_tex_jump")
 caught_texture = ExtResource("8_tex_caught")
+
+[node name="PanicMarks" type="Label3D" parent="."]
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.56, 0)
+pixel_size = 0.005
+billboard = 1
+no_depth_test = true
+modulate = Color(1, 0.25, 0.2, 1)
+text = "!!?"
+font_size = 56
+outline_size = 10
 
 [node name="CameraRig" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.18, 0)

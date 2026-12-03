@@ -160,6 +160,8 @@ func begin_caught(hand_world_pos: Vector3) -> void:
 	crouching_collision.set_deferred("disabled", true)
 	blob_shadow.visible = false
 	billboard_sprite.set_caught(true)
+	if camera_rig and camera_rig.has_method("set_panic_mode"):
+		camera_rig.set_panic_mode(true)
 	global_position = hand_world_pos
 	camera_rig.update_mouse_motion(billboard_sprite.facing_angle_rad, false, Vector2.ZERO)
 	_last_state_text = "BỊ ĐẦU BẾP TÓM!!"
@@ -178,6 +180,8 @@ func respawn_at_start() -> void:
 	is_dying_in_grip = false
 	velocity = Vector3.ZERO
 	billboard_sprite.set_caught(false)
+	if camera_rig and camera_rig.has_method("set_panic_mode"):
+		camera_rig.set_panic_mode(false)
 	_apply_crouch_state(false)
 	global_position = _spawn_position
 	billboard_sprite.facing_angle_rad = _spawn_facing_rad
@@ -300,6 +304,8 @@ func step_struggle(delta: float) -> void:
 		struggle_progress = maxf(struggle_progress - grip_surge_penalty, 0.0)
 		if camera_rig and camera_rig.has_method("trigger_shake"):
 			camera_rig.trigger_shake(0.12, 0.25)
+		if billboard_sprite and billboard_sprite.has_method("trigger_panic_surge"):
+			billboard_sprite.trigger_panic_surge()
 		struggle_grip_surged.emit()
 
 	var decay := get_effective_struggle_decay(struggle_grab_count)
@@ -332,6 +338,8 @@ func _complete_struggle_escape() -> void:
 	escape_invuln_timer = escape_invuln_duration
 
 	billboard_sprite.set_caught(false)
+	if camera_rig and camera_rig.has_method("set_panic_mode"):
+		camera_rig.set_panic_mode(false)
 	_apply_crouch_state(false)
 
 	var stamina_cost := sprint_stamina * escape_stamina_cost_ratio

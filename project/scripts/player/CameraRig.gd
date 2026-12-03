@@ -36,12 +36,15 @@ signal camera_mode_changed(mode_name: String)
 @onready var spring_arm: SpringArm3D = $SpringArm3D
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
 
-var current_mode: CameraMode = CameraMode.MOUSE_ORBIT
+var current_mode: CameraMode = CameraMode.SMOOTH_TURN
 
 var _yaw: float = 0.0
 var _pitch: float = deg_to_rad(-18.0)
 var _target_height: float = 0.18
 var _faded_geometries: Array[GeometryInstance3D] = []
+var _is_panic_mode: bool = false
+var _panic_time: float = 0.0
+var _base_fov: float = 82.0
 
 # Motion info fed by MouseController
 var _mouse_facing_rad: float = PI
@@ -177,6 +180,12 @@ func snap_behind_mouse(facing_rad: float) -> void:
 	_pending_45_yaw = _locked_45_yaw
 
 
+func set_panic_mode(active: bool) -> void:
+	_is_panic_mode = active
+	if not active:
+		_panic_time = 0.0
+
+
 func _physics_process(delta: float) -> void:
 	var parent_node := get_parent() as Node3D
 	if parent_node == null:
@@ -188,22 +197,32 @@ func _physics_process(delta: float) -> void:
 	var target_pos := parent_node.global_position + Vector3(0.0, _target_height, 0.0)
 	global_position = global_position.lerp(target_pos, minf(18.0 * delta, 1.0))
 	var active_pitch := _pitch if current_mode == CameraMode.MOUSE_ORBIT else deg_to_rad(fixed_pitch_deg)
-	rotation = Vector3(active_pitch, _yaw, 0.0)
+
+	var panic_roll := 0.0
+	if _is_panic_mode:
+		_panic_time += delta
+		panic_roll = sin(_panic_time * 16.0) * 0.045
+	rotation = Vector3(active_pitch, _yaw, panic_roll)
 
 	if camera:
+		var target_fov := 66.0 if _is_panic_mode else _base_fov
+		camera.fov = lerpf(camera.fov, target_fov, minf(8.0 * delta, 1.0))
+
+		var h_off := 0.0
+		var v_off := 0.0
 		if _shake_timer > 0.0:
 			_shake_timer = maxf(_shake_timer - delta, 0.0)
 			var ratio := _shake_timer / maxf(_shake_duration, 0.001)
 			var mag := _shake_intensity * ratio
-			camera.h_offset = randf_range(-mag, mag)
-			camera.v_offset = randf_range(-mag, mag)
+			h_off += randf_range(-mag, mag)
+			v_off += randf_range(-mag, mag)
 			if _shake_timer <= 0.0:
 				_shake_intensity = 0.0
-				camera.h_offset = 0.0
-				camera.v_offset = 0.0
-		else:
-			camera.h_offset = 0.0
-			camera.v_offset = 0.0
+		if _is_panic_mode:
+			h_off += randf_range(-0.018, 0.018)
+			v_off += randf_range(-0.018, 0.018)
+		camera.h_offset = h_off
+		camera.v_offset = v_off
 
 	_update_occlusion_fade(target_pos)
 
