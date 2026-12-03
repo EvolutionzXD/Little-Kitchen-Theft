@@ -8,6 +8,7 @@ enum AIState {
 	CHASE,
 	PREDICT_CHASE,
 	CONFUSED,
+	COOLDOWN_CURSE,
 	SEARCH,
 	GRAB_ATTEMPT,
 	CHECK_HIDESPOT,
@@ -34,16 +35,27 @@ signal mouse_caught_finished
 signal ai_state_changed(state_name: String)
 signal chase_fear_changed(intensity: float)
 signal timetable_stop_changed(stop_name: String)
+signal hunt_level_changed(level: int, total_chases: int)
 
 @export_group("Manual Timetable (Chỉnh bằng tay trong Inspector)")
 @export var use_manual_timetable: bool = true
 @export var timetable: Array[ChefScheduleStop] = []
 
-@export_group("Velocity Prediction & Confused")
-@export var prediction_lead_time: float = 0.85
-@export var max_prediction_distance: float = 3.5
-@export var predict_give_up_time: float = 6.0
+@export_group("Velocity Prediction, Confused & Cooldown Curse")
+@export var prediction_lead_time: float = 0.75
+@export var max_prediction_distance: float = 3.0
+@export var predict_give_up_time: float = 5.0
 @export var confused_duration: float = 3.4
+@export var restroom_position: Vector3 = Vector3(7.4, 0.0, -2.1)
+@export var cooldown_curse_duration: float = 4.5
+
+@export_group("Hunt Experience & Rage Scaling (Đầu bếp càng điên)")
+@export var max_hunt_level: int = 5
+@export var chases_per_level: int = 2
+@export var speed_bonus_per_level: float = 0.25
+@export var pred_lead_bonus_per_level: float = 0.18
+@export var pred_dist_bonus_per_level: float = 0.55
+@export var give_up_bonus_per_level: float = 0.75
 
 @export_group("Patrol (b4105a7 Preserved)")
 @export var walk_speed: float = 1.8
@@ -161,7 +173,11 @@ var _predicted_target: Vector3 = Vector3.ZERO
 var _predict_timer: float = 0.0
 var _confused_timer: float = 0.0
 var _confused_base_facing: float = 0.0
+var _curse_timer: float = 0.0
+var _arrived_at_restroom: bool = false
 var _last_fear_intensity: float = -1.0
+var total_chase_count: int = 0
+var hunt_level: int = 1
 
 
 func _ready() -> void:
@@ -198,6 +214,7 @@ func get_state_name(state: AIState = current_state) -> String:
 		AIState.CHASE: return "CHASE (Đuổi bắt!)"
 		AIState.PREDICT_CHASE: return "PREDICT (Suy đoán vận tốc)"
 		AIState.CONFUSED: return "CONFUSED (Khó hiểu ???)"
+		AIState.COOLDOWN_CURSE: return "COOLDOWN (Rửa tay / Chửi rủa)"
 		AIState.SEARCH: return "SEARCH"
 		AIState.GRAB_ATTEMPT: return "GRAB_ATTEMPT"
 		AIState.CHECK_HIDESPOT: return "CHECK_HIDESPOT (Mò gầm)"
@@ -207,7 +224,8 @@ func get_state_name(state: AIState = current_state) -> String:
 
 
 func transition_to(new_state: AIState) -> void:
-	var changed := current_state != new_state
+	var prev_state := current_state
+	var changed := prev_state != new_state
 	current_state = new_state
 	set_low_vision_mode(false)
 	set_alert_flash("", 0.0)
@@ -228,6 +246,8 @@ func transition_to(new_state: AIState) -> void:
 			elif _mouse:
 				_investigate_target = _mouse.global_position
 		AIState.CHASE:
+			if changed and prev_state != AIState.PREDICT_CHASE:
+				_gain_hunt_experience()
 			_lose_sight_timer = 0.0
 			_hide_check_rolled = false
 			if _mouse:
@@ -246,6 +266,13 @@ func transition_to(new_state: AIState) -> void:
 			_confused_timer = 0.0
 			_confused_base_facing = billboard.facing_angle_rad if billboard else 0.0
 			set_alert_flash("CONFUSED", 0.0)
+		AIState.COOLDOWN_CURSE:
+			_curse_timer = 0.0
+			_arrived_at_restroom = false
+			if _suspicion:
+				_suspicion.cool_down_to_patrol()
+				_suspicion.clear_investigation_targets()
+			set_alert_flash("CURSING", 0.0)
 		AIState.SEARCH:
 			_arrived_at_search = false
 			_search_timer = 0.0
@@ -307,6 +334,8 @@ func tick_ai(delta: float) -> void:
 			_process_predict_chase(delta)
 		AIState.CONFUSED:
 			_process_confused(delta)
+		AIState.COOLDOWN_CURSE:
+			_process_cooldown_curse(delta)
 		AIState.SEARCH:
 			_process_search(delta)
 		AIState.GRAB_ATTEMPT:
@@ -691,6 +720,30 @@ func _process_investigate(delta: float) -> void:
 			transition_to(AIState.PATROL)
 
 
+func _gain_hunt_experience() -> void:
+	total_chase_count += 1
+	var new_level := clampi(1 + int((total_chase_count - 1) / maxi(chases_per_level, 1)), 1, max_hunt_level)
+	if new_level != hunt_level:
+		hunt_level = new_level
+		hunt_level_changed.emit(hunt_level, total_chase_count)
+
+
+func get_effective_run_speed() -> float:
+	return run_speed + float(hunt_level - 1) * speed_bonus_per_level
+
+
+func get_effective_prediction_lead() -> float:
+	return prediction_lead_time + float(hunt_level - 1) * pred_lead_bonus_per_level
+
+
+func get_effective_prediction_dist() -> float:
+	return max_prediction_distance + float(hunt_level - 1) * pred_dist_bonus_per_level
+
+
+func get_effective_give_up_time() -> float:
+	return predict_give_up_time + float(hunt_level - 1) * give_up_bonus_per_level
+
+
 func _process_chase(delta: float) -> void:
 	if _mouse != null and _suspicion != null and _suspicion.is_player_in_sight:
 		_last_chase_target = _mouse.global_position
@@ -704,7 +757,7 @@ func _process_chase(delta: float) -> void:
 		transition_to(AIState.GRAB_ATTEMPT)
 		return
 
-	move_toward_target(_last_chase_target, run_speed, delta, ChefBillboard.AnimState.RUN, true)
+	move_toward_target(_last_chase_target, get_effective_run_speed(), delta, ChefBillboard.AnimState.RUN, true)
 
 	# As soon as line-of-sight from Chef's head to Mouse is blocked by an obstacle, switch to Velocity Prediction!
 	if _lose_sight_timer >= 0.25:
@@ -712,11 +765,20 @@ func _process_chase(delta: float) -> void:
 
 
 func _compute_predicted_position() -> Vector3:
-	var offset := _last_seen_mouse_vel * prediction_lead_time
+	# Higher hunt levels predict further along the mouse's velocity vector (and anticipate nearby hiding spots!)
+	var eff_lead := get_effective_prediction_lead()
+	var eff_max_dist := get_effective_prediction_dist()
+	var offset := _last_seen_mouse_vel * eff_lead
 	offset.y = 0.0
-	if offset.length() > max_prediction_distance:
-		offset = offset.normalized() * max_prediction_distance
+	if offset.length() > eff_max_dist:
+		offset = offset.normalized() * eff_max_dist
 	var raw_pred := _last_seen_mouse_pos + offset
+
+	# At Hunt Level >= 2, experienced Chef anticipates if the mouse ducked into a nearby hiding spot
+	if hunt_level >= 2 and _mouse != null and _mouse.is_hidden_in_hide_zone():
+		var dist_to_hide := _last_seen_mouse_pos.distance_to(_mouse.global_position)
+		if dist_to_hide <= eff_max_dist + 1.2:
+			raw_pred = _last_seen_mouse_pos.lerp(_mouse.global_position, clampf(0.45 + float(hunt_level - 1) * 0.14, 0.45, 0.95))
 
 	# Clamp against solid walls so prediction doesn't go behind a wall
 	var space := get_world_3d().direct_space_state
@@ -759,7 +821,7 @@ func _process_predict_chase(delta: float) -> void:
 		return
 
 	_predict_timer += delta
-	var dist := move_toward_target(_predicted_target, run_speed * 0.92, delta, ChefBillboard.AnimState.RUN, true)
+	var dist := move_toward_target(_predicted_target, get_effective_run_speed() * 0.94, delta, ChefBillboard.AnimState.RUN, true)
 
 	var reached_or_blocked := dist <= waypoint_tolerance + 0.55 or stopped_at_edge or is_stuck
 	var clearly_sees_empty_spot := _predict_timer >= 0.45 and dist <= 3.6 and _has_clear_los_to_point(_predicted_target)
@@ -774,7 +836,7 @@ func _process_predict_chase(delta: float) -> void:
 		transition_to(AIState.CONFUSED)
 		return
 
-	if _predict_timer >= predict_give_up_time:
+	if _predict_timer >= get_effective_give_up_time():
 		transition_to(AIState.CONFUSED)
 
 
@@ -793,19 +855,50 @@ func _process_confused(delta: float) -> void:
 		return
 
 	if _confused_timer >= confused_duration:
-		if _suspicion:
-			_suspicion.cool_down_to_patrol()
-			_suspicion.clear_investigation_targets()
-		transition_to(AIState.PATROL)
+		# Searched too long & couldn't find the mouse -> storm off to restroom, wash hands & curse!
+		transition_to(AIState.COOLDOWN_CURSE)
+
+
+func _process_cooldown_curse(delta: float) -> void:
+	# If Chef bumps straight into the mouse on his way to the restroom -> back to CHASE!
+	if _suspicion and _suspicion.is_player_in_sight and _suspicion.suspicion >= _suspicion.alert_threshold:
+		transition_to(AIState.CHASE)
+		return
+
+	_curse_timer += delta
+	set_alert_flash("CURSING", _curse_timer)
+
+	if not _arrived_at_restroom:
+		var dist := move_toward_target(restroom_position, walk_speed * 1.1, delta, ChefBillboard.AnimState.WALK, false)
+		if dist <= waypoint_tolerance + 0.35 or is_stuck:
+			_arrived_at_restroom = true
+			_curse_timer = 0.0
+			stop_moving(delta)
+	else:
+		stop_moving(delta)
+		if _curse_timer >= cooldown_curse_duration:
+			set_alert_flash("", 0.0)
+			transition_to(AIState.PATROL)
 
 
 func _update_chase_fear() -> void:
 	var fear := 0.0
-	if current_state in [AIState.CHASE, AIState.PREDICT_CHASE, AIState.GRAB_ATTEMPT, AIState.CHECK_HIDESPOT]:
+	var is_enraged := current_state in [AIState.CHASE, AIState.PREDICT_CHASE, AIState.GRAB_ATTEMPT, AIState.CHECK_HIDESPOT]
+	if is_enraged:
 		var dist := global_position.distance_to(_mouse.global_position) if _mouse else 10.0
-		fear = clampf(1.0 - (dist / 12.0), 0.30, 1.0)
+		var rage_bonus := float(hunt_level - 1) * 0.08
+		fear = clampf(1.0 - (dist / 12.0) + rage_bonus, 0.30, 1.0)
 	elif current_state in [AIState.CONFUSED, AIState.SEARCH]:
 		fear = 0.22
+
+	# Visual rage tint on Chef billboard as hunt_level escalates
+	if billboard:
+		if is_enraged and hunt_level >= 2:
+			var tint_strength := clampf(float(hunt_level - 1) * 0.12, 0.0, 0.45)
+			billboard.modulate = Color(1.0, 1.0 - tint_strength, 1.0 - tint_strength, 1.0)
+		else:
+			billboard.modulate = Color.WHITE
+
 	if not is_equal_approx(fear, _last_fear_intensity):
 		_last_fear_intensity = fear
 		chase_fear_changed.emit(fear)
@@ -1094,6 +1187,10 @@ func set_alert_flash(mode: String, time_sec: float = 0.0) -> void:
 	elif mode == "CONFUSED":
 		alert_indicator.text = "???"
 		alert_indicator.modulate = Color(1.0, 0.92, 0.25, 1.0) if pulse else Color(1.0, 0.72, 0.15, 1.0)
+	elif mode == "CURSING":
+		var curses := ["#@$%!! Đồ chuột ranh!", "Tức chết đi được!!", "Đi rửa tay cái đã...", "Để tao bắt được thì biết tay!"]
+		alert_indicator.text = curses[int(floor(time_sec * 0.7)) % curses.size()]
+		alert_indicator.modulate = Color(1.0, 0.45, 0.25, 1.0)
 
 
 func _on_suspicion_changed(suspicion: float, _state_text: String) -> void:
