@@ -1,0 +1,93 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/DeathMenu.gd" id="1_death"]
+
+[node name="DeathMenu" type="CanvasLayer"]
+process_mode = 3
+layer = 20
+visible = false
+script = ExtResource("1_death")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.02, 0.02, 0.78)
+
+[node name="CenterContainer" type="CenterContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="CenterContainer"]
+custom_minimum_size = Vector2(480, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="CenterContainer/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="CenterContainer/Panel/VBox"]
+modulate = Color(1, 0.28, 0.28, 1)
+layout_mode = 2
+text = "BẠN ĐÃ BỊ TIÊU DIỆT"
+horizontal_alignment = 1
+
+[node name="ReasonLabel" type="Label" parent="CenterContainer/Panel/VBox"]
+layout_mode = 2
+text = "Bị Lão Đầu Bếp tóm gọn!"
+horizontal_alignment = 1
+
+[node name="StatsLabel" type="Label" parent="CenterContainer/Panel/VBox"]
+layout_mode = 2
+text = "Đồ ăn đã gom: 0 | Số lần khả nghi: 0
+Số lần bị tóm: 0 | Thời gian sống sót: 00:00"
+horizontal_alignment = 1
+
+[node name="MainButtons" type="HBoxContainer" parent="CenterContainer/Panel/VBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 16
+
+[node name="ResetButton" type="Button" parent="CenterContainer/Panel/VBox/MainButtons"]
+custom_minimum_size = Vector2(190, 38)
+layout_mode = 2
+text = "Chơi lại màn chơi (Reset)"
+
+[node name="QuitButton" type="Button" parent="CenterContainer/Panel/VBox/MainButtons"]
+custom_minimum_size = Vector2(160, 38)
+layout_mode = 2
+text = "Thoát hoàn toàn"
+
+[node name="ConfirmPanel" type="PanelContainer" parent="CenterContainer/Panel/VBox"]
+visible = false
+layout_mode = 2
+
+[node name="ConfirmVBox" type="VBoxContainer" parent="CenterContainer/Panel/VBox/ConfirmPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ConfirmLabel" type="Label" parent="CenterContainer/Panel/VBox/ConfirmPanel/ConfirmVBox"]
+layout_mode = 2
+text = "Bạn có chắc muốn thực hiện thao tác này?"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="ConfirmButtons" type="HBoxContainer" parent="CenterContainer/Panel/VBox/ConfirmPanel/ConfirmVBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 16
+
+[node name="ConfirmAcceptButton" type="Button" parent="CenterContainer/Panel/VBox/ConfirmPanel/ConfirmVBox/ConfirmButtons"]
+custom_minimum_size = Vector2(140, 34)
+layout_mode = 2
+text = "Xác nhận"
+
+[node name="ConfirmCancelButton" type="Button" parent="CenterContainer/Panel/VBox/ConfirmPanel/ConfirmVBox/ConfirmButtons"]
+custom_minimum_size = Vector2(120, 34)
+layout_mode = 2
+text = "Quay lại"

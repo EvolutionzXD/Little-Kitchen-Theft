@@ -1,6 +1,6 @@
 extends Sprite3D
 class_name ChefBillboard
-## 8-direction Y-billboard for the giant Chef villain (Idle, Walk, Run, Hold Up).
+## 8-direction Y-billboard for the giant 3.28m Chef villain with 2D-compatible bend/grab postures.
 
 enum AnimState {
 	IDLE,
@@ -24,6 +24,10 @@ enum AnimState {
 var current_state: AnimState = AnimState.IDLE
 var _cycle_frame: float = 0.0
 var _anim_time: float = 0.0
+var _posture_pose: String = "NORMAL"
+var _lunge_world_offset: Vector3 = Vector3.ZERO
+var _hold_shake_impulse: float = 0.0
+var _is_crushing: bool = false
 
 
 func set_anim_state(new_state: AnimState) -> void:
@@ -32,8 +36,24 @@ func set_anim_state(new_state: AnimState) -> void:
 		_cycle_frame = 0.0
 
 
+func set_posture_pose(pose: String, lunge_world_dir: Vector3 = Vector3.ZERO) -> void:
+	_posture_pose = pose
+	_lunge_world_offset = lunge_world_dir
+	if pose != "HOLD_SHAKE":
+		_is_crushing = false
+
+
+func pulse_hold_shake() -> void:
+	_hold_shake_impulse = 1.0
+
+
+func set_crushing(crushing: bool) -> void:
+	_is_crushing = crushing
+
+
 func _process(delta: float) -> void:
 	_anim_time += delta
+	_hold_shake_impulse = maxf(_hold_shake_impulse - delta * 4.5, 0.0)
 	var sector := _compute_8dir_sector()
 
 	match current_state:
@@ -59,12 +79,51 @@ func _process(delta: float) -> void:
 				_set_sheet(idle_texture, 4, 2, false)
 				frame = sector
 
-	# Subtle heavy breathing when idle
-	if current_state == AnimState.IDLE:
-		var breath := sin(_anim_time * 2.2) * 0.015
-		scale = Vector3(1.0 - breath * 0.4, 1.0 + breath, 1.0)
+	_apply_posture_transform(delta)
+
+
+func _apply_posture_transform(delta: float) -> void:
+	var blend := minf(16.0 * delta, 1.0)
+	var target_scale := Vector3.ONE
+	var target_pos := Vector3.ZERO
+	var target_rot_z := 0.0
+
+	if _posture_pose == "NORMAL":
+		if current_state == AnimState.IDLE:
+			var breath := sin(_anim_time * 2.2) * 0.015
+			target_scale = Vector3(1.0 - breath * 0.4, 1.0 + breath, 1.0)
 	else:
-		scale = Vector3.ONE
+		match _posture_pose:
+			"WINDUP":
+				target_scale = Vector3(1.08, 0.90, 1.0)
+				target_pos = Vector3(0.0, -0.06, 0.0)
+			"BEND_GRAB":
+				target_scale = Vector3(1.16, 0.72, 1.0)
+				target_pos = _lunge_world_offset * 0.25 + Vector3(0.0, -0.34, 0.0)
+				target_rot_z = -0.10
+			"HIDE_TELEGRAPH":
+				target_scale = Vector3(1.10, 0.80, 1.0)
+				target_pos = Vector3(0.0, -0.22, 0.0)
+			"HIDE_PEEK":
+				target_scale = Vector3(1.18, 0.62, 1.0)
+				target_pos = Vector3(sin(_anim_time * 3.0) * 0.04, -0.45, 0.0)
+			"HIDE_GRAB":
+				target_scale = Vector3(1.22, 0.58, 1.0)
+				target_pos = _lunge_world_offset * 0.28 + Vector3(0.0, -0.50, 0.0)
+				target_rot_z = -0.12
+			"HOLD_SHAKE":
+				var j := sin(_anim_time * 32.0) * (0.012 + _hold_shake_impulse * 0.035)
+				target_scale = Vector3(1.05, 0.96, 1.0) if _is_crushing else Vector3(1.0 + j * 0.4, 1.0 - j * 0.4, 1.0)
+				target_pos = Vector3(j, -0.04 if _is_crushing else absf(j) * 0.5, 0.0)
+			"STUNNED":
+				var sway := sin(_anim_time * 14.0) * 0.05
+				target_scale = Vector3(0.96, 1.04, 1.0)
+				target_pos = Vector3(sway, 0.0, 0.0)
+				target_rot_z = sway * 1.4
+
+	scale = scale.lerp(target_scale, blend)
+	position = position.lerp(target_pos, blend)
+	rotation.z = lerpf(rotation.z, target_rot_z, blend)
 
 
 func _compute_8dir_sector() -> int:

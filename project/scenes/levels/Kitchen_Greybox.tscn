@@ -1,4 +1,9 @@
-[gd_scene load_steps=13 format=3 uid="uid://dhqrcgptufgov"]
+[gd_scene load_steps=28 format=3 uid="uid://dhqrcgptufgov"]
+
+[ext_resource type="Script" path="res://scripts/interactables/ClimbableWire.gd" id="1_wire"]
+[ext_resource type="Script" path="res://scripts/interactables/DetectionZone.gd" id="2_zone"]
+[ext_resource type="Script" path="res://scripts/interactables/HighShelfLoot.gd" id="3_loot"]
+[ext_resource type="Script" path="res://scripts/interactables/HideZone.gd" id="4_hide"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.22, 0.35, 0.55, 1)
@@ -39,6 +44,45 @@ albedo_color = Color(0.86, 0.9, 0.94, 1)
 
 [sub_resource type="StandardMaterial3D" id="Mat_Prop"]
 albedo_color = Color(0.86, 0.62, 0.26, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_Shelf"]
+albedo_color = Color(0.68, 0.52, 0.36, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_Wire"]
+albedo_color = Color(0.14, 0.16, 0.18, 1)
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="Mat_LootGold"]
+albedo_color = Color(1, 0.82, 0.22, 1)
+emission_enabled = true
+emission = Color(0.95, 0.68, 0.12, 1)
+emission_energy_multiplier = 0.45
+
+[sub_resource type="StandardMaterial3D" id="Mat_LootJunk"]
+albedo_color = Color(0.52, 0.54, 0.56, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Wire"]
+size = Vector3(0.65, 2.35, 0.65)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_HighShelfZone"]
+size = Vector3(4, 0.8, 1.1)
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_Loot"]
+radius = 0.55
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_HideNorthCounter"]
+size = Vector3(6.2, 0.3, 1.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_HideIsland"]
+size = Vector3(3.5, 0.3, 1.8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_HideDesk"]
+size = Vector3(1.8, 0.3, 1.2)
+
+[sub_resource type="NavigationMesh" id="NavigationMesh_Kitchen"]
+geometry_parsed_geometry_type = 1
+agent_height = 3.0
+agent_radius = 0.45
 
 [node name="Kitchen_Greybox" type="Node3D"]
 
@@ -342,3 +386,118 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.2, 0.8, -1.2)
 use_collision = true
 size = Vector3(1, 1.6, 1.8)
 material = SubResource("Mat_Counter")
+
+[node name="HighShelfArea" type="Node3D" parent="."]
+
+[node name="HighShelf" type="CSGBox3D" parent="HighShelfArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 2.05, -4.05)
+use_collision = true
+size = Vector3(3.8, 0.14, 0.9)
+material = SubResource("Mat_Shelf")
+
+[node name="HighShelfBracketL" type="CSGBox3D" parent="HighShelfArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 1.88, -4.3)
+use_collision = true
+size = Vector3(0.12, 0.22, 0.4)
+material = SubResource("Mat_Counter")
+
+[node name="HighShelfBracketR" type="CSGBox3D" parent="HighShelfArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 1.88, -4.3)
+use_collision = true
+size = Vector3(0.12, 0.22, 0.4)
+material = SubResource("Mat_Counter")
+
+[node name="WallOutletBox" type="CSGBox3D" parent="HighShelfArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.55, 0.22, -4.44)
+size = Vector3(0.24, 0.28, 0.12)
+material = SubResource("Mat_Wall")
+
+[node name="UpperJunctionBox" type="CSGBox3D" parent="HighShelfArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.55, 2.22, -4.44)
+size = Vector3(0.24, 0.28, 0.12)
+material = SubResource("Mat_Wall")
+
+[node name="ElectricalWireMesh" type="CSGCylinder3D" parent="HighShelfArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.55, 1.12, -4.32)
+radius = 0.03
+height = 2.24
+material = SubResource("Mat_Wire")
+
+[node name="ElectricalWireTop" type="CSGBox3D" parent="HighShelfArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.42, 2.18, -4.32)
+size = Vector3(0.28, 0.05, 0.05)
+material = SubResource("Mat_Wire")
+
+[node name="ClimbableWire" type="Area3D" parent="HighShelfArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.55, 1.12, -4.18)
+collision_layer = 8
+collision_mask = 2
+script = ExtResource("1_wire")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HighShelfArea/ClimbableWire"]
+shape = SubResource("BoxShape3D_Wire")
+
+[node name="TopDismountPoint" type="Marker3D" parent="HighShelfArea/ClimbableWire"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.45, 1.05, 0.13)
+
+[node name="HighShelfExposureZone" type="Area3D" parent="HighShelfArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 2.45, -4.05)
+collision_layer = 8
+collision_mask = 2
+script = ExtResource("2_zone")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HighShelfArea/HighShelfExposureZone"]
+shape = SubResource("BoxShape3D_HighShelfZone")
+
+[node name="HighShelfLoot" type="Area3D" parent="HighShelfArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 2.24, -4.05)
+collision_layer = 8
+collision_mask = 2
+script = ExtResource("3_loot")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HighShelfArea/HighShelfLoot"]
+shape = SubResource("SphereShape3D_Loot")
+
+[node name="DeliciousMesh" type="CSGBox3D" parent="HighShelfArea/HighShelfLoot"]
+size = Vector3(0.32, 0.22, 0.28)
+material = SubResource("Mat_LootGold")
+
+[node name="EmptyMesh" type="CSGBox3D" parent="HighShelfArea/HighShelfLoot"]
+visible = false
+size = Vector3(0.28, 0.14, 0.24)
+material = SubResource("Mat_LootJunk")
+
+[node name="HideZones" type="Node3D" parent="."]
+
+[node name="HideZone_NorthCounter" type="Area3D" parent="HideZones"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 0.15, -3.7)
+collision_layer = 16
+collision_mask = 2
+script = ExtResource("4_hide")
+hide_zone_name = "Gầm bàn bếp Bắc"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HideZones/HideZone_NorthCounter"]
+shape = SubResource("BoxShape3D_HideNorthCounter")
+
+[node name="HideZone_KitchenIsland" type="Area3D" parent="HideZones"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+collision_layer = 16
+collision_mask = 2
+script = ExtResource("4_hide")
+hide_zone_name = "Gầm bàn đảo"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HideZones/HideZone_KitchenIsland"]
+shape = SubResource("BoxShape3D_HideIsland")
+
+[node name="HideZone_BossDesk" type="Area3D" parent="HideZones"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 7.2)
+collision_layer = 16
+collision_mask = 2
+script = ExtResource("4_hide")
+hide_zone_name = "Gầm bàn làm việc"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HideZones/HideZone_BossDesk"]
+shape = SubResource("BoxShape3D_HideDesk")
+
+[node name="KitchenNavRegion" type="NavigationRegion3D" parent="."]
+navigation_mesh = SubResource("NavigationMesh_Kitchen")

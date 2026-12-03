@@ -1,0 +1,115 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/StruggleOverlay.gd" id="1_strug"]
+
+[node name="StruggleOverlay" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_strug")
+
+[node name="VignetteRect" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.75, 0.05, 0.05, 0.24)
+
+[node name="CenterContainer" type="CenterContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Panel" type="PanelContainer" parent="CenterContainer"]
+custom_minimum_size = Vector2(520, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="CenterContainer/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="CenterContainer/Panel/VBox"]
+layout_mode = 2
+text = "BỊ BẮT! NHẤN LIÊN TỤC [W] [A] [S] [D] ĐỂ VÙNG VẪY!"
+horizontal_alignment = 1
+
+[node name="PenaltyLabel" type="Label" parent="CenterContainer/Panel/VBox"]
+visible = false
+layout_mode = 2
+text = ""
+horizontal_alignment = 1
+
+[node name="KeyRow" type="HBoxContainer" parent="CenterContainer/Panel/VBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 12
+
+[node name="KeyW" type="PanelContainer" parent="CenterContainer/Panel/VBox/KeyRow"]
+custom_minimum_size = Vector2(46, 46)
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CenterContainer/Panel/VBox/KeyRow/KeyW"]
+layout_mode = 2
+text = "W"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="KeyA" type="PanelContainer" parent="CenterContainer/Panel/VBox/KeyRow"]
+custom_minimum_size = Vector2(46, 46)
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CenterContainer/Panel/VBox/KeyRow/KeyA"]
+layout_mode = 2
+text = "A"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="KeyS" type="PanelContainer" parent="CenterContainer/Panel/VBox/KeyRow"]
+custom_minimum_size = Vector2(46, 46)
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CenterContainer/Panel/VBox/KeyRow/KeyS"]
+layout_mode = 2
+text = "S"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="KeyD" type="PanelContainer" parent="CenterContainer/Panel/VBox/KeyRow"]
+custom_minimum_size = Vector2(46, 46)
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CenterContainer/Panel/VBox/KeyRow/KeyD"]
+layout_mode = 2
+text = "D"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="EscapeLabel" type="Label" parent="CenterContainer/Panel/VBox"]
+layout_mode = 2
+text = "Tiến độ thoát:"
+
+[node name="EscapeBar" type="ProgressBar" parent="CenterContainer/Panel/VBox"]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+max_value = 100.0
+value = 18.0
+show_percentage = true
+
+[node name="TimeLabel" type="Label" parent="CenterContainer/Panel/VBox"]
+layout_mode = 2
+text = "Thời gian còn lại trước khi bị bóp chết:"
+
+[node name="TimeBar" type="ProgressBar" parent="CenterContainer/Panel/VBox"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+max_value = 100.0
+value = 100.0
+show_percentage = false
+
+[node name="StatusLabel" type="Label" parent="CenterContainer/Panel/VBox"]
+layout_mode = 2
+text = "Nhấn luân phiên W/A/S/D để có 100% lực thoát!"
+horizontal_alignment = 1

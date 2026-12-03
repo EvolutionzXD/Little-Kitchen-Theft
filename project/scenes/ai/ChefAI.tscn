@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/ai/ChefController.gd" id="1_ctrl"]
 [ext_resource type="Script" path="res://scripts/ai/ChefBillboard.gd" id="2_bb"]
@@ -16,6 +16,12 @@ height = 3.0
 height = 1.2
 radius = 0.85
 
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_Vision"]
+points = PackedVector3Array(-0.45, 0, 0.15, 0.45, 0, 0.15, 0.45, 3.3, 0.15, -0.45, 3.3, 0.15, -9.5, 0, 9.5, 9.5, 0, 9.5, 9.5, 3.5, 9.5, -9.5, 3.5, 9.5)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_HideCheck"]
+size = Vector3(0.9, 0.4, 0.7)
+
 [node name="ChefAI" type="CharacterBody3D"]
 collision_layer = 4
 collision_mask = 1
@@ -24,6 +30,12 @@ script = ExtResource("1_ctrl")
 [node name="BodyCollision" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
 shape = SubResource("CapsuleShape3D_chef")
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.45
+target_desired_distance = 0.55
+radius = 0.45
+height = 3.0
 
 [node name="BlobShadow" type="Sprite3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0, 0.01, 0)
@@ -52,3 +64,55 @@ collision_mask = 2
 [node name="CatchCollision" type="CollisionShape3D" parent="CatchArea"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
 shape = SubResource("CylinderShape3D_catch")
+
+[node name="VisionRayCast" type="RayCast3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7, 0)
+target_position = Vector3(0, 0, 9)
+collision_mask = 3
+
+[node name="GrabLineRay" type="RayCast3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+target_position = Vector3(0, 0, 2)
+collision_mask = 3
+
+[node name="SensorPivot" type="Node3D" parent="."]
+
+[node name="VisionArea" type="Area3D" parent="SensorPivot"]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="SensorPivot/VisionArea"]
+shape = SubResource("ConvexPolygonShape3D_Vision")
+
+[node name="FrontObstacleRayLow" type="RayCast3D" parent="SensorPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0.25)
+target_position = Vector3(0, 0, 0.85)
+collision_mask = 1
+
+[node name="FrontObstacleRayHigh" type="RayCast3D" parent="SensorPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, 0.25)
+target_position = Vector3(0, 0, 0.85)
+collision_mask = 1
+
+[node name="HideZoneFrontRay" type="RayCast3D" parent="SensorPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.18, 0.2)
+target_position = Vector3(0, 0, 0.95)
+collision_mask = 16
+collide_with_areas = true
+collide_with_bodies = false
+
+[node name="HideZoneCheckArea" type="Area3D" parent="SensorPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0.65)
+collision_layer = 0
+collision_mask = 16
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="SensorPivot/HideZoneCheckArea"]
+shape = SubResource("BoxShape3D_HideCheck")
+
+[node name="AlertIndicator" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.55, 0)
+pixel_size = 0.008
+billboard = 1
+no_depth_test = true
+font_size = 76
+outline_size = 12

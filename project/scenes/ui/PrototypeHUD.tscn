@@ -8,8 +8,9 @@ script = ExtResource("1_hud")
 [node name="Panel" type="PanelContainer" parent="."]
 offset_left = 16.0
 offset_top = 16.0
-offset_right = 440.0
-offset_bottom = 215.0
+offset_right = 460.0
+offset_bottom = 420.0
+mouse_filter = 2
 
 [node name="VBox" type="VBoxContainer" parent="Panel"]
 layout_mode = 2
@@ -22,14 +23,57 @@ text = "Mad Kitchen — Prototype"
 layout_mode = 2
 text = "Trạng thái: Đứng"
 
+[node name="StaminaLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+text = "Thể lực: 20.0 / 20.0"
+
+[node name="StaminaBar" type="ProgressBar" parent="Panel/VBox"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+max_value = 20.0
+value = 20.0
+show_percentage = false
+
+[node name="LoudnessLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+text = "Độ ồn (Loudness): 0.0 / 3.0 | Khu vực: Sàn bếp (x1.00)"
+
+[node name="DetectionLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+text = "Nguy cơ bị phát hiện: 0.0%"
+
+[node name="SuspicionLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+text = "Nghi ngờ của Đầu bếp: 0.0% — Bình tĩnh"
+
+[node name="SuspicionBar" type="ProgressBar" parent="Panel/VBox"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+max_value = 100.0
+value = 0.0
+show_percentage = false
+
+[node name="IncidentLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+text = "Số lần khả nghi: 0"
+
+[node name="ChefStateLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+text = "Đầu bếp: PATROL"
+
 [node name="CameraModeLabel" type="Label" parent="Panel/VBox"]
 layout_mode = 2
-text = "Camera: [1] Smooth Camera Turn (Lái xe mượt)"
+text = "Camera: [1] Mouse Orbit (Xoay theo chuột)"
+
+[node name="PromptLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+text = ""
 
 [node name="ControlsLabel" type="Label" parent="Panel/VBox"]
 layout_mode = 2
-text = "WASD: Di chuyển | Shift: Chạy | Space: Nhảy | C/Ctrl: Chui
-1: Smooth Turn | 2: Fixed 45° Delay | 3: Auto-Fix | V: Đổi nhanh"
+text = "WASD: Di chuyển | Chuột: Xoay Camera (ESC mở khóa chuột) | Shift: Chạy | Space: Nhảy | C/Ctrl: Chui
+E: Tương tác | W/S (gần dây điện): Leo lên/xuống
+1: Mouse Orbit | 2: Smooth | 3: Fixed 45° | 4: Auto-Fix | V: Đổi Camera"
 
 [node name="CaughtBanner" type="Label" parent="."]
 visible = false

@@ -1,8 +1,9 @@
 extends Node3D
 class_name CameraRig
-## Fixed-pitch third-person camera (no mouse-look) with 3 debug follow modes + occlusion fading.
+## Third-person camera orbit (mouse-look default) with 3 optional behind-mouse follow modes, camera shake, and occlusion fading.
 
 enum CameraMode {
+	MOUSE_ORBIT,
 	SMOOTH_TURN,
 	FIXED_45_DELAY,
 	AUTO_FIX,
@@ -10,29 +11,35 @@ enum CameraMode {
 
 signal camera_mode_changed(mode_name: String)
 
+@export_group("Mouse Orbit")
+@export var mouse_sensitivity: float = 0.0025
+@export var min_pitch_deg: float = -45.0
+@export var max_pitch_deg: float = 40.0
+
 @export_group("Framing")
 @export var fixed_pitch_deg: float = -18.0
 @export var standing_height: float = 0.18
 @export var crouch_height: float = 0.10
 @export var occlusion_transparency: float = 0.65
 
-@export_group("Mode 1: Smooth Turn (Driving)")
+@export_group("Mode 2: Smooth Turn (Driving)")
 @export var smooth_turn_speed: float = 2.8
 
-@export_group("Mode 2: Fixed 45° Delay")
+@export_group("Mode 3: Fixed 45° Delay")
 @export var delay_45_seconds: float = 0.35
 @export var snap_45_turn_speed: float = 6.0
 
-@export_group("Mode 3: Auto-Fix Behind")
+@export_group("Mode 4: Auto-Fix Behind")
 @export var auto_fix_delay_seconds: float = 0.45
 @export var auto_fix_turn_speed: float = 4.2
 
 @onready var spring_arm: SpringArm3D = $SpringArm3D
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
 
-var current_mode: CameraMode = CameraMode.SMOOTH_TURN
+var current_mode: CameraMode = CameraMode.MOUSE_ORBIT
 
 var _yaw: float = 0.0
+var _pitch: float = deg_to_rad(-18.0)
 var _target_height: float = 0.18
 var _faded_geometries: Array[GeometryInstance3D] = []
 
@@ -49,49 +56,110 @@ var _delay_45_timer: float = 0.0
 # Mode 3 (Auto-Fix) state
 var _auto_fix_timer: float = 0.0
 
+# Camera shake state
+var _shake_timer: float = 0.0
+var _shake_duration: float = 0.0
+var _shake_intensity: float = 0.0
+
 
 func _ready() -> void:
 	top_level = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_target_height = standing_height
 	_yaw = _facing_to_camera_yaw(_mouse_facing_rad)
+	_pitch = deg_to_rad(fixed_pitch_deg)
 	_locked_45_yaw = _snap_to_45(_yaw)
 	_pending_45_yaw = _locked_45_yaw
+
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if current_mode == CameraMode.MOUSE_ORBIT else Input.MOUSE_MODE_VISIBLE
+
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_signal("run_reset"):
+		gm.run_reset.connect(_on_run_reset)
+
 	call_deferred("_emit_mode_name")
 
 
+func _on_run_reset() -> void:
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if current_mode == CameraMode.MOUSE_ORBIT else Input.MOUSE_MODE_VISIBLE
+
+
+func trigger_shake(intensity: float = 0.08, duration: float = 0.2) -> void:
+	_shake_intensity = maxf(intensity, _shake_intensity)
+	_shake_duration = maxf(duration, 0.01)
+	_shake_timer = maxf(_shake_timer, duration)
+
+
+func apply_mouse_look_delta(relative: Vector2) -> void:
+	_yaw = wrapf(_yaw - relative.x * mouse_sensitivity, -PI, PI)
+	_pitch = clampf(
+		_pitch - relative.y * mouse_sensitivity,
+		deg_to_rad(min_pitch_deg),
+		deg_to_rad(max_pitch_deg)
+	)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
+	if get_tree().paused:
+		return
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and int(gm.get("current_state")) == gm.GameState.DEAD:
+		return
+
+	if current_mode == CameraMode.MOUSE_ORBIT and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		apply_mouse_look_delta(event.relative)
+	elif current_mode == CameraMode.MOUSE_ORBIT and event.is_action_pressed("pause"):
+		if DisplayServer.get_name() != "headless":
+			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			else:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif current_mode == CameraMode.MOUSE_ORBIT and event is InputEventMouseButton and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_1:
-				set_camera_mode(CameraMode.SMOOTH_TURN)
+				set_camera_mode(CameraMode.MOUSE_ORBIT)
 			KEY_2:
-				set_camera_mode(CameraMode.FIXED_45_DELAY)
+				set_camera_mode(CameraMode.SMOOTH_TURN)
 			KEY_3:
+				set_camera_mode(CameraMode.FIXED_45_DELAY)
+			KEY_4:
 				set_camera_mode(CameraMode.AUTO_FIX)
 			KEY_V:
-				set_camera_mode(((current_mode + 1) % 3) as CameraMode)
+				set_camera_mode(((current_mode + 1) % 4) as CameraMode)
 
 
 func set_camera_mode(mode: CameraMode) -> void:
 	current_mode = mode
-	if mode == CameraMode.FIXED_45_DELAY:
-		_locked_45_yaw = _snap_to_45(_yaw)
-		_pending_45_yaw = _locked_45_yaw
-		_delay_45_timer = 0.0
-	elif mode == CameraMode.AUTO_FIX:
-		_auto_fix_timer = 0.0
+	if mode == CameraMode.MOUSE_ORBIT:
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	else:
+		_pitch = deg_to_rad(fixed_pitch_deg)
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if mode == CameraMode.FIXED_45_DELAY:
+			_locked_45_yaw = _snap_to_45(_yaw)
+			_pending_45_yaw = _locked_45_yaw
+			_delay_45_timer = 0.0
+		elif mode == CameraMode.AUTO_FIX:
+			_auto_fix_timer = 0.0
 	_emit_mode_name()
 
 
 func get_mode_name() -> String:
 	match current_mode:
+		CameraMode.MOUSE_ORBIT:
+			return "[1] Mouse Orbit (Xoay theo chuột)"
 		CameraMode.SMOOTH_TURN:
-			return "[1] Smooth Camera Turn (Lái xe mượt)"
+			return "[2] Smooth Camera Turn (Lái xe mượt)"
 		CameraMode.FIXED_45_DELAY:
-			return "[2] Fixed 45° Angle Delay (Khóa góc 45° trễ)"
+			return "[3] Fixed 45° Angle Delay (Khóa góc 45° trễ)"
 		CameraMode.AUTO_FIX:
-			return "[3] Auto-Fix Mode (Tự căn sau lưng)"
+			return "[4] Auto-Fix Mode (Tự căn sau lưng)"
 	return "Unknown"
 
 
@@ -104,6 +172,7 @@ func update_mouse_motion(facing_rad: float, is_moving: bool, move_input: Vector2
 func snap_behind_mouse(facing_rad: float) -> void:
 	_mouse_facing_rad = facing_rad
 	_yaw = _facing_to_camera_yaw(facing_rad)
+	_pitch = deg_to_rad(fixed_pitch_deg)
 	_locked_45_yaw = _snap_to_45(_yaw)
 	_pending_45_yaw = _locked_45_yaw
 
@@ -113,11 +182,28 @@ func _physics_process(delta: float) -> void:
 	if parent_node == null:
 		return
 
-	_update_camera_yaw(delta)
+	if current_mode != CameraMode.MOUSE_ORBIT:
+		_update_camera_yaw(delta)
 
 	var target_pos := parent_node.global_position + Vector3(0.0, _target_height, 0.0)
 	global_position = global_position.lerp(target_pos, minf(18.0 * delta, 1.0))
-	rotation = Vector3(deg_to_rad(fixed_pitch_deg), _yaw, 0.0)
+	var active_pitch := _pitch if current_mode == CameraMode.MOUSE_ORBIT else deg_to_rad(fixed_pitch_deg)
+	rotation = Vector3(active_pitch, _yaw, 0.0)
+
+	if camera:
+		if _shake_timer > 0.0:
+			_shake_timer = maxf(_shake_timer - delta, 0.0)
+			var ratio := _shake_timer / maxf(_shake_duration, 0.001)
+			var mag := _shake_intensity * ratio
+			camera.h_offset = randf_range(-mag, mag)
+			camera.v_offset = randf_range(-mag, mag)
+			if _shake_timer <= 0.0:
+				_shake_intensity = 0.0
+				camera.h_offset = 0.0
+				camera.v_offset = 0.0
+		else:
+			camera.h_offset = 0.0
+			camera.v_offset = 0.0
 
 	_update_occlusion_fade(target_pos)
 
@@ -174,6 +260,10 @@ func set_crouch_offset(crouching: bool) -> void:
 
 func get_yaw() -> float:
 	return _yaw
+
+
+func get_pitch() -> float:
+	return _pitch
 
 
 func _emit_mode_name() -> void:
