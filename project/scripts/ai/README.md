@@ -42,6 +42,8 @@ project/scripts/ai/
 ├── ChefBillboard.gd             # Điều khiển 2D Billboard 8 hướng & bàn tay rướng tách rời (ReachingHandSprite)
 ├── ChefSuspicion.gd             # Thanh nghi ngờ (tầm nhìn + nghe tiếng động từ SoundEventBus)
 ├── ChefScheduleStop.gd          # Resource cấu hình từng điểm dừng lịch trình (chỉnh bằng tay trong Inspector)
+├── ChefGridPathfinder.gd        # Thuật toán tìm đường ngắn nhất 2D (AStarGrid2D) né bàn/tủ & xuyên cửa tự mở
+├── VirtualMouse.gd              # Class Chuột Ảo: nhập làm 1 khi thấy chuột thật, tách ra chạy thẳng 10s khi mất dấu!
 ├── ChefChaseSkillTree.gd        # [JOB BẠN #1] Cây kỹ năng TRUY ĐUỔI (theo độ phá hoại của chuột)
 ├── ChefPredictionSkillTree.gd   # [JOB BẠN #2] Cây kỹ năng DỰ ĐOÁN & ĐẶT BẪY (theo số lần bắt hụt)
 └── states/

@@ -172,6 +172,7 @@ var _last_fear_intensity: float = -1.0
 var _chase_skills: ChefChaseSkillTree = null
 var _prediction_skills: ChefPredictionSkillTree = null
 var _grid_pathfinder: ChefGridPathfinder = null
+var _virtual_mouse: VirtualMouse = null
 var _cached_2d_path: PackedVector3Array = PackedVector3Array()
 var _cached_2d_path_idx: int = 0
 var _path_recalc_timer: float = 0.0
@@ -187,6 +188,11 @@ func _ready() -> void:
 	_grid_pathfinder.name = "GridPathfinder2D"
 	add_child(_grid_pathfinder)
 	_grid_pathfinder.call_deferred("build_grid", get_world_3d())
+	_virtual_mouse = VirtualMouse.new()
+	_virtual_mouse.name = "VirtualMouse"
+	_virtual_mouse.top_level = true
+	_virtual_mouse.max_simulation_seconds = predict_give_up_time
+	add_child(_virtual_mouse)
 	_chase_skills = get_node_or_null("ChaseSkillTree") as ChefChaseSkillTree
 	if _chase_skills == null:
 		_chase_skills = ChefChaseSkillTree.new()
@@ -278,11 +284,19 @@ func transition_to(new_state: AIState) -> void:
 				_last_seen_mouse_vel = Vector3.ZERO
 		AIState.PREDICT_CHASE:
 			_predict_timer = 0.0
-			_predicted_target = _compute_predicted_position()
+			if _virtual_mouse != null:
+				_virtual_mouse.max_simulation_seconds = get_effective_give_up_time()
+				var entered_low := _mouse != null and _mouse.is_hidden_in_hide_zone()
+				_virtual_mouse.detach_from_real_mouse(_last_seen_mouse_pos, _last_seen_mouse_vel, entered_low)
+				_predicted_target = _virtual_mouse.global_position
+			else:
+				_predicted_target = _compute_predicted_position()
 			_last_chase_target = _predicted_target
 		AIState.CONFUSED:
 			_confused_timer = 0.0
 			_confused_base_facing = billboard.facing_angle_rad if billboard else 0.0
+			if _virtual_mouse != null:
+				_virtual_mouse.deactivate()
 			set_alert_flash("CONFUSED", 0.0)
 		AIState.COOLDOWN_CURSE:
 			_curse_timer = 0.0
@@ -767,6 +781,9 @@ func get_effective_give_up_time() -> float:
 
 func _process_chase(delta: float) -> void:
 	if _mouse != null and _suspicion != null and _suspicion.is_player_in_sight:
+		# Real mouse is in sight -> VirtualMouse and RealMouse are ONE!
+		if _virtual_mouse != null:
+			_virtual_mouse.sync_with_real_mouse(_mouse)
 		_last_chase_target = _mouse.global_position
 		_last_seen_mouse_pos = _mouse.global_position
 		_last_seen_mouse_vel = Vector3(_mouse.velocity.x, 0.0, _mouse.velocity.z)
@@ -780,13 +797,13 @@ func _process_chase(delta: float) -> void:
 
 	move_toward_target(_last_chase_target, get_effective_run_speed(), delta, ChefBillboard.AnimState.RUN, true)
 
-	# If mouse ducks under a low unreachable spot (height/hide zone) while being chased, Chef recognizes mouse went underneath (loses direct sight -> PREDICT_CHASE)
+	# If mouse ducks under a low unreachable spot (height/hide zone) while being chased, VirtualMouse detaches into PREDICT_CHASE
 	if _mouse != null and _mouse.is_hidden_in_hide_zone() and _lose_sight_timer >= 0.12:
 		_last_seen_mouse_pos = _mouse.global_position
 		transition_to(AIState.PREDICT_CHASE)
 		return
 
-	# As soon as line-of-sight from Chef's head to Mouse is blocked by an obstacle, switch to basic Velocity Prediction
+	# As soon as line-of-sight from Chef's head to Mouse is blocked by an obstacle, detach VirtualMouse!
 	if _lose_sight_timer >= 0.25:
 		transition_to(AIState.PREDICT_CHASE)
 
@@ -812,8 +829,10 @@ func _has_clear_los_to_point(world_point: Vector3) -> bool:
 
 
 func _process_predict_chase(delta: float) -> void:
-	# Regained direct sight of the mouse -> back to furious CHASE!
+	# Regained direct sight of the REAL mouse -> merge VirtualMouse back & resume CHASE!
 	if _suspicion and _suspicion.is_player_in_sight:
+		if _virtual_mouse != null and _mouse != null:
+			_virtual_mouse.sync_with_real_mouse(_mouse)
 		transition_to(AIState.CHASE)
 		return
 
@@ -822,22 +841,29 @@ func _process_predict_chase(delta: float) -> void:
 		return
 
 	_predict_timer += delta
+
+	# Advance the detached VirtualMouse in a straight line along the last (vx, vz) velocity for up to 10s!
+	if _virtual_mouse != null and _virtual_mouse.is_active:
+		_virtual_mouse.step_simulation(delta, get_world_3d())
+		_predicted_target = _virtual_mouse.global_position
+
 	var dist := move_toward_target(_predicted_target, get_effective_run_speed() * 0.94, delta, ChefBillboard.AnimState.RUN, true)
 
 	var reached_or_blocked := dist <= waypoint_tolerance + 0.55 or stopped_at_edge or is_stuck
-	var clearly_sees_empty_spot := _predict_timer >= 0.45 and dist <= vision_range * 0.75 and _has_clear_los_to_point(_predicted_target)
+	var sees_virtual_mouse_empty := _predict_timer >= 0.55 and dist <= vision_range * 0.75 and _has_clear_los_to_point(_predicted_target)
 
-	if reached_or_blocked or clearly_sees_empty_spot:
-		# If the mouse is hiding under a cabinet nearby -> crouch & grope under the cabinet!
-		if (_is_near_hide_spot(_predicted_target) or stopped_at_hide_edge) and dist <= 2.4:
-			_hide_target_pos = _mouse.global_position if (_mouse and _mouse.is_hidden_in_hide_zone()) else _predicted_target
+	if reached_or_blocked or sees_virtual_mouse_empty:
+		# If the VirtualMouse went into a low hide spot -> crouch & grope for it under the cabinet!
+		var vm_in_low := _virtual_mouse != null and _virtual_mouse.went_into_low_gap
+		if (vm_in_low or _is_near_hide_spot(_predicted_target) or stopped_at_hide_edge) and dist <= 2.4:
+			_hide_target_pos = _predicted_target
 			transition_to(AIState.CHECK_HIDESPOT)
 			return
-		# Looked at the 'imaginary/predicted' mouse spot and confirmed no mouse is there -> give up (CONFUSED -> COOLDOWN_CURSE)!
+		# Chef saw the VirtualMouse's spot clearly and confirmed the real mouse isn't there -> CONFUSED (???)!
 		transition_to(AIState.CONFUSED)
 		return
 
-	if _predict_timer >= get_effective_give_up_time():
+	if (_virtual_mouse != null and _virtual_mouse.is_expired()) or _predict_timer >= get_effective_give_up_time():
 		transition_to(AIState.CONFUSED)
 
 
