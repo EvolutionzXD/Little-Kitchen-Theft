@@ -6,12 +6,24 @@ class_name ChefGridPathfinder
 @export var bounds_min: Vector2 = Vector2(-16.5, -5.0)
 @export var bounds_max: Vector2 = Vector2(10.5, 10.0)
 @export var cell_size: float = 0.5
-@export var chef_clearance_radius: float = 0.34
-@export var sample_height_y: float = 1.25
+@export var chef_clearance_radius: float = 0.48
+@export var sample_height_y: float = 0.85
 
 var _astar: AStarGrid2D = AStarGrid2D.new()
 var _grid_size: Vector2i = Vector2i.ZERO
 var _is_built: bool = false
+var _blocked_count: int = 0
+
+
+func build_grid_when_ready(world_3d: World3D) -> void:
+	# CSGBox3D shapes register their physics colliders after the first 1-2 physics frames!
+	if get_tree() != null:
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+	build_grid(world_3d)
+	if _blocked_count == 0 and get_tree() != null:
+		await get_tree().physics_frame
+		build_grid(world_3d)
 
 
 func build_grid(world_3d: World3D) -> void:
@@ -35,7 +47,7 @@ func build_grid(world_3d: World3D) -> void:
 
 	var probe_shape := CylinderShape3D.new()
 	probe_shape.radius = chef_clearance_radius
-	probe_shape.height = 1.6
+	probe_shape.height = 1.3
 
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = probe_shape
@@ -43,6 +55,7 @@ func build_grid(world_3d: World3D) -> void:
 	query.collide_with_areas = false
 	query.collide_with_bodies = true
 
+	_blocked_count = 0
 	for gx in range(cols):
 		for gz in range(rows):
 			var world_pos := grid_to_world(Vector2i(gx, gz))
@@ -57,10 +70,12 @@ func build_grid(world_3d: World3D) -> void:
 				break
 			if blocked:
 				_astar.set_point_solid(Vector2i(gx, gz), true)
+				_blocked_count += 1
 
 	# Explicitly carve clean walkable corridors through every unlocked KitchenDoor so Chef never snags on door frames
 	_carve_unlocked_doors()
 	_is_built = true
+	print("[ChefGridPathfinder] Built %dx%d grid (%d blocked cells)" % [cols, rows, _blocked_count])
 
 
 func _carve_unlocked_doors() -> void:

@@ -25,6 +25,9 @@ signal settings_restart_requested
 @onready var food_label: Label = $CleanHUD/BottomLeft/VBox/FoodLabel
 @onready var center_prompt_label: Label = $CleanHUD/CenterPrompt
 @onready var settings_button: Button = $CleanHUD/SettingsButton
+@onready var chef_symbol_label: Label = $CleanHUD/TopCenterAlert/VBox/SymbolLabel
+@onready var chef_alert_bar: ProgressBar = $CleanHUD/TopCenterAlert/VBox/AlertBar
+@onready var chef_alert_state_label: Label = $CleanHUD/TopCenterAlert/VBox/AlertStateLabel
 @onready var caught_banner: Label = $CaughtBanner
 
 # Chase Fear Overlay
@@ -41,6 +44,8 @@ signal settings_restart_requested
 
 var _fear_intensity: float = 0.0
 var _fear_time: float = 0.0
+var _current_suspicion: float = 0.0
+var _current_chef_state: String = "PATROL"
 
 
 func _ready() -> void:
@@ -167,18 +172,21 @@ func set_detection_info(loudness: float, detection_percent: float, zone_name: St
 
 
 func set_suspicion(suspicion: float, state_text: String) -> void:
+	_current_suspicion = suspicion
 	if suspicion_label:
 		suspicion_label.text = "Nghi ngờ: %.1f%% — %s" % [suspicion, state_text]
-	if suspicion_bar:
-		suspicion_bar.value = clampf(suspicion, 0.0, 100.0)
-		if suspicion >= 100.0:
-			suspicion_bar.modulate = Color(1.0, 0.25, 0.25, 1.0)
-		elif suspicion >= 75.0:
-			suspicion_bar.modulate = Color(1.0, 0.55, 0.2, 1.0)
-		elif suspicion >= 30.0:
-			suspicion_bar.modulate = Color(1.0, 0.9, 0.25, 1.0)
-		else:
-			suspicion_bar.modulate = Color(0.65, 1.0, 0.7, 1.0)
+	for bar in [suspicion_bar, chef_alert_bar]:
+		if bar:
+			bar.value = clampf(suspicion, 0.0, 100.0)
+			if suspicion >= 100.0:
+				bar.modulate = Color(1.0, 0.25, 0.25, 1.0)
+			elif suspicion >= 75.0:
+				bar.modulate = Color(1.0, 0.55, 0.2, 1.0)
+			elif suspicion >= 30.0:
+				bar.modulate = Color(1.0, 0.9, 0.25, 1.0)
+			else:
+				bar.modulate = Color(0.65, 1.0, 0.7, 1.0)
+	_refresh_top_alert_badge()
 
 
 func set_incident_count(count: int) -> void:
@@ -187,8 +195,34 @@ func set_incident_count(count: int) -> void:
 
 
 func set_chef_state(state_name: String) -> void:
+	_current_chef_state = state_name
 	if chef_state_label:
 		chef_state_label.text = "Đầu bếp: " + state_name
+	_refresh_top_alert_badge()
+
+
+func _refresh_top_alert_badge() -> void:
+	if chef_symbol_label == null or chef_alert_state_label == null:
+		return
+	chef_alert_state_label.text = _current_chef_state
+	if _current_chef_state.begins_with("CONFUSED") or _current_chef_state.begins_with("PREDICT"):
+		chef_symbol_label.text = "???"
+		chef_symbol_label.modulate = Color(1.0, 0.92, 0.25, 1.0)
+	elif _current_chef_state.begins_with("CHASE") or _current_chef_state.begins_with("GRAB") or _current_chef_state.begins_with("CHECK_HIDESPOT") or _current_chef_state.begins_with("HOLDING") or _current_suspicion >= 100.0:
+		chef_symbol_label.text = "!"
+		chef_symbol_label.modulate = Color(1.0, 0.22, 0.2, 1.0)
+	elif _current_chef_state.begins_with("COOLDOWN"):
+		chef_symbol_label.text = "#@$%"
+		chef_symbol_label.modulate = Color(1.0, 0.5, 0.25, 1.0)
+	elif _current_suspicion >= 75.0:
+		chef_symbol_label.text = "?!"
+		chef_symbol_label.modulate = Color(1.0, 0.58, 0.18, 1.0)
+	elif _current_suspicion >= 30.0 or _current_chef_state.begins_with("INVESTIGATE"):
+		chef_symbol_label.text = "?"
+		chef_symbol_label.modulate = Color(1.0, 0.9, 0.28, 1.0)
+	else:
+		chef_symbol_label.text = "—"
+		chef_symbol_label.modulate = Color(0.75, 0.92, 0.78, 1.0)
 
 
 func set_camera_mode_text(mode_text: String) -> void:

@@ -187,7 +187,7 @@ func _ready() -> void:
 	_grid_pathfinder = ChefGridPathfinder.new()
 	_grid_pathfinder.name = "GridPathfinder2D"
 	add_child(_grid_pathfinder)
-	_grid_pathfinder.call_deferred("build_grid", get_world_3d())
+	_grid_pathfinder.call_deferred("build_grid_when_ready", get_world_3d())
 	_virtual_mouse = VirtualMouse.new()
 	_virtual_mouse.name = "VirtualMouse"
 	_virtual_mouse.top_level = true
@@ -795,7 +795,9 @@ func _process_chase(delta: float) -> void:
 		transition_to(AIState.GRAB_ATTEMPT)
 		return
 
-	move_toward_target(_last_chase_target, get_effective_run_speed(), delta, ChefBillboard.AnimState.RUN, true)
+	# Chef always chases VirtualMouse (which equals RealMouse while visible!)
+	var chase_goal := _virtual_mouse.global_position if (_virtual_mouse != null and _virtual_mouse.is_active) else _last_chase_target
+	move_toward_target(chase_goal, get_effective_run_speed(), delta, ChefBillboard.AnimState.RUN, true)
 
 	# If mouse ducks under a low unreachable spot (height/hide zone) while being chased, VirtualMouse detaches into PREDICT_CHASE
 	if _mouse != null and _mouse.is_hidden_in_hide_zone() and _lose_sight_timer >= 0.12:

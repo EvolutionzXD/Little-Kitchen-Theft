@@ -31,9 +31,9 @@ anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -220.0
-offset_top = 18.0
+offset_top = 96.0
 offset_right = 220.0
-offset_bottom = 52.0
+offset_bottom = 128.0
 grow_horizontal = 2
 theme_override_colors/font_color = Color(1, 0.25, 0.2, 1)
 theme_override_font_sizes/font_size = 20
@@ -60,6 +60,41 @@ offset_right = -16.0
 offset_bottom = 50.0
 grow_horizontal = 0
 text = "⚙ Cài đặt"
+
+[node name="TopCenterAlert" type="PanelContainer" parent="CleanHUD"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -135.0
+offset_top = 12.0
+offset_right = 135.0
+offset_bottom = 88.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="VBox" type="VBoxContainer" parent="CleanHUD/TopCenterAlert"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="SymbolLabel" type="Label" parent="CleanHUD/TopCenterAlert/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "—"
+horizontal_alignment = 1
+
+[node name="AlertBar" type="ProgressBar" parent="CleanHUD/TopCenterAlert/VBox"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+max_value = 100.0
+value = 0.0
+show_percentage = false
+
+[node name="AlertStateLabel" type="Label" parent="CleanHUD/TopCenterAlert/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "PATROL (Lịch trình)"
+horizontal_alignment = 1
 
 [node name="BottomLeft" type="PanelContainer" parent="CleanHUD"]
 layout_mode = 1
