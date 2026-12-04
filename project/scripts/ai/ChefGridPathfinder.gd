@@ -19,6 +19,18 @@ func is_built() -> bool:
 	return _is_built
 
 
+func get_grid_size() -> Vector2i:
+	return _grid_size
+
+
+func is_cell_solid(cell: Vector2i) -> bool:
+	if not _is_built:
+		return false
+	if cell.x < 0 or cell.y < 0 or cell.x >= _grid_size.x or cell.y >= _grid_size.y:
+		return true
+	return _astar.is_point_solid(cell)
+
+
 func build_grid_when_ready(world_3d: World3D) -> void:
 	# CSGBox3D shapes register their physics colliders after the first 1-2 physics frames!
 	if get_tree() != null:

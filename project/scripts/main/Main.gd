@@ -42,11 +42,8 @@ func _ready() -> void:
 				mouse_player.camera_rig.mouse_sensitivity = val
 			)
 			prototype_hud.settings_closed.connect(func():
-				var gm_c := get_node_or_null("/root/GameManager")
-				if gm_c and int(gm_c.get("current_state")) == gm_c.GameState.DEAD:
-					return
 				if DisplayServer.get_name() != "headless":
-					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if mouse_player.camera_rig.current_mode == CameraRig.CameraMode.MOUSE_ORBIT else Input.mouse_mode
+					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			)
 		prototype_hud.settings_restart_requested.connect(func():
 			var gm_r := get_node_or_null("/root/GameManager")
@@ -83,6 +80,7 @@ func _ready() -> void:
 			chef_ai.ai_state_changed.connect(prototype_hud.set_chef_state)
 			chef_ai.chase_fear_changed.connect(prototype_hud.set_chase_fear)
 			prototype_hud.set_chef_state(chef_ai.get_state_name())
+			prototype_hud.bind_minimap(chef_ai, mouse_player)
 
 	if kitchen_level and prototype_hud:
 		_bind_level_interactables(kitchen_level)

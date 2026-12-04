@@ -18,9 +18,12 @@ class_name Billboard8Dir
 @export var land_hold_seconds: float = 0.18
 @export var crouch_height_scale: float = 0.72
 
+@export var panic_marks_path: NodePath = NodePath("../PanicMarks")
+
 var _anim_time: float = 0.0
 var _walk_frame: float = 0.0
 var _land_timer: float = 0.0
+var _panic_surge_timer: float = 0.0
 
 var _horizontal_speed: float = 0.0
 var _vertical_speed: float = 0.0
@@ -33,20 +36,34 @@ var _squash_scale: Vector3 = Vector3.ONE
 var _base_y: float = 0.0
 var _base_offset: Vector2 = Vector2(0, 120)
 
+@onready var _panic_marks: Label3D = get_node_or_null(panic_marks_path) as Label3D
+
 
 func _ready() -> void:
 	_base_y = position.y
 	_base_offset = offset
+	if _panic_marks:
+		_panic_marks.visible = false
 
 
 func set_caught(caught: bool) -> void:
 	_is_caught = caught
 	if caught:
 		offset = Vector2.ZERO
+		if _panic_marks:
+			_panic_marks.visible = true
 	else:
 		offset = _base_offset
 		position = Vector3(0.0, _base_y, 0.0)
 		scale = Vector3.ONE
+		modulate = Color.WHITE
+		_panic_surge_timer = 0.0
+		if _panic_marks:
+			_panic_marks.visible = false
+
+
+func trigger_panic_surge() -> void:
+	_panic_surge_timer = 0.35
 
 
 func set_motion_state(horiz_speed: float, vert_speed: float, on_floor: bool, sprinting: bool, crouching: bool) -> void:
@@ -74,33 +91,41 @@ func _process(delta: float) -> void:
 	_anim_time += delta
 	if _land_timer > 0.0:
 		_land_timer = maxf(_land_timer - delta, 0.0)
-	_face_camera_y()
 
 	if _is_caught and caught_texture != null:
-		_set_sheet(caught_texture, 1, 1, false)
-		frame = 0
-		# High-res 512px fist matched to the 3.28m Chef's raised wrist + panic wiggle
-		scale = Vector3(1.18, 1.18, 1.0)
-		position = Vector3(sin(_anim_time * 40.0) * 0.03, _base_y + cos(_anim_time * 48.0) * 0.02, 0.0)
+		var sector_caught := _compute_8dir_sector()
+		_set_sheet(caught_texture, 4, 2, false)
+		frame = sector_caught
+
+		if _panic_surge_timer > 0.0:
+			_panic_surge_timer = maxf(_panic_surge_timer - delta, 0.0)
+
+		# Frantic panic squash-pulse, tremble, and color flash
+		var panic_pulse := sin(_anim_time * 24.0) * 0.08
+		var base_s := 1.18 + (_panic_surge_timer * 0.35)
+		scale = Vector3(base_s + panic_pulse, base_s - panic_pulse, 1.0)
+		var jitter_mult := 1.0 + _panic_surge_timer * 2.0
+		position = Vector3(
+			sin(_anim_time * 46.0) * 0.035 * jitter_mult,
+			_base_y + cos(_anim_time * 54.0) * 0.025 * jitter_mult,
+			0.0
+		)
+		if _panic_surge_timer > 0.0:
+			modulate = Color(1.0, 0.45, 0.45, 1.0) if sin(_anim_time * 40.0) > 0.0 else Color.WHITE
+		else:
+			modulate = Color(1.0, 0.85, 0.85, 1.0) if sin(_anim_time * 18.0) > 0.4 else Color.WHITE
+
+		if _panic_marks:
+			_panic_marks.visible = true
+			var words := ["!!?", "AAAH!!", "!?!?", "CỨU!!"]
+			_panic_marks.text = words[int(floor(_anim_time * 6.0)) % words.size()]
+			_panic_marks.modulate = Color(1.0, 0.2, 0.15, 1.0) if sin(_anim_time * 22.0) > 0.0 else Color(1.0, 0.92, 0.25, 1.0)
+			_panic_marks.position = Vector3(sin(_anim_time * 32.0) * 0.05, 0.56 + absf(sin(_anim_time * 16.0)) * 0.07, 0.0)
 		return
 
 	var sector := _compute_8dir_sector()
 	_apply_sprite_frame(sector, delta)
 	_apply_paper_squash(delta)
-
-
-func _face_camera_y() -> void:
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return
-	var to_cam := cam.global_position - global_position
-	to_cam.y = 0.0
-	if to_cam.length_squared() < 0.0001:
-		return
-	var world_yaw := atan2(to_cam.x, to_cam.z)
-	var parent_3d := get_parent() as Node3D
-	var parent_yaw := parent_3d.global_rotation.y if parent_3d else 0.0
-	rotation.y = world_yaw - parent_yaw
 
 
 func _compute_8dir_sector() -> int:

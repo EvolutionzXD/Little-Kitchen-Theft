@@ -27,6 +27,7 @@ signal settings_closed
 @onready var food_label: Label = $CleanHUD/BottomLeft/VBox/FoodLabel
 @onready var center_prompt_label: Label = $CleanHUD/CenterPrompt
 @onready var settings_button: Button = $CleanHUD/SettingsButton
+@onready var debug_minimap: DebugGridMinimap = $CleanHUD/DebugGridMinimap
 @onready var chef_symbol_label: Label = $CleanHUD/TopCenterAlert/VBox/SymbolLabel
 @onready var chef_alert_bar: ProgressBar = $CleanHUD/TopCenterAlert/VBox/AlertBar
 @onready var chef_alert_state_label: Label = $CleanHUD/TopCenterAlert/VBox/AlertStateLabel
@@ -69,11 +70,11 @@ func _ready() -> void:
 
 	if camera_option:
 		camera_option.clear()
-		camera_option.add_item("[1] Mouse Orbit (Xoay theo chuột)", 0)
+		camera_option.add_item("[1] Roblox Drag (Giữ Chuột Phải xoay)", 0)
 		camera_option.add_item("[2] Smooth Camera Turn (Lái xe mượt)", 1)
 		camera_option.add_item("[3] Fixed 45° Angle Delay", 2)
 		camera_option.add_item("[4] Auto-Fix Behind", 3)
-		camera_option.selected = 0
+		camera_option.selected = 1
 		camera_option.item_selected.connect(func(idx: int): settings_camera_mode_selected.emit(idx))
 
 	if debug_toggle:
@@ -190,6 +191,11 @@ func close_settings() -> void:
 	if gm and gm.has_method("set_state") and int(gm.get("current_state")) == gm.GameState.PAUSED:
 		gm.set_state(gm.GameState.PLAYING)
 	settings_closed.emit()
+
+
+func bind_minimap(chef: ChefController, mouse: MouseController) -> void:
+	if debug_minimap:
+		debug_minimap.bind_targets(chef, mouse)
 
 
 func set_chase_fear(intensity: float) -> void:

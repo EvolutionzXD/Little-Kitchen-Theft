@@ -189,6 +189,7 @@ var _nudge_sign: float = 1.0
 var _repath_timer: float = 0.0
 var _last_nav_target: Vector3 = Vector3(INF, INF, INF)
 var _grid_pathfinder: ChefGridPathfinder = null
+var _virtual_mouse: VirtualMouse = null
 var _cached_2d_path: PackedVector3Array = PackedVector3Array()
 var _cached_2d_path_idx: int = 0
 var _path_recalc_timer: float = 0.0
@@ -215,6 +216,10 @@ func _ready() -> void:
 	_grid_pathfinder.name = "GridPathfinder2D"
 	add_child(_grid_pathfinder)
 	_grid_pathfinder.call_deferred("build_grid_when_ready", get_world_3d())
+	_virtual_mouse = VirtualMouse.new()
+	_virtual_mouse.name = "VirtualMouse"
+	_virtual_mouse.top_level = true
+	add_child(_virtual_mouse)
 	for ray in [vision_raycast, grab_line_ray, front_obstacle_ray_low, front_obstacle_ray_high]:
 		if ray:
 			ray.add_exception(self)
@@ -948,6 +953,8 @@ func _process_investigate(delta: float) -> void:
 
 func _process_chase(delta: float) -> void:
 	if _mouse != null and _suspicion != null and _suspicion.is_player_in_sight:
+		if _virtual_mouse != null:
+			_virtual_mouse.sync_with_real_mouse(_mouse)
 		var prev_pos := last_known_player_pos
 		last_known_player_pos = _mouse.global_position
 		_last_chase_target = last_known_player_pos
@@ -962,8 +969,17 @@ func _process_chase(delta: float) -> void:
 				last_known_move_dir = delta_xz.normalized()
 	else:
 		_lose_sight_timer += delta
-		if not _chase_prediction_applied and last_known_move_dir.length_squared() > 0.01:
+		if not _chase_prediction_applied:
 			_chase_prediction_applied = true
+			if _virtual_mouse != null:
+				var last_vel := Vector3(_mouse.velocity.x, 0.0, _mouse.velocity.z) if _mouse != null else (last_known_move_dir * 2.4)
+				if last_vel.length_squared() < 0.04 and last_known_move_dir.length_squared() > 0.01:
+					last_vel = last_known_move_dir * 2.4
+				_virtual_mouse.detach_from_real_mouse(last_known_player_pos, last_vel, _mouse != null and _mouse.is_hidden_in_hide_zone())
+		if _virtual_mouse != null and _virtual_mouse.is_active:
+			_virtual_mouse.step_simulation(delta, get_world_3d())
+			_last_chase_target = _virtual_mouse.global_position
+		elif last_known_move_dir.length_squared() > 0.01:
 			_last_chase_target = last_known_player_pos + last_known_move_dir * prediction_lookahead_distance
 
 	var mouse_too_high := false
@@ -1552,3 +1568,13 @@ func _on_catch_area_body_entered(body: Node3D) -> void:
 func _on_catch_area_body_exited(body: Node3D) -> void:
 	if body == _mouse or body is MouseController:
 		_player_in_catch_area = false
+
+
+func get_debug_minimap_data() -> Dictionary:
+	return {
+		"pathfinder": _grid_pathfinder,
+		"path": _cached_2d_path,
+		"chef_pos": global_position,
+		"chef_facing": billboard.facing_angle_rad if billboard else 0.0,
+		"virtual_mouse": _virtual_mouse,
+	}
