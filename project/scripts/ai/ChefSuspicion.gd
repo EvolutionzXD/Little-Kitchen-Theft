@@ -292,13 +292,19 @@ func step_suspicion(delta: float, detection_percent: float) -> void:
 	var prev := suspicion
 	var prev_state := suspicion_state_text
 
-	var mouse_silent := _mouse != null and _mouse.current_loudness <= 0.05
+	var mouse_quiet := _mouse != null and (_mouse.current_loudness < 1.2 or _mouse.is_crouching)
 	var hearing_mult := get_hearing_multiplier(_mouse.global_position, true) if (_mouse != null and chef_node != null) else 1.0
 
-	if not mouse_silent and detection_percent > stealth_safe_threshold and hearing_mult > 0.0:
+	if is_player_in_sight and detection_percent > stealth_safe_threshold:
 		var denom := maxf(100.0 - stealth_safe_threshold, 1.0)
 		var effective_ratio := clampf((detection_percent - stealth_safe_threshold) / denom, 0.0, 1.0)
-		suspicion = minf(suspicion + effective_ratio * max_suspicion_gain_rate * hearing_mult * delta, 100.0)
+		suspicion = minf(suspicion + effective_ratio * max_suspicion_gain_rate * delta, 100.0)
+		_decay_delay_timer = decay_delay
+	elif not is_player_in_sight and not mouse_quiet and detection_percent > stealth_safe_threshold and hearing_mult > 0.0:
+		# Non-sight noise (only when running loudly, NEVER when crouching/crawling through mouse holes!) caps at 80%
+		var denom := maxf(100.0 - stealth_safe_threshold, 1.0)
+		var effective_ratio := clampf((detection_percent - stealth_safe_threshold) / denom, 0.0, 1.0)
+		suspicion = minf(suspicion + effective_ratio * max_suspicion_gain_rate * 0.55 * hearing_mult * delta, 80.0)
 		_decay_delay_timer = decay_delay
 	elif not is_player_in_sight:
 		if _decay_delay_timer > 0.0:
@@ -306,7 +312,7 @@ func step_suspicion(delta: float, detection_percent: float) -> void:
 		elif suspicion > 0.0:
 			suspicion = maxf(suspicion - suspicion_decay_rate * delta, 0.0)
 
-	if suspicion >= 100.0 and not _detected_emitted:
+	if is_player_in_sight and suspicion >= 100.0 and not _detected_emitted:
 		_detected_emitted = true
 		mouse_detected.emit()
 	elif suspicion < alert_threshold:
@@ -345,15 +351,12 @@ func _on_sound_emitted(origin: Vector3, radius: float, loudness: float, source_t
 		burst = sound_burst_suspicion * clampf(loudness / 3.0, 0.25, 1.5) * hearing_mult
 
 	var prev := suspicion
-	suspicion = minf(suspicion + burst, 100.0)
+	# Sound alone raises suspicion to investigate (capped at 80%), NEVER telepathic 100% sight-chase through walls!
+	suspicion = minf(suspicion + burst, 80.0)
 	_decay_delay_timer = decay_delay
 	last_known_sound_position = origin
 	has_last_known_sound = true
 	sound_heard.emit(origin, loudness, source_tag)
-
-	if suspicion >= 100.0 and not _detected_emitted:
-		_detected_emitted = true
-		mouse_detected.emit()
 
 	_check_incident_increment()
 

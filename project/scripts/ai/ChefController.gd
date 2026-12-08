@@ -1022,11 +1022,22 @@ func _process_chase(delta: float) -> void:
 	else:
 		_too_high_timer = 0.0
 
+	var vm_in_low := (_virtual_mouse != null and _virtual_mouse.went_into_low_gap) or stopped_at_hide_edge or _is_near_hide_spot(_last_chase_target)
+	if vm_in_low and (stopped_at_edge or stopped_at_hide_edge or is_stuck or _lose_sight_timer >= hide_lose_sight_time):
+		var d_hide := Vector2(_last_chase_target.x - global_position.x, _last_chase_target.z - global_position.z).length()
+		if d_hide <= 2.6 or stopped_at_edge or stopped_at_hide_edge:
+			_hide_target_pos = _last_chase_target
+			transition_to(AIState.CHECK_HIDESPOT)
+			return
+
 	var max_lose_time := hide_lose_sight_time if (_mouse != null and _mouse.is_hidden_in_hide_zone()) else lose_sight_time
 	if _lose_sight_timer >= max_lose_time:
 		if _suspicion:
 			_suspicion.notify_lost_sight(85.0)
-		if not _room_zones.is_empty():
+		if vm_in_low:
+			_hide_target_pos = _last_chase_target
+			transition_to(AIState.CHECK_HIDESPOT)
+		elif not _room_zones.is_empty():
 			start_cross_room_search(_last_chase_target, last_known_move_dir)
 		else:
 			transition_to(AIState.SEARCH)
@@ -1049,10 +1060,9 @@ func _process_search(delta: float) -> void:
 		var at_hide := _is_near_hide_spot(_search_target)
 		if at_hide and not _hide_check_rolled:
 			_hide_check_rolled = true
-			if _should_trigger_hide_check():
-				_hide_target_pos = _search_target
-				transition_to(AIState.CHECK_HIDESPOT)
-				return
+			_hide_target_pos = _search_target
+			transition_to(AIState.CHECK_HIDESPOT)
+			return
 
 		var dur := hide_spot_search_time if at_hide else search_duration
 		_search_timer += delta

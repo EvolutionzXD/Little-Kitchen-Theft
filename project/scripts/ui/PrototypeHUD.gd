@@ -6,6 +6,8 @@ signal settings_camera_mode_selected(mode_index: int)
 signal settings_sensitivity_changed(value: float)
 signal settings_restart_requested
 signal settings_closed
+signal settings_debug_camera_toggled(enabled: bool)
+signal settings_debug_vision_toggled(enabled: bool)
 
 # Hidden Debug Panel references (preserved & toggled via F3 or DebugToggle)
 @onready var debug_panel: PanelContainer = $Panel
@@ -41,6 +43,8 @@ signal settings_closed
 @onready var settings_modal: PanelContainer = $SettingsModal
 @onready var camera_option: OptionButton = $SettingsModal/VBox/CameraOption
 @onready var debug_toggle: CheckButton = $SettingsModal/VBox/DebugToggle
+@onready var debug_camera_toggle: CheckButton = $SettingsModal/VBox/DebugCameraToggle
+@onready var debug_vision_toggle: CheckButton = $SettingsModal/VBox/DebugVisionToggle
 @onready var sens_slider: HSlider = $SettingsModal/VBox/SensSlider
 @onready var volume_label: Label = $SettingsModal/VBox/VolumeLabel
 @onready var volume_slider: HSlider = $SettingsModal/VBox/VolumeSlider
@@ -82,6 +86,18 @@ func _ready() -> void:
 		debug_toggle.toggled.connect(func(on: bool):
 			if debug_panel:
 				debug_panel.visible = on
+		)
+
+	if debug_camera_toggle:
+		debug_camera_toggle.button_pressed = false
+		debug_camera_toggle.toggled.connect(func(on: bool):
+			settings_debug_camera_toggled.emit(on)
+		)
+
+	if debug_vision_toggle:
+		debug_vision_toggle.button_pressed = false
+		debug_vision_toggle.toggled.connect(func(on: bool):
+			settings_debug_vision_toggled.emit(on)
 		)
 
 	if sens_slider:

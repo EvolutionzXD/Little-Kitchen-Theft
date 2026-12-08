@@ -9,8 +9,13 @@ extends Node3D
 @onready var struggle_overlay: StruggleOverlay = $StruggleOverlay
 @onready var death_menu: DeathMenu = $DeathMenu
 
+var _debug_overview_cam: Camera3D = null
+var _debug_vision_drawer: DebugVisionDrawer = null
+var _debug_cam_active: bool = false
+
 
 func _ready() -> void:
+	_setup_debug_tools()
 	if mouse_player and prototype_hud:
 		mouse_player.state_text_changed.connect(prototype_hud.set_state_text)
 		mouse_player.stamina_changed.connect(prototype_hud.set_stamina)
@@ -81,6 +86,10 @@ func _ready() -> void:
 			chef_ai.chase_fear_changed.connect(prototype_hud.set_chase_fear)
 			prototype_hud.set_chef_state(chef_ai.get_state_name())
 			prototype_hud.bind_minimap(chef_ai, mouse_player)
+			prototype_hud.settings_debug_camera_toggled.connect(_set_debug_overview_camera)
+			prototype_hud.settings_debug_vision_toggled.connect(_set_debug_vision_enabled)
+		if _debug_vision_drawer:
+			_debug_vision_drawer.bind_targets(chef_ai, mouse_player, chef_suspicion)
 
 	if kitchen_level and prototype_hud:
 		_bind_level_interactables(kitchen_level)
@@ -178,3 +187,43 @@ func _on_game_state_changed(new_state: int) -> void:
 		prototype_hud.set_prompt_text("BỊ TÓM! Nhấn W/A/S/D liên tục để thoát!")
 	elif new_state == gm.GameState.DEAD:
 		prototype_hud.set_prompt_text("BẠN ĐÃ BỊ TIÊU DIỆT (DEAD)")
+
+
+func _setup_debug_tools() -> void:
+	_debug_overview_cam = Camera3D.new()
+	_debug_overview_cam.name = "DebugOverviewCamera"
+	_debug_overview_cam.fov = 62.0
+	_debug_overview_cam.position = Vector3(0.0, 15.5, 11.5)
+	_debug_overview_cam.rotation_degrees = Vector3(-54.0, 0.0, 0.0)
+	_debug_overview_cam.current = false
+	add_child(_debug_overview_cam)
+
+	_debug_vision_drawer = DebugVisionDrawer.new()
+	_debug_vision_drawer.name = "DebugVisionDrawer"
+	add_child(_debug_vision_drawer)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_F2:
+			_set_debug_overview_camera(not _debug_cam_active)
+			if prototype_hud and prototype_hud.debug_camera_toggle:
+				prototype_hud.debug_camera_toggle.set_pressed_no_signal(_debug_cam_active)
+		elif event.physical_keycode == KEY_F4:
+			var next_vis := not (_debug_vision_drawer != null and _debug_vision_drawer.visible)
+			_set_debug_vision_enabled(next_vis)
+			if prototype_hud and prototype_hud.debug_vision_toggle:
+				prototype_hud.debug_vision_toggle.set_pressed_no_signal(next_vis)
+
+
+func _set_debug_overview_camera(enabled: bool) -> void:
+	_debug_cam_active = enabled
+	if _debug_overview_cam:
+		_debug_overview_cam.current = enabled
+	if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.camera:
+		mouse_player.camera_rig.camera.current = not enabled
+
+
+func _set_debug_vision_enabled(enabled: bool) -> void:
+	if _debug_vision_drawer:
+		_debug_vision_drawer.set_debug_visible(enabled)
