@@ -45,6 +45,7 @@ signal settings_debug_vision_toggled(enabled: bool)
 @onready var debug_toggle: CheckButton = $SettingsModal/VBox/DebugToggle
 @onready var debug_camera_toggle: CheckButton = $SettingsModal/VBox/DebugCameraToggle
 @onready var debug_vision_toggle: CheckButton = $SettingsModal/VBox/DebugVisionToggle
+@onready var debug_minimap_toggle: CheckButton = $SettingsModal/VBox/DebugMinimapToggle
 @onready var sens_slider: HSlider = $SettingsModal/VBox/SensSlider
 @onready var volume_label: Label = $SettingsModal/VBox/VolumeLabel
 @onready var volume_slider: HSlider = $SettingsModal/VBox/VolumeSlider
@@ -98,6 +99,13 @@ func _ready() -> void:
 		debug_vision_toggle.button_pressed = false
 		debug_vision_toggle.toggled.connect(func(on: bool):
 			settings_debug_vision_toggled.emit(on)
+		)
+
+	if debug_minimap_toggle:
+		debug_minimap_toggle.button_pressed = true
+		debug_minimap_toggle.toggled.connect(func(on: bool):
+			if debug_minimap:
+				debug_minimap.visible = on
 		)
 
 	if sens_slider:

@@ -1023,9 +1023,9 @@ func _process_chase(delta: float) -> void:
 		_too_high_timer = 0.0
 
 	var vm_in_low := (_virtual_mouse != null and _virtual_mouse.went_into_low_gap) or stopped_at_hide_edge or _is_near_hide_spot(_last_chase_target)
-	if vm_in_low and (stopped_at_edge or stopped_at_hide_edge or is_stuck or _lose_sight_timer >= hide_lose_sight_time):
+	if vm_in_low and (stopped_at_edge or stopped_at_hide_edge or is_stuck or _lose_sight_timer >= 0.45):
 		var d_hide := Vector2(_last_chase_target.x - global_position.x, _last_chase_target.z - global_position.z).length()
-		if d_hide <= 2.6 or stopped_at_edge or stopped_at_hide_edge:
+		if d_hide <= 2.8 or stopped_at_edge or stopped_at_hide_edge or is_stuck:
 			_hide_target_pos = _last_chase_target
 			transition_to(AIState.CHECK_HIDESPOT)
 			return
@@ -1486,12 +1486,26 @@ func _can_trigger_high_grab() -> bool:
 	return (_suspicion != null and _suspicion.is_player_in_sight) or _player_in_catch_area
 
 
+func is_spot_under_low_overhang(world_pos: Vector3) -> bool:
+	var world := get_world_3d()
+	if world == null or world.direct_space_state == null:
+		return false
+	var from_pt := Vector3(world_pos.x, 0.12, world_pos.z)
+	var to_pt := Vector3(world_pos.x, 1.15, world_pos.z)
+	var q := PhysicsRayQueryParameters3D.create(from_pt, to_pt, 1)
+	q.collide_with_areas = false
+	var hit := world.direct_space_state.intersect_ray(q)
+	return not hit.is_empty()
+
+
 func _is_near_hide_spot(target_pos: Vector3) -> bool:
 	if stopped_at_hide_edge or is_at_hide_zone_edge():
 		return true
+	if is_spot_under_low_overhang(target_pos):
+		return true
 	if _mouse != null and _mouse.is_hidden_in_hide_zone():
 		var d := Vector2(_mouse.global_position.x - target_pos.x, _mouse.global_position.z - target_pos.z).length()
-		if d <= 1.6:
+		if d <= 2.4:
 			return true
 	return false
 

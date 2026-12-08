@@ -214,6 +214,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_set_debug_vision_enabled(next_vis)
 			if prototype_hud and prototype_hud.debug_vision_toggle:
 				prototype_hud.debug_vision_toggle.set_pressed_no_signal(next_vis)
+		elif event.physical_keycode == KEY_M:
+			if prototype_hud and prototype_hud.debug_minimap:
+				var next_map := not prototype_hud.debug_minimap.visible
+				prototype_hud.debug_minimap.visible = next_map
+				if prototype_hud.debug_minimap_toggle:
+					prototype_hud.debug_minimap_toggle.set_pressed_no_signal(next_map)
 
 
 func _set_debug_overview_camera(enabled: bool) -> void:

@@ -298,6 +298,11 @@ text = "Debug: Camera toàn cảnh [F2]"
 layout_mode = 2
 text = "Debug: Vision 3D (Chef/Mouse/Ảo) [F4]"
 
+[node name="DebugMinimapToggle" type="CheckButton" parent="SettingsModal/VBox"]
+layout_mode = 2
+button_pressed = true
+text = "Hiện bản đồ lưới 2D (Minimap) [M]"
+
 [node name="ButtonRow" type="HBoxContainer" parent="SettingsModal/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 10
