@@ -1,0 +1,537 @@
+extends Node3D
+class_name HelloNeighborPuzzleSystem
+## Hello Neighbor-style emergent physics & layered-gating puzzle loop:
+## 1) Pushable wooden step crates & breakable/crashable kitchen props (lure Chef via SoundEventBus).
+## 2) Visual glowing power wire running from the Royal Cheese Vault on the Prep Island to a high Wall Breaker.
+## 3) Player pushes a wooden crate under the breaker to jump up and flip it (disables electric lock + emits loud click).
+## 4) Player sneaks / lures Chef out of Living Room to grab the Brass Key.
+## 5) Player unlocks the 2-layer Vault on the Prep Island to steal the Royal Cheese (+3 food).
+
+signal prompt_requested(text: String, duration: float)
+
+var _mouse: MouseController = null
+
+# Puzzle state
+var power_cut: bool = false
+var has_brass_key: bool = false
+var vault_opened: bool = false
+
+# Interactive world anchors
+var _breaker_pos: Vector3 = Vector3(-8.45, 1.05, -8.78)
+var _key_pos: Vector3 = Vector3(4.6, 0.32, 5.2)
+var _vault_pos: Vector3 = Vector3(-4.65, 1.02, -3.8)
+
+# Visual refs updated dynamically
+var _breaker_lever: Node3D = null
+var _breaker_led_mat: StandardMaterial3D = null
+var _wire_mat: StandardMaterial3D = null
+var _vault_power_led_mat: StandardMaterial3D = null
+var _vault_key_led_mat: StandardMaterial3D = null
+var _vault_cage_bars: Node3D = null
+var _vault_cheese: Node3D = null
+var _key_node: Node3D = null
+
+var _active_prompt: String = ""
+var _spin_time: float = 0.0
+
+
+func bind_mouse(mouse: MouseController) -> void:
+	_mouse = mouse
+
+
+func _ready() -> void:
+	_spawn_pushable_props()
+	_build_power_breaker()
+	_build_visual_power_wire()
+	_build_brass_key()
+	_build_royal_cheese_vault()
+
+
+func _process(delta: float) -> void:
+	_spin_time += delta
+	if _key_node and _key_node.visible:
+		_key_node.rotation.y = _spin_time * 2.2
+		_key_node.position.y = _key_pos.y + sin(_spin_time * 3.5) * 0.04
+	if _vault_cheese and _vault_cheese.visible:
+		_vault_cheese.rotation.y = _spin_time * 1.1
+
+	if _mouse == null or _mouse.is_caught or _mouse.is_struggling:
+		return
+
+	_evaluate_interactions()
+
+
+func _evaluate_interactions() -> void:
+	var mpos := _mouse.global_position
+	var new_prompt := ""
+
+	# 1. Wall Power Breaker (requires pushing a crate to jump high enough: y >= 0.32)
+	if not power_cut and mpos.distance_to(_breaker_pos) <= 1.05:
+		if mpos.y < 0.30:
+			new_prompt = "Cầu dao điện quá cao! Hãy đẩy Thùng gỗ kê chân sát tường rồi nhảy lên!"
+		else:
+			new_prompt = "[E] Gạt Cầu Dao Tổng (Ngắt khóa điện Lồng Phô Mai)"
+			if Input.is_action_just_pressed("interact"):
+				_trigger_cut_power()
+				return
+
+	# 2. Brass Key in Living Room
+	elif not has_brass_key and _key_node and _key_node.visible and mpos.distance_to(_key_pos) <= 0.95:
+		new_prompt = "[E] Nhặt Chìa Khóa Đồng (Mở khóa Lồng Phô Mai ở Bếp)"
+		if Input.is_action_just_pressed("interact"):
+			_trigger_pickup_key()
+			return
+
+	# 3. 2-Layer Locked Royal Cheese Vault on Kitchen Prep Island
+	elif not vault_opened and mpos.distance_to(_vault_pos) <= 1.15:
+		if not power_cut and not has_brass_key:
+			new_prompt = "Lồng Phô Mai khóa 2 lớp: (1) Lần dây vàng gạt Cầu Dao  |  (2) Tìm Chìa Khóa Đồng ở Phòng Khách"
+		elif not power_cut:
+			new_prompt = "Vẫn còn Khóa Điện (Đèn đỏ)! Lần theo dây điện vàng tới Cầu Dao trên tường Bắc Bếp"
+		elif not has_brass_key:
+			new_prompt = "Đã ngắt điện! Cần tìm Chìa Khóa Đồng ở Phòng Khách (dụ Đầu bếp bằng cách đẩy rơi đồ!)"
+		else:
+			new_prompt = "[E] Mở Lồng Đồng & Trộm Bánh Phô Mai Hoàng Gia (+3 Thức ăn)!"
+			if Input.is_action_just_pressed("interact"):
+				_trigger_open_vault()
+				return
+
+	if new_prompt != _active_prompt:
+		_active_prompt = new_prompt
+		prompt_requested.emit(new_prompt, 0.0)
+
+
+func _trigger_cut_power() -> void:
+	power_cut = true
+	if _breaker_lever:
+		_breaker_lever.rotation_degrees.x = 42.0
+	if _breaker_led_mat:
+		_breaker_led_mat.albedo_color = Color(0.25, 0.95, 0.45)
+		_breaker_led_mat.emission = Color(0.20, 0.95, 0.40)
+	if _wire_mat:
+		_wire_mat.albedo_color = Color(0.25, 0.88, 0.45)
+		_wire_mat.emission = Color(0.18, 0.85, 0.38)
+		_wire_mat.emission_energy_multiplier = 1.0
+	if _vault_power_led_mat:
+		_vault_power_led_mat.albedo_color = Color(0.25, 0.95, 0.45)
+		_vault_power_led_mat.emission = Color(0.20, 0.95, 0.40)
+
+	# Hello Neighbor twist: flipping the heavy breaker makes a loud CLACK that alerts the Chef!
+	var sound_bus := get_node_or_null("/root/SoundEventBus")
+	if sound_bus and sound_bus.has_method("emit_sound"):
+		sound_bus.emit_sound(_breaker_pos, 10.5, 3.0, "breaker_clack")
+	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+		_mouse.camera_rig.add_trauma(0.28)
+
+	_active_prompt = ""
+	prompt_requested.emit("⚡ CẠCH! Đã ngắt khóa điện Lồng Phô Mai! (Tiếng cầu dao có thể đã đánh động Đầu bếp!)", 4.2)
+
+
+func _trigger_pickup_key() -> void:
+	has_brass_key = true
+	if _key_node:
+		_key_node.visible = false
+	if _vault_key_led_mat:
+		_vault_key_led_mat.albedo_color = Color(0.25, 0.95, 0.45)
+		_vault_key_led_mat.emission = Color(0.20, 0.95, 0.40)
+	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+		_mouse.camera_rig.add_trauma(0.18)
+
+	_active_prompt = ""
+	prompt_requested.emit("🔑 Đã nhặt Chìa Khóa Đồng! Quay lại Đảo Bếp mở Lồng Phô Mai!", 4.0)
+
+
+func _trigger_open_vault() -> void:
+	vault_opened = true
+	if _vault_cage_bars:
+		_vault_cage_bars.visible = false
+	if _vault_cheese:
+		_vault_cheese.visible = false
+
+	var gm := get_node_or_null("/root/GameManager")
+	if gm:
+		if gm.has_method("add_food"):
+			gm.add_food(1.5, 3)
+		if gm.has_method("hit_stop"):
+			gm.hit_stop(0.055, 0.06)
+	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+		_mouse.camera_rig.add_trauma(0.38)
+
+	_active_prompt = ""
+	prompt_requested.emit("🧀 TRỘM THÀNH CÔNG BÁNH PHÔ MAI HOÀNG GIA (+3 Thức ăn)! Chuồn lẹ!", 4.8)
+
+
+func _spawn_pushable_props() -> void:
+	var props_root := Node3D.new()
+	props_root.name = "PushableProps"
+	add_child(props_root)
+
+	# 1) Pushable Wooden Step Crates (mouse pushes them to walls/counters & jumps on top!)
+	var crates := [
+		{ "name": "Thùng gỗ kê chân (Cầu dao)", "pos": Vector3(-7.6, 0.23, -7.15), "size": Vector3(0.46, 0.44, 0.46) },
+		{ "name": "Thùng gỗ kê chân (Đảo bếp)", "pos": Vector3(-3.35, 0.23, -2.65), "size": Vector3(0.46, 0.44, 0.46) },
+		{ "name": "Hộp gỗ nhỏ (Nhà ăn)",       "pos": Vector3(6.2, 0.21, -2.5),    "size": Vector3(0.42, 0.40, 0.42) },
+	]
+	for c in crates:
+		_create_box_prop(
+			props_root,
+			str(c["name"]),
+			c["pos"] as Vector3,
+			c["size"] as Vector3,
+			Color(0.56, 0.35, 0.14),
+			1.25,
+			true
+		)
+
+	# 2) Pushable Distraction Props (push off tables/counters to crash & lure Chef!)
+	var distractors := [
+		# On Kitchen Prep Island (easy to knock onto floor to lure Chef!)
+		{ "name": "Hũ gia vị thủy tinh", "pos": Vector3(-4.05, 1.15, -3.35), "r": 0.09, "h": 0.24, "col": Color(0.86, 0.58, 0.18), "mass": 0.55 },
+		{ "name": "Lon đồ hộp đồng",     "pos": Vector3(-5.95, 1.13, -4.20), "r": 0.08, "h": 0.20, "col": Color(0.84, 0.62, 0.22), "mass": 0.60 },
+		# On Kitchen West Counter
+		{ "name": "Chai dầu ô-liu",      "pos": Vector3(-10.05, 1.18, -3.1), "r": 0.07, "h": 0.30, "col": Color(0.72, 0.52, 0.16), "mass": 0.50 },
+		# On Dining Room floor near spawn so player can immediately push & test physics!
+		{ "name": "Lon thiếc cũ",        "pos": Vector3(6.9, 0.12, -2.1),    "r": 0.09, "h": 0.22, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
+		{ "name": "Hũ mật ong gỗ",       "pos": Vector3(7.1, 0.13, -1.6),    "r": 0.10, "h": 0.24, "col": Color(0.90, 0.64, 0.18), "mass": 0.50 },
+	]
+	for d in distractors:
+		_create_cyl_prop(
+			props_root,
+			str(d["name"]),
+			d["pos"] as Vector3,
+			float(d["r"]),
+			float(d["h"]),
+			d["col"] as Color,
+			float(d["mass"])
+		)
+
+
+func _create_box_prop(parent: Node3D, label: String, pos: Vector3, sz: Vector3, col: Color, m: float, step_crate: bool) -> PushableProp:
+	var prop := PushableProp.new()
+	prop.name = label.replace(" ", "_")
+	prop.prop_display_name = label
+	prop.push_mass = m
+	prop.is_step_crate = step_crate
+	prop.position = pos
+
+	var shape := CollisionShape3D.new()
+	var box_shape := BoxShape3D.new()
+	box_shape.size = sz
+	shape.shape = box_shape
+	prop.add_child(shape)
+
+	var mi := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = sz
+	mi.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.roughness = 0.72
+	mi.material_override = mat
+	prop.add_child(mi)
+
+	# Decorative brass corner straps so step crates stand out visually
+	if step_crate:
+		var strap := MeshInstance3D.new()
+		var sm := BoxMesh.new()
+		sm.size = Vector3(sz.x + 0.02, 0.05, sz.z + 0.02)
+		strap.mesh = sm
+		var bmat := StandardMaterial3D.new()
+		bmat.albedo_color = Color(0.88, 0.65, 0.20)
+		bmat.metallic = 0.8
+		bmat.roughness = 0.3
+		strap.material_override = bmat
+		prop.add_child(strap)
+
+	prop.prop_crashed.connect(_on_prop_crashed)
+	parent.add_child(prop)
+	return prop
+
+
+func _create_cyl_prop(parent: Node3D, label: String, pos: Vector3, radius: float, height: float, col: Color, m: float) -> PushableProp:
+	var prop := PushableProp.new()
+	prop.name = label.replace(" ", "_")
+	prop.prop_display_name = label
+	prop.push_mass = m
+	prop.impact_noise_radius = 9.5
+	prop.position = pos
+
+	var shape := CollisionShape3D.new()
+	var cyl_shape := CylinderShape3D.new()
+	cyl_shape.radius = radius
+	cyl_shape.height = height
+	shape.shape = cyl_shape
+	prop.add_child(shape)
+
+	var mi := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	mesh.radial_segments = 12
+	mi.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.metallic = 0.35
+	mat.roughness = 0.32
+	mi.material_override = mat
+	prop.add_child(mi)
+
+	prop.prop_crashed.connect(_on_prop_crashed)
+	parent.add_child(prop)
+	return prop
+
+
+func _on_prop_crashed(_world_pos: Vector3, prop_name: String) -> void:
+	prompt_requested.emit("💥 %s rơi va đập mạnh! Đầu bếp đã nghe thấy tiếng động!" % prop_name, 3.0)
+	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+		_mouse.camera_rig.add_trauma(0.16)
+
+
+func _build_power_breaker() -> void:
+	var root := Node3D.new()
+	root.name = "PuzzlePowerBreaker"
+	root.position = _breaker_pos
+	add_child(root)
+
+	# Heavy vintage brass/iron fuse box mounted on North Kitchen Wall
+	var box_mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.42, 0.54, 0.16)
+	box_mi.mesh = bm
+	var box_mat := StandardMaterial3D.new()
+	box_mat.albedo_color = Color(0.24, 0.15, 0.07)
+	box_mat.metallic = 0.65
+	box_mat.roughness = 0.45
+	box_mi.material_override = box_mat
+	root.add_child(box_mi)
+
+	# Lever pivot
+	_breaker_lever = Node3D.new()
+	_breaker_lever.position = Vector3(0.0, 0.0, 0.09)
+	_breaker_lever.rotation_degrees.x = -38.0
+	root.add_child(_breaker_lever)
+
+	var handle := MeshInstance3D.new()
+	var hm := BoxMesh.new()
+	hm.size = Vector3(0.06, 0.26, 0.06)
+	handle.mesh = hm
+	handle.position = Vector3(0.0, 0.11, 0.04)
+	var hmat := StandardMaterial3D.new()
+	hmat.albedo_color = Color(0.95, 0.72, 0.20)
+	hmat.metallic = 0.85
+	hmat.roughness = 0.25
+	handle.material_override = hmat
+	_breaker_lever.add_child(handle)
+
+	# Glowing Red/Green Status LED on Breaker
+	var led := MeshInstance3D.new()
+	var lm := SphereMesh.new()
+	lm.radius = 0.055
+	lm.height = 0.11
+	led.mesh = lm
+	led.position = Vector3(0.0, 0.19, 0.09)
+	_breaker_led_mat = StandardMaterial3D.new()
+	_breaker_led_mat.albedo_color = Color(1.0, 0.22, 0.12)
+	_breaker_led_mat.emission_enabled = true
+	_breaker_led_mat.emission = Color(1.0, 0.18, 0.10)
+	_breaker_led_mat.emission_energy_multiplier = 2.4
+	led.material_override = _breaker_led_mat
+	root.add_child(led)
+
+	var beacon := OmniLight3D.new()
+	beacon.position = Vector3(0.0, 0.15, 0.25)
+	beacon.light_color = Color(1.0, 0.65, 0.18)
+	beacon.light_energy = 0.7
+	beacon.omni_range = 2.2
+	root.add_child(beacon)
+
+
+func _build_visual_power_wire() -> void:
+	# Hello Neighbor visual clue: glowing yellow cable running from Vault -> Floor -> North Wall -> Breaker!
+	var wire_root := Node3D.new()
+	wire_root.name = "PuzzleVisualWire"
+	add_child(wire_root)
+
+	_wire_mat = StandardMaterial3D.new()
+	_wire_mat.albedo_color = Color(1.0, 0.78, 0.14)
+	_wire_mat.emission_enabled = true
+	_wire_mat.emission = Color(1.0, 0.68, 0.08)
+	_wire_mat.emission_energy_multiplier = 1.8
+
+	var points: Array[Vector3] = [
+		Vector3(-4.65, 1.04, -3.80),
+		Vector3(-4.65, 1.04, -4.52),
+		Vector3(-4.65, 0.04, -4.52),
+		Vector3(-8.45, 0.04, -4.52),
+		Vector3(-8.45, 0.04, -8.86),
+		Vector3(-8.45, 1.05, -8.86),
+	]
+	for i in range(points.size() - 1):
+		var a := points[i]
+		var b := points[i + 1]
+		var seg := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.022
+		cm.bottom_radius = 0.022
+		cm.height = a.distance_to(b)
+		cm.radial_segments = 8
+		seg.mesh = cm
+		seg.material_override = _wire_mat
+		var mid := (a + b) * 0.5
+		seg.position = mid
+		var dir := (b - a).normalized()
+		if absf(dir.y) < 0.99:
+			seg.look_at_from_position(mid, b, Vector3.UP)
+			seg.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+		wire_root.add_child(seg)
+
+
+func _build_brass_key() -> void:
+	_key_node = Node3D.new()
+	_key_node.name = "PuzzleBrassKey"
+	_key_node.position = _key_pos
+	add_child(_key_node)
+
+	var kmat := StandardMaterial3D.new()
+	kmat.albedo_color = Color(1.0, 0.80, 0.22)
+	kmat.metallic = 0.9
+	kmat.roughness = 0.2
+	kmat.emission_enabled = true
+	kmat.emission = Color(1.0, 0.72, 0.16)
+	kmat.emission_energy_multiplier = 1.4
+
+	# Key bow (ring) + shaft + teeth
+	var bow := MeshInstance3D.new()
+	var bm := TorusMesh.new()
+	bm.inner_radius = 0.045
+	bm.outer_radius = 0.08
+	bow.mesh = bm
+	bow.position = Vector3(0.0, 0.0, -0.10)
+	bow.material_override = kmat
+	_key_node.add_child(bow)
+
+	var shaft := MeshInstance3D.new()
+	var sm := BoxMesh.new()
+	sm.size = Vector3(0.03, 0.03, 0.22)
+	shaft.mesh = sm
+	shaft.position = Vector3(0.0, 0.0, 0.05)
+	shaft.material_override = kmat
+	_key_node.add_child(shaft)
+
+	var tooth := MeshInstance3D.new()
+	var tm := BoxMesh.new()
+	tm.size = Vector3(0.07, 0.03, 0.06)
+	tooth.mesh = tm
+	tooth.position = Vector3(0.04, 0.0, 0.12)
+	tooth.material_override = kmat
+	_key_node.add_child(tooth)
+
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.78, 0.22)
+	glow.light_energy = 0.9
+	glow.omni_range = 2.4
+	_key_node.add_child(glow)
+
+
+func _build_royal_cheese_vault() -> void:
+	var vault := Node3D.new()
+	vault.name = "RoyalCheeseVault"
+	vault.position = _vault_pos
+	add_child(vault)
+
+	# Heavy brass pedestal base
+	var base := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.58, 0.06, 0.58)
+	base.mesh = bm
+	base.position = Vector3(0.0, 0.03, 0.0)
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_color = Color(0.42, 0.25, 0.10)
+	bmat.metallic = 0.55
+	bmat.roughness = 0.4
+	base.material_override = bmat
+	vault.add_child(base)
+
+	# Two lock indicator LEDs on front face: Power Lock (Left) & Key Lock (Right)
+	_vault_power_led_mat = StandardMaterial3D.new()
+	_vault_power_led_mat.albedo_color = Color(1.0, 0.22, 0.12)
+	_vault_power_led_mat.emission_enabled = true
+	_vault_power_led_mat.emission = Color(1.0, 0.18, 0.10)
+	_vault_power_led_mat.emission_energy_multiplier = 2.2
+
+	_vault_key_led_mat = StandardMaterial3D.new()
+	_vault_key_led_mat.albedo_color = Color(1.0, 0.72, 0.15)
+	_vault_key_led_mat.emission_enabled = true
+	_vault_key_led_mat.emission = Color(1.0, 0.62, 0.10)
+	_vault_key_led_mat.emission_energy_multiplier = 2.0
+
+	for spec in [
+		{ "x": -0.14, "mat": _vault_power_led_mat },
+		{ "x":  0.14, "mat": _vault_key_led_mat },
+	]:
+		var led := MeshInstance3D.new()
+		var lm := SphereMesh.new()
+		lm.radius = 0.04
+		lm.height = 0.08
+		led.mesh = lm
+		led.position = Vector3(float(spec["x"]), 0.07, 0.29)
+		led.material_override = spec["mat"]
+		vault.add_child(led)
+
+	# Brass Cage Bars surrounding the Royal Cheese
+	_vault_cage_bars = Node3D.new()
+	vault.add_child(_vault_cage_bars)
+	var bar_mat := StandardMaterial3D.new()
+	bar_mat.albedo_color = Color(0.88, 0.64, 0.20)
+	bar_mat.metallic = 0.88
+	bar_mat.roughness = 0.24
+
+	for bx in [-0.25, 0.0, 0.25]:
+		for bz in [-0.25, 0.25]:
+			var bar := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.014
+			cm.bottom_radius = 0.014
+			cm.height = 0.46
+			bar.mesh = cm
+			bar.position = Vector3(bx, 0.28, bz)
+			bar.material_override = bar_mat
+			_vault_cage_bars.add_child(bar)
+
+	var top_cap := MeshInstance3D.new()
+	var tcm := BoxMesh.new()
+	tcm.size = Vector3(0.56, 0.04, 0.56)
+	top_cap.mesh = tcm
+	top_cap.position = Vector3(0.0, 0.52, 0.0)
+	top_cap.material_override = bar_mat
+	_vault_cage_bars.add_child(top_cap)
+
+	# Glowing Royal Cheese Wedge inside the cage!
+	_vault_cheese = Node3D.new()
+	_vault_cheese.position = Vector3(0.0, 0.20, 0.0)
+	vault.add_child(_vault_cheese)
+
+	var cmat := StandardMaterial3D.new()
+	cmat.albedo_color = Color(1.0, 0.84, 0.22)
+	cmat.roughness = 0.35
+	cmat.emission_enabled = true
+	cmat.emission = Color(1.0, 0.72, 0.14)
+	cmat.emission_energy_multiplier = 1.1
+
+	var cheese_mi := MeshInstance3D.new()
+	var chm := CylinderMesh.new()
+	chm.top_radius = 0.18
+	chm.bottom_radius = 0.18
+	chm.height = 0.16
+	chm.radial_segments = 3
+	cheese_mi.mesh = chm
+	cheese_mi.material_override = cmat
+	_vault_cheese.add_child(cheese_mi)
+
+	var vlight := OmniLight3D.new()
+	vlight.position = Vector3(0.0, 0.30, 0.0)
+	vlight.light_color = Color(1.0, 0.78, 0.24)
+	vlight.light_energy = 1.0
+	vlight.omni_range = 2.6
+	vault.add_child(vlight)

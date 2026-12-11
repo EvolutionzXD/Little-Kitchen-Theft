@@ -12,10 +12,12 @@ extends Node3D
 var _debug_overview_cam: Camera3D = null
 var _debug_vision_drawer: DebugVisionDrawer = null
 var _debug_cam_active: bool = false
+var _puzzle_system: HelloNeighborPuzzleSystem = null
 
 
 func _ready() -> void:
 	_setup_atmosphere_particles()
+	_setup_puzzle_system()
 	_setup_debug_tools()
 	if mouse_player and prototype_hud:
 		mouse_player.state_text_changed.connect(prototype_hud.set_state_text)
@@ -205,6 +207,18 @@ func _setup_atmosphere_particles() -> void:
 	dust.name = "GoldenDustMotes"
 	dust.position = Vector3(0.0, 2.2, 0.0)
 	add_child(dust)
+
+
+func _setup_puzzle_system() -> void:
+	_puzzle_system = HelloNeighborPuzzleSystem.new()
+	_puzzle_system.name = "HelloNeighborPuzzleSystem"
+	add_child(_puzzle_system)
+	if mouse_player:
+		_puzzle_system.bind_mouse(mouse_player)
+	if prototype_hud:
+		_puzzle_system.prompt_requested.connect(func(msg: String, dur: float):
+			prototype_hud.set_prompt_text(msg, dur)
+		)
 
 
 func _on_chef_footstep(world_pos: Vector3, intensity: float) -> void:
