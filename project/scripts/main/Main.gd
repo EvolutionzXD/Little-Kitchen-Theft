@@ -15,6 +15,7 @@ var _debug_cam_active: bool = false
 
 
 func _ready() -> void:
+	_setup_atmosphere_particles()
 	_setup_debug_tools()
 	if mouse_player and prototype_hud:
 		mouse_player.state_text_changed.connect(prototype_hud.set_state_text)
@@ -79,6 +80,8 @@ func _ready() -> void:
 
 	if chef_ai and mouse_player and chef_suspicion:
 		chef_ai.bind_references(mouse_player, chef_suspicion)
+		if chef_ai.has_signal("chef_footstep"):
+			chef_ai.chef_footstep.connect(_on_chef_footstep)
 		if prototype_hud:
 			chef_ai.mouse_caught_started.connect(func(): prototype_hud.set_caught_banner_visible(true))
 			chef_ai.mouse_caught_finished.connect(func(): prototype_hud.set_caught_banner_visible(false))
@@ -129,6 +132,9 @@ func _bind_level_interactables(node: Node) -> void:
 
 
 func _on_struggle_started(grab_count: int) -> void:
+	var gm_hit := get_node_or_null("/root/GameManager")
+	if gm_hit and gm_hit.has_method("hit_stop"):
+		gm_hit.hit_stop(0.06, 0.05)
 	if struggle_overlay:
 		var gm := get_node_or_null("/root/GameManager")
 		var weight := float(gm.get("carried_weight")) if gm else 0.0
@@ -144,6 +150,11 @@ func _on_struggle_updated(progress: float, time_ratio: float) -> void:
 
 
 func _on_struggle_escaped() -> void:
+	var gm_hit := get_node_or_null("/root/GameManager")
+	if gm_hit and gm_hit.has_method("hit_stop"):
+		gm_hit.hit_stop(0.05, 0.08)
+	if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("add_trauma"):
+		mouse_player.camera_rig.add_trauma(0.45)
 	if struggle_overlay:
 		struggle_overlay.hide_overlay()
 	if prototype_hud:
@@ -187,6 +198,26 @@ func _on_game_state_changed(new_state: int) -> void:
 		prototype_hud.set_prompt_text("BỊ TÓM! Nhấn W/A/S/D liên tục để thoát!")
 	elif new_state == gm.GameState.DEAD:
 		prototype_hud.set_prompt_text("BẠN ĐÃ BỊ TIÊU DIỆT (DEAD)")
+
+
+func _setup_atmosphere_particles() -> void:
+	var dust := GoldenDustMotes.new()
+	dust.name = "GoldenDustMotes"
+	dust.position = Vector3(0.0, 2.2, 0.0)
+	add_child(dust)
+
+
+func _on_chef_footstep(world_pos: Vector3, intensity: float) -> void:
+	if mouse_player == null or mouse_player.camera_rig == null:
+		return
+	var dist := world_pos.distance_to(mouse_player.global_position)
+	var max_rumble_dist := 9.5
+	if dist >= max_rumble_dist:
+		return
+	var falloff := pow(1.0 - (dist / max_rumble_dist), 1.6)
+	var trauma_add := falloff * intensity * 0.34
+	if trauma_add > 0.015:
+		mouse_player.camera_rig.add_trauma(trauma_add)
 
 
 func _setup_debug_tools() -> void:

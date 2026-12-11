@@ -26,6 +26,7 @@ var death_count: int = 0
 var grab_count_in_run: int = 0
 var last_death_reason: String = ""
 var survival_time: float = 0.0
+var _hit_stop_active: bool = false
 
 
 func _ready() -> void:
@@ -96,7 +97,19 @@ func trigger_escape(is_secret_exit: bool = false) -> String:
 	return "BAD_ENDING"
 
 
+func hit_stop(duration_sec: float = 0.06, slow_scale: float = 0.05) -> void:
+	if _hit_stop_active or DisplayServer.get_name() == "headless":
+		return
+	_hit_stop_active = true
+	Engine.time_scale = clampf(slow_scale, 0.01, 1.0)
+	await get_tree().create_timer(duration_sec, true, false, true).timeout
+	Engine.time_scale = 1.0
+	_hit_stop_active = false
+
+
 func reset_run(reload_scene: bool = true) -> void:
+	Engine.time_scale = 1.0
+	_hit_stop_active = false
 	food_count = 0
 	carried_weight = 0.0
 	grab_count_in_run = 0

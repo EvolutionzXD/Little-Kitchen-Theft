@@ -33,6 +33,13 @@ signal camera_mode_changed(mode_name: String)
 @export var auto_fix_delay_seconds: float = 0.45
 @export var auto_fix_turn_speed: float = 4.2
 
+@export_group("Smoothing & Trauma Shake")
+@export var follow_rate: float = 16.0
+@export var trauma_decay: float = 1.6
+@export var max_shake_offset: float = 0.14
+@export var max_shake_roll: float = 0.055
+@export var shake_strength: float = 1.0
+
 @onready var spring_arm: SpringArm3D = $SpringArm3D
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
 
@@ -62,10 +69,9 @@ var _delay_45_timer: float = 0.0
 # Mode 3 (Auto-Fix) state
 var _auto_fix_timer: float = 0.0
 
-# Camera shake state
-var _shake_timer: float = 0.0
-var _shake_duration: float = 0.0
-var _shake_intensity: float = 0.0
+# Camera trauma² shake state (game-feel)
+var _trauma: float = 0.0
+var _shake_time: float = 0.0
 
 
 func _ready() -> void:
@@ -91,10 +97,13 @@ func _on_run_reset() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
-func trigger_shake(intensity: float = 0.08, duration: float = 0.2) -> void:
-	_shake_intensity = maxf(intensity, _shake_intensity)
-	_shake_duration = maxf(duration, 0.01)
-	_shake_timer = maxf(_shake_timer, duration)
+func add_trauma(amount: float) -> void:
+	_trauma = clampf(_trauma + maxf(amount, 0.0), 0.0, 1.0)
+
+
+func trigger_shake(intensity: float = 0.08, _duration: float = 0.2) -> void:
+	# Backward-compatible wrapper mapping legacy linear shake into Trauma²
+	add_trauma(clampf(intensity * 5.0, 0.15, 0.95))
 
 
 func apply_mouse_look_delta(relative: Vector2) -> void:
@@ -212,8 +221,16 @@ func _physics_process(delta: float) -> void:
 		_update_camera_yaw(delta)
 
 	var target_pos := parent_node.global_position + Vector3(0.0, _target_height, 0.0)
-	global_position = global_position.lerp(target_pos, minf(18.0 * delta, 1.0))
+	var follow_t := 1.0 - exp(-follow_rate * delta)
+	global_position = global_position.lerp(target_pos, follow_t)
 	var active_pitch := _pitch if current_mode == CameraMode.MOUSE_ORBIT else deg_to_rad(fixed_pitch_deg)
+
+	# Decay trauma in real time so screen shake stays smooth even during Hit-Stop
+	var real_dt := delta / maxf(Engine.time_scale, 0.01)
+	_trauma = maxf(_trauma - trauma_decay * real_dt, 0.0)
+	var shake := _trauma * _trauma * shake_strength
+	if shake > 0.0001:
+		_shake_time += real_dt * 38.0
 
 	var panic_roll := 0.0
 	if _is_panic_mode:
@@ -222,22 +239,19 @@ func _physics_process(delta: float) -> void:
 	elif _chase_fear > 0.05:
 		_panic_time += delta
 		panic_roll = sin(_panic_time * lerpf(6.0, 12.0, _chase_fear)) * 0.018 * _chase_fear
-	rotation = Vector3(active_pitch, _yaw, panic_roll)
+	var trauma_roll := sin(_shake_time * 0.89) * max_shake_roll * shake if shake > 0.0001 else 0.0
+	rotation = Vector3(active_pitch, _yaw, panic_roll + trauma_roll)
 
 	if camera:
 		var target_fov := 66.0 if _is_panic_mode else (_base_fov + _chase_fear * 8.0)
-		camera.fov = lerpf(camera.fov, target_fov, minf(8.0 * delta, 1.0))
+		var fov_t := 1.0 - exp(-8.0 * delta)
+		camera.fov = lerpf(camera.fov, target_fov, fov_t)
 
 		var h_off := 0.0
 		var v_off := 0.0
-		if _shake_timer > 0.0:
-			_shake_timer = maxf(_shake_timer - delta, 0.0)
-			var ratio := _shake_timer / maxf(_shake_duration, 0.001)
-			var mag := _shake_intensity * ratio
-			h_off += randf_range(-mag, mag)
-			v_off += randf_range(-mag, mag)
-			if _shake_timer <= 0.0:
-				_shake_intensity = 0.0
+		if shake > 0.0001:
+			h_off += (sin(_shake_time * 1.13) * 0.6 + randf_range(-0.4, 0.4)) * max_shake_offset * shake
+			v_off += (cos(_shake_time * 1.47) * 0.6 + randf_range(-0.4, 0.4)) * max_shake_offset * shake
 		if _is_panic_mode:
 			h_off += randf_range(-0.018, 0.018)
 			v_off += randf_range(-0.018, 0.018)
@@ -261,7 +275,7 @@ func _update_camera_yaw(delta: float) -> void:
 				# Don't flip 180 immediately when walking straight backwards toward camera (S only)
 				var backing_up := _move_input.y > 0.5 and absf(_move_input.x) < 0.2
 				if not backing_up:
-					_yaw = lerp_angle(_yaw, desired_behind_yaw, minf(smooth_turn_speed * delta, 1.0))
+					_yaw = lerp_angle(_yaw, desired_behind_yaw, 1.0 - exp(-smooth_turn_speed * delta))
 
 		CameraMode.FIXED_45_DELAY:
 			# Snap desired angle to nearest 45-degree step; wait delay before rotating
@@ -274,7 +288,7 @@ func _update_camera_yaw(delta: float) -> void:
 					_delay_45_timer += delta
 					if _delay_45_timer >= delay_45_seconds:
 						_locked_45_yaw = _pending_45_yaw
-			_yaw = lerp_angle(_yaw, _locked_45_yaw, minf(snap_45_turn_speed * delta, 1.0))
+			_yaw = lerp_angle(_yaw, _locked_45_yaw, 1.0 - exp(-snap_45_turn_speed * delta))
 
 		CameraMode.AUTO_FIX:
 			# Stay steady during quick strafes; auto-align behind mouse after holding forward/moving steadily
@@ -282,7 +296,7 @@ func _update_camera_yaw(delta: float) -> void:
 			if _is_moving and not is_strafing_only and _move_input.y <= 0.2:
 				_auto_fix_timer += delta
 				if _auto_fix_timer >= auto_fix_delay_seconds:
-					_yaw = lerp_angle(_yaw, desired_behind_yaw, minf(auto_fix_turn_speed * delta, 1.0))
+					_yaw = lerp_angle(_yaw, desired_behind_yaw, 1.0 - exp(-auto_fix_turn_speed * delta))
 			else:
 				_auto_fix_timer = 0.0
 

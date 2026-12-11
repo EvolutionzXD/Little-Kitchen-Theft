@@ -437,7 +437,10 @@ func _handle_movement(delta: float) -> void:
 	if jumped_this_frame:
 		billboard_sprite.trigger_jump()
 	elif not _was_on_floor and on_floor_now and _last_vertical_velocity < -1.0:
-		billboard_sprite.trigger_land(absf(_last_vertical_velocity))
+		var impact_speed := absf(_last_vertical_velocity)
+		billboard_sprite.trigger_land(impact_speed)
+		if impact_speed >= 4.2 and camera_rig and camera_rig.has_method("add_trauma"):
+			camera_rig.add_trauma(clampf((impact_speed - 3.0) * 0.055, 0.12, 0.30))
 	_was_on_floor = on_floor_now
 
 	var horiz_speed := Vector2(velocity.x, velocity.z).length()

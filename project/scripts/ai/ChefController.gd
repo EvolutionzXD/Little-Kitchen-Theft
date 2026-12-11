@@ -33,6 +33,7 @@ signal mouse_caught_started
 signal mouse_caught_finished
 signal ai_state_changed(state_name: String)
 signal chase_fear_changed(intensity: float)
+signal chef_footstep(world_pos: Vector3, intensity: float)
 
 @export_group("Patrol (b4105a7 Preserved)")
 @export var walk_speed: float = 1.8
@@ -195,6 +196,7 @@ var _cached_2d_path_idx: int = 0
 var _path_recalc_timer: float = 0.0
 var _last_path_goal: Vector3 = Vector3(INF, INF, INF)
 var _last_fear_intensity: float = -1.0
+var _footstep_timer: float = 0.0
 
 var last_known_player_pos: Vector3 = Vector3.ZERO
 var last_known_move_dir: Vector3 = Vector3.ZERO
@@ -471,7 +473,20 @@ func _physics_process(delta: float) -> void:
 	_sync_sensor_pivot()
 	evaluate_vision(delta)
 	tick_ai(delta)
+	_update_footstep_rumble(delta)
 	_update_chase_fear()
+
+
+func _update_footstep_rumble(delta: float) -> void:
+	if actual_horizontal_speed < min_walk_anim_speed or is_peeking_low:
+		_footstep_timer = 0.0
+		return
+	var is_running := current_state == AIState.CHASE or actual_horizontal_speed >= run_speed * 0.78
+	var step_interval := 0.28 if is_running else 0.48
+	_footstep_timer += delta
+	if _footstep_timer >= step_interval:
+		_footstep_timer -= step_interval
+		chef_footstep.emit(global_position, 1.0 if is_running else 0.55)
 
 
 func _update_chase_fear() -> void:
