@@ -13,10 +13,12 @@ var _debug_overview_cam: Camera3D = null
 var _debug_vision_drawer: DebugVisionDrawer = null
 var _debug_cam_active: bool = false
 var _puzzle_system: HelloNeighborPuzzleSystem = null
+var _darkness_controller: AtmosphereDarknessController = null
 
 
 func _ready() -> void:
 	_setup_atmosphere_particles()
+	_setup_darkness_controller()
 	_setup_puzzle_system()
 	_setup_debug_tools()
 	if mouse_player and prototype_hud:
@@ -209,16 +211,29 @@ func _setup_atmosphere_particles() -> void:
 	add_child(dust)
 
 
+func _setup_darkness_controller() -> void:
+	_darkness_controller = AtmosphereDarknessController.new()
+	_darkness_controller.name = "AtmosphereDarknessController"
+	add_child(_darkness_controller)
+	_darkness_controller.call_deferred("setup", mouse_player, kitchen_level)
+
+
 func _setup_puzzle_system() -> void:
 	_puzzle_system = HelloNeighborPuzzleSystem.new()
 	_puzzle_system.name = "HelloNeighborPuzzleSystem"
 	add_child(_puzzle_system)
 	if mouse_player:
 		_puzzle_system.bind_mouse(mouse_player)
+	if chef_ai:
+		_puzzle_system.bind_chef(chef_ai)
 	if prototype_hud:
 		_puzzle_system.prompt_requested.connect(func(msg: String, dur: float):
 			prototype_hud.set_prompt_text(msg, dur)
 		)
+	_puzzle_system.power_state_changed.connect(func(is_power_on: bool):
+		if _darkness_controller:
+			_darkness_controller.set_blackout(not is_power_on)
+	)
 
 
 func _on_chef_footstep(world_pos: Vector3, intensity: float) -> void:

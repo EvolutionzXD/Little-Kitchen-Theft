@@ -8,13 +8,17 @@ class_name HelloNeighborPuzzleSystem
 ## 5) Player unlocks the 2-layer Vault on the Prep Island to steal the Royal Cheese (+3 food).
 
 signal prompt_requested(text: String, duration: float)
+signal power_state_changed(is_power_on: bool)
 
 var _mouse: MouseController = null
+var _chef: ChefController = null
 
 # Puzzle state
 var power_cut: bool = false
 var has_brass_key: bool = false
 var vault_opened: bool = false
+var _chef_restore_timer: float = 0.0
+var _chef_recall_cooldown: float = 0.0
 
 # Interactive world anchors
 var _breaker_pos: Vector3 = Vector3(-8.45, 1.05, -8.78)
@@ -39,6 +43,10 @@ func bind_mouse(mouse: MouseController) -> void:
 	_mouse = mouse
 
 
+func bind_chef(chef: ChefController) -> void:
+	_chef = chef
+
+
 func _ready() -> void:
 	_spawn_pushable_props()
 	_build_power_breaker()
@@ -55,10 +63,35 @@ func _process(delta: float) -> void:
 	if _vault_cheese and _vault_cheese.visible:
 		_vault_cheese.rotation.y = _spin_time * 1.1
 
+	_update_chef_power_restore(delta)
+
 	if _mouse == null or _mouse.is_caught or _mouse.is_struggling:
 		return
 
 	_evaluate_interactions()
+
+
+func _update_chef_power_restore(delta: float) -> void:
+	if not power_cut or _chef == null or not is_instance_valid(_chef):
+		_chef_restore_timer = 0.0
+		return
+
+	# If Chef is busy chasing/grabbing/stunned, wait until he calms down
+	if _chef.current_state in [ChefController.AIState.CHASE, ChefController.AIState.GRAB_ATTEMPT, ChefController.AIState.HIGH_GRAB_ATTEMPT, ChefController.AIState.HOLDING_PLAYER, ChefController.AIState.STUNNED]:
+		_chef_restore_timer = 0.0
+		return
+
+	var dist_xz := Vector2(_chef.global_position.x - _breaker_pos.x, _chef.global_position.z - _breaker_pos.z).length()
+	if dist_xz <= 2.35:
+		_chef_restore_timer += delta
+		if _chef_restore_timer >= 1.35:
+			_trigger_restore_power_by_chef()
+	else:
+		_chef_restore_timer = maxf(_chef_restore_timer - delta * 0.5, 0.0)
+		_chef_recall_cooldown -= delta
+		if _chef_recall_cooldown <= 0.0 and _chef.current_state in [ChefController.AIState.PATROL, ChefController.AIState.SEARCH, ChefController.AIState.CROSS_ROOM_SEARCH]:
+			_chef_recall_cooldown = 2.5
+			_chef.send_to_breaker(_breaker_pos)
 
 
 func _evaluate_interactions() -> void:
@@ -103,6 +136,8 @@ func _evaluate_interactions() -> void:
 
 func _trigger_cut_power() -> void:
 	power_cut = true
+	_chef_restore_timer = 0.0
+	_chef_recall_cooldown = 1.5
 	if _breaker_lever:
 		_breaker_lever.rotation_degrees.x = 42.0
 	if _breaker_led_mat:
@@ -116,15 +151,42 @@ func _trigger_cut_power() -> void:
 		_vault_power_led_mat.albedo_color = Color(0.25, 0.95, 0.45)
 		_vault_power_led_mat.emission = Color(0.20, 0.95, 0.40)
 
-	# Hello Neighbor twist: flipping the heavy breaker makes a loud CLACK that alerts the Chef!
+	power_state_changed.emit(false)
+
+	# Hello Neighbor twist: flipping the heavy breaker cuts room power & draws the Chef straight to restore it!
 	var sound_bus := get_node_or_null("/root/SoundEventBus")
 	if sound_bus and sound_bus.has_method("emit_sound"):
-		sound_bus.emit_sound(_breaker_pos, 18.0, 3.0, "breaker_clack")
+		sound_bus.emit_sound(_breaker_pos, 20.0, 3.0, "breaker_clack")
+	if _chef and is_instance_valid(_chef):
+		_chef.send_to_breaker(_breaker_pos)
 	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
-		_mouse.camera_rig.add_trauma(0.28)
+		_mouse.camera_rig.add_trauma(0.32)
 
 	_active_prompt = ""
-	prompt_requested.emit("⚡ CẠCH! Đã ngắt khóa điện Lồng Phô Mai! (Tiếng cầu dao có thể đã đánh động Đầu bếp!)", 4.2)
+	prompt_requested.emit("⚡ CỤP ĐIỆN TOÀN PHÒNG! Lão Đầu Bếp đang đi tới Cầu Dao để bật điện lại — Tranh thủ hành động!", 4.5)
+
+
+func _trigger_restore_power_by_chef() -> void:
+	power_cut = false
+	_chef_restore_timer = 0.0
+	if _breaker_lever:
+		_breaker_lever.rotation_degrees.x = -38.0
+	if _breaker_led_mat:
+		_breaker_led_mat.albedo_color = Color(1.0, 0.22, 0.12)
+		_breaker_led_mat.emission = Color(1.0, 0.18, 0.10)
+	if _wire_mat:
+		_wire_mat.albedo_color = Color(1.0, 0.78, 0.14)
+		_wire_mat.emission = Color(1.0, 0.68, 0.08)
+		_wire_mat.emission_energy_multiplier = 1.8
+	if _vault_power_led_mat and not vault_opened:
+		_vault_power_led_mat.albedo_color = Color(1.0, 0.22, 0.12)
+		_vault_power_led_mat.emission = Color(1.0, 0.18, 0.10)
+
+	power_state_changed.emit(true)
+	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+		_mouse.camera_rig.add_trauma(0.18)
+
+	prompt_requested.emit("💡 Lão Đầu Bếp đã bật lại Cầu Dao Tổng! Điện sáng trở lại!", 3.8)
 
 
 func _trigger_pickup_key() -> void:

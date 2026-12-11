@@ -1616,6 +1616,23 @@ func _on_sound_heard(origin: Vector3, loudness: float, source_tag: String) -> vo
 			transition_to(AIState.INVESTIGATE)
 
 
+func send_to_breaker(breaker_pos: Vector3) -> void:
+	if current_state in [AIState.CHASE, AIState.GRAB_ATTEMPT, AIState.HIGH_GRAB_ATTEMPT, AIState.CHECK_HIDESPOT, AIState.HOLDING_PLAYER, AIState.STUNNED]:
+		return
+	var stand_spot := Vector3(breaker_pos.x, 0.0, breaker_pos.z + 0.95)
+	if _virtual_mouse:
+		_virtual_mouse.place_at_sound_origin(breaker_pos)
+	_investigate_target = stand_spot
+	_investigate_from_other_room = true
+	last_known_player_pos = stand_spot
+	_arrived_at_investigate = false
+	_investigate_timer = 0.0
+	_hide_check_rolled = false
+	_cached_2d_path = PackedVector3Array()
+	if current_state != AIState.INVESTIGATE:
+		transition_to(AIState.INVESTIGATE)
+
+
 func _on_catch_area_body_entered(body: Node3D) -> void:
 	if body == _mouse or body is MouseController:
 		_player_in_catch_area = true
