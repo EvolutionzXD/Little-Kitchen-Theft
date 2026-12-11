@@ -7,8 +7,8 @@ signal prop_crashed(world_pos: Vector3, prop_name: String)
 
 @export var prop_display_name: String = "Đồ vật"
 @export var push_mass: float = 1.4
-@export var impact_speed_threshold: float = 1.85
-@export var impact_noise_radius: float = 8.5
+@export var impact_speed_threshold: float = 1.25
+@export var impact_noise_radius: float = 16.0
 @export var impact_loudness: float = 3.0
 @export var is_step_crate: bool = false
 

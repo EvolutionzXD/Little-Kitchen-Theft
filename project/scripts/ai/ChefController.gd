@@ -36,9 +36,9 @@ signal chase_fear_changed(intensity: float)
 signal chef_footstep(world_pos: Vector3, intensity: float)
 
 @export_group("Patrol (b4105a7 Preserved)")
-@export var walk_speed: float = 1.8
+@export var walk_speed: float = 2.45
 @export var waypoint_tolerance: float = 0.25
-@export var pause_at_waypoint: float = 0.9
+@export var pause_at_waypoint: float = 0.75
 @export var patrol_points: Array[Vector3] = [
 	Vector3(2.2, 0.0, 5.6),
 	Vector3(2.2, 0.0, 8.6),
@@ -48,15 +48,15 @@ signal chef_footstep(world_pos: Vector3, intensity: float)
 ]
 
 @export_group("AI Speeds & Vision")
-@export var investigate_speed: float = 2.1
-@export var alert_investigate_speed: float = 2.6
-@export var run_speed: float = 3.5
-@export var search_speed: float = 1.5
-@export var vision_range: float = 9.0
-@export var vision_fov_deg: float = 110.0
+@export var investigate_speed: float = 2.95
+@export var alert_investigate_speed: float = 3.65
+@export var run_speed: float = 4.65
+@export var search_speed: float = 2.25
+@export var vision_range: float = 10.5
+@export var vision_fov_deg: float = 115.0
 @export var standing_eye_y: float = 2.7
 @export var bend_eye_y: float = 0.35
-@export var turn_speed: float = 8.0
+@export var turn_speed: float = 11.5
 
 @export_group("Navigation & Edge Stop")
 @export var edge_stop_distance: float = 0.75
@@ -72,8 +72,8 @@ signal chef_footstep(world_pos: Vector3, intensity: float)
 @export var anti_stuck_time: float = 0.80
 @export var anti_stuck_nudge_strength: float = 1.4
 @export var cross_room_suspicion_threshold: float = 60.0
-@export var cross_room_search_speed: float = 2.2
-@export var search_point_scan_time: float = 1.8
+@export var cross_room_search_speed: float = 3.05
+@export var search_point_scan_time: float = 1.5
 @export var search_scan_sweep_deg: float = 55.0
 @export var max_search_duration: float = 20.0
 @export var max_search_rooms: int = 2
@@ -82,27 +82,27 @@ signal chef_footstep(world_pos: Vector3, intensity: float)
 @export_group("Durations & Grab Attempt")
 @export var investigate_duration: float = 4.5
 @export var search_duration: float = 4.0
-@export var lose_sight_time: float = 2.5
-@export var grab_trigger_distance: float = 1.18
-@export var grab_effective_reach: float = 1.28
-@export var grab_max_height_diff: float = 1.15
-@export var grab_windup_time: float = 0.26
-@export var grab_active_time: float = 0.22
-@export var grab_recovery_time: float = 0.50
-@export var grab_miss_cooldown: float = 1.1
-@export var grab_lunge_speed: float = 1.6
-@export var grab_lunge_duration: float = 0.16
-@export var grab_wall_reach_bonus: float = 0.22
-@export var chef_stun_duration: float = 1.8
+@export var lose_sight_time: float = 2.8
+@export var grab_trigger_distance: float = 1.75
+@export var grab_effective_reach: float = 1.95
+@export var grab_max_height_diff: float = 1.45
+@export var grab_windup_time: float = 0.18
+@export var grab_active_time: float = 0.26
+@export var grab_recovery_time: float = 0.40
+@export var grab_miss_cooldown: float = 0.85
+@export var grab_lunge_speed: float = 2.5
+@export var grab_lunge_duration: float = 0.18
+@export var grab_wall_reach_bonus: float = 0.35
+@export var chef_stun_duration: float = 1.6
 
 @export_group("High Grab (Reach Up)")
 @export var high_grab_min_height: float = 0.75
-@export var high_grab_max_height: float = 2.35
-@export var high_grab_horizontal_range: float = 1.65
-@export var high_grab_windup_time: float = 0.5
+@export var high_grab_max_height: float = 2.45
+@export var high_grab_horizontal_range: float = 2.25
+@export var high_grab_windup_time: float = 0.38
 @export var high_grab_active_time: float = 0.35
-@export var high_grab_recovery_time: float = 0.6
-@export var high_grab_miss_cooldown: float = 1.2
+@export var high_grab_recovery_time: float = 0.50
+@export var high_grab_miss_cooldown: float = 1.0
 @export var too_high_frustration_time: float = 3.8
 
 @export_group("Hide Spot & Incident Rule")
@@ -110,9 +110,9 @@ signal chef_footstep(world_pos: Vector3, intensity: float)
 @export var hide_spot_search_time: float = 3.2
 @export var hide_check_min_incidents: int = 3
 @export_range(0.0, 1.0, 0.05) var hide_check_bend_chance: float = 0.55
-@export var hide_bend_telegraph_time: float = 0.65
+@export var hide_bend_telegraph_time: float = 0.52
 @export var hide_peek_duration: float = 1.2
-@export var hide_reach_depth: float = 0.95
+@export var hide_reach_depth: float = 1.55
 @export var hide_grab_windup_time: float = 0.25
 @export var hide_grab_active_time: float = 0.22
 @export var hide_standup_time: float = 0.50
@@ -1580,21 +1580,38 @@ func _on_mouse_detected() -> void:
 	transition_to(AIState.CHASE)
 
 
-func _on_sound_heard(origin: Vector3, loudness: float, _source_tag: String) -> void:
-	if current_state in [AIState.CHASE, AIState.GRAB_ATTEMPT, AIState.HIGH_GRAB_ATTEMPT, AIState.CHECK_HIDESPOT, AIState.HOLDING_PLAYER, AIState.STUNNED]:
+func _on_sound_heard(origin: Vector3, loudness: float, source_tag: String) -> void:
+	if current_state in [AIState.GRAB_ATTEMPT, AIState.HIGH_GRAB_ATTEMPT, AIState.CHECK_HIDESPOT, AIState.HOLDING_PLAYER, AIState.STUNNED]:
 		return
 	if _suspicion == null:
 		return
+
+	var is_distraction := source_tag == "prop_crash" or source_tag == "breaker_clack"
+
+	# If Chef is chasing but currently lost sight of the real mouse, a loud prop crash redirects VirtualMouse there!
+	if current_state == AIState.CHASE:
+		if is_distraction and not _suspicion.is_player_in_sight:
+			if _virtual_mouse:
+				_virtual_mouse.place_at_sound_origin(origin)
+			_last_chase_target = origin
+			last_known_player_pos = origin
+			_cached_2d_path = PackedVector3Array()
+		return
+
 	var sound_room := get_room_at_position(origin)
 	var chef_room := get_room_at_position(global_position)
 	var from_other_room := sound_room != null and chef_room != null and sound_room != chef_room
-	if _suspicion.suspicion >= _suspicion.suspicious_threshold or loudness >= 2.0 or (from_other_room and loudness >= 1.5):
+	if is_distraction or _suspicion.suspicion >= _suspicion.suspicious_threshold or loudness >= 2.0 or (from_other_room and loudness >= 1.5):
+		# Move VirtualMouse to the sound origin so Chef AI & debug minimap track the sound!
+		if _virtual_mouse:
+			_virtual_mouse.place_at_sound_origin(origin)
 		_investigate_target = origin
 		_investigate_from_other_room = from_other_room
 		last_known_player_pos = origin
 		_arrived_at_investigate = false
 		_investigate_timer = 0.0
 		_hide_check_rolled = false
+		_cached_2d_path = PackedVector3Array()
 		if current_state != AIState.INVESTIGATE:
 			transition_to(AIState.INVESTIGATE)
 

@@ -119,7 +119,7 @@ func _trigger_cut_power() -> void:
 	# Hello Neighbor twist: flipping the heavy breaker makes a loud CLACK that alerts the Chef!
 	var sound_bus := get_node_or_null("/root/SoundEventBus")
 	if sound_bus and sound_bus.has_method("emit_sound"):
-		sound_bus.emit_sound(_breaker_pos, 10.5, 3.0, "breaker_clack")
+		sound_bus.emit_sound(_breaker_pos, 18.0, 3.0, "breaker_clack")
 	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 		_mouse.camera_rig.add_trauma(0.28)
 
@@ -253,7 +253,7 @@ func _create_cyl_prop(parent: Node3D, label: String, pos: Vector3, radius: float
 	prop.name = label.replace(" ", "_")
 	prop.prop_display_name = label
 	prop.push_mass = m
-	prop.impact_noise_radius = 9.5
+	prop.impact_noise_radius = 16.0
 	prop.position = pos
 
 	var shape := CollisionShape3D.new()

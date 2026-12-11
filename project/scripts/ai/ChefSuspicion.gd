@@ -332,18 +332,20 @@ func _on_sound_emitted(origin: Vector3, radius: float, loudness: float, source_t
 	if loudness <= 0.05:
 		return
 
-	var is_loud_env := source_tag.begins_with("wire") or source_tag.begins_with("test_") or radius > maxf(hearing_max_radius, max_hearing_distance)
+	var is_prop_or_breaker := source_tag == "prop_crash" or source_tag == "breaker_clack"
+	var is_loud_env := is_prop_or_breaker or source_tag.begins_with("wire") or source_tag.begins_with("test_") or radius > maxf(hearing_max_radius, max_hearing_distance)
 	var burst := 0.0
 	if is_loud_env:
 		var distance_factor := 1.0
 		if chef_node != null:
 			var dist := chef_node.global_position.distance_to(origin)
-			var effective_range := maxf(radius, maxf(hearing_max_radius, max_hearing_distance))
+			var min_env_range := 18.0 if is_prop_or_breaker else maxf(hearing_max_radius, max_hearing_distance)
+			var effective_range := maxf(radius, min_env_range)
 			if dist > effective_range:
 				return
-			distance_factor = clampf(1.0 - (dist / effective_range) * 0.6, 0.25, 1.0)
+			distance_factor = clampf(1.0 - (dist / effective_range) * 0.5, 0.35, 1.0)
 		var loud_ratio := clampf(loudness / 3.0, 0.0, 1.0)
-		burst = pow(loud_ratio, 2.0) * sound_burst_suspicion * distance_factor
+		burst = (38.0 if is_prop_or_breaker else pow(loud_ratio, 2.0) * sound_burst_suspicion) * distance_factor
 	else:
 		var hearing_mult := get_hearing_multiplier(origin, true)
 		if hearing_mult <= 0.0:
@@ -356,6 +358,9 @@ func _on_sound_emitted(origin: Vector3, radius: float, loudness: float, source_t
 	_decay_delay_timer = decay_delay
 	last_known_sound_position = origin
 	has_last_known_sound = true
+	if is_prop_or_breaker:
+		# Prioritize loud distraction sound over stale player position so Chef investigates the crash!
+		has_last_known_player = false
 	sound_heard.emit(origin, loudness, source_tag)
 
 	_check_incident_increment()

@@ -71,6 +71,18 @@ func deactivate() -> void:
 		_debug_mesh.visible = false
 
 
+func place_at_sound_origin(sound_pos: Vector3) -> void:
+	is_active = true
+	is_synced_to_real = false
+	elapsed_detached_time = 0.0
+	stopped_at_wall = true
+	went_into_low_gap = false
+	global_position = Vector3(sound_pos.x, maxf(sound_pos.y, 0.05), sound_pos.z)
+	simulated_velocity = Vector3.ZERO
+	if _debug_mesh:
+		_debug_mesh.visible = show_debug_marker
+
+
 func step_simulation(delta: float, world_3d: World3D) -> void:
 	if not is_active or is_synced_to_real:
 		return
