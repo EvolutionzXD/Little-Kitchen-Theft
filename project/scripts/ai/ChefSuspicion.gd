@@ -29,11 +29,11 @@ signal hearing_zone_changed(zone_text: String)
 @export var max_hearing_distance: float = 12.0
 
 @export_group("Hearing Zone")
-@export var hearing_near_radius: float = 5.5
-@export var hearing_max_radius: float = 10.5
-@export var near_suspicion_multiplier: float = 2.0
+@export var hearing_near_radius: float = 4.0
+@export var hearing_max_radius: float = 7.5
+@export var near_suspicion_multiplier: float = 1.4
 @export var far_suspicion_rate_multiplier: float = 0.0
-@export var wall_occlusion_hearing_multiplier: float = 0.55
+@export var wall_occlusion_hearing_multiplier: float = 0.20
 @export var debug_show_hearing_zone: bool = false:
 	set(value):
 		debug_show_hearing_zone = value
@@ -293,7 +293,8 @@ func step_suspicion(delta: float, detection_percent: float) -> void:
 	var prev_state := suspicion_state_text
 
 	var mouse_quiet := _mouse != null and (_mouse.current_loudness < 1.2 or _mouse.is_crouching)
-	var hearing_mult := get_hearing_multiplier(_mouse.global_position, true) if (_mouse != null and chef_node != null) else 1.0
+	var same_room := _is_in_same_room(_mouse.global_position) if _mouse != null else true
+	var hearing_mult := get_hearing_multiplier(_mouse.global_position, true) if (_mouse != null and chef_node != null and same_room) else 0.0
 
 	if is_player_in_sight and detection_percent > stealth_safe_threshold:
 		var denom := maxf(100.0 - stealth_safe_threshold, 1.0)
@@ -326,31 +327,51 @@ func step_suspicion(delta: float, detection_percent: float) -> void:
 		suspicion_changed.emit(suspicion, suspicion_state_text)
 
 
+func _is_in_same_room(pos: Vector3) -> bool:
+	if chef_node == null or not chef_node.has_method("get_room_at_position"):
+		return true
+	var chef_room: Variant = chef_node.get_room_at_position(chef_node.global_position)
+	var target_room: Variant = chef_node.get_room_at_position(pos)
+	if chef_room == null or target_room == null:
+		return true
+	return chef_room == target_room
+
+
 func _on_sound_emitted(origin: Vector3, radius: float, loudness: float, source_tag: String) -> void:
 	if source_tag == "chef_door" or source_tag == "room_door":
 		return
 	if loudness <= 0.05:
 		return
 
-	var is_prop_or_breaker := source_tag == "prop_crash" or source_tag == "breaker_clack"
-	var is_loud_env := is_prop_or_breaker or source_tag.begins_with("wire") or source_tag.begins_with("test_") or radius > maxf(hearing_max_radius, max_hearing_distance)
+	var same_room := _is_in_same_room(origin)
+	var is_breaker := source_tag == "breaker_clack"
+	var is_prop_crash := source_tag == "prop_crash"
+
+	# Nerfed hearing: Chef CANNOT hear tiny mouse footsteps across rooms through walls!
+	if not same_room and not is_breaker:
+		if not is_prop_crash:
+			return
+		# A loud falling jar/can can only be heard from an adjacent room if fairly close (<= 8.5m)
+		if chef_node != null and chef_node.global_position.distance_to(origin) > 8.5:
+			return
+
+	var is_loud_env := is_breaker or is_prop_crash or source_tag.begins_with("wire") or source_tag.begins_with("test_")
 	var burst := 0.0
 	if is_loud_env:
 		var distance_factor := 1.0
 		if chef_node != null:
 			var dist := chef_node.global_position.distance_to(origin)
-			var min_env_range := 18.0 if is_prop_or_breaker else maxf(hearing_max_radius, max_hearing_distance)
-			var effective_range := maxf(radius, min_env_range)
+			var effective_range := 22.0 if is_breaker else (8.5 if not same_room else maxf(radius, 11.0))
 			if dist > effective_range:
 				return
 			distance_factor = clampf(1.0 - (dist / effective_range) * 0.5, 0.35, 1.0)
 		var loud_ratio := clampf(loudness / 3.0, 0.0, 1.0)
-		burst = (38.0 if is_prop_or_breaker else pow(loud_ratio, 2.0) * sound_burst_suspicion) * distance_factor
+		burst = (36.0 if (is_breaker or is_prop_crash) else pow(loud_ratio, 2.0) * sound_burst_suspicion) * distance_factor
 	else:
 		var hearing_mult := get_hearing_multiplier(origin, true)
 		if hearing_mult <= 0.0:
 			return
-		burst = sound_burst_suspicion * clampf(loudness / 3.0, 0.25, 1.5) * hearing_mult
+		burst = sound_burst_suspicion * clampf(loudness / 3.0, 0.25, 1.2) * hearing_mult
 
 	var prev := suspicion
 	# Sound alone raises suspicion to investigate (capped at 80%), NEVER telepathic 100% sight-chase through walls!
@@ -358,7 +379,7 @@ func _on_sound_emitted(origin: Vector3, radius: float, loudness: float, source_t
 	_decay_delay_timer = decay_delay
 	last_known_sound_position = origin
 	has_last_known_sound = true
-	if is_prop_or_breaker:
+	if is_breaker or is_prop_crash:
 		# Prioritize loud distraction sound over stale player position so Chef investigates the crash!
 		has_last_known_player = false
 	sound_heard.emit(origin, loudness, source_tag)

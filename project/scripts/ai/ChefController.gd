@@ -197,6 +197,10 @@ var _path_recalc_timer: float = 0.0
 var _last_path_goal: Vector3 = Vector3(INF, INF, INF)
 var _last_fear_intensity: float = -1.0
 var _footstep_timer: float = 0.0
+var is_blackout_mode: bool = false
+var _pending_breaker_restore: bool = false
+var _breaker_restore_pos: Vector3 = Vector3.ZERO
+var _grope_sway_time: float = 0.0
 
 var last_known_player_pos: Vector3 = Vector3.ZERO
 var last_known_move_dir: Vector3 = Vector3.ZERO
@@ -575,7 +579,14 @@ func evaluate_vision(delta: float) -> bool:
 	var dist := to_mouse.length()
 	var dist_xz := Vector2(to_mouse.x, to_mouse.z).length()
 
-	var in_frustum := dist <= vision_range and to_mouse.y >= -0.25 and to_mouse.y <= 3.4
+	# During full room blackout, Chef is virtually blind — can only bump into mouse at point-blank (<= 0.95m)
+	if is_blackout_mode and dist > 0.95:
+		if _suspicion.is_player_in_sight:
+			_suspicion.set_player_in_sight(false, _mouse.global_position)
+		return false
+
+	var effective_vision_range := 0.95 if is_blackout_mode else vision_range
+	var in_frustum := dist <= effective_vision_range and to_mouse.y >= -0.25 and to_mouse.y <= 3.4
 	if in_frustum and dist_xz > 0.35:
 		var ang := billboard.facing_angle_rad if billboard else 0.0
 		var forward_xz := Vector3(sin(ang), 0.0, cos(ang))
@@ -823,14 +834,19 @@ func move_toward_target(target_pos: Vector3, speed: float, delta: float, anim_wh
 	var to_steer := Vector2(steer_target.x - global_position.x, steer_target.z - global_position.z)
 	if to_steer.length() > 0.02:
 		var dir_xz := to_steer.normalized()
-		var move_vec := Vector3(dir_xz.x, 0.0, dir_xz.y) * speed
+		var effective_speed := speed * (0.55 if is_blackout_mode else 1.0)
+		var move_vec := Vector3(dir_xz.x, 0.0, dir_xz.y) * effective_speed
 		if _nudge_timer > 0.0:
 			_nudge_timer = maxf(_nudge_timer - delta, 0.0)
 			var side := Vector3(-dir_xz.y, 0.0, dir_xz.x) * (_nudge_sign * anti_stuck_nudge_strength)
 			move_vec += side
 		velocity.x = move_vec.x
 		velocity.z = move_vec.z
-		_set_facing_angle(lerp_angle(billboard.facing_angle_rad, atan2(dir_xz.x, dir_xz.y), minf(turn_speed * delta, 1.0)))
+		var target_face := atan2(dir_xz.x, dir_xz.y)
+		if is_blackout_mode:
+			_grope_sway_time += delta
+			target_face += sin(_grope_sway_time * 2.4) * 0.42
+		_set_facing_angle(lerp_angle(billboard.facing_angle_rad, target_face, minf(turn_speed * delta, 1.0)))
 	else:
 		velocity.x = 0.0
 		velocity.z = 0.0
@@ -895,8 +911,17 @@ func _process_patrol(delta: float) -> void:
 	if _suspicion and _suspicion.suspicion >= 100.0:
 		transition_to(AIState.CHASE)
 		return
-	if _suspicion and _suspicion.suspicion >= _suspicion.suspicious_threshold:
+	if _suspicion and _suspicion.suspicion >= _suspicion.suspicious_threshold and not _pending_breaker_restore:
 		transition_to(AIState.INVESTIGATE)
+		return
+
+	# Priority Schedule Task: if power is out, Chef ALWAYS walks to the Breaker to flip it back on!
+	if _pending_breaker_restore:
+		var breaker_stand := Vector3(_breaker_restore_pos.x, 0.0, _breaker_restore_pos.z + 0.95)
+		var dist_breaker := _move_toward_target(breaker_stand, walk_speed, delta, ChefBillboard.AnimState.WALK, false)
+		if dist_breaker <= 0.75 or is_stuck:
+			stop_moving(delta)
+			_face_position_xz(_breaker_restore_pos, delta)
 		return
 
 	if patrol_points.is_empty():
@@ -1580,34 +1605,55 @@ func _on_mouse_detected() -> void:
 	transition_to(AIState.CHASE)
 
 
+func _estimate_sound_direction_target(exact_origin: Vector3) -> Vector3:
+	# Chef only hears the general DIRECTION of a sound, not pinpoint GPS coordinates!
+	var delta_xz := Vector2(exact_origin.x - global_position.x, exact_origin.z - global_position.z)
+	var dist := delta_xz.length()
+	if dist < 0.6:
+		return Vector3(exact_origin.x, 0.0, exact_origin.z)
+	var dir_xz := delta_xz / dist
+	var angle_jitter := deg_to_rad(randf_range(-18.0, 18.0))
+	var jittered_dir := dir_xz.rotated(angle_jitter)
+	var approx_dist := clampf(dist + randf_range(-1.4, 1.1), 0.9, maxf(dist, 1.5))
+	var approx_xz := Vector2(global_position.x, global_position.z) + jittered_dir * approx_dist
+	return Vector3(approx_xz.x, 0.0, approx_xz.y)
+
+
 func _on_sound_heard(origin: Vector3, loudness: float, source_tag: String) -> void:
 	if current_state in [AIState.GRAB_ATTEMPT, AIState.HIGH_GRAB_ATTEMPT, AIState.CHECK_HIDESPOT, AIState.HOLDING_PLAYER, AIState.STUNNED]:
 		return
 	if _suspicion == null:
 		return
 
-	var is_distraction := source_tag == "prop_crash" or source_tag == "breaker_clack"
+	var is_breaker := source_tag == "breaker_clack"
+	var is_distraction := source_tag == "prop_crash" or is_breaker
 
-	# If Chef is chasing but currently lost sight of the real mouse, a loud prop crash redirects VirtualMouse there!
+	# Chef knows his own breaker box location, but for all other sounds he only knows the rough DIRECTION!
+	var heard_target := Vector3(origin.x, 0.0, origin.z + 0.95) if is_breaker else _estimate_sound_direction_target(origin)
+
+	# If Chef is chasing but currently lost sight of the real mouse, a loud prop crash redirects VirtualMouse toward that direction!
 	if current_state == AIState.CHASE:
 		if is_distraction and not _suspicion.is_player_in_sight:
 			if _virtual_mouse:
-				_virtual_mouse.place_at_sound_origin(origin)
-			_last_chase_target = origin
-			last_known_player_pos = origin
+				_virtual_mouse.place_at_sound_origin(heard_target)
+			_last_chase_target = heard_target
+			last_known_player_pos = heard_target
 			_cached_2d_path = PackedVector3Array()
+		return
+
+	# During blackout, prioritize restoring the breaker unless the sound is the breaker itself
+	if _pending_breaker_restore and not is_breaker:
 		return
 
 	var sound_room := get_room_at_position(origin)
 	var chef_room := get_room_at_position(global_position)
 	var from_other_room := sound_room != null and chef_room != null and sound_room != chef_room
-	if is_distraction or _suspicion.suspicion >= _suspicion.suspicious_threshold or loudness >= 2.0 or (from_other_room and loudness >= 1.5):
-		# Move VirtualMouse to the sound origin so Chef AI & debug minimap track the sound!
+	if is_distraction or _suspicion.suspicion >= _suspicion.suspicious_threshold or loudness >= 2.0:
 		if _virtual_mouse:
-			_virtual_mouse.place_at_sound_origin(origin)
-		_investigate_target = origin
+			_virtual_mouse.place_at_sound_origin(heard_target)
+		_investigate_target = heard_target
 		_investigate_from_other_room = from_other_room
-		last_known_player_pos = origin
+		last_known_player_pos = heard_target
 		_arrived_at_investigate = false
 		_investigate_timer = 0.0
 		_hide_check_rolled = false
@@ -1616,8 +1662,24 @@ func _on_sound_heard(origin: Vector3, loudness: float, source_tag: String) -> vo
 			transition_to(AIState.INVESTIGATE)
 
 
+func set_blackout_mode(active: bool, breaker_pos: Vector3 = Vector3.ZERO) -> void:
+	is_blackout_mode = active
+	_pending_breaker_restore = active
+	if active:
+		_breaker_restore_pos = breaker_pos
+		_grope_sway_time = 0.0
+		if _suspicion and _mouse and global_position.distance_to(_mouse.global_position) > 1.2:
+			_suspicion.notify_lost_sight(40.0)
+		if current_state == AIState.CHASE:
+			transition_to(AIState.PATROL)
+	else:
+		_breaker_restore_pos = Vector3.ZERO
+
+
 func send_to_breaker(breaker_pos: Vector3) -> void:
-	if current_state in [AIState.CHASE, AIState.GRAB_ATTEMPT, AIState.HIGH_GRAB_ATTEMPT, AIState.CHECK_HIDESPOT, AIState.HOLDING_PLAYER, AIState.STUNNED]:
+	_pending_breaker_restore = true
+	_breaker_restore_pos = breaker_pos
+	if current_state in [AIState.GRAB_ATTEMPT, AIState.HIGH_GRAB_ATTEMPT, AIState.CHECK_HIDESPOT, AIState.HOLDING_PLAYER, AIState.STUNNED]:
 		return
 	var stand_spot := Vector3(breaker_pos.x, 0.0, breaker_pos.z + 0.95)
 	if _virtual_mouse:
@@ -1629,8 +1691,8 @@ func send_to_breaker(breaker_pos: Vector3) -> void:
 	_investigate_timer = 0.0
 	_hide_check_rolled = false
 	_cached_2d_path = PackedVector3Array()
-	if current_state != AIState.INVESTIGATE:
-		transition_to(AIState.INVESTIGATE)
+	if current_state != AIState.PATROL:
+		transition_to(AIState.PATROL)
 
 
 func _on_catch_area_body_entered(body: Node3D) -> void:

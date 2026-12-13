@@ -13,7 +13,7 @@ signal death_sequence_started(duration: float)
 @export_group("Movement")
 @export var walk_speed: float = 2.4
 @export var sprint_speed: float = 4.2
-@export var crouch_speed: float = 1.6
+@export var crouch_speed: float = 0.72
 @export var acceleration: float = 16.0
 @export var jump_velocity: float = 4.6
 @export var gravity: float = 12.5
@@ -32,7 +32,7 @@ signal death_sequence_started(duration: float)
 
 @export_group("Stealth & Detection")
 @export var loudness_idle: float = 0.0
-@export var loudness_crouch: float = 1.0
+@export var loudness_crouch: float = 0.0
 @export var loudness_walk: float = 2.0
 @export var loudness_sprint: float = 3.0
 @export var loudness_climb: float = 1.5

@@ -158,6 +158,8 @@ func _trigger_cut_power() -> void:
 	if sound_bus and sound_bus.has_method("emit_sound"):
 		sound_bus.emit_sound(_breaker_pos, 20.0, 3.0, "breaker_clack")
 	if _chef and is_instance_valid(_chef):
+		if _chef.has_method("set_blackout_mode"):
+			_chef.set_blackout_mode(true, _breaker_pos)
 		_chef.send_to_breaker(_breaker_pos)
 	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 		_mouse.camera_rig.add_trauma(0.32)
@@ -183,6 +185,8 @@ func _trigger_restore_power_by_chef() -> void:
 		_vault_power_led_mat.emission = Color(1.0, 0.18, 0.10)
 
 	power_state_changed.emit(true)
+	if _chef and is_instance_valid(_chef) and _chef.has_method("set_blackout_mode"):
+		_chef.set_blackout_mode(false)
 	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 		_mouse.camera_rig.add_trauma(0.18)
 

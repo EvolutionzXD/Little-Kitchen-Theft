@@ -116,11 +116,11 @@ func _attach_mouse_night_light() -> void:
 		return
 	_mouse_night_light = OmniLight3D.new()
 	_mouse_night_light.name = "MouseNightVisionLight"
-	_mouse_night_light.position = Vector3(0.0, 0.26, 0.0)
-	_mouse_night_light.light_color = Color(0.86, 0.72, 0.44)
+	_mouse_night_light.position = Vector3(0.0, 0.24, 0.0)
+	_mouse_night_light.light_color = Color(0.66, 0.52, 0.28)
 	_mouse_night_light.light_energy = 0.0
-	_mouse_night_light.omni_range = 3.4
-	_mouse_night_light.omni_attenuation = 1.8
+	_mouse_night_light.omni_range = 2.05
+	_mouse_night_light.omni_attenuation = 2.5
 	_mouse_night_light.shadow_enabled = false
 	_mouse.add_child(_mouse_night_light)
 
@@ -163,5 +163,5 @@ func _apply_world_lighting() -> void:
 		l.light_energy = base_e * light_scale
 
 	if _mouse_night_light and is_instance_valid(_mouse_night_light):
-		# Faint mouse night-vision ONLY during blackout so the player can barely make out nearby shapes
-		_mouse_night_light.light_energy = 0.42 * _blackout_factor
+		# Very faint mouse night-vision ONLY during blackout so the player can barely make out immediate shapes
+		_mouse_night_light.light_energy = 0.13 * _blackout_factor
