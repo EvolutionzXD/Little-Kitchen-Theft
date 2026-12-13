@@ -22,6 +22,8 @@ signal death_sequence_started(duration: float)
 @export_group("Climbing")
 @export var climb_speed: float = 1.8
 @export var climb_reenter_cooldown: float = 0.35
+@export var climb_attach_grace_seconds: float = 0.15
+@export var climb_wire_clearance: float = 0.24
 
 @export_group("Stamina")
 @export var sprint_stamina: float = 20.0
@@ -50,6 +52,17 @@ signal death_sequence_started(duration: float)
 @export var climb_noise_interval: float = 0.65
 @export var climb_noise_radius: float = 1.6
 @export var weight_noise_radius_per_unit: float = 0.35
+
+@export_group("Heavy Dragging")
+@export var drag_speed_multiplier: float = 0.60
+@export var drag_noise_interval: float = 0.50
+@export var drag_noise_radius: float = 7.5
+@export var drag_loudness: float = 2.2
+
+@export_group("High Fall & Surfaces")
+@export var high_fall_height_threshold: float = 1.5
+@export var high_fall_noise_radius: float = 14.0
+@export var high_fall_loudness: float = 3.0
 
 @export_group("Struggle")
 @export var start_progress: float = 18.0
@@ -86,6 +99,8 @@ var is_climbing: bool = false
 var is_in_hide_zone: bool = false
 var is_struggling: bool = false
 var is_dying_in_grip: bool = false
+var is_dragging_heavy: bool = false
+var dragged_item: HeavyFoodItem = null
 var escape_invuln_timer: float = 0.0
 var struggle_progress: float = 0.0
 var struggle_time_remaining: float = 0.0
@@ -109,9 +124,29 @@ var _last_state_text: String = ""
 var _was_on_floor: bool = true
 var _last_vertical_velocity: float = 0.0
 var _nearby_wire: ClimbableWire = null
+var _active_wire: ClimbableWire = null
+var _active_wire_anchor: Vector3 = Vector3.ZERO
 var _climb_cooldown_timer: float = 0.0
+var _climb_input_lock_timer: float = 0.0
+var _drag_toggle_lock_timer: float = 0.0
+var _drag_trail: Array[Vector3] = []
+const DRAG_TRAIL_MIN_STEP: float = 0.08
+const DRAG_TRAIL_MAX_POINTS: int = 20
+var _is_mantling: bool = false
+var _mantle_timer: float = 0.0
+var _mantle_duration: float = 0.20
+var _mantle_start: Vector3 = Vector3.ZERO
+var _mantle_target: Vector3 = Vector3.ZERO
+var _climb_f_key_was_down: bool = false
 var _active_detection_zones: Array[Node] = []
 var _active_hide_zones: Array[Node] = []
+var _active_surface_zones: Array[Node] = []
+var _active_tunnels: Array[Node] = []
+var _creak_timer: float = 0.0
+var _fall_start_y: float = 0.0
+var _snare_hold_timer: float = 0.0
+var _snare_slow_timer: float = 0.0
+var _drag_noise_timer: float = 0.0
 var _last_detection_sig: Array = []
 
 var _holding_chef: Node3D = null
@@ -132,6 +167,18 @@ func _ready() -> void:
 	_apply_crouch_state(false)
 	stamina_changed.emit(current_stamina, sprint_stamina, is_exhausted)
 	_update_detection_state()
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(_on_game_run_reset):
+		gm.run_reset.connect(_on_game_run_reset)
+
+
+func _on_game_run_reset() -> void:
+	stop_dragging_heavy(true)
+	_snare_hold_timer = 0.0
+	_snare_slow_timer = 0.0
+	is_caught = false
+	is_struggling = false
+	is_dying_in_grip = false
 
 
 func _physics_process(delta: float) -> void:
@@ -147,14 +194,32 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_climb_cooldown_timer = maxf(_climb_cooldown_timer - delta, 0.0)
+	_climb_input_lock_timer = maxf(_climb_input_lock_timer - delta, 0.0)
+	_drag_toggle_lock_timer = maxf(_drag_toggle_lock_timer - delta, 0.0)
+	_snare_hold_timer = maxf(_snare_hold_timer - delta, 0.0)
+	_snare_slow_timer = maxf(_snare_slow_timer - delta, 0.0)
+	if _is_mantling:
+		_process_wire_mantle(delta)
+		_update_detection_state()
+		_update_blob_shadow()
+		_emit_state_text()
+		return
 	_handle_crouch()
 	_handle_movement(delta)
+	if is_dragging_heavy:
+		_record_drag_trail()
 	_update_detection_state()
 	_update_blob_shadow()
 	_emit_state_text()
 
 
 func begin_caught(hand_world_pos: Vector3) -> void:
+	if is_dragging_heavy:
+		stop_dragging_heavy(true)
+	is_climbing = false
+	_is_mantling = false
+	_active_wire = null
+	_climb_input_lock_timer = 0.0
 	is_caught = true
 	velocity = Vector3.ZERO
 	standing_collision.set_deferred("disabled", true)
@@ -174,6 +239,8 @@ func update_caught_position(hand_world_pos: Vector3) -> void:
 
 
 func respawn_at_start() -> void:
+	if is_dragging_heavy:
+		stop_dragging_heavy(true)
 	is_caught = false
 	is_struggling = false
 	is_dying_in_grip = false
@@ -192,6 +259,8 @@ func begin_struggle(chef_node: Node3D, hand_world_pos: Vector3, grab_count: int)
 	is_struggling = true
 	is_dying_in_grip = false
 	is_climbing = false
+	_active_wire = null
+	_climb_input_lock_timer = 0.0
 	_is_sprinting = false
 	_holding_chef = chef_node
 	_grip_base_world_pos = hand_world_pos
@@ -373,7 +442,15 @@ func _handle_crouch() -> void:
 	if is_climbing:
 		return
 	var wants_crouch := Input.is_action_pressed("crouch")
-	if wants_crouch:
+	var must_crouch := false
+	if is_dragging_heavy:
+		if is_in_mouse_tunnel() or is_in_hide_zone:
+			must_crouch = true
+		elif ceiling_check != null:
+			ceiling_check.force_raycast_update()
+			if ceiling_check.is_colliding():
+				must_crouch = true
+	if wants_crouch or must_crouch:
 		if not is_crouching:
 			_apply_crouch_state(true)
 	elif is_crouching:
@@ -391,23 +468,44 @@ func _apply_crouch_state(crouching: bool) -> void:
 	camera_rig.set_crouch_offset(crouching)
 
 
+func _consume_climb_wire_confirm() -> bool:
+	var action_pressed := InputMap.has_action("climb_wire") and Input.is_action_just_pressed("climb_wire")
+	var key_down := Input.is_physical_key_pressed(KEY_F)
+	var key_just_pressed := key_down and not _climb_f_key_was_down
+	_climb_f_key_was_down = key_down
+	return action_pressed or key_just_pressed
+
+
 func _handle_movement(delta: float) -> void:
-	if not is_climbing and _nearby_wire != null and _climb_cooldown_timer <= 0.0:
-		var wants_climb := Input.is_action_pressed("move_forward") or (is_on_floor() and Input.is_action_just_pressed("jump"))
-		if wants_climb and start_climbing(_nearby_wire):
-			_handle_wire_climbing(delta)
+	var pressed_f := _consume_climb_wire_confirm()
+
+	if is_dragging_heavy and _nearby_wire != null:
+		climb_prompt_changed.emit("Thả đồ nặng trước khi leo dây")
+
+	if not is_climbing and not is_dragging_heavy and _nearby_wire != null and _climb_cooldown_timer <= 0.0 and pressed_f:
+		if start_climbing(_nearby_wire):
 			return
 
-	if is_climbing and _nearby_wire != null:
-		_handle_wire_climbing(delta)
+	if is_climbing and _active_wire != null:
+		_handle_wire_climbing(delta, pressed_f)
 		return
 	elif is_climbing:
 		is_climbing = false
+		_active_wire = null
+
+	if _snare_hold_timer > 0.0:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if not is_on_floor():
+			velocity.y -= gravity * delta
+		move_and_slide()
+		billboard_sprite.set_motion_state(0.0, velocity.y, is_on_floor(), false, is_crouching)
+		return
 
 	var jumped_this_frame := false
 	if not is_on_floor():
 		velocity.y -= gravity * delta
-	elif Input.is_action_just_pressed("jump") and not is_crouching:
+	elif Input.is_action_just_pressed("jump") and not is_crouching and not is_dragging_heavy:
 		velocity.y = jump_velocity
 		jumped_this_frame = true
 
@@ -416,12 +514,17 @@ func _handle_movement(delta: float) -> void:
 	var cam_basis := Basis(Vector3.UP, cam_yaw)
 	var move_dir := (cam_basis * Vector3(input_dir.x, 0.0, input_dir.y)).normalized()
 
-	var wants_sprint := Input.is_action_pressed("sprint") and not is_crouching and move_dir.length_squared() > 0.01
+	var wants_sprint := Input.is_action_pressed("sprint") and not is_crouching and not is_dragging_heavy and move_dir.length_squared() > 0.01
 	var can_sprint := not is_exhausted and current_stamina > 0.0
 	_is_sprinting = wants_sprint and can_sprint
 	_update_stamina(delta, _is_sprinting)
 
 	var target_speed := crouch_speed if is_crouching else (sprint_speed if _is_sprinting else walk_speed)
+	target_speed *= get_surface_speed_multiplier() * get_hide_zone_speed_multiplier()
+	if is_dragging_heavy:
+		target_speed *= drag_speed_multiplier
+	if _snare_slow_timer > 0.0:
+		target_speed *= 0.45
 
 	if move_dir.length_squared() > 0.001:
 		velocity.x = move_toward(velocity.x, move_dir.x * target_speed, acceleration * delta)
@@ -436,12 +539,23 @@ func _handle_movement(delta: float) -> void:
 	_push_rigid_bodies()
 
 	var on_floor_now := is_on_floor()
+	if _was_on_floor and not on_floor_now:
+		_fall_start_y = global_position.y
 	if jumped_this_frame:
+		_fall_start_y = global_position.y
 		billboard_sprite.trigger_jump()
 	elif not _was_on_floor and on_floor_now and _last_vertical_velocity < -1.0:
 		var impact_speed := absf(_last_vertical_velocity)
+		var fall_drop := maxf(_fall_start_y - global_position.y, 0.0)
 		billboard_sprite.trigger_land(impact_speed)
-		if impact_speed >= 4.2 and camera_rig and camera_rig.has_method("add_trauma"):
+		if fall_drop >= high_fall_height_threshold or impact_speed >= 5.8:
+			var mask_mult := get_ambient_noise_mask_multiplier()
+			var sound_bus := get_node_or_null("/root/SoundEventBus")
+			if sound_bus and sound_bus.has_method("emit_sound"):
+				sound_bus.emit_sound(global_position, high_fall_noise_radius * mask_mult, high_fall_loudness * mask_mult, "mouse_high_fall")
+			if camera_rig and camera_rig.has_method("add_trauma"):
+				camera_rig.add_trauma(0.35)
+		elif impact_speed >= 4.2 and camera_rig and camera_rig.has_method("add_trauma"):
 			camera_rig.add_trauma(clampf((impact_speed - 3.0) * 0.055, 0.12, 0.30))
 	_was_on_floor = on_floor_now
 
@@ -451,7 +565,10 @@ func _handle_movement(delta: float) -> void:
 	billboard_sprite.set_motion_state(horiz_speed, velocity.y, on_floor_now, _is_sprinting, is_crouching)
 
 	if on_floor_now and horiz_speed > 0.15:
-		if _is_sprinting:
+		_step_creaky_surface(delta)
+		if is_dragging_heavy:
+			_emit_drag_noise(delta)
+		elif _is_sprinting:
 			_emit_movement_noise(delta, loudness_sprint, sprint_noise_interval, sprint_noise_radius, "mouse_sprint")
 		elif is_crouching:
 			_emit_movement_noise(delta, loudness_crouch, crouch_noise_interval, crouch_noise_radius, "mouse_crouch")
@@ -459,6 +576,8 @@ func _handle_movement(delta: float) -> void:
 			_emit_movement_noise(delta, loudness_walk, walk_noise_interval, walk_noise_radius, "mouse_walk")
 	else:
 		_noise_timer = 0.0
+		_drag_noise_timer = 0.0
+		_creak_timer = 0.0
 
 
 func _push_rigid_bodies() -> void:
@@ -485,59 +604,122 @@ func _push_rigid_bodies() -> void:
 func start_climbing(wire: ClimbableWire) -> bool:
 	if wire == null:
 		return false
+	if is_dragging_heavy:
+		climb_prompt_changed.emit("Thả đồ nặng trước khi leo dây")
+		return false
 	if is_crouching:
 		ceiling_check.force_raycast_update()
 		if ceiling_check.is_colliding():
 			return false
 		_apply_crouch_state(false)
+	_active_wire = wire
 	_nearby_wire = wire
 	is_climbing = true
 	_is_sprinting = false
 	velocity = Vector3.ZERO
-	climb_prompt_changed.emit("[W/S] Leo lên/xuống | [Space] Nhảy rời dây")
+	_climb_input_lock_timer = climb_attach_grace_seconds
+	_active_wire_anchor = wire.get_closest_shape_anchor_world(global_position)
+	var start_y := clampf(global_position.y, wire.get_bottom_y() + 0.08, wire.get_top_y() - 0.12)
+	global_position = wire.get_safe_climb_position(start_y, climb_wire_clearance, _active_wire_anchor)
+	climb_prompt_changed.emit("[W/S] Leo lên/xuống | [Space / F] Rời dây")
 	return true
 
 
-func dismount_wire_top() -> void:
-	if _nearby_wire != null:
-		global_position = _nearby_wire.get_top_dismount_global_position()
-	velocity = Vector3.ZERO
+func _start_wire_mantle(wire: ClimbableWire) -> void:
+	_is_mantling = true
+	_mantle_timer = 0.0
+	_mantle_start = global_position
+	_mantle_target = wire.get_top_dismount_global_position(_active_wire_anchor)
 	is_climbing = false
+	_active_wire = null
+	_climb_input_lock_timer = 0.0
 	_climb_cooldown_timer = climb_reenter_cooldown
+	velocity = Vector3.ZERO
 	climb_prompt_changed.emit("")
 
 
-func _handle_wire_climbing(delta: float) -> void:
+func _process_wire_mantle(delta: float) -> void:
+	_mantle_timer += delta
+	var t := clampf(_mantle_timer / maxf(_mantle_duration, 0.01), 0.0, 1.0)
+	var y_t := smoothstep(0.0, 0.65, t)
+	var xz_t := smoothstep(0.25, 1.0, t)
+	var next_x := lerpf(_mantle_start.x, _mantle_target.x, xz_t)
+	var next_z := lerpf(_mantle_start.z, _mantle_target.z, xz_t)
+	var next_y := lerpf(_mantle_start.y, _mantle_target.y, y_t) + sin(t * PI) * 0.08
+	global_position = Vector3(next_x, next_y, next_z)
+	velocity = Vector3.ZERO
+	billboard_sprite.set_motion_state(walk_speed, 0.0, true, false, false)
+	if t >= 1.0:
+		global_position = _mantle_target
+		velocity = Vector3.ZERO
+		_is_mantling = false
+		collision_mask |= 1
+
+
+func dismount_wire_top() -> void:
+	var wire_ref := _active_wire if _active_wire != null else _nearby_wire
+	if wire_ref != null:
+		global_position = wire_ref.get_top_dismount_global_position(_active_wire_anchor)
+	velocity = Vector3.ZERO
+	is_climbing = false
+	_is_mantling = false
+	_active_wire = null
+	_climb_input_lock_timer = 0.0
+	_climb_cooldown_timer = climb_reenter_cooldown
+	collision_mask |= 1
+	climb_prompt_changed.emit("")
+
+
+func _handle_wire_climbing(delta: float, pressed_f: bool = false) -> void:
+	if _active_wire == null:
+		is_climbing = false
+		return
 	_is_sprinting = false
 	_update_stamina(delta, false)
 
+	var out_dir := _active_wire.get_outward_direction_xz()
+	if pressed_f and _climb_input_lock_timer <= 0.0:
+		global_position += out_dir * 0.08
+		is_climbing = false
+		_active_wire = null
+		_climb_cooldown_timer = climb_reenter_cooldown
+		velocity = Vector3.ZERO
+		collision_mask |= 1
+		climb_prompt_changed.emit(_nearby_wire.get_climb_prompt() if _nearby_wire != null else "")
+		return
+
 	var climb_input := Input.get_axis("move_back", "move_forward")
-	var anchor := _nearby_wire.get_climb_anchor_xz()
-	global_position.x = move_toward(global_position.x, anchor.x, 8.0 * delta)
-	global_position.z = move_toward(global_position.z, anchor.y, 8.0 * delta)
+	if global_position.y >= _active_wire.get_top_y() - 0.22 and (climb_input > 0.1 or (_climb_input_lock_timer <= 0.0 and Input.is_action_just_pressed("jump"))):
+		_start_wire_mantle(_active_wire)
+		return
+
+	var safe_pos := _active_wire.get_safe_climb_position(global_position.y, climb_wire_clearance, _active_wire_anchor)
+	global_position.x = move_toward(global_position.x, safe_pos.x, 12.0 * delta)
+	global_position.z = move_toward(global_position.z, safe_pos.z, 12.0 * delta)
 	velocity = Vector3(0.0, climb_input * climb_speed, 0.0)
 
-	if Input.is_action_just_pressed("jump"):
-		if global_position.y >= _nearby_wire.get_top_y() - 0.25:
-			dismount_wire_top()
-		else:
-			is_climbing = false
-			_climb_cooldown_timer = climb_reenter_cooldown
-			velocity = Vector3(0.0, jump_velocity * 0.75, 0.6)
-			climb_prompt_changed.emit("[W] Leo dây điện lên kệ cao")
+	if _climb_input_lock_timer <= 0.0 and Input.is_action_just_pressed("jump"):
+		is_climbing = false
+		_active_wire = null
+		_climb_cooldown_timer = climb_reenter_cooldown
+		velocity = out_dir * 0.8 + Vector3(0.0, jump_velocity * 0.72, 0.0)
+		collision_mask |= 1
+		climb_prompt_changed.emit(_nearby_wire.get_climb_prompt() if _nearby_wire != null else "")
 		return
 
 	move_and_slide()
 	billboard_sprite.set_motion_state(absf(climb_input) * climb_speed, velocity.y, true, false, false)
 
-	if climb_input > 0.0 and global_position.y >= _nearby_wire.get_top_y():
-		dismount_wire_top()
+	if climb_input > 0.0 and global_position.y >= _active_wire.get_top_y() - 0.22:
+		_start_wire_mantle(_active_wire)
 		return
-	elif climb_input < 0.0 and (is_on_floor() or global_position.y <= _nearby_wire.get_bottom_y() + 0.02):
+	elif _climb_input_lock_timer <= 0.0 and climb_input < -0.1 and (is_on_floor() or global_position.y <= _active_wire.get_bottom_y() + 0.02):
 		is_climbing = false
+		_active_wire = null
 		_climb_cooldown_timer = climb_reenter_cooldown
 		velocity = Vector3.ZERO
-		climb_prompt_changed.emit("[W] Leo dây điện lên kệ cao")
+		collision_mask |= 1
+		climb_prompt_changed.emit(_nearby_wire.get_climb_prompt() if _nearby_wire != null else "")
 		return
 
 	if absf(climb_input) > 0.1:
@@ -550,29 +732,54 @@ func _emit_movement_noise(delta: float, loudness: float, interval: float, radius
 	_noise_timer += delta
 	if _noise_timer >= interval:
 		_noise_timer = 0.0
-		var effective_radius := radius
+		var surface_mult := get_surface_noise_multiplier()
+		var ambient_mask := get_ambient_noise_mask_multiplier()
+		var effective_radius := radius * surface_mult * ambient_mask
+		var effective_loudness := loudness * surface_mult * ambient_mask
 		var gm := get_node_or_null("/root/GameManager")
 		if gm:
 			effective_radius += float(gm.get("carried_weight")) * weight_noise_radius_per_unit
 		var sound_bus := get_node_or_null("/root/SoundEventBus")
 		if sound_bus:
-			sound_bus.emit_sound(global_position, effective_radius, loudness, source_tag)
+			sound_bus.emit_sound(global_position, effective_radius, effective_loudness, source_tag)
+
+
+func _step_creaky_surface(delta: float) -> void:
+	if is_crouching:
+		_creak_timer = 0.0
+		return
+	var creak_zone: SurfaceZone = null
+	for sz in _active_surface_zones:
+		if is_instance_valid(sz) and sz is SurfaceZone and (sz as SurfaceZone).surface_type == SurfaceZone.SurfaceType.CREAKY_WOOD:
+			creak_zone = sz as SurfaceZone
+			break
+	if creak_zone == null:
+		_creak_timer = 0.0
+		return
+	_creak_timer += delta
+	if _creak_timer >= creak_zone.creak_cooldown:
+		_creak_timer = 0.0
+		var ambient_mask := get_ambient_noise_mask_multiplier()
+		var sound_bus := get_node_or_null("/root/SoundEventBus")
+		if sound_bus and sound_bus.has_method("emit_sound"):
+			sound_bus.emit_sound(global_position, creak_zone.creak_noise_radius * ambient_mask, creak_zone.creak_loudness * ambient_mask, "creaky_wood")
 
 
 func enter_climb_wire(wire: ClimbableWire) -> void:
 	_nearby_wire = wire
 	enter_detection_zone(wire)
-	if not is_climbing:
-		climb_prompt_changed.emit("[W] Leo dây điện lên kệ cao")
+	if is_dragging_heavy:
+		climb_prompt_changed.emit("Thả đồ nặng trước khi leo dây")
+	elif not is_climbing:
+		climb_prompt_changed.emit(wire.get_climb_prompt())
 
 
 func exit_climb_wire(wire: ClimbableWire) -> void:
 	exit_detection_zone(wire)
 	if _nearby_wire == wire:
 		_nearby_wire = null
-		if is_climbing:
-			is_climbing = false
-		climb_prompt_changed.emit("")
+		if not is_climbing:
+			climb_prompt_changed.emit("")
 
 
 func enter_detection_zone(zone: Node) -> void:
@@ -582,6 +789,77 @@ func enter_detection_zone(zone: Node) -> void:
 
 func exit_detection_zone(zone: Node) -> void:
 	_active_detection_zones.erase(zone)
+
+
+func start_dragging_heavy(item: HeavyFoodItem) -> void:
+	if item == null:
+		return
+	is_dragging_heavy = true
+	dragged_item = item
+	_is_sprinting = false
+	_drag_toggle_lock_timer = 0.15
+	_drag_noise_timer = drag_noise_interval * 0.5
+	_drag_trail.clear()
+	_drag_trail.append(item.global_position)
+	_drag_trail.append(global_position)
+
+
+func stop_dragging_heavy(notify_item: bool = true) -> void:
+	var item := dragged_item
+	is_dragging_heavy = false
+	dragged_item = null
+	_drag_noise_timer = 0.0
+	_drag_toggle_lock_timer = 0.15
+	_drag_trail.clear()
+	if notify_item and item != null and is_instance_valid(item):
+		item.end_drag()
+
+
+func _record_drag_trail() -> void:
+	if _drag_trail.is_empty():
+		_drag_trail.append(global_position)
+		return
+	var last_pt := _drag_trail[_drag_trail.size() - 1]
+	if Vector2(global_position.x - last_pt.x, global_position.z - last_pt.z).length() >= DRAG_TRAIL_MIN_STEP:
+		_drag_trail.append(global_position)
+		if _drag_trail.size() > DRAG_TRAIL_MAX_POINTS:
+			_drag_trail.remove_at(0)
+
+
+func get_drag_trail_target(follow_dist: float = 0.36) -> Vector3:
+	if _drag_trail.is_empty():
+		return global_position
+	var prev_pt := global_position
+	var accum := 0.0
+	for i in range(_drag_trail.size() - 1, -1, -1):
+		var pt := _drag_trail[i]
+		var seg_len := Vector2(prev_pt.x - pt.x, prev_pt.z - pt.z).length()
+		if seg_len > 0.0001 and accum + seg_len >= follow_dist:
+			var remain := follow_dist - accum
+			var t := clampf(remain / seg_len, 0.0, 1.0)
+			return prev_pt.lerp(pt, t)
+		accum += seg_len
+		prev_pt = pt
+	return _drag_trail[0]
+
+
+func _emit_drag_noise(delta: float) -> void:
+	_drag_noise_timer += delta
+	if _drag_noise_timer >= drag_noise_interval:
+		_drag_noise_timer = 0.0
+		var surface_mult := get_surface_noise_multiplier()
+		var ambient_mask := get_ambient_noise_mask_multiplier()
+		var sound_bus := get_node_or_null("/root/SoundEventBus")
+		if sound_bus and sound_bus.has_method("emit_sound"):
+			sound_bus.emit_sound(global_position, drag_noise_radius * surface_mult * ambient_mask, drag_loudness * surface_mult * ambient_mask, "heavy_drag")
+
+
+func apply_trap_snare(hold_sec: float = 1.1, slow_sec: float = 2.5) -> void:
+	_snare_hold_timer = maxf(_snare_hold_timer, hold_sec)
+	_snare_slow_timer = maxf(_snare_slow_timer, hold_sec + slow_sec)
+	_is_sprinting = false
+	velocity.x = 0.0
+	velocity.z = 0.0
 
 
 func enter_hide_zone(zone: Node) -> void:
@@ -595,10 +873,83 @@ func exit_hide_zone(zone: Node) -> void:
 	is_in_hide_zone = not _active_hide_zones.is_empty()
 
 
+func enter_surface_zone(zone: Node) -> void:
+	if zone != null and not _active_surface_zones.has(zone):
+		_active_surface_zones.append(zone)
+
+
+func exit_surface_zone(zone: Node) -> void:
+	_active_surface_zones.erase(zone)
+
+
+func enter_mouse_tunnel(tunnel: Node) -> void:
+	if tunnel != null and not _active_tunnels.has(tunnel):
+		_active_tunnels.append(tunnel)
+
+
+func exit_mouse_tunnel(tunnel: Node) -> void:
+	_active_tunnels.erase(tunnel)
+
+
+func is_in_mouse_tunnel() -> bool:
+	for t in _active_tunnels:
+		if is_instance_valid(t):
+			return true
+	for hz in _active_hide_zones:
+		if is_instance_valid(hz) and hz is HideZone and ((hz as HideZone).is_mouse_hole or (hz as HideZone).hide_type == HideZone.HideType.TUNNEL):
+			return true
+	return false
+
+
+func get_active_tunnel() -> MouseHoleTunnel:
+	for t in _active_tunnels:
+		if is_instance_valid(t) and t is MouseHoleTunnel:
+			return t as MouseHoleTunnel
+	return null
+
+
+func get_surface_speed_multiplier() -> float:
+	var mult := 1.0
+	for sz in _active_surface_zones:
+		if is_instance_valid(sz) and sz is SurfaceZone:
+			mult = minf(mult, (sz as SurfaceZone).speed_multiplier)
+	return mult
+
+
+func get_surface_noise_multiplier() -> float:
+	var mult := 1.0
+	for sz in _active_surface_zones:
+		if is_instance_valid(sz) and sz is SurfaceZone:
+			var nm := (sz as SurfaceZone).noise_multiplier
+			if nm < 1.0:
+				mult = minf(mult, nm)
+			else:
+				mult = maxf(mult, nm)
+	return mult
+
+
+func get_hide_zone_speed_multiplier() -> float:
+	var mult := 1.0
+	for hz in _active_hide_zones:
+		if is_instance_valid(hz) and hz is HideZone:
+			mult = minf(mult, (hz as HideZone).speed_multiplier_inside)
+	return mult
+
+
+func get_ambient_noise_mask_multiplier() -> float:
+	if not is_inside_tree() or get_tree() == null:
+		return 1.0
+	var mult := 1.0
+	for node in get_tree().get_nodes_in_group("ambient_noise_zones"):
+		if is_instance_valid(node) and node.has_method("contains_world_point") and node.contains_world_point(global_position):
+			mult = minf(mult, float(node.get("noise_mask_multiplier")))
+	return mult
+
+
 func is_hidden_in_hide_zone() -> bool:
 	if is_climbing:
 		return false
-	if is_in_hide_zone:
+	if is_in_hide_zone or is_in_mouse_tunnel():
 		return true
 	if is_crouching and ceiling_check != null:
 		ceiling_check.force_raycast_update()
@@ -648,7 +999,12 @@ func _update_detection_state() -> void:
 	if not is_climbing and is_hidden_in_hide_zone():
 		zone_multiplier *= under_cover_detection_multiplier
 		if is_equal_approx(zone_base, 0.0):
-			zone_name = "Gầm tủ (Ẩn nấp)"
+			zone_name = "Đường hầm chuột (Ẩn)" if is_in_mouse_tunnel() else "Gầm tủ (Ẩn nấp)"
+	elif is_equal_approx(zone_base, 0.0):
+		for sz in _active_surface_zones:
+			if is_instance_valid(sz) and sz is SurfaceZone:
+				zone_name = (sz as SurfaceZone).surface_name
+				break
 
 	current_zone_name = zone_name
 	current_zone_multiplier = zone_multiplier
@@ -705,6 +1061,8 @@ func _emit_state_text() -> void:
 	var state := "Đứng"
 	if is_struggling:
 		state = "Đang vùng vẫy!"
+	elif is_dragging_heavy:
+		state = "Đang kéo đồ nặng"
 	elif is_climbing:
 		state = "Đang leo dây điện"
 	elif not is_on_floor():

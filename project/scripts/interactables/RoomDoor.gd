@@ -17,6 +17,12 @@ signal door_state_changed(is_open: bool)
 		if is_node_ready():
 			_apply_door_style()
 
+@export var door_width: float = 1.80:
+	set(value):
+		door_width = clampf(value, 1.0, 3.0)
+		if is_node_ready():
+			_apply_door_style()
+
 @export var is_double_swing: bool = false:
 	set(value):
 		is_double_swing = value
@@ -75,45 +81,88 @@ func _process(delta: float) -> void:
 func _apply_door_style() -> void:
 	var leaf_height := maxf(door_top_height - bottom_gap_height, 0.5)
 	var leaf_center_y := bottom_gap_height + leaf_height * 0.5
+	var half_w := door_width * 0.5
+
+	var door_frame := get_node_or_null("DoorFrame")
+	if door_frame:
+		var left_jamb := door_frame.get_node_or_null("LeftJamb") as Node3D
+		if left_jamb:
+			left_jamb.position.x = -(half_w + 0.05)
+		var right_jamb := door_frame.get_node_or_null("RightJamb") as Node3D
+		if right_jamb:
+			right_jamb.position.x = half_w + 0.05
+		var trim_top := door_frame.get_node_or_null("BrassTrimTop") as CSGBox3D
+		if trim_top:
+			trim_top.size.x = door_width + 0.18
+		var thresh := door_frame.get_node_or_null("CrawlThresholdMarker") as CSGBox3D
+		if thresh:
+			thresh.size.x = door_width
+		var arch_l := door_frame.get_node_or_null("DecoArchL") as Node3D
+		if arch_l:
+			arch_l.position.x = -half_w * 0.52
+		var arch_r := door_frame.get_node_or_null("DecoArchR") as Node3D
+		if arch_r:
+			arch_r.position.x = half_w * 0.52
+
+	if hinge_left:
+		hinge_left.position.x = -half_w
+	if hinge_right:
+		hinge_right.position.x = half_w
 
 	if left_visual_single:
 		left_visual_single.visible = not is_double_swing
 		var panel := left_visual_single.get_node_or_null("Panel") as CSGBox3D
 		if panel:
-			panel.size = Vector3(1.26, leaf_height, 0.08)
-			panel.position = Vector3(0.63, leaf_center_y, 0.0)
+			panel.size = Vector3(door_width, leaf_height, 0.08)
+			panel.position = Vector3(half_w, leaf_center_y, 0.0)
 		var brass_inlay := left_visual_single.get_node_or_null("BrassInlay") as CSGBox3D
 		var inner_inset := left_visual_single.get_node_or_null("InnerInset") as CSGBox3D
 		var inlay_h := clampf(leaf_height - 0.36, 0.3, 1.75)
 		if brass_inlay:
-			brass_inlay.size = Vector3(1.06, inlay_h, 0.095)
-			brass_inlay.position = Vector3(0.63, leaf_center_y + 0.04, 0.0)
+			brass_inlay.size = Vector3(maxf(door_width - 0.20, 0.4), inlay_h, 0.095)
+			brass_inlay.position = Vector3(half_w, leaf_center_y + 0.04, 0.0)
 		if inner_inset:
-			inner_inset.size = Vector3(0.96, maxf(inlay_h - 0.1, 0.2), 0.1)
-			inner_inset.position = Vector3(0.63, leaf_center_y + 0.04, 0.0)
+			inner_inset.size = Vector3(maxf(door_width - 0.30, 0.3), maxf(inlay_h - 0.1, 0.2), 0.1)
+			inner_inset.position = Vector3(half_w, leaf_center_y + 0.04, 0.0)
 		var knob := left_visual_single.get_node_or_null("Knob") as CSGCylinder3D
 		if knob:
+			knob.position.x = maxf(door_width - 0.16, 0.4)
 			knob.position.y = maxf(bottom_gap_height + 0.72, 1.1)
 
+	var leaf_w := half_w - 0.01
 	if left_visual_double:
 		left_visual_double.visible = is_double_swing
 		var panel_l := left_visual_double.get_node_or_null("PanelL") as CSGBox3D
 		if panel_l:
-			panel_l.size = Vector3(0.62, leaf_height, 0.07)
-			panel_l.position = Vector3(0.31, leaf_center_y, 0.0)
+			panel_l.size = Vector3(leaf_w, leaf_height, 0.07)
+			panel_l.position = Vector3(leaf_w * 0.5, leaf_center_y, 0.0)
 		var push_l := left_visual_double.get_node_or_null("PushPlateL") as CSGBox3D
 		if push_l:
+			push_l.position.x = leaf_w * 0.72
 			push_l.position.y = maxf(bottom_gap_height + 0.72, 1.12)
+		var ring_l := left_visual_double.get_node_or_null("PortholeRingL") as Node3D
+		if ring_l:
+			ring_l.position.x = leaf_w * 0.5
+		var glass_l := left_visual_double.get_node_or_null("PortholeGlassL") as Node3D
+		if glass_l:
+			glass_l.position.x = leaf_w * 0.5
 
 	if right_visual_double:
 		right_visual_double.visible = is_double_swing
 		var panel_r := right_visual_double.get_node_or_null("PanelR") as CSGBox3D
 		if panel_r:
-			panel_r.size = Vector3(0.62, leaf_height, 0.07)
-			panel_r.position = Vector3(-0.31, leaf_center_y, 0.0)
+			panel_r.size = Vector3(leaf_w, leaf_height, 0.07)
+			panel_r.position = Vector3(-leaf_w * 0.5, leaf_center_y, 0.0)
 		var push_r := right_visual_double.get_node_or_null("PushPlateR") as CSGBox3D
 		if push_r:
+			push_r.position.x = -leaf_w * 0.72
 			push_r.position.y = maxf(bottom_gap_height + 0.72, 1.12)
+		var ring_r := right_visual_double.get_node_or_null("PortholeRingR") as Node3D
+		if ring_r:
+			ring_r.position.x = -leaf_w * 0.5
+		var glass_r := right_visual_double.get_node_or_null("PortholeGlassR") as Node3D
+		if glass_r:
+			glass_r.position.x = -leaf_w * 0.5
 
 	if hinge_right:
 		hinge_right.visible = is_double_swing
@@ -121,19 +170,27 @@ func _apply_door_style() -> void:
 		right_collision.disabled = not is_double_swing
 		if right_collision.shape is BoxShape3D:
 			var rbox := right_collision.shape.duplicate() as BoxShape3D
-			rbox.size = Vector3(0.62, leaf_height, 0.07)
+			rbox.size = Vector3(leaf_w, leaf_height, 0.07)
 			right_collision.shape = rbox
-			right_collision.position = Vector3(-0.31, leaf_center_y, 0.0)
+			right_collision.position = Vector3(-leaf_w * 0.5, leaf_center_y, 0.0)
 
 	if left_collision and left_collision.shape is BoxShape3D:
 		var box := left_collision.shape.duplicate() as BoxShape3D
 		if is_double_swing:
-			box.size = Vector3(0.62, leaf_height, 0.07)
-			left_collision.position = Vector3(0.31, leaf_center_y, 0.0)
+			box.size = Vector3(leaf_w, leaf_height, 0.07)
+			left_collision.position = Vector3(leaf_w * 0.5, leaf_center_y, 0.0)
 		else:
-			box.size = Vector3(1.26, leaf_height, 0.08)
-			left_collision.position = Vector3(0.63, leaf_center_y, 0.0)
+			box.size = Vector3(door_width, leaf_height, 0.08)
+			left_collision.position = Vector3(half_w, leaf_center_y, 0.0)
 		left_collision.shape = box
+
+	for det in [front_detector, back_detector]:
+		if det:
+			var dcol := det.get_node_or_null("CollisionShape3D") as CollisionShape3D
+			if dcol and dcol.shape is BoxShape3D:
+				var dbox := dcol.shape.duplicate() as BoxShape3D
+				dbox.size.x = door_width + 0.6
+				dcol.shape = dbox
 
 
 func _is_valid_opener(body: Node3D) -> bool:

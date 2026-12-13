@@ -43,14 +43,19 @@ height = 3.0
 
 [node name="BlobShadow" type="Sprite3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0, 0.01, 0)
+cast_shadow = 0
 pixel_size = 0.026
+shaded = false
 texture = ExtResource("7_shad")
 
 [node name="ChefBillboard" type="Sprite3D" parent="."]
+cast_shadow = 0
 offset = Vector2(0, 248)
 pixel_size = 0.0064
 billboard = 2
-alpha_cut = 1
+shaded = false
+alpha_cut = 2
+alpha_scissor_threshold = 0.45
 texture_filter = 1
 texture = ExtResource("3_idle")
 hframes = 4
@@ -67,9 +72,12 @@ reach_hand_texture = ExtResource("11_hand")
 
 [node name="ReachingHandSprite" type="Sprite3D" parent="."]
 visible = false
+cast_shadow = 0
 pixel_size = 0.0032
 billboard = 2
-alpha_cut = 1
+shaded = false
+alpha_cut = 2
+alpha_scissor_threshold = 0.45
 texture_filter = 1
 texture = ExtResource("11_hand")
 hframes = 4

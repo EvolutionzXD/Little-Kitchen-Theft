@@ -48,6 +48,14 @@ text = "Đồ ăn đã gom: 0 | Số lần khả nghi: 0
 Số lần bị tóm: 0 | Thời gian sống sót: 00:00"
 horizontal_alignment = 1
 
+[node name="FirstDeathHintLabel" type="Label" parent="CenterContainer/Panel/VBox"]
+visible = false
+modulate = Color(1, 0.85, 0.38, 1)
+layout_mode = 2
+text = "💡 Mẹo: Tìm tờ Ghi chú lịch trình ở trước Tủ lạnh [Q], tận dụng Cầu dao và các lỗ chuột chân tường!"
+horizontal_alignment = 1
+autowrap_mode = 2
+
 [node name="MainButtons" type="HBoxContainer" parent="CenterContainer/Panel/VBox"]
 layout_mode = 2
 alignment = 1

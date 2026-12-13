@@ -13,6 +13,8 @@ enum AIState {
 	CHECK_HIDESPOT,
 	HOLDING_PLAYER,
 	STUNNED,
+	COOLDOWN_CURSE,
+	TRAP_AMBUSH,
 }
 
 enum GrabPhase {
@@ -34,6 +36,8 @@ signal mouse_caught_finished
 signal ai_state_changed(state_name: String)
 signal chase_fear_changed(intensity: float)
 signal chef_footstep(world_pos: Vector3, intensity: float)
+signal chef_mutter_line(line_text: String, world_pos: Vector3, radius: float)
+signal trap_placed(trap: MouseTrapProp)
 
 @export_group("Patrol (b4105a7 Preserved)")
 @export var walk_speed: float = 2.45
@@ -68,9 +72,10 @@ signal chef_footstep(world_pos: Vector3, intensity: float)
 @export_group("Smart Nav & Cross-Room Search")
 @export var dynamic_repath_interval: float = 0.20
 @export var prediction_lookahead_distance: float = 2.6
-@export var anti_stuck_min_move: float = 0.10
-@export var anti_stuck_time: float = 0.80
+@export var anti_stuck_min_move: float = 0.08
+@export var anti_stuck_time: float = 0.60
 @export var anti_stuck_nudge_strength: float = 1.4
+@export var breaker_interact_reach: float = 2.0
 @export var cross_room_suspicion_threshold: float = 60.0
 @export var cross_room_search_speed: float = 3.05
 @export var search_point_scan_time: float = 1.5
@@ -125,6 +130,16 @@ signal chef_footstep(world_pos: Vector3, intensity: float)
 @export var use_grid_pathfinder: bool = true
 @export var grid_path_recalc_interval: float = 0.25
 @export var grid_waypoint_reach_dist: float = 0.38
+
+@export_group("Blackout & Escalation")
+@export var blackout_vision_range: float = 3.8
+@export var blackout_lit_vision_range: float = 8.5
+@export var blackout_hearing_multiplier: float = 1.3
+@export var blackout_escalation_threshold: int = 2
+@export var max_active_traps: int = 2
+@export var cooldown_curse_duration: float = 4.5
+@export var eavesdrop_radius: float = 6.5
+@export var sound_reaction_delay: float = 0.35
 
 @onready var nav_agent: NavigationAgent3D = $NavigationAgent3D
 @onready var billboard: ChefBillboard = $ChefBillboard
@@ -198,9 +213,35 @@ var _last_path_goal: Vector3 = Vector3(INF, INF, INF)
 var _last_fear_intensity: float = -1.0
 var _footstep_timer: float = 0.0
 var is_blackout_mode: bool = false
+var is_blackout_active: bool = false
 var _pending_breaker_restore: bool = false
 var _breaker_restore_pos: Vector3 = Vector3.ZERO
 var _grope_sway_time: float = 0.0
+
+var _chase_skill_tree: ChefChaseSkillTree = null
+var _prediction_skill_tree: ChefPredictionSkillTree = null
+var _state_patrol: ChefPatrolState = null
+var _state_chase: ChefChaseState = null
+var _state_predict_confused: ChefPredictConfusedState = null
+var _state_cooldown_curse: ChefCooldownCurseState = null
+var _state_trap_ambush: ChefTrapAmbushState = null
+var _state_catch: ChefCatchState = null
+var _active_traps: Array[MouseTrapProp] = []
+var _last_breaker_pos: Vector3 = Vector3(-8.45, 1.05, -8.78)
+var _ambush_target_pos: Vector3 = Vector3.ZERO
+var _ambush_arrived: bool = false
+var _ambush_trap_placed: bool = false
+var _ambush_reason: String = ""
+var _ambush_scan_phase: float = 0.0
+var _curse_timer: float = 0.0
+var _curse_context: String = "search_fail"
+var _curse_muttered: bool = false
+var _curse_scan_phase: float = 0.0
+var _sound_reaction_timer: float = 0.0
+var _pending_sound_origin: Vector3 = Vector3.ZERO
+var _has_pending_sound: bool = false
+var _pending_sound_from_other_room: bool = false
+var _breaker_stand_pos: Vector3 = Vector3.ZERO
 
 var last_known_player_pos: Vector3 = Vector3.ZERO
 var last_known_move_dir: Vector3 = Vector3.ZERO
@@ -226,6 +267,7 @@ func _ready() -> void:
 	_virtual_mouse.name = "VirtualMouse"
 	_virtual_mouse.top_level = true
 	add_child(_virtual_mouse)
+	_init_oop_ai_modules()
 	for ray in [vision_raycast, grab_line_ray, front_obstacle_ray_low, front_obstacle_ray_high]:
 		if ray:
 			ray.add_exception(self)
@@ -234,6 +276,61 @@ func _ready() -> void:
 		catch_area.body_exited.connect(_on_catch_area_body_exited)
 	_stuck_anchor_pos = global_position
 	_sync_alert_indicator(0.0)
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(_on_game_run_reset):
+		gm.run_reset.connect(_on_game_run_reset)
+
+
+func _init_oop_ai_modules() -> void:
+	_chase_skill_tree = ChefChaseSkillTree.new()
+	_chase_skill_tree.name = "ChaseSkillTree"
+	_chase_skill_tree.base_run_speed = run_speed
+	add_child(_chase_skill_tree)
+
+	_prediction_skill_tree = ChefPredictionSkillTree.new()
+	_prediction_skill_tree.name = "PredictionSkillTree"
+	add_child(_prediction_skill_tree)
+
+	_state_patrol = ChefPatrolState.new()
+	_state_patrol.name = "State_Patrol"
+	add_child(_state_patrol)
+
+	_state_chase = ChefChaseState.new()
+	_state_chase.name = "State_Chase"
+	add_child(_state_chase)
+
+	_state_predict_confused = ChefPredictConfusedState.new()
+	_state_predict_confused.name = "State_PredictConfused"
+	add_child(_state_predict_confused)
+
+	_state_cooldown_curse = ChefCooldownCurseState.new()
+	_state_cooldown_curse.name = "State_CooldownCurse"
+	add_child(_state_cooldown_curse)
+
+	_state_trap_ambush = ChefTrapAmbushState.new()
+	_state_trap_ambush.name = "State_TrapAmbush"
+	add_child(_state_trap_ambush)
+
+	_state_catch = ChefCatchState.new()
+	_state_catch.name = "State_Catch"
+	add_child(_state_catch)
+
+
+func _on_game_run_reset() -> void:
+	is_blackout_active = false
+	is_blackout_mode = false
+	_pending_breaker_restore = false
+	_breaker_restore_pos = Vector3.ZERO
+	_has_pending_sound = false
+	_sound_reaction_timer = 0.0
+	clear_all_traps()
+	if _prediction_skill_tree:
+		_prediction_skill_tree.reset_skill_tree()
+	if _chase_skill_tree:
+		_chase_skill_tree.destruction_score = 0.0
+	if _virtual_mouse:
+		_virtual_mouse.deactivate()
+	transition_to(AIState.PATROL)
 
 
 func bind_references(mouse: MouseController, suspicion: ChefSuspicion) -> void:
@@ -362,6 +459,8 @@ func get_state_name(state: AIState = current_state) -> String:
 		AIState.CHECK_HIDESPOT: return "CHECK_HIDESPOT"
 		AIState.HOLDING_PLAYER: return "HOLDING_PLAYER"
 		AIState.STUNNED: return "STUNNED"
+		AIState.COOLDOWN_CURSE: return "COOLDOWN_CURSE"
+		AIState.TRAP_AMBUSH: return "TRAP_AMBUSH"
 	return "UNKNOWN"
 
 
@@ -393,14 +492,17 @@ func transition_to(new_state: AIState) -> void:
 			_high_grab_miss_cooldown_timer = 0.0
 			_too_high_timer = 0.0
 		AIState.INVESTIGATE:
+			_has_pending_sound = false
 			_arrived_at_investigate = false
 			_investigate_timer = 0.0
 			_hide_check_rolled = false
-			if _suspicion and _suspicion.has_investigation_target():
-				_investigate_target = _suspicion.get_investigation_target()
-			elif _mouse:
-				_investigate_target = _mouse.global_position
+			if _investigate_target == Vector3.ZERO:
+				if _suspicion and _suspicion.has_investigation_target():
+					_investigate_target = _suspicion.get_investigation_target()
+				elif _mouse:
+					_investigate_target = _mouse.global_position
 		AIState.CHASE:
+			_has_pending_sound = false
 			_lose_sight_timer = 0.0
 			_hide_check_rolled = false
 			_chase_prediction_applied = false
@@ -468,6 +570,16 @@ func transition_to(new_state: AIState) -> void:
 			if billboard:
 				billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
 				billboard.set_posture_pose("STUNNED")
+		AIState.COOLDOWN_CURSE:
+			if _state_cooldown_curse:
+				_state_cooldown_curse.enter(self)
+			else:
+				on_enter_cooldown_curse()
+		AIState.TRAP_AMBUSH:
+			if _state_trap_ambush:
+				_state_trap_ambush.enter(self)
+			else:
+				on_enter_trap_ambush()
 
 	if changed:
 		ai_state_changed.emit(get_state_name(current_state))
@@ -531,6 +643,16 @@ func tick_ai(delta: float) -> void:
 			_process_holding_player(delta)
 		AIState.STUNNED:
 			_process_stunned(delta)
+		AIState.COOLDOWN_CURSE:
+			if _state_cooldown_curse:
+				_state_cooldown_curse.physics_update(self, delta)
+			else:
+				step_cooldown_curse_behavior(delta)
+		AIState.TRAP_AMBUSH:
+			if _state_trap_ambush:
+				_state_trap_ambush.physics_update(self, delta)
+			else:
+				step_trap_ambush_behavior(delta, 0.0, 5.0)
 
 
 func _sync_sensor_pivot() -> void:
@@ -564,8 +686,53 @@ func set_low_vision_mode(low: bool) -> void:
 		vision_raycast.position.y = bend_eye_y if low else standing_eye_y
 
 
+func set_blackout_active(active: bool) -> void:
+	is_blackout_active = active
+	is_blackout_mode = active
+	if _suspicion:
+		_suspicion.set_blackout_hearing_multiplier(blackout_hearing_multiplier if active else 1.0)
+
+
+func get_effective_vision_range() -> float:
+	if not is_blackout_active and not is_blackout_mode:
+		return vision_range
+	if _mouse != null and is_instance_valid(_mouse) and is_inside_tree() and get_tree() != null:
+		for light_node in get_tree().get_nodes_in_group("residual_light_source"):
+			if not is_instance_valid(light_node) or not (light_node is Node3D):
+				continue
+			var n3 := light_node as Node3D
+			var r := float(n3.get_meta("residual_light_radius", 2.2))
+			if Vector2(_mouse.global_position.x - n3.global_position.x, _mouse.global_position.z - n3.global_position.z).length() <= r:
+				return blackout_lit_vision_range
+	return blackout_vision_range
+
+
+func is_mouse_visible_now() -> bool:
+	return _suspicion != null and _suspicion.is_player_in_sight
+
+
+func on_power_restored_at_breaker(breaker_pos: Vector3, total_blackouts: int) -> void:
+	_last_breaker_pos = breaker_pos
+	_pending_breaker_restore = false
+	if total_blackouts >= blackout_escalation_threshold:
+		_ambush_target_pos = Vector3(breaker_pos.x, 0.0, breaker_pos.z + 1.05)
+		_ambush_reason = "breaker"
+		transition_to(AIState.TRAP_AMBUSH)
+	else:
+		_curse_context = "breaker"
+		transition_to(AIState.COOLDOWN_CURSE)
+
+
 func evaluate_vision(delta: float) -> bool:
 	if _mouse == null or _suspicion == null:
+		return false
+
+	if _mouse.is_in_mouse_tunnel():
+		if _virtual_mouse != null and _virtual_mouse.is_synced_to_real:
+			_virtual_mouse.stop_at_tunnel_entrance(_mouse.global_position)
+		saw_mouse_enter_hide = false
+		if _suspicion.is_player_in_sight:
+			_suspicion.set_player_in_sight(false, _mouse.global_position)
 		return false
 
 	var mouse_in_hide := _mouse.is_hidden_in_hide_zone()
@@ -579,13 +746,7 @@ func evaluate_vision(delta: float) -> bool:
 	var dist := to_mouse.length()
 	var dist_xz := Vector2(to_mouse.x, to_mouse.z).length()
 
-	# During full room blackout, Chef is virtually blind — can only bump into mouse at point-blank (<= 0.95m)
-	if is_blackout_mode and dist > 0.95:
-		if _suspicion.is_player_in_sight:
-			_suspicion.set_player_in_sight(false, _mouse.global_position)
-		return false
-
-	var effective_vision_range := 0.95 if is_blackout_mode else vision_range
+	var effective_vision_range := get_effective_vision_range()
 	var in_frustum := dist <= effective_vision_range and to_mouse.y >= -0.25 and to_mouse.y <= 3.4
 	if in_frustum and dist_xz > 0.35:
 		var ang := billboard.facing_angle_rad if billboard else 0.0
@@ -623,11 +784,13 @@ func evaluate_low_hide_vision(max_reach_depth: float) -> Dictionary:
 	var result := {"seen": false, "in_reach": false, "depth": 999.0}
 	if _mouse == null or vision_raycast == null:
 		return result
+	if _mouse.is_in_mouse_tunnel():
+		return result
 
 	var mouse_center := _mouse.get_body_center_global_position()
 	var to_mouse := mouse_center - global_position
 	var dist_xz := Vector2(to_mouse.x, to_mouse.z).length()
-	if to_mouse.length() > vision_range:
+	if to_mouse.length() > get_effective_vision_range():
 		return result
 
 	var ang := billboard.facing_angle_rad if billboard else 0.0
@@ -748,7 +911,7 @@ func _sync_nav_target(effective_target: Vector3, force: bool = false) -> void:
 		_repath_timer = dynamic_repath_interval
 
 
-func force_repath_and_nudge() -> void:
+func force_repath_and_nudge(target_pos: Vector3 = Vector3.INF) -> void:
 	_repath_timer = 0.0
 	_last_nav_target = Vector3(INF, INF, INF)
 	_cached_2d_path = PackedVector3Array()
@@ -759,6 +922,47 @@ func force_repath_and_nudge() -> void:
 	_nudge_sign = -_nudge_sign
 	_stuck_timer = 0.0
 	_stuck_anchor_pos = global_position
+	_push_nearby_props_away()
+	if use_grid_pathfinder and _grid_pathfinder != null and _grid_pathfinder.is_built() and target_pos != Vector3.INF:
+		var safe_start := _grid_pathfinder.get_nearest_walkable_world_pos(global_position, get_world_3d())
+		_cached_2d_path = _grid_pathfinder.find_shortest_path(safe_start, target_pos, get_world_3d())
+		_cached_2d_path_idx = 1 if _cached_2d_path.size() > 1 else 0
+
+
+func _shove_blocking_props() -> void:
+	var count := get_slide_collision_count()
+	for i in range(count):
+		var col_info := get_slide_collision(i)
+		if col_info == null:
+			continue
+		var collider := col_info.get_collider()
+		if collider is PushableProp:
+			var prop := collider as PushableProp
+			var away := Vector3(prop.global_position.x - global_position.x, 0.0, prop.global_position.z - global_position.z)
+			if away.length_squared() < 0.0001:
+				away = Vector3(sin(billboard.facing_angle_rad), 0.0, cos(billboard.facing_angle_rad)) if billboard else Vector3.RIGHT
+			else:
+				away = away.normalized()
+			var tangent := Vector3(-away.z, 0.0, away.x) * _nudge_sign
+			var impulse_dir := (away * 0.65 + tangent * 0.75).normalized()
+			prop.apply_central_impulse(impulse_dir * maxf(prop.mass * 8.5, 6.0))
+
+
+func _push_nearby_props_away() -> void:
+	if not is_inside_tree() or get_tree() == null:
+		return
+	var root := get_tree().current_scene
+	if root == null:
+		return
+	for node in root.find_children("*", "PushableProp", true, false):
+		if node is PushableProp and is_instance_valid(node):
+			var prop := node as PushableProp
+			var d_vec := Vector3(prop.global_position.x - global_position.x, 0.0, prop.global_position.z - global_position.z)
+			var dist := d_vec.length()
+			if dist <= 1.25:
+				var dir := d_vec.normalized() if dist > 0.01 else Vector3.RIGHT
+				var side := Vector3(-dir.z, 0.0, dir.x) * _nudge_sign
+				prop.apply_central_impulse((dir * 0.55 + side * 0.85).normalized() * maxf(prop.mass * 9.5, 7.0))
 
 
 func move_toward_target(target_pos: Vector3, speed: float, delta: float, anim_when_moving: ChefBillboard.AnimState, check_edges: bool = false) -> float:
@@ -853,8 +1057,9 @@ func move_toward_target(target_pos: Vector3, speed: float, delta: float, anim_wh
 
 	var pos_before := global_position
 	move_and_slide()
+	_shove_blocking_props()
 	var moved_xz := Vector2(global_position.x - pos_before.x, global_position.z - pos_before.z).length()
-	actual_horizontal_speed = Vector2(velocity.x, velocity.z).length()
+	actual_horizontal_speed = moved_xz / maxf(delta, 0.0001)
 	if moved_xz < 0.0005:
 		actual_horizontal_speed = 0.0
 
@@ -863,9 +1068,9 @@ func move_toward_target(target_pos: Vector3, speed: float, delta: float, anim_wh
 		if progress_from_anchor < anti_stuck_min_move:
 			_stuck_timer += delta
 			if _stuck_timer >= anti_stuck_time:
-				if _stuck_recovery_attempts == 0:
-					_stuck_recovery_attempts = 1
-					force_repath_and_nudge()
+				if _stuck_recovery_attempts < 3:
+					_stuck_recovery_attempts += 1
+					force_repath_and_nudge(effective_target)
 				else:
 					is_stuck = true
 					stopped_at_edge = check_edges
@@ -911,17 +1116,38 @@ func _process_patrol(delta: float) -> void:
 	if _suspicion and _suspicion.suspicion >= 100.0:
 		transition_to(AIState.CHASE)
 		return
+	if _has_pending_sound and not _pending_breaker_restore:
+		stop_moving(delta)
+		_face_position_xz(_pending_sound_origin, delta)
+		_sound_reaction_timer -= delta
+		if _sound_reaction_timer <= 0.0:
+			var target_pt := _pending_sound_origin
+			var other_room := _pending_sound_from_other_room
+			_has_pending_sound = false
+			_investigate_target = target_pt
+			_investigate_from_other_room = other_room
+			last_known_player_pos = target_pt
+			_arrived_at_investigate = false
+			_investigate_timer = 0.0
+			_hide_check_rolled = false
+			_cached_2d_path = PackedVector3Array()
+			transition_to(AIState.INVESTIGATE)
+		return
 	if _suspicion and _suspicion.suspicion >= _suspicion.suspicious_threshold and not _pending_breaker_restore:
 		transition_to(AIState.INVESTIGATE)
 		return
 
-	# Priority Schedule Task: if power is out, Chef ALWAYS walks to the Breaker to flip it back on!
+	# Priority Schedule Task: if power is out, Chef ALWAYS walks to the BreakerStandPoint to flip it back on!
 	if _pending_breaker_restore:
-		var breaker_stand := Vector3(_breaker_restore_pos.x, 0.0, _breaker_restore_pos.z + 0.95)
-		var dist_breaker := move_toward_target(breaker_stand, walk_speed, delta, ChefBillboard.AnimState.WALK, false)
-		if dist_breaker <= 0.75 or is_stuck:
+		var breaker_stand := _breaker_stand_pos if _breaker_stand_pos != Vector3.ZERO else Vector3(_breaker_restore_pos.x, 0.0, _breaker_restore_pos.z + 1.25)
+		var dist_stand := move_toward_target(breaker_stand, walk_speed, delta, ChefBillboard.AnimState.WALK, false)
+		var dist_breaker_raw := Vector2(global_position.x - _breaker_restore_pos.x, global_position.z - _breaker_restore_pos.z).length()
+		if dist_stand <= 1.05 or dist_breaker_raw <= breaker_interact_reach:
 			stop_moving(delta)
 			_face_position_xz(_breaker_restore_pos, delta)
+		elif is_stuck:
+			_stuck_recovery_attempts = 0
+			force_repath_and_nudge(breaker_stand)
 		return
 
 	if patrol_points.is_empty():
@@ -953,6 +1179,9 @@ func _process_investigate(delta: float) -> void:
 	if _suspicion and _suspicion.suspicion >= 100.0:
 		transition_to(AIState.CHASE)
 		return
+	if _pending_breaker_restore:
+		transition_to(AIState.PATROL)
+		return
 
 	if _suspicion and _suspicion.is_player_in_sight and _mouse != null:
 		_investigate_target = _mouse.global_position
@@ -963,7 +1192,10 @@ func _process_investigate(delta: float) -> void:
 
 	if not _arrived_at_investigate:
 		var dist := move_toward_target(_investigate_target, move_speed, delta, ChefBillboard.AnimState.WALK, true)
-		if dist <= waypoint_tolerance + 0.3 or stopped_at_edge or is_stuck:
+		if _pending_breaker_restore and is_stuck and dist > breaker_interact_reach:
+			_stuck_recovery_attempts = 0
+			force_repath_and_nudge(_investigate_target)
+		elif dist <= waypoint_tolerance + 0.3 or stopped_at_edge or is_stuck:
 			_arrived_at_investigate = true
 			_investigate_timer = 0.0
 			stop_moving(delta)
@@ -1107,10 +1339,7 @@ func _process_search(delta: float) -> void:
 		var dur := hide_spot_search_time if at_hide else search_duration
 		_search_timer += delta
 		if _search_timer >= dur:
-			if _suspicion:
-				_suspicion.cool_down_to_patrol()
-				_suspicion.clear_investigation_targets()
-			transition_to(AIState.PATROL)
+			_handle_search_failed()
 
 
 func _process_cross_room_search(delta: float) -> void:
@@ -1121,10 +1350,7 @@ func _process_cross_room_search(delta: float) -> void:
 	_cross_room_total_timer += delta
 	if search_queue.is_empty() or _cross_room_total_timer >= max_search_duration:
 		search_queue.clear()
-		if _suspicion:
-			_suspicion.cool_down_to_patrol()
-			_suspicion.clear_investigation_targets()
-		transition_to(AIState.PATROL)
+		_handle_search_failed()
 		return
 
 	var target_pt := search_queue[0]
@@ -1573,6 +1799,12 @@ func set_alert_flash(mode: String, time_sec: float = 0.0) -> void:
 	elif mode == "HIDE_TELEGRAPH":
 		alert_indicator.text = "?!"
 		alert_indicator.modulate = Color(1.0, 0.25, 0.15, 1.0) if pulse else Color(1.0, 0.65, 0.15, 1.0)
+	elif mode == "AMBUSH":
+		alert_indicator.text = "!!"
+		alert_indicator.modulate = Color(0.95, 0.15, 0.15, 1.0) if pulse else Color(1.0, 0.45, 0.10, 1.0)
+	elif mode == "CURSE":
+		alert_indicator.text = "#@!"
+		alert_indicator.modulate = Color(1.0, 0.72, 0.20, 1.0)
 
 
 func _on_suspicion_changed(suspicion: float, _state_text: String) -> void:
@@ -1626,31 +1858,57 @@ func _on_sound_heard(origin: Vector3, loudness: float, source_tag: String) -> vo
 		return
 
 	var is_breaker := source_tag == "breaker_clack"
-	var is_distraction := source_tag == "prop_crash" or is_breaker
+	var is_distraction := source_tag in ["prop_crash", "breaker_clack", "kitchen_timer", "mouse_trap_snap", "mouse_trap_disarm", "mouse_high_fall"]
 
-	# Chef knows his own breaker box location, but for all other sounds he only knows the rough DIRECTION!
-	var heard_target := Vector3(origin.x, 0.0, origin.z + 0.95) if is_breaker else _estimate_sound_direction_target(origin)
+	# ChefSuspicion._on_sound_emitted() already applies XZ jitter once; route directly to the heard position
+	var heard_target := Vector3(origin.x, 0.0, origin.z + 0.95) if is_breaker else Vector3(origin.x, 0.0, origin.z)
 
-	# If Chef is chasing but currently lost sight of the real mouse, a loud prop crash redirects VirtualMouse toward that direction!
+	# If Chef is chasing but currently lost sight of the real mouse, a loud distraction redirects VirtualMouse!
 	if current_state == AIState.CHASE:
 		if is_distraction and not _suspicion.is_player_in_sight:
 			if _virtual_mouse:
-				_virtual_mouse.place_at_sound_origin(heard_target)
+				_virtual_mouse.redirect_to_sound(heard_target, true)
 			_last_chase_target = heard_target
 			last_known_player_pos = heard_target
 			_cached_2d_path = PackedVector3Array()
 		return
 
-	# During blackout, prioritize restoring the breaker unless the sound is the breaker itself
-	if _pending_breaker_restore and not is_breaker:
-		return
+	var dist := global_position.distance_to(origin)
+	# During blackout, prioritize restoring the breaker unless the sound is a major lure or very close footsteps.
+	# If the sound is the breaker itself, keep heading straight to _breaker_stand_pos instead of entering INVESTIGATE/SEARCH.
+	if _pending_breaker_restore:
+		if is_breaker:
+			return
+		if not is_distraction and dist > _suspicion.close_sound_detect_distance:
+			return
 
 	var sound_room := get_room_at_position(origin)
 	var chef_room := get_room_at_position(global_position)
 	var from_other_room := sound_room != null and chef_room != null and sound_room != chef_room
+
+	# Never let distant footsteps interrupt SEARCH / CROSS_ROOM_SEARCH; only distractions or very close sounds redirect.
+	if current_state in [AIState.SEARCH, AIState.CROSS_ROOM_SEARCH]:
+		if is_distraction or dist <= _suspicion.close_sound_detect_distance:
+			if _virtual_mouse:
+				_virtual_mouse.redirect_to_sound(heard_target, is_distraction)
+			_search_target = heard_target
+			_investigate_target = heard_target
+			_investigate_from_other_room = from_other_room
+			last_known_player_pos = heard_target
+			_cached_2d_path = PackedVector3Array()
+			if is_distraction:
+				transition_to(AIState.INVESTIGATE)
+		return
+
 	if is_distraction or _suspicion.suspicion >= _suspicion.suspicious_threshold or loudness >= 2.0:
 		if _virtual_mouse:
-			_virtual_mouse.place_at_sound_origin(heard_target)
+			_virtual_mouse.redirect_to_sound(heard_target, is_distraction)
+		if current_state == AIState.PATROL and dist > 3.5 and not is_distraction and sound_reaction_delay > 0.0:
+			_has_pending_sound = true
+			_sound_reaction_timer = sound_reaction_delay
+			_pending_sound_origin = heard_target
+			_pending_sound_from_other_room = from_other_room
+			return
 		_investigate_target = heard_target
 		_investigate_from_other_room = from_other_room
 		last_known_player_pos = heard_target
@@ -1662,11 +1920,12 @@ func _on_sound_heard(origin: Vector3, loudness: float, source_tag: String) -> vo
 			transition_to(AIState.INVESTIGATE)
 
 
-func set_blackout_mode(active: bool, breaker_pos: Vector3 = Vector3.ZERO) -> void:
-	is_blackout_mode = active
+func set_blackout_mode(active: bool, breaker_pos: Vector3 = Vector3.ZERO, stand_pos: Vector3 = Vector3.ZERO) -> void:
+	set_blackout_active(active)
 	_pending_breaker_restore = active
 	if active:
 		_breaker_restore_pos = breaker_pos
+		_breaker_stand_pos = stand_pos if stand_pos != Vector3.ZERO else Vector3(breaker_pos.x, 0.0, breaker_pos.z + 1.25)
 		_grope_sway_time = 0.0
 		if _suspicion and _mouse and global_position.distance_to(_mouse.global_position) > 1.2:
 			_suspicion.notify_lost_sight(40.0)
@@ -1674,14 +1933,16 @@ func set_blackout_mode(active: bool, breaker_pos: Vector3 = Vector3.ZERO) -> voi
 			transition_to(AIState.PATROL)
 	else:
 		_breaker_restore_pos = Vector3.ZERO
+		_breaker_stand_pos = Vector3.ZERO
 
 
-func send_to_breaker(breaker_pos: Vector3) -> void:
+func send_to_breaker(breaker_pos: Vector3, stand_pos: Vector3 = Vector3.ZERO) -> void:
 	_pending_breaker_restore = true
 	_breaker_restore_pos = breaker_pos
+	_breaker_stand_pos = stand_pos if stand_pos != Vector3.ZERO else Vector3(breaker_pos.x, 0.0, breaker_pos.z + 1.25)
 	if current_state in [AIState.GRAB_ATTEMPT, AIState.HIGH_GRAB_ATTEMPT, AIState.CHECK_HIDESPOT, AIState.HOLDING_PLAYER, AIState.STUNNED]:
 		return
-	var stand_spot := Vector3(breaker_pos.x, 0.0, breaker_pos.z + 0.95)
+	var stand_spot := _breaker_stand_pos
 	if _virtual_mouse:
 		_virtual_mouse.place_at_sound_origin(breaker_pos)
 	_investigate_target = stand_spot
@@ -1713,3 +1974,221 @@ func get_debug_minimap_data() -> Dictionary:
 		"chef_facing": billboard.facing_angle_rad if billboard else 0.0,
 		"virtual_mouse": _virtual_mouse,
 	}
+
+
+# --- OOP State Helpers & Escalation / Eavesdrop / Trap Ambush ---
+
+func reset_patrol_pause() -> void:
+	_pause_timer = 0.0
+
+
+func step_patrol_behavior(delta: float) -> void:
+	_process_patrol(delta)
+
+
+func on_enter_chase() -> void:
+	_lose_sight_timer = 0.0
+
+
+func step_chase_behavior(delta: float) -> void:
+	_process_chase(delta)
+
+
+func on_enter_predict() -> void:
+	_arrived_at_search = false
+	_search_timer = 0.0
+
+
+func on_enter_confused() -> void:
+	_arrived_at_search = true
+	_search_timer = 0.0
+
+
+func step_predict_behavior(delta: float) -> void:
+	_process_search(delta)
+
+
+func step_confused_behavior(delta: float) -> void:
+	_process_search(delta)
+
+
+func step_grab_attempt_behavior(delta: float) -> void:
+	_process_grab_attempt(delta)
+
+
+func step_check_hidespot_behavior(delta: float) -> void:
+	_process_check_hidespot(delta)
+
+
+func step_holding_player_behavior(delta: float) -> void:
+	_process_holding_player(delta)
+
+
+func _handle_search_failed() -> void:
+	if _prediction_skill_tree:
+		_prediction_skill_tree.record_missed_catch()
+	if _prediction_skill_tree != null and _prediction_skill_tree.should_enter_trap_ambush():
+		_ambush_target_pos = _find_best_trap_spot()
+		_ambush_reason = "frustrated"
+		transition_to(AIState.TRAP_AMBUSH)
+	else:
+		_curse_context = "search_fail"
+		transition_to(AIState.COOLDOWN_CURSE)
+
+
+func on_enter_cooldown_curse() -> void:
+	_curse_timer = 0.0
+	_curse_muttered = false
+	_curse_scan_phase = 0.0
+	set_alert_flash("CURSE", 0.0)
+
+
+func step_cooldown_curse_behavior(delta: float) -> void:
+	stop_moving(delta)
+	_curse_timer += delta
+	_curse_scan_phase += delta
+	set_alert_flash("CURSE", _curse_timer)
+
+	if billboard:
+		var look_off := sin(_curse_scan_phase * 2.2) * 0.45
+		_set_facing_angle(lerp_angle(billboard.facing_angle_rad, billboard.facing_angle_rad + look_off * delta * 3.0, 0.5))
+
+	if not _curse_muttered and _curse_timer >= 0.45:
+		_curse_muttered = true
+		_emit_contextual_mutter()
+
+	if is_mouse_visible_now() and _suspicion != null and _suspicion.suspicion >= _suspicion.alert_threshold:
+		transition_to(AIState.CHASE)
+		return
+
+	if _curse_timer >= cooldown_curse_duration:
+		set_alert_flash("", 0.0)
+		if _suspicion:
+			_suspicion.cool_down_to_patrol()
+			_suspicion.clear_investigation_targets()
+		transition_to(AIState.PATROL)
+
+
+func _emit_contextual_mutter() -> void:
+	var breaker_lines := [
+		"Lại sập cầu dao nữa rồi... Lần sau ta sẽ đặt bẫy ngay quanh góc cầu dao!",
+		"Cầu dao tổng cứ nhảy mãi, may mà chìa khóa đồng vẫn để ngoài phòng khách.",
+		"Chắc chắn có con chuột mò quanh góc tủ lạnh với cầu dao... để coi mi trốn đâu!",
+	]
+	var search_lines := [
+		"Chạy đâu mất tiêu rồi? Kiểu gì cũng luồn qua lỗ chuột hay trèo lên ống thông gió trên cao!",
+		"Cái lồng phô mai có cả khóa điện lẫn chìa đồng ngoài phòng khách, đố mi mở nổi!",
+		"Tức thật! Tí nữa phải xem lại tờ lịch trình trên tủ lạnh với kiểm tra mấy tấm ván phòng khách mới được...",
+	]
+	var pool := breaker_lines if _curse_context == "breaker" else search_lines
+	var idx := randi() % pool.size()
+	chef_mutter_line.emit(pool[idx], global_position, eavesdrop_radius)
+
+
+func emit_mutter_now(custom_line: String = "") -> void:
+	if custom_line.is_empty():
+		_emit_contextual_mutter()
+	else:
+		chef_mutter_line.emit(custom_line, global_position, eavesdrop_radius)
+
+
+func on_enter_trap_ambush() -> void:
+	_ambush_arrived = false
+	_ambush_trap_placed = false
+	_ambush_scan_phase = 0.0
+	if _ambush_target_pos == Vector3.ZERO:
+		_ambush_target_pos = _find_best_trap_spot()
+	set_alert_flash("AMBUSH", 0.0)
+
+
+func step_trap_ambush_behavior(delta: float, elapsed: float, duration: float) -> void:
+	set_alert_flash("AMBUSH", elapsed)
+	if is_mouse_visible_now() and _suspicion != null and _suspicion.suspicion >= _suspicion.alert_threshold:
+		transition_to(AIState.CHASE)
+		return
+
+	if not _ambush_arrived:
+		var dist := move_toward_target(_ambush_target_pos, alert_investigate_speed, delta, ChefBillboard.AnimState.WALK, true)
+		if dist <= 1.05 or stopped_at_edge or is_stuck:
+			_ambush_arrived = true
+			stop_moving(delta)
+			if not _ambush_trap_placed:
+				_ambush_trap_placed = true
+				place_ambush_trap(_ambush_target_pos)
+	else:
+		stop_moving(delta)
+		_ambush_scan_phase += delta
+		var base_ang := get_facing_to_position(_ambush_target_pos)
+		var sweep := sin(_ambush_scan_phase * 2.2) * 0.55
+		_set_facing_angle(lerp_angle(billboard.facing_angle_rad, base_ang + sweep, minf(turn_speed * delta, 1.0)))
+
+	if elapsed >= duration:
+		if not _ambush_trap_placed:
+			_ambush_trap_placed = true
+			place_ambush_trap(_ambush_target_pos)
+		set_alert_flash("", 0.0)
+		if _suspicion:
+			_suspicion.cool_down_to_patrol()
+			_suspicion.clear_investigation_targets()
+		transition_to(AIState.PATROL)
+
+
+func _find_best_trap_spot() -> Vector3:
+	var ref_pos := last_known_player_pos if last_known_player_pos != Vector3.ZERO else global_position
+	var best_pos := Vector3(ref_pos.x, 0.0, ref_pos.z)
+	var best_d2 := INF
+	if is_inside_tree() and get_tree() != null:
+		for node in get_tree().get_nodes_in_group("hide_zones"):
+			if not is_instance_valid(node) or not (node is Node3D):
+				continue
+			var p := (node as Node3D).global_position
+			var d2 := Vector2(p.x - ref_pos.x, p.z - ref_pos.z).length_squared()
+			if d2 < best_d2:
+				best_d2 = d2
+				best_pos = Vector3(p.x, 0.0, p.z)
+	if _grid_pathfinder != null and _grid_pathfinder.is_built():
+		best_pos = _grid_pathfinder.get_nearest_walkable_world_pos(best_pos, get_world_3d())
+	return Vector3(best_pos.x, 0.0, best_pos.z)
+
+
+func place_ambush_trap(spot: Vector3) -> MouseTrapProp:
+	for i in range(_active_traps.size() - 1, -1, -1):
+		if not is_instance_valid(_active_traps[i]):
+			_active_traps.remove_at(i)
+	while _active_traps.size() >= maxi(max_active_traps, 1):
+		var oldest := _active_traps.pop_front() as MouseTrapProp
+		if is_instance_valid(oldest):
+			oldest.queue_free()
+
+	var trap := MouseTrapProp.new()
+	trap.name = "ChefMouseTrap_%d" % Time.get_ticks_msec()
+	var spawn_pos := Vector3(spot.x, 0.01, spot.z)
+	if _grid_pathfinder != null and _grid_pathfinder.is_built():
+		var walkable := _grid_pathfinder.get_nearest_walkable_world_pos(spot, get_world_3d())
+		spawn_pos = Vector3(walkable.x, 0.01, walkable.z)
+	trap.position = spawn_pos
+
+	var parent_target := get_parent() if get_parent() != null else self
+	parent_target.add_child(trap)
+	_active_traps.append(trap)
+	trap_placed.emit(trap)
+	return trap
+
+
+func get_active_trap_count() -> int:
+	var count := 0
+	for t in _active_traps:
+		if is_instance_valid(t):
+			count += 1
+	return count
+
+
+func clear_all_traps() -> void:
+	for t in _active_traps:
+		if is_instance_valid(t):
+			t.queue_free()
+	_active_traps.clear()
+	if is_inside_tree() and get_tree() != null:
+		for node in get_tree().get_nodes_in_group("mouse_traps"):
+			if is_instance_valid(node):
+				node.queue_free()

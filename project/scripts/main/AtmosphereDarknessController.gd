@@ -39,9 +39,26 @@ func setup(mouse: MouseController, kitchen_level: Node3D) -> void:
 
 func set_blackout(active: bool) -> void:
 	_is_blackout = active
-	# Re-scan lights lazily in case procedural KitchenDressing added pendant spotlights after _ready
-	if _room_lights.is_empty():
-		_cache_level_lights()
+	refresh_level_lights()
+
+
+func refresh_level_lights() -> void:
+	if _kitchen_level == null:
+		return
+	_collect_new_lights_recursive(_kitchen_level)
+
+
+func _collect_new_lights_recursive(node: Node) -> void:
+	if node is OmniLight3D or node is SpotLight3D:
+		var l := node as Light3D
+		if bool(l.get_meta("keep_on_in_blackout", false)):
+			return
+		var id := l.get_instance_id()
+		if not _room_light_base_energies.has(id):
+			_room_lights.append(l)
+			_room_light_base_energies[id] = l.light_energy
+	for child in node.get_children():
+		_collect_new_lights_recursive(child)
 
 
 func is_blackout() -> bool:
@@ -105,6 +122,8 @@ func _cache_level_lights() -> void:
 func _collect_lights_recursive(node: Node) -> void:
 	if node is OmniLight3D or node is SpotLight3D:
 		var l := node as Light3D
+		if bool(l.get_meta("keep_on_in_blackout", false)):
+			return
 		_room_lights.append(l)
 		_room_light_base_energies[l.get_instance_id()] = l.light_energy
 	for child in node.get_children():
@@ -117,7 +136,7 @@ func _attach_mouse_night_light() -> void:
 	_mouse_night_light = OmniLight3D.new()
 	_mouse_night_light.name = "MouseNightVisionLight"
 	_mouse_night_light.position = Vector3(0.0, 0.24, 0.0)
-	_mouse_night_light.light_color = Color(0.66, 0.52, 0.28)
+	_mouse_night_light.light_color = Color(0.88, 0.72, 0.46)
 	_mouse_night_light.light_energy = 0.0
 	_mouse_night_light.omni_range = 2.05
 	_mouse_night_light.omni_attenuation = 2.5
@@ -163,5 +182,14 @@ func _apply_world_lighting() -> void:
 		l.light_energy = base_e * light_scale
 
 	if _mouse_night_light and is_instance_valid(_mouse_night_light):
-		# Very faint mouse night-vision ONLY during blackout so the player can barely make out immediate shapes
-		_mouse_night_light.light_energy = 0.13 * _blackout_factor
+		# Warm amber night-vision ONLY during blackout (strictly 0.0 in lit kitchen)
+		_mouse_night_light.light_energy = 0.16 * _blackout_factor
+
+	if _mouse and is_instance_valid(_mouse) and _mouse.billboard_sprite and _mouse.billboard_sprite.has_method("set_environment_tint"):
+		_mouse.billboard_sprite.set_environment_tint(_hide_factor, _blackout_factor)
+
+	var parent_node := get_parent()
+	if parent_node:
+		var chef_bb := parent_node.get_node_or_null("ChefAI/ChefBillboard")
+		if chef_bb and chef_bb.has_method("set_blackout_tint"):
+			chef_bb.set_blackout_tint(_blackout_factor)

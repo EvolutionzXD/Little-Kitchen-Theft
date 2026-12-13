@@ -1,0 +1,475 @@
+extends Node
+## Centralized AudioManager Autoload:
+## - Manages Master, SFX, and BGM buses + persistent ConfigFile settings (user://settings.cfg)
+## - Provides 16-node 3D spatial SFX pool hooked to SoundEventBus + 8-node 2D SFX pool
+## - Provides Adaptive BGM crossfading (Patrol / Tension / Chase) and suspicion-driven Heartbeat
+## - Loads real .ogg/.wav files from res://assets/audio/ when present, else generates clean procedural AudioStreamWAV fallbacks.
+
+const SETTINGS_PATH := "user://settings.cfg"
+const SAMPLE_RATE := 22050
+const SFX_POOL_3D_SIZE := 16
+const SFX_POOL_2D_SIZE := 8
+
+var _stream_cache: Dictionary = {}
+var _pool_3d: Array[AudioStreamPlayer3D] = []
+var _pool_2d: Array[AudioStreamPlayer] = []
+var _pool_3d_idx: int = 0
+var _pool_2d_idx: int = 0
+var _tag_cooldowns: Dictionary = {}
+
+var _bgm_players: Dictionary = {}
+var _bgm_target_weights: Dictionary = {"patrol": 0.0, "tension": 0.0, "chase": 0.0}
+var _bgm_current_weights: Dictionary = {"patrol": 0.0, "tension": 0.0, "chase": 0.0}
+var _bgm_started: bool = false
+
+var _heartbeat_timer: float = 0.0
+var _cached_settings: Dictionary = {}
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_ensure_audio_buses()
+	_build_pools()
+	_build_bgm_layers()
+	load_settings()
+
+	var bus := get_node_or_null("/root/SoundEventBus")
+	if bus and bus.has_signal("sound_emitted") and not bus.sound_emitted.is_connected(_on_sound_event_emitted):
+		bus.sound_emitted.connect(_on_sound_event_emitted)
+
+
+func _ensure_audio_buses() -> void:
+	var layout_path := "res://default_bus_layout.tres"
+	if ResourceLoader.exists(layout_path) and AudioServer.get_bus_index("SFX") < 0:
+		var layout := load(layout_path) as AudioBusLayout
+		if layout:
+			AudioServer.set_bus_layout(layout)
+
+	for bus_name in ["SFX", "BGM"]:
+		if AudioServer.get_bus_index(bus_name) < 0:
+			var idx := AudioServer.bus_count
+			AudioServer.add_bus(idx)
+			AudioServer.set_bus_name(idx, bus_name)
+			AudioServer.set_bus_send(idx, "Master")
+
+
+func _build_pools() -> void:
+	var root_3d := Node.new()
+	root_3d.name = "Pool3D"
+	add_child(root_3d)
+	for i in range(SFX_POOL_3D_SIZE):
+		var p3 := AudioStreamPlayer3D.new()
+		p3.name = "SFX3D_%d" % i
+		p3.bus = &"SFX"
+		p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		p3.unit_size = 2.4
+		p3.max_distance = 20.0
+		root_3d.add_child(p3)
+		_pool_3d.append(p3)
+
+	var root_2d := Node.new()
+	root_2d.name = "Pool2D"
+	add_child(root_2d)
+	for i in range(SFX_POOL_2D_SIZE):
+		var p2 := AudioStreamPlayer.new()
+		p2.name = "SFX2D_%d" % i
+		p2.bus = &"SFX"
+		root_2d.add_child(p2)
+		_pool_2d.append(p2)
+
+
+func _build_bgm_layers() -> void:
+	var bgm_root := Node.new()
+	bgm_root.name = "AdaptiveBGM"
+	add_child(bgm_root)
+
+	var map_ids := {
+		"patrol": "bgm_patrol",
+		"tension": "bgm_tension",
+		"chase": "bgm_chase",
+	}
+	for layer_key in map_ids.keys():
+		var player := AudioStreamPlayer.new()
+		player.name = "BGM_" + layer_key
+		player.bus = &"BGM"
+		player.volume_db = -80.0
+		player.stream = _get_or_build_stream(map_ids[layer_key], true)
+		bgm_root.add_child(player)
+		_bgm_players[layer_key] = player
+
+
+func set_bus_volume(bus_name: String, linear: float) -> void:
+	var idx := AudioServer.get_bus_index(bus_name)
+	if idx < 0:
+		return
+	var clamped := clampf(linear, 0.0, 1.0)
+	AudioServer.set_bus_mute(idx, clamped <= 0.001)
+	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(clamped, 0.0001)))
+
+
+func get_bus_volume(bus_name: String) -> float:
+	var idx := AudioServer.get_bus_index(bus_name)
+	if idx < 0:
+		return 1.0
+	if AudioServer.is_bus_mute(idx):
+		return 0.0
+	return clampf(db_to_linear(AudioServer.get_bus_volume_db(idx)), 0.0, 1.0)
+
+
+func set_bus_muted(bus_name: String, muted: bool) -> void:
+	var idx := AudioServer.get_bus_index(bus_name)
+	if idx >= 0:
+		AudioServer.set_bus_mute(idx, muted)
+
+
+func is_bus_muted(bus_name: String) -> bool:
+	var idx := AudioServer.get_bus_index(bus_name)
+	return AudioServer.is_bus_mute(idx) if idx >= 0 else false
+
+
+func save_settings(controls_dict: Dictionary = {}) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_PATH)
+	for bus_name in ["Master", "SFX", "BGM"]:
+		cfg.set_value("audio", bus_name.to_lower() + "_volume", get_bus_volume(bus_name))
+		cfg.set_value("audio", bus_name.to_lower() + "_muted", is_bus_muted(bus_name))
+	if controls_dict.has("mouse_sensitivity"):
+		cfg.set_value("controls", "mouse_sensitivity", float(controls_dict["mouse_sensitivity"]))
+	if controls_dict.has("camera_mode"):
+		cfg.set_value("controls", "camera_mode", int(controls_dict["camera_mode"]))
+	cfg.save(SETTINGS_PATH)
+	_cached_settings = _read_cfg_dict(cfg)
+
+
+func load_settings() -> Dictionary:
+	var cfg := ConfigFile.new()
+	var err := cfg.load(SETTINGS_PATH)
+	if err == OK:
+		for bus_name in ["Master", "SFX", "BGM"]:
+			var key_v: String = str(bus_name).to_lower() + "_volume"
+			var key_m: String = str(bus_name).to_lower() + "_muted"
+			if cfg.has_section_key("audio", key_v):
+				set_bus_volume(bus_name, float(cfg.get_value("audio", key_v, 1.0)))
+			if cfg.has_section_key("audio", key_m):
+				set_bus_muted(bus_name, bool(cfg.get_value("audio", key_m, false)))
+	_cached_settings = _read_cfg_dict(cfg)
+	return _cached_settings.duplicate(true)
+
+
+func _read_cfg_dict(cfg: ConfigFile) -> Dictionary:
+	return {
+		"master_volume": float(cfg.get_value("audio", "master_volume", 1.0)),
+		"sfx_volume": float(cfg.get_value("audio", "sfx_volume", 1.0)),
+		"bgm_volume": float(cfg.get_value("audio", "bgm_volume", 0.75)),
+		"master_muted": bool(cfg.get_value("audio", "master_muted", false)),
+		"sfx_muted": bool(cfg.get_value("audio", "sfx_muted", false)),
+		"bgm_muted": bool(cfg.get_value("audio", "bgm_muted", false)),
+		"mouse_sensitivity": float(cfg.get_value("controls", "mouse_sensitivity", 0.0025)),
+		"camera_mode": int(cfg.get_value("controls", "camera_mode", 1)),
+	}
+
+
+func get_cached_settings() -> Dictionary:
+	return _cached_settings.duplicate(true)
+
+
+func _on_sound_event_emitted(origin: Vector3, radius: float, loudness: float, source_tag: String) -> void:
+	var cooldown := 0.14 if source_tag in ["mouse_walk", "mouse_sprint", "mouse_crouch", "mouse_climb", "heavy_drag", "chew_vent", "wire_chew"] else 0.04
+	var vol_db := clampf(linear_to_db(clampf(loudness * 0.45, 0.12, 1.4)), -20.0, 2.0)
+	var pitch := randf_range(0.93, 1.08)
+	play_sfx_3d(source_tag, origin, maxf(radius * 1.35, 6.0), vol_db, cooldown, pitch)
+
+
+func play_sfx_3d(sound_id: String, world_pos: Vector3, max_dist: float = 16.0, volume_db: float = 0.0, cooldown_sec: float = 0.05, pitch: float = 1.0) -> void:
+	if _pool_3d.is_empty():
+		return
+	var now := Time.get_ticks_msec() * 0.001
+	var last_t := float(_tag_cooldowns.get("3d_" + sound_id, -999.0))
+	if cooldown_sec > 0.0 and (now - last_t) < cooldown_sec:
+		return
+	_tag_cooldowns["3d_" + sound_id] = now
+
+	var player: AudioStreamPlayer3D = _pool_3d[_pool_3d_idx]
+	_pool_3d_idx = (_pool_3d_idx + 1) % _pool_3d.size()
+	player.stop()
+	player.stream = _get_or_build_stream(sound_id, false)
+	player.global_position = world_pos
+	player.max_distance = maxf(max_dist, 4.0)
+	player.unit_size = clampf(max_dist * 0.16, 1.2, 4.5)
+	player.volume_db = volume_db
+	player.pitch_scale = pitch
+	if DisplayServer.get_name() != "headless":
+		player.play()
+
+
+func play_sfx_2d(sound_id: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+	if _pool_2d.is_empty():
+		return
+	var player: AudioStreamPlayer = _pool_2d[_pool_2d_idx]
+	_pool_2d_idx = (_pool_2d_idx + 1) % _pool_2d.size()
+	player.stop()
+	player.stream = _get_or_build_stream(sound_id, false)
+	player.volume_db = volume_db
+	player.pitch_scale = pitch
+	if DisplayServer.get_name() != "headless":
+		player.play()
+
+
+func play_chef_footstep(world_pos: Vector3, intensity: float = 1.0) -> void:
+	var vol_db := clampf(linear_to_db(clampf(intensity * 0.85, 0.25, 1.2)), -12.0, 2.0)
+	play_sfx_3d("chef_footstep", world_pos, 18.0, vol_db, 0.12, randf_range(0.88, 1.04))
+
+
+func play_chef_mutter(world_pos: Vector3) -> void:
+	play_sfx_3d("chef_mutter", world_pos, 11.0, -3.0, 0.6, randf_range(0.92, 1.05))
+
+
+func play_blackout_transition(is_power_on: bool) -> void:
+	play_sfx_2d("blackout_up" if is_power_on else "blackout_down", -1.5)
+
+
+func attach_boiling_loop(target_node: Node3D) -> void:
+	if target_node == null or not is_instance_valid(target_node):
+		return
+	if target_node.get_node_or_null("BoilingAudioLoop3D") != null:
+		return
+	var loop_player := AudioStreamPlayer3D.new()
+	loop_player.name = "BoilingAudioLoop3D"
+	loop_player.bus = &"SFX"
+	loop_player.stream = _get_or_build_stream("boiling_pot", true)
+	loop_player.unit_size = 1.8
+	loop_player.max_distance = 7.5
+	loop_player.volume_db = -9.0
+	target_node.add_child(loop_player)
+	if DisplayServer.get_name() != "headless":
+		loop_player.play()
+
+
+func update_heartbeat(suspicion: float, is_chasing: bool, delta: float) -> void:
+	var intensity := 0.0
+	if is_chasing or suspicion >= 100.0:
+		intensity = 1.0
+	elif suspicion >= 30.0:
+		intensity = clampf((suspicion - 30.0) / 70.0, 0.0, 0.95)
+	if intensity <= 0.02:
+		_heartbeat_timer = 0.0
+		return
+	_heartbeat_timer -= delta
+	if _heartbeat_timer <= 0.0:
+		var interval := lerpf(0.92, 0.34, intensity)
+		_heartbeat_timer = interval
+		var vol_db := lerpf(-18.0, -2.5, intensity)
+		play_sfx_2d("heartbeat", vol_db, lerpf(0.92, 1.16, intensity))
+
+
+func update_adaptive_bgm(chef_state: String, game_state: int, delta: float) -> void:
+	if not _bgm_started and DisplayServer.get_name() != "headless":
+		_bgm_started = true
+		for p in _bgm_players.values():
+			if p is AudioStreamPlayer and not p.playing:
+				p.play()
+
+	var is_dead := (game_state == 3 or game_state == 4) # DEAD / ESCAPED
+	if is_dead:
+		_bgm_target_weights["patrol"] = 0.0
+		_bgm_target_weights["tension"] = 0.0
+		_bgm_target_weights["chase"] = 0.0
+	elif chef_state in ["CHASE", "GRAB_ATTEMPT", "HIGH_GRAB_ATTEMPT", "HOLDING_PLAYER"]:
+		_bgm_target_weights["patrol"] = 0.0
+		_bgm_target_weights["tension"] = 0.25
+		_bgm_target_weights["chase"] = 1.0
+	elif chef_state in ["INVESTIGATE", "SEARCH", "CROSS_ROOM_SEARCH", "CHECK_HIDESPOT", "TRAP_AMBUSH"]:
+		_bgm_target_weights["patrol"] = 0.20
+		_bgm_target_weights["tension"] = 1.0
+		_bgm_target_weights["chase"] = 0.0
+	else:
+		_bgm_target_weights["patrol"] = 1.0
+		_bgm_target_weights["tension"] = 0.0
+		_bgm_target_weights["chase"] = 0.0
+
+	var rate := delta * (3.5 if is_dead else 1.8)
+	for key in _bgm_players.keys():
+		var cur := float(_bgm_current_weights.get(key, 0.0))
+		var tgt := float(_bgm_target_weights.get(key, 0.0))
+		cur = move_toward(cur, tgt, rate)
+		_bgm_current_weights[key] = cur
+		var p: AudioStreamPlayer = _bgm_players[key]
+		if p:
+			p.volume_db = -80.0 if cur <= 0.005 else (linear_to_db(cur) - 11.0)
+
+
+func _get_or_build_stream(sound_id: String, is_bgm: bool) -> AudioStream:
+	var cache_key := ("bgm_" if is_bgm else "sfx_") + sound_id
+	if _stream_cache.has(cache_key):
+		return _stream_cache[cache_key]
+
+	var folder := "bgm" if is_bgm else "sfx"
+	for ext in ["ogg", "wav"]:
+		var path := "res://assets/audio/%s/%s.%s" % [folder, sound_id, ext]
+		if ResourceLoader.exists(path):
+			var res := load(path) as AudioStream
+			if res:
+				_stream_cache[cache_key] = res
+				return res
+
+	var generated := _synthesize_procedural_wav(sound_id)
+	_stream_cache[cache_key] = generated
+	return generated
+
+
+func _synthesize_procedural_wav(sound_id: String) -> AudioStreamWAV:
+	match sound_id:
+		"bgm_patrol":
+			return _build_loop_pad([220.0, 277.18, 329.63], 2.4, 0.14)
+		"bgm_tension":
+			return _build_loop_pad([146.83, 174.61, 207.65], 2.0, 0.18)
+		"bgm_chase":
+			return _build_chase_pulse_loop(1.6, 0.24)
+		"boiling_pot":
+			return _build_noise_loop(1.4, 0.16)
+		"chef_footstep":
+			return _build_tone(68.0, 34.0, 0.22, 0.65, 0.28)
+		"heartbeat":
+			return _build_double_thump(64.0, 0.26, 0.58)
+		"prop_crash":
+			return _build_tone(340.0, 95.0, 0.34, 0.52, 0.65)
+		"creaky_wood":
+			return _build_tone(290.0, 185.0, 0.28, 0.36, 0.18)
+		"breaker_clack", "mouse_trap_snap", "mouse_trap_disarm":
+			return _build_tone(520.0, 140.0, 0.16, 0.55, 0.42)
+		"kitchen_timer":
+			return _build_tone(1240.0, 1180.0, 0.42, 0.45, 0.04)
+		"timer_tick":
+			return _build_tone(920.0, 740.0, 0.05, 0.24, 0.12)
+		"blackout_down":
+			return _build_tone(240.0, 46.0, 0.52, 0.55, 0.22)
+		"blackout_up":
+			return _build_tone(190.0, 620.0, 0.30, 0.42, 0.10)
+		"chef_alert":
+			return _build_tone(520.0, 880.0, 0.24, 0.50, 0.05)
+		"chef_mutter":
+			return _build_tone(135.0, 96.0, 0.36, 0.35, 0.18)
+		"note_flip":
+			return _build_tone(680.0, 440.0, 0.10, 0.18, 0.68)
+		"ui_click":
+			return _build_tone(640.0, 480.0, 0.06, 0.22, 0.08)
+		"struggle_tap":
+			return _build_tone(380.0, 260.0, 0.07, 0.28, 0.15)
+		"mouse_high_fall":
+			return _build_tone(220.0, 72.0, 0.24, 0.46, 0.45)
+		"heavy_drag", "chew_vent", "wire_chew":
+			return _build_tone(210.0, 145.0, 0.14, 0.24, 0.48)
+		"mouse_sprint", "mouse_climb":
+			return _build_tone(420.0, 260.0, 0.07, 0.22, 0.35)
+		_:
+			return _build_tone(320.0, 220.0, 0.08, 0.18, 0.28)
+
+
+func _build_tone(f_start: float, f_end: float, dur: float, amp: float, noise_mix: float) -> AudioStreamWAV:
+	var n := maxi(int(SAMPLE_RATE * dur), 128)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var phase := 0.0
+	for i in range(n):
+		var t := float(i) / float(n)
+		var freq := lerpf(f_start, f_end, t)
+		phase += TAU * freq / float(SAMPLE_RATE)
+		var env := sin(minf(t * 14.0, 1.0) * PI * 0.5) * pow(1.0 - t, 1.45)
+		var s := sin(phase) * (1.0 - noise_mix) + randf_range(-1.0, 1.0) * noise_mix
+		var sample := clampi(int(s * env * amp * 32767.0), -32767, 32767)
+		data.encode_s16(i * 2, sample)
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = SAMPLE_RATE
+	wav.stereo = false
+	wav.data = data
+	return wav
+
+
+func _build_double_thump(freq: float, dur: float, amp: float) -> AudioStreamWAV:
+	var n := maxi(int(SAMPLE_RATE * dur), 128)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in range(n):
+		var t := float(i) / float(n)
+		var e1 := exp(-pow((t - 0.16) * 14.0, 2.0))
+		var e2 := exp(-pow((t - 0.54) * 12.0, 2.0)) * 0.72
+		var s := sin(TAU * freq * (float(i) / float(SAMPLE_RATE))) * (e1 + e2)
+		var sample := clampi(int(s * amp * 32767.0), -32767, 32767)
+		data.encode_s16(i * 2, sample)
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = SAMPLE_RATE
+	wav.stereo = false
+	wav.data = data
+	return wav
+
+
+func _build_loop_pad(freqs: Array, dur: float, amp: float) -> AudioStreamWAV:
+	var n := maxi(int(SAMPLE_RATE * dur), 256)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in range(n):
+		var t_sec := float(i) / float(SAMPLE_RATE)
+		var norm := float(i) / float(n)
+		var s := 0.0
+		for f in freqs:
+			var snapped_cycles := maxf(round(float(f) * dur), 1.0)
+			var exact_f := snapped_cycles / dur
+			s += sin(TAU * exact_f * t_sec)
+		s /= float(maxi(freqs.size(), 1))
+		var trem := 0.75 + 0.25 * sin(TAU * 2.0 * norm)
+		var sample := clampi(int(s * trem * amp * 32767.0), -32767, 32767)
+		data.encode_s16(i * 2, sample)
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = SAMPLE_RATE
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_end = n
+	wav.data = data
+	return wav
+
+
+func _build_chase_pulse_loop(dur: float, amp: float) -> AudioStreamWAV:
+	var n := maxi(int(SAMPLE_RATE * dur), 256)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in range(n):
+		var t_sec := float(i) / float(SAMPLE_RATE)
+		var norm := float(i) / float(n)
+		var pulse := 0.45 + 0.55 * maxf(sin(TAU * 4.0 * norm), 0.0)
+		var f1: float = round(110.0 * dur) / dur
+		var f2: float = round(220.0 * dur) / dur
+		var s := (sin(TAU * f1 * t_sec) * 0.65 + sin(TAU * f2 * t_sec) * 0.35) * pulse
+		var sample := clampi(int(s * amp * 32767.0), -32767, 32767)
+		data.encode_s16(i * 2, sample)
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = SAMPLE_RATE
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_end = n
+	wav.data = data
+	return wav
+
+
+func _build_noise_loop(dur: float, amp: float) -> AudioStreamWAV:
+	var n := maxi(int(SAMPLE_RATE * dur), 256)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var lp := 0.0
+	for i in range(n):
+		lp = lerpf(lp, randf_range(-1.0, 1.0), 0.12)
+		var norm := float(i) / float(n)
+		var bubble := 0.65 + 0.35 * sin(TAU * 3.0 * norm)
+		var sample := clampi(int(lp * bubble * amp * 32767.0), -32767, 32767)
+		data.encode_s16(i * 2, sample)
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = SAMPLE_RATE
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_end = n
+	wav.data = data
+	return wav

@@ -1,0 +1,87 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/MainMenu.gd" id="1_mm"]
+
+[node name="MainMenu" type="CanvasLayer"]
+process_mode = 3
+layer = 20
+visible = false
+script = ExtResource("1_mm")
+
+[node name="Vignette" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.05, 0.03, 0.01, 0.32)
+
+[node name="CenterContainer" type="CenterContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="CardPanel" type="PanelContainer" parent="CenterContainer"]
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="CenterContainer/CardPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 26
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="CenterContainer/CardPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="CenterContainer/CardPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.84, 0.42, 1)
+theme_override_font_sizes/font_size = 34
+text = "🧀 MAD KITCHEN"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="CenterContainer/CardPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.84, 0.68, 0.9)
+theme_override_font_sizes/font_size = 14
+text = "Little Kitchen Theft — Stealth & Puzzle"
+horizontal_alignment = 1
+
+[node name="PlayButton" type="Button" parent="CenterContainer/CardPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "▶ Chơi mới"
+
+[node name="GuideButton" type="Button" parent="CenterContainer/CardPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "📖 Hướng dẫn phím"
+
+[node name="SettingsButton" type="Button" parent="CenterContainer/CardPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "⚙ Cài đặt"
+
+[node name="QuitButton" type="Button" parent="CenterContainer/CardPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "✖ Thoát"
+
+[node name="GuidePanel" type="PanelContainer" parent="CenterContainer/CardPanel/Margin/VBox"]
+visible = false
+layout_mode = 2
+
+[node name="GuideText" type="Label" parent="CenterContainer/CardPanel/Margin/VBox/GuidePanel"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.9, 0.78, 1)
+theme_override_font_sizes/font_size = 13
+text = "WASD: Di chuyển | Space: Nhảy | Shift/C: Cúi & Chui | Ctrl: Chạy nhanh
+[E]: Nhặt đồ, Chìa khóa, Cầu dao, Mở lồng | [Q]: Kéo Phô Mai, Đọc Note, Hẹn giờ, Gặm lưới, Thoát
+Chuột phải: Xoay Camera / Buông Phô Mai | Esc: Tạm dừng"
+autowrap_mode = 2

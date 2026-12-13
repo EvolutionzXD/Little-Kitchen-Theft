@@ -25,6 +25,12 @@ enum AnimState {
 @export var walk_fps: float = 5.0
 @export var run_fps: float = 8.0
 
+@export_group("Rendering & Environment Tint")
+@export var frame_uv_inset_px: float = 2.0
+@export var normal_tint: Color = Color(0.95, 0.90, 0.84, 1.0)
+@export var blackout_tint: Color = Color(0.56, 0.53, 0.50, 1.0)
+@export var min_tint_brightness: float = 0.50
+
 @export var reaching_hand_path: NodePath = NodePath("../ReachingHandSprite")
 
 var current_state: AnimState = AnimState.IDLE
@@ -35,8 +41,45 @@ var _lunge_world_offset: Vector3 = Vector3.ZERO
 var _hold_shake_impulse: float = 0.0
 var _is_crushing: bool = false
 var _reach_progress: float = 0.0
+var _env_tint: Color = Color(0.95, 0.90, 0.84, 1.0)
 
 @onready var _reaching_hand: Sprite3D = get_node_or_null(reaching_hand_path) as Sprite3D
+
+
+func _ready() -> void:
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shaded = false
+	alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+	alpha_scissor_threshold = 0.45
+	texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	region_enabled = true
+	_env_tint = _clamp_min_brightness(normal_tint)
+	modulate = _env_tint
+	if _reaching_hand:
+		_reaching_hand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_reaching_hand.shaded = false
+		_reaching_hand.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+		_reaching_hand.alpha_scissor_threshold = 0.45
+		_reaching_hand.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		_reaching_hand.modulate = _env_tint
+	if idle_texture != null:
+		_set_sheet_frame(idle_texture, 4, 2, 0, false)
+
+
+func _clamp_min_brightness(c: Color) -> Color:
+	return Color(
+		maxf(c.r, min_tint_brightness),
+		maxf(c.g, min_tint_brightness),
+		maxf(c.b, min_tint_brightness),
+		1.0
+	)
+
+
+func set_blackout_tint(blackout_factor: float) -> void:
+	_env_tint = _clamp_min_brightness(normal_tint.lerp(blackout_tint, clampf(blackout_factor, 0.0, 1.0)))
+	modulate = _env_tint
+	if _reaching_hand:
+		_reaching_hand.modulate = _env_tint
 
 
 func set_anim_state(new_state: AnimState) -> void:
@@ -70,40 +113,32 @@ func _process(delta: float) -> void:
 	# Priority: specialized 2D Paper-3D posture sheets
 	if _posture_pose in ["HIDE_PEEK", "HIDE_GRAB"] and prone_texture != null:
 		var dir4 := _sector_to_4dir_col(sector)
-		_set_sheet(prone_texture, 4, 1, dir4.y == 1)
-		frame = dir4.x
+		_set_sheet_frame(prone_texture, 4, 1, dir4.x, dir4.y == 1)
 	elif _posture_pose in ["HIDE_TELEGRAPH", "WINDUP"] and bend_texture != null:
-		_set_sheet(bend_texture, 4, 2, false)
-		frame = sector
+		_set_sheet_frame(bend_texture, 4, 2, sector, false)
 	elif (_posture_pose == "HOLD_SHAKE" or current_state == AnimState.HOLD_UP) and hold_up_texture != null:
 		# 1 arm lowered/back + raised arm erased so caught-mouse fist sits cleanly on his raised side!
-		_set_sheet(hold_up_texture, 4, 2, false)
-		frame = 0
+		_set_sheet_frame(hold_up_texture, 4, 2, 0, false)
 	elif _posture_pose == "BEND_GRAB" and armless_texture != null:
-		_set_sheet(armless_texture, 4, 2, false)
-		frame = sector
+		_set_sheet_frame(armless_texture, 4, 2, sector, false)
 	else:
 		match current_state:
 			AnimState.HOLD_UP:
 				if hold_up_texture != null:
-					_set_sheet(hold_up_texture, 4, 2, false)
-					frame = 0
+					_set_sheet_frame(hold_up_texture, 4, 2, 0, false)
 			AnimState.WALK:
 				if walk_texture != null:
 					var dir5 := _sector_to_5dir_row(sector)
-					_set_sheet(walk_texture, 4, 5, dir5.y == 1)
 					_cycle_frame = fmod(_cycle_frame + delta * walk_fps, 4.0)
-					frame = dir5.x * 4 + int(floor(_cycle_frame))
+					_set_sheet_frame(walk_texture, 4, 5, dir5.x * 4 + int(floor(_cycle_frame)), dir5.y == 1)
 			AnimState.RUN:
 				if run_texture != null:
 					var dir5 := _sector_to_5dir_row(sector)
-					_set_sheet(run_texture, 4, 5, dir5.y == 1)
 					_cycle_frame = fmod(_cycle_frame + delta * run_fps, 4.0)
-					frame = dir5.x * 4 + int(floor(_cycle_frame))
+					_set_sheet_frame(run_texture, 4, 5, dir5.x * 4 + int(floor(_cycle_frame)), dir5.y == 1)
 			AnimState.IDLE:
 				if idle_texture != null:
-					_set_sheet(idle_texture, 4, 2, false)
-					frame = sector
+					_set_sheet_frame(idle_texture, 4, 2, sector, false)
 
 	_apply_posture_transform(delta)
 	_update_detached_reaching_hand(delta, sector)
@@ -240,11 +275,31 @@ func _sector_to_4dir_col(sector: int) -> Vector2i:
 	return Vector2i(0, 0)
 
 
-func _set_sheet(tex: Texture2D, hf: int, vf: int, flip: bool) -> void:
+func _set_sheet_frame(tex: Texture2D, hf: int, vf: int, frame_idx: int, flip: bool) -> void:
 	if texture != tex:
 		texture = tex
-	if hframes != hf:
-		hframes = hf
-	if vframes != vf:
-		vframes = vf
+	if hframes != 1:
+		hframes = 1
+	if vframes != 1:
+		vframes = 1
+	if not region_enabled:
+		region_enabled = true
 	flip_h = flip
+	var tex_size := tex.get_size()
+	if tex_size.x <= 0.0 or tex_size.y <= 0.0:
+		return
+	var safe_hf := maxi(hf, 1)
+	var safe_vf := maxi(vf, 1)
+	var total := safe_hf * safe_vf
+	var idx := clampi(frame_idx, 0, total - 1)
+	var col := idx % safe_hf
+	var row := idx / safe_hf
+	var cell_w := tex_size.x / float(safe_hf)
+	var cell_h := tex_size.y / float(safe_vf)
+	var inset := clampf(frame_uv_inset_px, 0.0, minf(cell_w, cell_h) * 0.2)
+	region_rect = Rect2(
+		float(col) * cell_w + inset,
+		float(row) * cell_h + inset,
+		maxf(cell_w - inset * 2.0, 1.0),
+		maxf(cell_h - inset * 2.0, 1.0)
+	)

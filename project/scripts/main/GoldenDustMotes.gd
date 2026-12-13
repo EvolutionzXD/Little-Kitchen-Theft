@@ -4,14 +4,14 @@ class_name GoldenDustMotes
 
 
 func _ready() -> void:
-	amount = 90
+	amount = 140
 	lifetime = 7.0
 	preprocess = 4.0
-	visibility_aabb = AABB(Vector3(-14, 0, -12), Vector3(28, 6, 24))
+	visibility_aabb = AABB(Vector3(-18, 0, -15), Vector3(36, 6, 30))
 
 	var pmat := ParticleProcessMaterial.new()
 	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pmat.emission_box_extents = Vector3(11.0, 2.2, 9.0)
+	pmat.emission_box_extents = Vector3(15.5, 2.2, 12.0)
 	pmat.direction = Vector3(0.1, 0.4, 0.05)
 	pmat.spread = 180.0
 	pmat.initial_velocity_min = 0.03

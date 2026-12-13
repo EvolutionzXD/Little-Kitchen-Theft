@@ -45,6 +45,7 @@ func _process(_delta: float) -> void:
 	_draw_chef_vision()
 	_draw_mouse_vision()
 	_draw_virtual_mouse()
+	_draw_world_features()
 
 	_imm.surface_end()
 
@@ -72,11 +73,11 @@ func _draw_chef_vision() -> void:
 	var ang: float = float(data.get("chef_facing", 0.0))
 	var eye_y: float = _chef.bend_eye_y if _chef.is_peeking_low else _chef.standing_eye_y
 	var eye_pos := _chef.global_position + Vector3(0.0, eye_y, 0.0)
-	var v_range: float = _chef.vision_range
+	var v_range: float = _chef.get_effective_vision_range() if _chef.has_method("get_effective_vision_range") else _chef.vision_range
 	var half_fov := deg_to_rad(_chef.vision_fov_deg * 0.5)
 
 	var sees_mouse := _suspicion != null and _suspicion.is_player_in_sight
-	var cone_col := Color(1.0, 0.18, 0.15, 1.0) if sees_mouse else Color(1.0, 0.72, 0.15, 1.0)
+	var cone_col := Color(1.0, 0.18, 0.15, 1.0) if sees_mouse else (Color(0.45, 0.55, 1.0, 1.0) if _chef.is_blackout_active else Color(1.0, 0.72, 0.15, 1.0))
 
 	# Vision cone fan at eye height & projected on floor (y = 0.08)
 	var steps := 12
@@ -138,3 +139,47 @@ func _draw_virtual_mouse() -> void:
 
 	# Tracking line from Chef to VirtualMouse
 	_add_line(_chef.global_position + Vector3(0.0, 1.2, 0.0), vm_pos, cyan)
+
+
+func _draw_world_features() -> void:
+	if not is_inside_tree() or get_tree() == null:
+		return
+
+	# Chef passive awareness & effective hearing rings
+	if _chef != null and is_instance_valid(_chef) and _suspicion != null:
+		var c_base := _chef.global_position + Vector3(0.0, 0.05, 0.0)
+		var passive_r := _suspicion.passive_awareness_range * _suspicion.blackout_hearing_multiplier
+		_add_ring(c_base, passive_r, Color(1.0, 0.78, 0.25, 0.55), 28)
+		var hear_r := _suspicion.max_hearing_distance * _suspicion.blackout_hearing_multiplier
+		var hear_col := Color(0.75, 0.45, 1.0, 0.85) if _chef.is_blackout_active else Color(0.95, 0.55, 0.2, 0.45)
+		_add_ring(c_base, hear_r, hear_col, 32)
+		if _suspicion.has_last_known_sound:
+			var s_pos := _suspicion.last_known_sound_position + Vector3(0.0, 0.09, 0.0)
+			var j_r := maxf(_suspicion.last_sound_jitter_radius, 0.35)
+			_add_ring(s_pos, j_r, Color(1.0, 0.45, 0.15, 0.9), 20)
+			_add_line(s_pos, s_pos + Vector3(0.0, 0.65, 0.0), Color(1.0, 0.45, 0.15, 0.9))
+
+	# Ambient noise masking zones (teal rings)
+	for az in get_tree().get_nodes_in_group("ambient_noise_zones"):
+		if is_instance_valid(az) and az is Node3D:
+			var r := float(az.get("masking_radius"))
+			var p := (az as Node3D).global_position
+			_add_ring(Vector3(p.x, 0.08, p.z), r, Color(0.2, 0.88, 0.82, 0.9), 28)
+
+	# Mouse hole tunnels (magenta polylines)
+	for tn in get_tree().get_nodes_in_group("mouse_hole_tunnels"):
+		if is_instance_valid(tn) and tn.has_method("get_all_polylines_world"):
+			for line in tn.get_all_polylines_world():
+				for i in range(line.size() - 1):
+					var a: Vector3 = line[i] + Vector3(0.0, 0.10, 0.0)
+					var b: Vector3 = line[i + 1] + Vector3(0.0, 0.10, 0.0)
+					_add_line(a, b, Color(0.95, 0.35, 0.95, 1.0))
+
+	# Mouse traps (red-orange marker)
+	for tr in get_tree().get_nodes_in_group("mouse_traps"):
+		if is_instance_valid(tr) and tr is Node3D:
+			var p := (tr as Node3D).global_position + Vector3(0.0, 0.08, 0.0)
+			var armed := int(tr.get("current_state")) == 0
+			var col := Color(1.0, 0.25, 0.15, 1.0) if armed else Color(0.55, 0.55, 0.55, 0.8)
+			_add_ring(p, 0.26, col, 12)
+			_add_line(p, p + Vector3(0.0, 0.55, 0.0), col)

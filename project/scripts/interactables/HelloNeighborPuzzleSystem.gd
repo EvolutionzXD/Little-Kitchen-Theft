@@ -9,6 +9,7 @@ class_name HelloNeighborPuzzleSystem
 
 signal prompt_requested(text: String, duration: float)
 signal power_state_changed(is_power_on: bool)
+signal heavy_cheese_spawned(item: HeavyFoodItem)
 
 var _mouse: MouseController = null
 var _chef: ChefController = null
@@ -17,12 +18,15 @@ var _chef: ChefController = null
 var power_cut: bool = false
 var has_brass_key: bool = false
 var vault_opened: bool = false
+var blackout_count: int = 0
 var _chef_restore_timer: float = 0.0
 var _chef_recall_cooldown: float = 0.0
 
 # Interactive world anchors
-var _breaker_pos: Vector3 = Vector3(-8.45, 1.05, -8.78)
-var _key_pos: Vector3 = Vector3(4.6, 0.32, 5.2)
+@export var breaker_interact_reach: float = 2.0
+var _breaker_pos: Vector3 = Vector3(-13.8, 1.05, -12.15)
+var _breaker_stand_pos: Vector3 = Vector3(-13.2, 0.0, -10.85)
+var _key_pos: Vector3 = Vector3(12.2, 0.32, 9.8)
 var _vault_pos: Vector3 = Vector3(-4.65, 1.02, -3.8)
 
 # Visual refs updated dynamically
@@ -34,6 +38,7 @@ var _vault_key_led_mat: StandardMaterial3D = null
 var _vault_cage_bars: Node3D = null
 var _vault_cheese: Node3D = null
 var _key_node: Node3D = null
+var spawned_royal_cheese: HeavyFoodItem = null
 
 var _active_prompt: String = ""
 var _spin_time: float = 0.0
@@ -53,6 +58,27 @@ func _ready() -> void:
 	_build_visual_power_wire()
 	_build_brass_key()
 	_build_royal_cheese_vault()
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_puzzle_state):
+		gm.run_reset.connect(reset_puzzle_state)
+
+
+func reset_puzzle_state() -> void:
+	power_cut = false
+	has_brass_key = false
+	vault_opened = false
+	blackout_count = 0
+	_chef_restore_timer = 0.0
+	_chef_recall_cooldown = 0.0
+	if is_instance_valid(spawned_royal_cheese):
+		spawned_royal_cheese.queue_free()
+	spawned_royal_cheese = null
+	if _vault_cage_bars:
+		_vault_cage_bars.visible = true
+	if _vault_cheese:
+		_vault_cheese.visible = true
+	if _key_node:
+		_key_node.visible = true
 
 
 func _process(delta: float) -> void:
@@ -71,6 +97,14 @@ func _process(delta: float) -> void:
 	_evaluate_interactions()
 
 
+func get_breaker_stand_position() -> Vector3:
+	if is_inside_tree() and get_tree() != null:
+		var m := get_tree().get_first_node_in_group("breaker_stand_points") as Node3D
+		if m != null and is_instance_valid(m):
+			return Vector3(m.global_position.x, 0.0, m.global_position.z)
+	return _breaker_stand_pos
+
+
 func _update_chef_power_restore(delta: float) -> void:
 	if not power_cut or _chef == null or not is_instance_valid(_chef):
 		_chef_restore_timer = 0.0
@@ -81,8 +115,11 @@ func _update_chef_power_restore(delta: float) -> void:
 		_chef_restore_timer = 0.0
 		return
 
-	var dist_xz := Vector2(_chef.global_position.x - _breaker_pos.x, _chef.global_position.z - _breaker_pos.z).length()
-	if dist_xz <= 2.35:
+	var stand_pos := get_breaker_stand_position()
+	var dist_breaker := Vector2(_chef.global_position.x - _breaker_pos.x, _chef.global_position.z - _breaker_pos.z).length()
+	var dist_stand := Vector2(_chef.global_position.x - stand_pos.x, _chef.global_position.z - stand_pos.z).length()
+	var can_reach := dist_breaker <= breaker_interact_reach + 0.35 or dist_stand <= 1.15 or (_chef.is_stuck and dist_breaker <= breaker_interact_reach + 0.55)
+	if can_reach:
 		_chef_restore_timer += delta
 		if _chef_restore_timer >= 1.35:
 			_trigger_restore_power_by_chef()
@@ -91,7 +128,7 @@ func _update_chef_power_restore(delta: float) -> void:
 		_chef_recall_cooldown -= delta
 		if _chef_recall_cooldown <= 0.0 and _chef.current_state in [ChefController.AIState.PATROL, ChefController.AIState.SEARCH, ChefController.AIState.CROSS_ROOM_SEARCH]:
 			_chef_recall_cooldown = 2.5
-			_chef.send_to_breaker(_breaker_pos)
+			_chef.send_to_breaker(_breaker_pos, stand_pos)
 
 
 func _evaluate_interactions() -> void:
@@ -136,6 +173,10 @@ func _evaluate_interactions() -> void:
 
 func _trigger_cut_power() -> void:
 	power_cut = true
+	blackout_count += 1
+	var gm := get_node_or_null("/root/GameManager")
+	if gm:
+		gm.set("blackout_count", blackout_count)
 	_chef_restore_timer = 0.0
 	_chef_recall_cooldown = 1.5
 	if _breaker_lever:
@@ -158,14 +199,17 @@ func _trigger_cut_power() -> void:
 	if sound_bus and sound_bus.has_method("emit_sound"):
 		sound_bus.emit_sound(_breaker_pos, 20.0, 3.0, "breaker_clack")
 	if _chef and is_instance_valid(_chef):
+		var stand_pos := get_breaker_stand_position()
 		if _chef.has_method("set_blackout_mode"):
-			_chef.set_blackout_mode(true, _breaker_pos)
-		_chef.send_to_breaker(_breaker_pos)
+			_chef.set_blackout_mode(true, _breaker_pos, stand_pos)
+		elif _chef.has_method("set_blackout_active"):
+			_chef.set_blackout_active(true)
+		_chef.send_to_breaker(_breaker_pos, stand_pos)
 	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 		_mouse.camera_rig.add_trauma(0.32)
 
 	_active_prompt = ""
-	prompt_requested.emit("⚡ CỤP ĐIỆN TOÀN PHÒNG! Lão Đầu Bếp đang đi tới Cầu Dao để bật điện lại — Tranh thủ hành động!", 4.5)
+	prompt_requested.emit("⚡ CỤP ĐIỆN TOÀN PHÒNG! Tầm nhìn Đầu bếp giảm mạnh, thính giác +30%!", 4.5)
 
 
 func _trigger_restore_power_by_chef() -> void:
@@ -185,12 +229,20 @@ func _trigger_restore_power_by_chef() -> void:
 		_vault_power_led_mat.emission = Color(1.0, 0.18, 0.10)
 
 	power_state_changed.emit(true)
-	if _chef and is_instance_valid(_chef) and _chef.has_method("set_blackout_mode"):
-		_chef.set_blackout_mode(false)
+	if _chef and is_instance_valid(_chef):
+		if _chef.has_method("set_blackout_mode"):
+			_chef.set_blackout_mode(false)
+		elif _chef.has_method("set_blackout_active"):
+			_chef.set_blackout_active(false)
+		if _chef.has_method("on_power_restored_at_breaker"):
+			_chef.on_power_restored_at_breaker(_breaker_pos, blackout_count)
 	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 		_mouse.camera_rig.add_trauma(0.18)
 
-	prompt_requested.emit("💡 Lão Đầu Bếp đã bật lại Cầu Dao Tổng! Điện sáng trở lại!", 3.8)
+	if blackout_count >= 2:
+		prompt_requested.emit("⚠ Lão Đầu Bếp bật lại Cầu Dao & ĐANG RÌNH ĐẶT BẪY quanh góc bếp!", 4.2)
+	else:
+		prompt_requested.emit("💡 Lão Đầu Bếp đã bật lại Cầu Dao Tổng! Điện sáng trở lại!", 3.8)
 
 
 func _trigger_pickup_key() -> void:
@@ -214,17 +266,29 @@ func _trigger_open_vault() -> void:
 	if _vault_cheese:
 		_vault_cheese.visible = false
 
+	# Spawn draggable HeavyFoodItem Royal Cheese instead of instant +3 food!
+	if is_instance_valid(spawned_royal_cheese):
+		spawned_royal_cheese.queue_free()
+	var cheese_item := HeavyFoodItem.new()
+	cheese_item.name = "RoyalCheeseHeavyItem"
+	cheese_item.item_name = "Phô Mai Hoàng Gia"
+	cheese_item.food_value = 3
+	cheese_item.food_weight = 2.5
+	cheese_item.position = _vault_pos + Vector3(0.0, 0.22, 0.0)
+	add_child(cheese_item)
+	if _mouse:
+		cheese_item.bind_mouse(_mouse)
+	spawned_royal_cheese = cheese_item
+	heavy_cheese_spawned.emit(cheese_item)
+
 	var gm := get_node_or_null("/root/GameManager")
-	if gm:
-		if gm.has_method("add_food"):
-			gm.add_food(1.5, 3)
-		if gm.has_method("hit_stop"):
-			gm.hit_stop(0.055, 0.06)
+	if gm and gm.has_method("hit_stop"):
+		gm.hit_stop(0.055, 0.06)
 	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 		_mouse.camera_rig.add_trauma(0.38)
 
 	_active_prompt = ""
-	prompt_requested.emit("🧀 TRỘM THÀNH CÔNG BÁNH PHÔ MAI HOÀNG GIA (+3 Thức ăn)! Chuồn lẹ!", 4.8)
+	prompt_requested.emit("🧀 MỞ LỒNG THÀNH CÔNG! Nhấn [Q] để KÉO Phô Mai Hoàng Gia về Vùng Tập Kết!", 5.0)
 
 
 func _spawn_pushable_props() -> void:
@@ -234,7 +298,7 @@ func _spawn_pushable_props() -> void:
 
 	# 1) Pushable Wooden Step Crates (mouse pushes them to walls/counters & jumps on top!)
 	var crates := [
-		{ "name": "Thùng gỗ kê chân (Cầu dao)", "pos": Vector3(-7.6, 0.23, -7.15), "size": Vector3(0.46, 0.44, 0.46) },
+		{ "name": "Thùng gỗ kê chân (Cầu dao)", "pos": Vector3(-12.35, 0.23, -11.55), "size": Vector3(0.46, 0.44, 0.46) },
 		{ "name": "Thùng gỗ kê chân (Đảo bếp)", "pos": Vector3(-3.35, 0.23, -2.65), "size": Vector3(0.46, 0.44, 0.46) },
 		{ "name": "Hộp gỗ nhỏ (Nhà ăn)",       "pos": Vector3(6.2, 0.21, -2.5),    "size": Vector3(0.42, 0.40, 0.42) },
 	]
@@ -426,12 +490,11 @@ func _build_visual_power_wire() -> void:
 	_wire_mat.emission_energy_multiplier = 1.8
 
 	var points: Array[Vector3] = [
-		Vector3(-4.65, 1.04, -3.80),
-		Vector3(-4.65, 1.04, -4.52),
-		Vector3(-4.65, 0.04, -4.52),
-		Vector3(-8.45, 0.04, -4.52),
-		Vector3(-8.45, 0.04, -8.86),
-		Vector3(-8.45, 1.05, -8.86),
+		Vector3(_vault_pos.x, _vault_pos.y + 0.02, _vault_pos.z),
+		Vector3(_vault_pos.x, 3.65, _vault_pos.z),
+		Vector3(_vault_pos.x, 3.65, _breaker_pos.z),
+		Vector3(_breaker_pos.x, 3.65, _breaker_pos.z),
+		Vector3(_breaker_pos.x, _breaker_pos.y, _breaker_pos.z),
 	]
 	for i in range(points.size() - 1):
 		var a := points[i]

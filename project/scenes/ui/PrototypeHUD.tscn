@@ -103,8 +103,8 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 16.0
-offset_top = -84.0
-offset_right = 240.0
+offset_top = -110.0
+offset_right = 330.0
 offset_bottom = -16.0
 grow_vertical = 0
 mouse_filter = 2
@@ -115,7 +115,14 @@ mouse_filter = 2
 
 [node name="FoodLabel" type="Label" parent="CleanHUD/BottomLeft/VBox"]
 layout_mode = 2
-text = "Đồ ăn: 0 | Nặng: 0.0"
+theme_override_colors/font_color = Color(0.97, 0.92, 0.8, 1)
+text = "🧀 Thức ăn: 0/5 | Nặng: 0.0"
+
+[node name="ObjectiveStatusLabel" type="Label" parent="CleanHUD/BottomLeft/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.78, 0.45, 1)
+theme_override_font_sizes/font_size = 13
+text = "👑 Phô Mai: Chưa lấy | 🔑 Chìa đồng: Chưa có"
 
 [node name="CompactStaminaBar" type="ProgressBar" parent="CleanHUD/BottomLeft/VBox"]
 custom_minimum_size = Vector2(0, 14)
@@ -123,6 +130,27 @@ layout_mode = 2
 max_value = 20.0
 value = 20.0
 show_percentage = false
+
+[node name="BottomControlsHint" type="Label" parent="CleanHUD"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -320.0
+offset_top = -24.0
+offset_right = 320.0
+offset_bottom = -4.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.92, 0.84, 0.68, 0.72)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 12
+text = "[E] Nhặt/Giải đố  •  [Q] Kéo/Đọc Note/Hẹn giờ/Gặm/Thoát  •  [Esc] Tạm dừng"
+horizontal_alignment = 1
 
 [node name="CenterPrompt" type="Label" parent="CleanHUD"]
 visible = false
@@ -146,7 +174,52 @@ theme_override_font_sizes/font_size = 18
 horizontal_alignment = 1
 vertical_alignment = 1
 
+[node name="ChewProgressBar" type="ProgressBar" parent="CleanHUD"]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -150.0
+offset_top = -34.0
+offset_right = 150.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+max_value = 1.0
+value = 0.0
+show_percentage = false
+
+[node name="EavesdropSubtitlePanel" type="PanelContainer" parent="CleanHUD"]
+visible = false
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -330.0
+offset_top = -132.0
+offset_right = 330.0
+offset_bottom = -82.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="EavesdropSubtitleLabel" type="Label" parent="CleanHUD/EavesdropSubtitlePanel"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.58, 1)
+theme_override_font_sizes/font_size = 15
+text = "Lão Đầu Bếp lẩm bẩm..."
+horizontal_alignment = 1
+autowrap_mode = 2
+
 [node name="DebugGridMinimap" type="Control" parent="CleanHUD"]
+visible = false
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
@@ -231,8 +304,8 @@ layout_mode = 2
 
 [node name="ControlsLabel" type="Label" parent="Panel/VBox" unique_id=2102482174]
 layout_mode = 2
-text = "WASD: Di chuyển | Chuột: Xoay Camera (ESC mở khóa) | F3: Debug HUD
-Shift: Chạy | Space: Nhảy | C/Ctrl: Chui | E: Tương tác | 1-4/V: Camera"
+text = "WASD: Di chuyển | Chuột phải: Xoay Camera | F2/F3/F4/M: Debug
+Shift: Chạy | Space: Nhảy | C/Ctrl: Chui | E: Nhặt/Cầu dao | Q: Kéo/Note/Hẹn giờ/Gặm/Thoát"
 
 [node name="SettingsModal" type="PanelContainer" parent="."]
 visible = false
@@ -300,7 +373,6 @@ text = "Debug: Vision 3D (Chef/Mouse/Ảo) [F4]"
 
 [node name="DebugMinimapToggle" type="CheckButton" parent="SettingsModal/VBox"]
 layout_mode = 2
-button_pressed = true
 text = "Hiện bản đồ lưới 2D (Minimap) [M]"
 
 [node name="ButtonRow" type="HBoxContainer" parent="SettingsModal/VBox"]

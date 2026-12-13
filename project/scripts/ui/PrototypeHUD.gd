@@ -8,6 +8,7 @@ signal settings_restart_requested
 signal settings_closed
 signal settings_debug_camera_toggled(enabled: bool)
 signal settings_debug_vision_toggled(enabled: bool)
+signal pause_menu_requested
 
 # Hidden Debug Panel references (preserved & toggled via F3 or DebugToggle)
 @onready var debug_panel: PanelContainer = $Panel
@@ -27,7 +28,13 @@ signal settings_debug_vision_toggled(enabled: bool)
 # Clean Gameplay HUD references (4 regions)
 @onready var compact_stamina_bar: ProgressBar = $CleanHUD/BottomLeft/VBox/CompactStaminaBar
 @onready var food_label: Label = $CleanHUD/BottomLeft/VBox/FoodLabel
+@onready var objective_status_label: Label = get_node_or_null("CleanHUD/BottomLeft/VBox/ObjectiveStatusLabel") as Label
+@onready var bottom_left_panel: PanelContainer = $CleanHUD/BottomLeft
+@onready var top_center_alert: PanelContainer = $CleanHUD/TopCenterAlert
 @onready var center_prompt_label: Label = $CleanHUD/CenterPrompt
+@onready var chew_progress_bar: ProgressBar = $CleanHUD/ChewProgressBar
+@onready var eavesdrop_panel: PanelContainer = $CleanHUD/EavesdropSubtitlePanel
+@onready var eavesdrop_label: Label = $CleanHUD/EavesdropSubtitlePanel/EavesdropSubtitleLabel
 @onready var settings_button: Button = $CleanHUD/SettingsButton
 @onready var debug_minimap: DebugGridMinimap = $CleanHUD/DebugGridMinimap
 @onready var chef_symbol_label: Label = $CleanHUD/TopCenterAlert/VBox/SymbolLabel
@@ -58,6 +65,10 @@ var _fear_time: float = 0.0
 var _current_suspicion: float = 0.0
 var _current_chef_state: String = "PATROL"
 var _prompt_hide_timer: float = 0.0
+var _eavesdrop_timer: float = 0.0
+var _eavesdrop_alpha: float = 0.0
+var _alert_panel_alpha: float = 0.0
+var use_external_pause_menu: bool = true
 
 
 func _ready() -> void:
@@ -71,6 +82,7 @@ func _ready() -> void:
 	if fear_warning_label:
 		fear_warning_label.visible = false
 
+	_apply_amber_wood_theme()
 	set_hearing_zone("Ngoài tầm nghe")
 
 	if camera_option:
@@ -102,7 +114,9 @@ func _ready() -> void:
 		)
 
 	if debug_minimap_toggle:
-		debug_minimap_toggle.button_pressed = true
+		debug_minimap_toggle.button_pressed = false
+		if debug_minimap:
+			debug_minimap.visible = false
 		debug_minimap_toggle.toggled.connect(func(on: bool):
 			if debug_minimap:
 				debug_minimap.visible = on
@@ -159,6 +173,21 @@ func _process(delta: float) -> void:
 				center_prompt_label.text = ""
 				center_prompt_label.visible = false
 
+	if _eavesdrop_timer > 0.0:
+		_eavesdrop_timer -= delta
+		_eavesdrop_alpha = move_toward(_eavesdrop_alpha, 1.0, delta * 6.0)
+	else:
+		_eavesdrop_alpha = move_toward(_eavesdrop_alpha, 0.0, delta * 3.0)
+	if eavesdrop_panel:
+		eavesdrop_panel.visible = _eavesdrop_alpha > 0.01
+		eavesdrop_panel.modulate.a = _eavesdrop_alpha
+
+	if top_center_alert:
+		var show_alert := _current_suspicion >= 5.0 or _current_chef_state != "PATROL"
+		_alert_panel_alpha = move_toward(_alert_panel_alpha, 1.0 if show_alert else 0.0, delta * 5.0)
+		top_center_alert.visible = _alert_panel_alpha > 0.02
+		top_center_alert.modulate.a = _alert_panel_alpha
+
 	if _fear_intensity > 0.01:
 		_fear_time += delta
 		var beat_freq := lerpf(6.0, 14.0, _fear_intensity)
@@ -190,6 +219,9 @@ func _update_volume_label(val: float) -> void:
 
 
 func toggle_settings() -> void:
+	if use_external_pause_menu:
+		pause_menu_requested.emit()
+		return
 	if settings_modal == null:
 		return
 	if settings_modal.visible:
@@ -228,7 +260,35 @@ func set_chase_fear(intensity: float) -> void:
 
 func set_food_count(count: int, weight: float) -> void:
 	if food_label:
-		food_label.text = "Đồ ăn: %d | Nặng: %.1f" % [count, weight]
+		var gm := get_node_or_null("/root/GameManager")
+		var quota := int(gm.get("good_ending_food_quota")) if gm else 5
+		food_label.text = "🧀 Thức ăn: %d/%d | Nặng: %.1f" % [count, quota, weight]
+
+
+func set_objective_status(has_key: bool, cheese_state: String) -> void:
+	if objective_status_label:
+		var key_str := "Đã có" if has_key else "Chưa có"
+		objective_status_label.text = "👑 Phô Mai: %s | 🔑 Chìa đồng: %s" % [cheese_state, key_str]
+
+
+func _apply_amber_wood_theme() -> void:
+	var panel_sb := StyleBoxFlat.new()
+	panel_sb.bg_color = Color(0.11, 0.07, 0.04, 0.88)
+	panel_sb.border_color = Color(0.84, 0.62, 0.24, 0.90)
+	panel_sb.set_border_width_all(2)
+	panel_sb.set_corner_radius_all(8)
+	panel_sb.set_content_margin_all(10)
+	for p in [bottom_left_panel, top_center_alert, eavesdrop_panel]:
+		if p:
+			p.add_theme_stylebox_override("panel", panel_sb)
+	if settings_button:
+		var btn_sb := StyleBoxFlat.new()
+		btn_sb.bg_color = Color(0.16, 0.10, 0.05, 0.92)
+		btn_sb.border_color = Color(0.84, 0.62, 0.24, 0.95)
+		btn_sb.set_border_width_all(2)
+		btn_sb.set_corner_radius_all(6)
+		settings_button.add_theme_stylebox_override("normal", btn_sb)
+		settings_button.add_theme_color_override("font_color", Color(0.97, 0.92, 0.80, 1.0))
 
 
 func sync_camera_mode_index(mode_idx: int) -> void:
@@ -348,3 +408,17 @@ func set_hearing_zone(zone_text: String) -> void:
 func set_caught_banner_visible(show_banner: bool) -> void:
 	if caught_banner:
 		caught_banner.visible = show_banner
+
+
+func set_chew_progress(ratio: float) -> void:
+	if chew_progress_bar:
+		chew_progress_bar.visible = ratio > 0.005 and ratio < 1.0
+		chew_progress_bar.value = clampf(ratio, 0.0, 1.0)
+
+
+func show_eavesdrop_subtitle(speaker: String, line: String, duration: float = 4.6) -> void:
+	if eavesdrop_label:
+		eavesdrop_label.text = "👂 [%s]: \"%s\"" % [speaker, line]
+	_eavesdrop_timer = maxf(duration, 1.0)
+	if eavesdrop_panel:
+		eavesdrop_panel.visible = true

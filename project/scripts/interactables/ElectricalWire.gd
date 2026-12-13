@@ -16,7 +16,7 @@ signal wire_chewed(wire: ElectricalWire)
 @export var start_point: Vector3 = Vector3(0.0, 0.0, 0.0)
 @export var end_point: Vector3 = Vector3(3.0, 0.0, 0.0)
 @export var sag_amount: float = 0.25
-@export var walkable_width: float = 0.18
+@export var walkable_width: float = 0.26
 @export var segment_count: int = 10
 @export var heavy_weight_limit: float = 2.5
 
@@ -53,8 +53,8 @@ var _player_in_interact: MouseController = null
 func _ready() -> void:
 	if walkable_body:
 		walkable_body.add_to_group("camera_ignore")
-		# Layer 1 (World for mouse footing) + Layer 6 (CameraIgnore = 32)
-		walkable_body.collision_layer = 33
+		# Layer 6 (CameraIgnore = 32) + Layer 7 (HighTier = 64) for mouse footing without blocking 3.0m Chef
+		walkable_body.collision_layer = 96
 		walkable_body.collision_mask = 0
 
 	rebuild_wire_geometry()
@@ -66,6 +66,13 @@ func _ready() -> void:
 	if interact_area:
 		interact_area.body_entered.connect(_on_interact_body_entered)
 		interact_area.body_exited.connect(_on_interact_body_exited)
+
+
+func get_world_endpoints() -> Dictionary:
+	return {
+		"start": to_global(start_point),
+		"end": to_global(end_point),
+	}
 
 
 func rebuild_wire_geometry() -> void:

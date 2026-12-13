@@ -8,6 +8,11 @@ extends Node3D
 @onready var prototype_hud: PrototypeHUD = $PrototypeHUD
 @onready var struggle_overlay: StruggleOverlay = $StruggleOverlay
 @onready var death_menu: DeathMenu = $DeathMenu
+@onready var note_viewer_ui: NoteViewerUI = get_node_or_null("NoteViewerUI") as NoteViewerUI
+@onready var ending_screen: EndingScreen = get_node_or_null("EndingScreen") as EndingScreen
+@onready var mouse_sense_ui: MouseSenseUI = get_node_or_null("MouseSenseUI") as MouseSenseUI
+@onready var pause_menu: PauseMenu = get_node_or_null("PauseMenu") as PauseMenu
+@onready var main_menu: MainMenu = get_node_or_null("MainMenu") as MainMenu
 
 var _debug_overview_cam: Camera3D = null
 var _debug_vision_drawer: DebugVisionDrawer = null
@@ -63,8 +68,27 @@ func _ready() -> void:
 
 	if mouse_player and struggle_overlay:
 		mouse_player.struggle_key_pressed.connect(struggle_overlay.on_key_pressed)
+		mouse_player.struggle_key_pressed.connect(func(_k):
+			var am := get_node_or_null("/root/AudioManager")
+			if am and am.has_method("play_sfx_2d"):
+				am.play_sfx_2d("struggle_tap", -4.0, randf_range(0.92, 1.12))
+		)
 		mouse_player.struggle_grip_surged.connect(struggle_overlay.on_grip_surge)
 		mouse_player.death_sequence_started.connect(struggle_overlay.on_death_sequence)
+
+	if chef_suspicion:
+		chef_suspicion.mouse_detected.connect(func():
+			var am := get_node_or_null("/root/AudioManager")
+			if am and am.has_method("play_sfx_2d"):
+				am.play_sfx_2d("chef_alert", -2.0)
+		)
+
+	if note_viewer_ui and note_viewer_ui.has_signal("note_closed"):
+		note_viewer_ui.note_closed.connect(func():
+			var am := get_node_or_null("/root/AudioManager")
+			if am and am.has_method("play_sfx_2d"):
+				am.play_sfx_2d("note_flip", -4.0)
+		)
 
 	if chef_suspicion and mouse_player and prototype_hud:
 		chef_suspicion.suspicion_changed.connect(prototype_hud.set_suspicion)
@@ -86,6 +110,10 @@ func _ready() -> void:
 		chef_ai.bind_references(mouse_player, chef_suspicion)
 		if chef_ai.has_signal("chef_footstep"):
 			chef_ai.chef_footstep.connect(_on_chef_footstep)
+		if chef_ai.has_signal("chef_mutter_line"):
+			chef_ai.chef_mutter_line.connect(_on_chef_mutter_line)
+		if chef_ai.has_signal("trap_placed"):
+			chef_ai.trap_placed.connect(_on_chef_trap_placed)
 		if prototype_hud:
 			chef_ai.mouse_caught_started.connect(func(): prototype_hud.set_caught_banner_visible(true))
 			chef_ai.mouse_caught_finished.connect(func(): prototype_hud.set_caught_banner_visible(false))
@@ -97,9 +125,12 @@ func _ready() -> void:
 			prototype_hud.settings_debug_vision_toggled.connect(_set_debug_vision_enabled)
 		if _debug_vision_drawer:
 			_debug_vision_drawer.bind_targets(chef_ai, mouse_player, chef_suspicion)
+		if mouse_sense_ui:
+			mouse_sense_ui.bind_targets(mouse_player, chef_ai, chef_suspicion)
 
 	if kitchen_level and prototype_hud:
 		_bind_level_interactables(kitchen_level)
+		call_deferred("_bind_expansion_interactables")
 
 	var gm := get_node_or_null("/root/GameManager")
 	if gm:
@@ -116,8 +147,14 @@ func _ready() -> void:
 		if gm.has_signal("food_collected") and prototype_hud:
 			gm.food_collected.connect(prototype_hud.set_food_count)
 			prototype_hud.set_food_count(int(gm.get("food_count")), float(gm.get("carried_weight")))
+		if gm.has_signal("royal_cheese_stashed"):
+			gm.royal_cheese_stashed.connect(_refresh_objective_status)
+		if gm.has_signal("game_escaped"):
+			gm.game_escaped.connect(_on_game_escaped)
 		if gm.has_signal("run_reset"):
 			gm.run_reset.connect(_on_run_reset)
+
+	_setup_menus_and_settings()
 
 
 func _bind_level_interactables(node: Node) -> void:
@@ -130,9 +167,93 @@ func _bind_level_interactables(node: Node) -> void:
 		var wire := node as ElectricalWire
 		if not wire.prompt_changed.is_connected(prototype_hud.set_prompt_text):
 			wire.prompt_changed.connect(prototype_hud.set_prompt_text)
+	elif node is KitchenTimer:
+		var timer := node as KitchenTimer
+		timer.bind_mouse(mouse_player)
+		if not timer.prompt_requested.is_connected(prototype_hud.set_prompt_text):
+			timer.prompt_requested.connect(prototype_hud.set_prompt_text)
+	elif node is NoteItem:
+		var note := node as NoteItem
+		note.bind_mouse(mouse_player)
+		if not note.prompt_requested.is_connected(prototype_hud.set_prompt_text):
+			note.prompt_requested.connect(prototype_hud.set_prompt_text)
+		if not note.note_opened.is_connected(_on_note_opened):
+			note.note_opened.connect(_on_note_opened)
+	elif node is Chewable:
+		var chew := node as Chewable
+		chew.bind_mouse(mouse_player)
+		if not chew.prompt_requested.is_connected(prototype_hud.set_prompt_text):
+			chew.prompt_requested.connect(prototype_hud.set_prompt_text)
+		if not chew.chew_progress_changed.is_connected(prototype_hud.set_chew_progress):
+			chew.chew_progress_changed.connect(prototype_hud.set_chew_progress)
+	elif node is EscapeZone:
+		var ez := node as EscapeZone
+		ez.bind_targets(mouse_player, chef_suspicion)
+		if not ez.prompt_requested.is_connected(prototype_hud.set_prompt_text):
+			ez.prompt_requested.connect(prototype_hud.set_prompt_text)
+	elif node is StashZone:
+		var sz := node as StashZone
+		if not sz.prompt_requested.is_connected(prototype_hud.set_prompt_text):
+			sz.prompt_requested.connect(prototype_hud.set_prompt_text)
+	elif node is HeavyFoodItem:
+		var hf := node as HeavyFoodItem
+		hf.bind_mouse(mouse_player)
+		if not hf.prompt_requested.is_connected(prototype_hud.set_prompt_text):
+			hf.prompt_requested.connect(prototype_hud.set_prompt_text)
 
 	for child in node.get_children():
 		_bind_level_interactables(child)
+
+
+func _bind_expansion_interactables() -> void:
+	if kitchen_level and prototype_hud:
+		_bind_level_interactables(kitchen_level)
+	if chef_ai:
+		var data: Dictionary = chef_ai.get_debug_minimap_data()
+		var pf: ChefGridPathfinder = data.get("pathfinder") as ChefGridPathfinder
+		if pf:
+			pf.build_grid(get_world_3d())
+
+
+func _on_note_opened(note: NoteItem) -> void:
+	if note == null:
+		return
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_2d"):
+		am.play_sfx_2d("note_flip", -4.0)
+	if note_viewer_ui:
+		note_viewer_ui.open_note(note.note_title, note.note_body)
+
+
+func _on_chef_mutter_line(line_text: String, world_pos: Vector3, radius: float) -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_chef_mutter"):
+		am.play_chef_mutter(world_pos)
+	if mouse_player == null or prototype_hud == null:
+		return
+	if mouse_player.global_position.distance_to(world_pos) <= radius:
+		prototype_hud.show_eavesdrop_subtitle("Lão Đầu Bếp", line_text, 4.6)
+
+
+func _on_chef_trap_placed(trap: MouseTrapProp) -> void:
+	if trap == null or prototype_hud == null:
+		return
+	trap.trap_disarmed_by_prop.connect(func(_pos: Vector3, prop_name: String):
+		prototype_hud.set_prompt_text("🪤 %s đã kích hoạt phá hủy Bẫy chuột an toàn!" % prop_name, 3.5)
+	)
+	trap.trap_triggered_mouse.connect(func(_pos: Vector3):
+		prototype_hud.set_prompt_text("💥 DÍNH BẪY CHUỘT! Lão Đầu Bếp đang lao tới!", 3.2)
+	)
+
+
+func _on_game_escaped(ending_id: String, stats: Dictionary) -> void:
+	if struggle_overlay:
+		struggle_overlay.hide_overlay()
+	if prototype_hud:
+		prototype_hud.set_caught_banner_visible(false)
+		prototype_hud.set_chase_fear(0.0)
+	if ending_screen:
+		ending_screen.show_ending(ending_id, stats)
 
 
 func _on_struggle_started(grab_count: int) -> void:
@@ -174,11 +295,16 @@ func _on_player_died(reason: String) -> void:
 		prototype_hud.set_chase_fear(0.0)
 	if death_menu:
 		var gm := get_node_or_null("/root/GameManager")
+		var show_first_hint := false
+		if gm and not bool(gm.get("first_death_hint_shown")):
+			show_first_hint = true
+			gm.set("first_death_hint_shown", true)
 		var stats := {
 			"food_count": int(gm.get("food_count")) if gm else 0,
 			"incident_count": chef_suspicion.suspicion_incident_count if chef_suspicion else 0,
 			"grab_count": int(gm.get("grab_count_in_run")) if gm else 0,
 			"survival_time": float(gm.get("survival_time")) if gm else 0.0,
+			"show_first_death_hint": show_first_hint,
 		}
 		death_menu.show_death_menu(reason, stats)
 
@@ -188,10 +314,15 @@ func _on_run_reset() -> void:
 		struggle_overlay.hide_overlay()
 	if death_menu:
 		death_menu.hide()
+	if ending_screen:
+		ending_screen.hide()
+	if note_viewer_ui and note_viewer_ui.is_open:
+		note_viewer_ui.close_note()
 	if prototype_hud:
 		prototype_hud.set_caught_banner_visible(false)
 		prototype_hud.set_food_count(0, 0.0)
 		prototype_hud.set_chase_fear(0.0)
+		prototype_hud.set_chew_progress(0.0)
 
 
 func _on_game_state_changed(new_state: int) -> void:
@@ -207,8 +338,81 @@ func _on_game_state_changed(new_state: int) -> void:
 func _setup_atmosphere_particles() -> void:
 	var dust := GoldenDustMotes.new()
 	dust.name = "GoldenDustMotes"
+	dust.process_mode = Node.PROCESS_MODE_ALWAYS
 	dust.position = Vector3(0.0, 2.2, 0.0)
 	add_child(dust)
+
+
+func _setup_menus_and_settings() -> void:
+	var rig: CameraRig = mouse_player.camera_rig if mouse_player else null
+	if pause_menu:
+		pause_menu.set_external_guards(note_viewer_ui, main_menu)
+		pause_menu.apply_saved_settings(rig)
+		pause_menu.camera_mode_selected.connect(func(idx: int):
+			if rig:
+				rig.set_camera_mode(idx as CameraRig.CameraMode)
+		)
+		pause_menu.sensitivity_changed.connect(func(val: float):
+			if rig:
+				rig.mouse_sensitivity = val
+		)
+		pause_menu.debug_panel_toggled.connect(func(on: bool):
+			if prototype_hud:
+				prototype_hud.set_debug_panel_visible(on)
+		)
+		pause_menu.debug_camera_toggled.connect(_set_debug_overview_camera)
+		pause_menu.debug_vision_toggled.connect(_set_debug_vision_enabled)
+		pause_menu.debug_minimap_toggled.connect(func(on: bool):
+			if prototype_hud and prototype_hud.debug_minimap:
+				prototype_hud.debug_minimap.visible = on
+		)
+		pause_menu.restart_requested.connect(func():
+			var gm_r := get_node_or_null("/root/GameManager")
+			if gm_r and gm_r.has_method("reset_run"):
+				gm_r.reset_run(DisplayServer.get_name() != "headless")
+		)
+		pause_menu.main_menu_requested.connect(func():
+			if main_menu:
+				main_menu.open_menu()
+		)
+		pause_menu.settings_closed_only.connect(func():
+			if main_menu:
+				main_menu.visible = true
+		)
+	if prototype_hud:
+		prototype_hud.pause_menu_requested.connect(func():
+			if pause_menu:
+				var panel_on := prototype_hud.debug_panel.visible if prototype_hud.debug_panel else false
+				var vis_on := _debug_vision_drawer.visible if _debug_vision_drawer else false
+				var map_on := prototype_hud.debug_minimap.visible if prototype_hud.debug_minimap else false
+				pause_menu.sync_debug_toggles(panel_on, _debug_cam_active, vis_on, map_on)
+				pause_menu.open_pause()
+		)
+	if main_menu:
+		var player_cam := rig.camera if rig else null
+		main_menu.bind_orbit_backdrop(player_cam)
+		main_menu.settings_requested.connect(func():
+			if pause_menu:
+				main_menu.visible = false
+				pause_menu.open_settings_only()
+		)
+		var gm := get_node_or_null("/root/GameManager")
+		var skip_menu := bool(gm.get("skip_main_menu_on_reload")) if gm else false
+		if gm:
+			gm.set("skip_main_menu_on_reload", false)
+		if DisplayServer.get_name() != "headless" and not skip_menu:
+			main_menu.open_menu()
+	_refresh_objective_status()
+
+
+func _refresh_objective_status() -> void:
+	if prototype_hud == null or not prototype_hud.has_method("set_objective_status"):
+		return
+	var gm := get_node_or_null("/root/GameManager")
+	var secured := bool(gm.get("royal_cheese_secured")) if gm else false
+	var has_key := _puzzle_system.has_brass_key if _puzzle_system else false
+	var cheese_str := "Đã cất an toàn" if secured else ("Đang kéo" if (mouse_player and mouse_player.is_dragging_heavy) else ("Đã mở lồng" if (_puzzle_system and _puzzle_system.vault_opened) else "Chưa lấy"))
+	prototype_hud.set_objective_status(has_key, cheese_str)
 
 
 func _setup_darkness_controller() -> void:
@@ -233,10 +437,20 @@ func _setup_puzzle_system() -> void:
 	_puzzle_system.power_state_changed.connect(func(is_power_on: bool):
 		if _darkness_controller:
 			_darkness_controller.set_blackout(not is_power_on)
+		var am := get_node_or_null("/root/AudioManager")
+		if am and am.has_method("play_blackout_transition"):
+			am.play_blackout_transition(is_power_on)
+	)
+	_puzzle_system.heavy_cheese_spawned.connect(func(item: HeavyFoodItem):
+		if item and prototype_hud and not item.prompt_requested.is_connected(prototype_hud.set_prompt_text):
+			item.prompt_requested.connect(prototype_hud.set_prompt_text)
 	)
 
 
 func _on_chef_footstep(world_pos: Vector3, intensity: float) -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_chef_footstep"):
+		am.play_chef_footstep(world_pos, intensity)
 	if mouse_player == null or mouse_player.camera_rig == null:
 		return
 	var dist := world_pos.distance_to(mouse_player.global_position)
@@ -249,12 +463,27 @@ func _on_chef_footstep(world_pos: Vector3, intensity: float) -> void:
 		mouse_player.camera_rig.add_trauma(trauma_add)
 
 
+func _process(delta: float) -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am:
+		var gm := get_node_or_null("/root/GameManager")
+		var gs := int(gm.get("current_state")) if gm else 0
+		var susp_val := chef_suspicion.suspicion if chef_suspicion else 0.0
+		var chef_state := chef_ai.get_state_name() if chef_ai else "PATROL"
+		var is_chasing := chef_state in ["CHASE", "GRAB_ATTEMPT", "HIGH_GRAB_ATTEMPT", "HOLDING_PLAYER"]
+		if am.has_method("update_heartbeat"):
+			am.update_heartbeat(susp_val, is_chasing, delta)
+		if am.has_method("update_adaptive_bgm"):
+			am.update_adaptive_bgm(chef_state, gs, delta)
+	_refresh_objective_status()
+
+
 func _setup_debug_tools() -> void:
 	_debug_overview_cam = Camera3D.new()
 	_debug_overview_cam.name = "DebugOverviewCamera"
-	_debug_overview_cam.fov = 62.0
-	_debug_overview_cam.position = Vector3(0.0, 15.5, 11.5)
-	_debug_overview_cam.rotation_degrees = Vector3(-54.0, 0.0, 0.0)
+	_debug_overview_cam.fov = 66.0
+	_debug_overview_cam.position = Vector3(0.0, 23.5, 16.5)
+	_debug_overview_cam.rotation_degrees = Vector3(-56.0, 0.0, 0.0)
 	_debug_overview_cam.current = false
 	add_child(_debug_overview_cam)
 

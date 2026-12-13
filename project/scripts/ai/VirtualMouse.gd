@@ -2,9 +2,10 @@ extends Node3D
 class_name VirtualMouse
 ## OOP 'Virtual Mouse' (Chuột ảo) used by Chef AI to track and predict the mouse when out of sight.
 ## - When Chef sees the real mouse: VirtualMouse == RealMouse (synced position & velocity).
-## - When Chef loses sight: VirtualMouse detaches and keeps moving in a straight line along the last (vx, vz) velocity for up to 10s!
+## - When Chef loses sight: VirtualMouse detaches and keeps moving in a straight line along the last (vx, vz) velocity for up to 6s!
 
-@export var max_simulation_seconds: float = 10.0
+@export var max_simulation_seconds: float = 6.0
+@export var detached_velocity_drag: float = 0.55
 @export var show_debug_marker: bool = false
 
 var is_synced_to_real: bool = true
@@ -72,12 +73,28 @@ func deactivate() -> void:
 
 
 func place_at_sound_origin(sound_pos: Vector3) -> void:
+	redirect_to_sound(sound_pos, true)
+
+
+func redirect_to_sound(estimated_pos: Vector3, _is_high_priority: bool = false) -> void:
 	is_active = true
 	is_synced_to_real = false
 	elapsed_detached_time = 0.0
 	stopped_at_wall = true
 	went_into_low_gap = false
-	global_position = Vector3(sound_pos.x, maxf(sound_pos.y, 0.05), sound_pos.z)
+	global_position = Vector3(estimated_pos.x, maxf(estimated_pos.y, 0.05), estimated_pos.z)
+	simulated_velocity = Vector3.ZERO
+	if _debug_mesh:
+		_debug_mesh.visible = show_debug_marker
+
+
+func stop_at_tunnel_entrance(entry_pos: Vector3) -> void:
+	is_active = true
+	is_synced_to_real = false
+	elapsed_detached_time = 0.0
+	stopped_at_wall = true
+	went_into_low_gap = true
+	global_position = Vector3(entry_pos.x, 0.05, entry_pos.z)
 	simulated_velocity = Vector3.ZERO
 	if _debug_mesh:
 		_debug_mesh.visible = show_debug_marker
@@ -90,6 +107,12 @@ func step_simulation(delta: float, world_3d: World3D) -> void:
 	elapsed_detached_time += delta
 	if _debug_mesh:
 		_debug_mesh.visible = show_debug_marker
+
+	if is_expired():
+		simulated_velocity = Vector3.ZERO
+		return
+
+	simulated_velocity *= maxf(1.0 - detached_velocity_drag * delta, 0.0)
 
 	if stopped_at_wall or simulated_velocity.length_squared() < 0.001:
 		return

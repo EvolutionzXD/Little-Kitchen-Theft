@@ -7,11 +7,12 @@
 [ext_resource type="Script" uid="uid://davnttewls5cl" path="res://scripts/interactables/DetectionZone.gd" id="6_det"]
 [ext_resource type="Script" uid="uid://cupg4ysu1kequ" path="res://scripts/interactables/HighShelfLoot.gd" id="7_loot"]
 [ext_resource type="Script" uid="uid://cehydk6kdis20" path="res://scripts/interactables/RoomZone.gd" id="8_rzone"]
-[ext_resource type="Script" path="res://scripts/main/KitchenEnvironmentDressing.gd" id="9_dressing"]
+[ext_resource type="Script" uid="uid://bhfp1voui30mm" path="res://scripts/main/KitchenEnvironmentDressing.gd" id="9_dressing"]
+[ext_resource type="Script" uid="uid://ct7l4wep13fbc" path="res://scripts/main/LevelExpansionBuilder.gd" id="10_expansion"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat_HouseOfMouse"]
 sky_top_color = Color(0.05, 0.03, 0.015, 1)
-sky_horizon_color = Color(0.16, 0.10, 0.04, 1)
+sky_horizon_color = Color(0.16, 0.1, 0.04, 1)
 ground_bottom_color = Color(0.04, 0.025, 0.01, 1)
 ground_horizon_color = Color(0.12, 0.075, 0.03, 1)
 
@@ -23,7 +24,7 @@ background_mode = 2
 sky = SubResource("Sky_HouseOfMouse")
 ambient_light_source = 2
 ambient_light_color = Color(0.95, 0.68, 0.24, 1)
-ambient_light_energy = 0.20
+ambient_light_energy = 0.2
 tonemap_mode = 2
 glow_enabled = true
 glow_intensity = 0.75
@@ -35,30 +36,282 @@ fog_density = 0.92
 fog_depth_begin = 2.2
 fog_depth_end = 13.5
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallOuterNorth"]
+size = Vector3(32.6, 4.4, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallOuterNorth"]
+size = Vector3(32.6, 4.4, 0.3)
+
 [sub_resource type="StandardMaterial3D" id="Mat_Cream"]
 albedo_color = Color(0.76, 0.59, 0.32, 1)
 roughness = 0.78
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallOuterSouth"]
+size = Vector3(32.6, 4.4, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallOuterSouth"]
+size = Vector3(32.6, 4.4, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallOuterWest"]
+size = Vector3(0.3, 4.4, 25.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallOuterWest"]
+size = Vector3(0.3, 4.4, 25.6)
+
 [sub_resource type="StandardMaterial3D" id="Mat_Teal"]
 albedo_color = Color(0.24, 0.15, 0.07, 1)
-roughness = 0.80
+roughness = 0.8
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallOuterEast"]
+size = Vector3(0.3, 4.4, 25.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallOuterEast"]
+size = Vector3(0.3, 4.4, 25.6)
 
 [sub_resource type="StandardMaterial3D" id="Mat_VelvetRed"]
 albedo_color = Color(0.38, 0.21, 0.09, 1)
 roughness = 0.78
 
 [sub_resource type="StandardMaterial3D" id="Mat_Brass"]
-albedo_color = Color(0.90, 0.65, 0.20, 1)
+albedo_color = Color(0.9, 0.65, 0.2, 1)
 metallic = 0.85
 roughness = 0.26
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallKD_NorthExt"]
+size = Vector3(0.3, 4.4, 4.35)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallKD_NorthExt"]
+size = Vector3(0.3, 4.4, 4.35)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallKD_MouseHoleLintel"]
+size = Vector3(0.3, 3.9, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallKD_MouseHoleLintel"]
+size = Vector3(0.3, 3.9, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallKD_Seg2"]
+size = Vector3(0.3, 4.4, 0.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallKD_Seg2"]
+size = Vector3(0.3, 4.4, 0.8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallKD_WireLow"]
+size = Vector3(0.3, 2, 0.7)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallKD_WireLow"]
+size = Vector3(0.3, 2, 0.7)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallKD_WireTop"]
+size = Vector3(0.3, 1.65, 0.7)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallKD_WireTop"]
+size = Vector3(0.3, 1.65, 0.7)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallKD_Seg3"]
+size = Vector3(0.3, 4.4, 1.65)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallKD_Seg3"]
+size = Vector3(0.3, 4.4, 1.65)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallKD_Door1Header"]
+size = Vector3(0.3, 0.8, 1.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallKD_Door1Header"]
+size = Vector3(0.3, 0.8, 1.8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallKD_Seg4"]
+size = Vector3(0.3, 4.4, 4.25)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallKD_Seg4"]
+size = Vector3(0.3, 4.4, 4.25)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_WestExtA"]
+size = Vector3(0.83, 4.4, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_WestExtA"]
+size = Vector3(0.83, 4.4, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_MouseHolePU"]
+size = Vector3(0.34, 3.9, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_MouseHolePU"]
+size = Vector3(0.34, 3.9, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_WestExtB"]
+size = Vector3(0.63, 4.4, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_WestExtB"]
+size = Vector3(0.63, 4.4, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_WestDoorHeader"]
+size = Vector3(1.8, 0.8, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_WestDoorHeader"]
+size = Vector3(1.8, 0.8, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_Seg1"]
+size = Vector3(2.75, 4.4, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_Seg1"]
+size = Vector3(2.75, 4.4, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_WireBathLow"]
+size = Vector3(0.7, 1.95, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_WireBathLow"]
+size = Vector3(0.7, 1.95, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_WireBathTop"]
+size = Vector3(0.7, 1.7, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_WireBathTop"]
+size = Vector3(0.7, 1.7, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_Seg2"]
+size = Vector3(2.5, 4.4, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_Seg2"]
+size = Vector3(2.5, 4.4, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_MouseHoleBK"]
+size = Vector3(0.3, 3.9, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_MouseHoleBK"]
+size = Vector3(0.3, 3.9, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_Seg3"]
+size = Vector3(5.05, 4.4, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_Seg3"]
+size = Vector3(5.05, 4.4, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_HallArchHeader"]
+size = Vector3(1.8, 0.8, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_HallArchHeader"]
+size = Vector3(1.8, 0.8, 0.3)
+
 [sub_resource type="StandardMaterial3D" id="Mat_Plum"]
-albedo_color = Color(0.20, 0.13, 0.06, 1)
+albedo_color = Color(0.2, 0.13, 0.06, 1)
 roughness = 0.82
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_Seg4A"]
+size = Vector3(1.03, 4.4, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_Seg4A"]
+size = Vector3(1.03, 4.4, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_Seg4_MouseHoleLintel"]
+size = Vector3(0.34, 3.9, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_Seg4_MouseHoleLintel"]
+size = Vector3(0.34, 3.9, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_Seg4B"]
+size = Vector3(0.43, 4.4, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_Seg4B"]
+size = Vector3(0.43, 4.4, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_Door2Header"]
+size = Vector3(1.8, 0.8, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_Door2Header"]
+size = Vector3(1.8, 0.8, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_Seg5"]
+size = Vector3(5.15, 4.4, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_Seg5"]
+size = Vector3(5.15, 4.4, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_MouseHoleDL"]
+size = Vector3(0.3, 3.9, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_MouseHoleDL"]
+size = Vector3(0.3, 3.9, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_Seg6"]
+size = Vector3(0.2, 4.4, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_Seg6"]
+size = Vector3(0.2, 4.4, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_WireDL_Low"]
+size = Vector3(0.8, 2.05, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_WireDL_Low"]
+size = Vector3(0.8, 2.05, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_WireDL_Top"]
+size = Vector3(0.8, 1.55, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_WireDL_Top"]
+size = Vector3(0.8, 1.55, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_Seg7"]
+size = Vector3(2.05, 4.4, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_Seg7"]
+size = Vector3(2.05, 4.4, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_EastDoorHeader"]
+size = Vector3(1.8, 0.8, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_EastDoorHeader"]
+size = Vector3(1.8, 0.8, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_EastExtA"]
+size = Vector3(0.43, 4.4, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_EastExtA"]
+size = Vector3(0.43, 4.4, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_MouseHoleLB"]
+size = Vector3(0.34, 3.9, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_MouseHoleLB"]
+size = Vector3(0.34, 3.9, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallCross_EastExtB"]
+size = Vector3(1.03, 4.4, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallCross_EastExtB"]
+size = Vector3(1.03, 4.4, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallHB_Seg1"]
+size = Vector3(0.3, 4.4, 3.05)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallHB_Seg1"]
+size = Vector3(0.3, 4.4, 3.05)
+
 [sub_resource type="StandardMaterial3D" id="Mat_PastelMint"]
-albedo_color = Color(0.68, 0.50, 0.24, 1)
+albedo_color = Color(0.68, 0.5, 0.24, 1)
 roughness = 0.62
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallHB_Door3Header"]
+size = Vector3(0.3, 0.8, 1.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallHB_Door3Header"]
+size = Vector3(0.3, 0.8, 1.8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallHB_Seg2"]
+size = Vector3(0.3, 4.4, 2.35)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallHB_Seg2"]
+size = Vector3(0.3, 4.4, 2.35)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallHB_MouseHoleBL"]
+size = Vector3(0.3, 3.9, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallHB_MouseHoleBL"]
+size = Vector3(0.3, 3.9, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_WallHB_SouthExt"]
+size = Vector3(0.3, 4.4, 4.35)
+
+[sub_resource type="BoxMesh" id="BoxMesh_WallHB_SouthExt"]
+size = Vector3(0.3, 4.4, 4.35)
 
 [sub_resource type="StandardMaterial3D" id="Mat_TileWhite"]
 albedo_color = Color(0.72, 0.54, 0.27, 1)
@@ -73,19 +326,19 @@ albedo_color = Color(0.14, 0.09, 0.05, 1)
 roughness = 0.72
 
 [sub_resource type="StandardMaterial3D" id="Mat_Stainless"]
-albedo_color = Color(0.68, 0.50, 0.25, 1)
+albedo_color = Color(0.68, 0.5, 0.25, 1)
 metallic = 0.75
 roughness = 0.34
 
 [sub_resource type="StandardMaterial3D" id="Mat_Walnut"]
 albedo_color = Color(0.46, 0.28, 0.11, 1)
-roughness = 0.60
+roughness = 0.6
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Det_KitchenHigh_"]
 size = Vector3(1.3, 0.7, 2)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Climb_KitchenHigh_"]
-size = Vector3(0.65, 2.14, 0.65)
+size = Vector3(0.45, 2.14, 0.45)
 
 [sub_resource type="StandardMaterial3D" id="Mat_Wire"]
 albedo_color = Color(0.13, 0.15, 0.18, 1)
@@ -114,14 +367,14 @@ emission = Color(1, 0.82, 0.46, 1)
 emission_energy_multiplier = 1.4
 
 [sub_resource type="StandardMaterial3D" id="Mat_CrimsonFabric"]
-albedo_color = Color(0.45, 0.26, 0.10, 1)
+albedo_color = Color(0.45, 0.26, 0.1, 1)
 roughness = 0.82
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Det_DiningHighWest_"]
 size = Vector3(1.3, 0.7, 2.1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Climb_DiningHighWest_"]
-size = Vector3(0.056958005, 2.1121874, 0.052410886)
+size = Vector3(0.45, 2.12, 0.45)
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_Loot_DiningHighWest_"]
 radius = 0.55
@@ -140,22 +393,22 @@ roughness = 0.32
 size = Vector3(1.2, 0.7, 1.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Climb_BathroomHigh_"]
-size = Vector3(0.65, 2.04, 0.65)
+size = Vector3(0.45, 2.04, 0.45)
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_Loot_BathroomHigh_"]
 radius = 0.55
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Zone_Kitchen"]
-size = Vector3(12, 4, 10)
+size = Vector3(17, 4, 13.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Zone_Dining"]
-size = Vector3(10, 4, 10)
+size = Vector3(15, 4, 13.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Zone_Living"]
-size = Vector3(13, 4, 8)
+size = Vector3(18, 4, 11.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Zone_Bathroom"]
-size = Vector3(9, 4, 8)
+size = Vector3(14, 4, 11.5)
 
 [sub_resource type="NavigationMesh" id="NavigationMesh_House"]
 vertices = PackedVector3Array(0.40000057, 0.20000002, -3.599999, 1, 0.20000002, -3.8999991, 1, 0.20000002, -4.199999, 0.40000057, 0.20000002, -4.499999, -2.1499996, 0.20000002, -4.349999, -2.1499996, 0.20000002, -3.599999, -5, 0.20000002, -7.499999, -5, 0.20000002, -5.099999, -3.5, 0.20000002, -5.099999, -3.1999998, 0.20000002, -4.649999, -2.4499998, 0.20000002, -4.649999, -1.3999996, 0.20000002, -7.499999, 0.40000057, 0.20000002, -8.549999, -1.0999994, 0.20000002, -8.549999, -1.0999994, 0.20000002, -7.799999, 3.1000004, 0.20000002, -5.549999, 3.4000006, 0.20000002, -5.699999, 3.4000006, 0.20000002, -6.299999, 1.75, 0.20000002, -3.599999, 1.75, 0.20000002, -4.499999, 3.4000006, 0.20000002, -7.649999, 3.4000006, 0.20000002, -8.549999, 1.75, 0.20000002, -8.549999, 3.7000008, 0.20000002, -6.5999994, 5.2, 0.20000002, -6.5999994, 5.05, 0.20000002, -7.3499994, 3.7000008, 0.20000002, -7.3499994, 3.25, 0.20000002, -3.1499991, 1.75, 0.20000002, -2.999999, 6.250001, 0.20000002, -6.5999994, 8.650001, 0.20000002, -7.3499994, 7.000001, 0.20000002, -3.2999992, 6.55, 0.20000002, -2.849999, 8.500001, 0.20000002, -2.5499988, 8.8, 0.20000002, -2.999999, 10.45, 0.20000002, -6.749999, 10.45, 0.20000002, -8.549999, 8.95, 0.20000002, -8.549999, 8.95, 0.20000002, -7.649999, 9.55, 0.20000002, -6.749999, 7.000001, 0.20000002, -5.549999, 9.250001, 0.20000002, -6.449999, 9.250001, 0.20000002, -2.999999, -10.25, 2.3000002, -8.249999, -10.25, 2.3000002, -7.9499993, -9.95, 2.3000002, -7.9499993, -9.95, 2.3000002, -8.249999, -9.2, 0.20000002, -7.049999, -10.400001, 0.20000002, -7.049999, -10.400001, 0.20000002, -6.5999994, -8.9, 0.20000002, -6.449999, -8.6, 0.20000002, -5.099999, -6.8, 0.20000002, -4.799999, -6.5, 0.20000002, -5.099999, -8.6, 0.20000002, -6.149999, -8.9, 0.20000002, -7.499999, -9.35, 0.20000002, -4.799999, -9.35, 0.20000002, -3.599999, -6.8, 0.20000002, -3.749999, 10.150001, 1.2, -5.8499994, 10.150001, 1.2, -2.999999, 10.45, 1.2, -2.999999, 10.45, 1.2, -5.8499994, 4, 1.2, -4.949999, 4, 1.2, -3.8999991, 6.1000013, 1.2, -3.8999991, 6.1000013, 1.2, -4.949999, -5.9, 1.2, -4.199999, -5.9, 1.2, -3.4499989, -4.1, 1.2, -3.4499989, -4.1, 1.2, -4.199999, -9.65, 0.20000002, -1.349999, -10.400001, 0.20000002, -1.349999, -10.400001, 0.20000002, 0.30000114, -9.35, 0.20000002, -1.6499991, -4.25, 0.20000002, 0.30000114, -4.4, 0.20000002, -2.5499988, -6.5, 0.20000002, -2.5499988, -6.8, 0.20000002, -2.849999, -2.4499998, 0.20000002, -2.999999, -3.1999998, 0.20000002, -2.999999, -3.5, 0.20000002, -2.5499988, -1.3999996, 0.20000002, 0.30000114, -1.0999994, 0.20000002, 1.0500011, 0.40000057, 0.20000002, 1.0500011, 2.8000002, 0.20000002, 0.30000114, 3.1000004, 0.20000002, 1.0500011, 3.4000006, 0.20000002, 1.0500011, 3.7000008, 0.20000002, 0.30000114, 3.7000008, 0.20000002, -2.249999, 6.55, 0.20000002, 0.30000114, 6.250001, 0.20000002, -2.249999, 1.75, 0.20000002, 0.30000114, 6.55, 0.20000002, -2.5499988, 10.45, 0.20000002, 0.30000114, 10.45, 0.20000002, -2.099999, 10.000001, 0.20000002, -1.349999, 8.500001, 0.20000002, -1.6499991, 8.8, 0.20000002, -1.349999, 3.7000008, 0.20000002, 1.6500015, 2.8000002, 0.20000002, 1.6500015, -2, 0.20000002, 4.6500015, -2.1499996, 0.20000002, 4.9500017, -1.3999996, 0.20000002, 5.250001, -1.3999996, 0.20000002, 4.3500013, 5.500001, 0.20000002, 2.4000015, 5.500001, 0.20000002, 1.6500015, -1.3999996, 0.20000002, 1.500001, 0.6999998, 0.20000002, 1.6500015, 7.1500006, 0.20000002, 6.1500015, 7.1500006, 0.20000002, 5.8500013, 6.1000013, 0.20000002, 5.8500013, 5.3500013, 0.20000002, 6.1500015, 3.8500004, 0.20000002, 6.4500017, 5.8, 0.20000002, 4.050001, 5.8, 0.20000002, 5.550001, 5.05, 0.20000002, 6.4500017, 4.6000004, 0.20000002, 6.1500015, 9.400001, 0.20000002, 8.400002, 9.250001, 0.20000002, 8.100002, 5.3500013, 0.20000002, 8.250002, 4.9000006, 0.20000002, 7.050001, 5.05, 0.20000002, 7.950001, 4.1500006, 0.20000002, 7.3500023, 6.1000013, 0.20000002, 3.750001, 7.1500006, 0.20000002, 3.750001, 7.000001, 0.20000002, 2.7000008, 5.8, 0.20000002, 2.7000008, -1.3999996, 0.20000002, 8.400002, -5.45, 0.20000002, 7.050001, -5, 0.20000002, 8.400002, -5, 0.20000002, 7.200001, -4.7, 0.20000002, 6.9000015, -2.75, 0.20000002, 4.3500013, -2.75, 0.20000002, 5.250001, -3.1999998, 0.20000002, 6.9000015, -2.8999996, 0.20000002, 7.200001, -2.75, 0.20000002, 8.400002, -9.65, 0.20000002, 6.4500017, -10.400001, 0.20000002, 6.4500017, -10.400001, 0.20000002, 8.400002, -8.45, 0.20000002, 8.400002, -8.45, 0.20000002, 7.3500023, -8.15, 0.20000002, 7.050001, -9.35, 0.20000002, 6.1500015, -2.75, 0.20000002, 1.6500015, -9.2, 0.20000002, 2.1000013, -10.400001, 0.20000002, 1.6500015, 8.350001, 0.20000002, 5.8500013, 9.100001, 0.20000002, 6.1500015, 8.650001, 0.20000002, 4.050001, 8.650001, 0.20000002, 5.550001, 8.350001, 0.20000002, 3.750001, 8.650001, 0.20000002, 2.7000008, 9.100001, 0.20000002, 1.6500015, -10.400001, 1.2, 2.7000008, -10.400001, 1.2, 4.2000017, -10.1, 1.2, 4.2000017, -10.1, 1.2, 2.7000008, 6.7, 0.59999996, 4.6500015, 6.7, 0.59999996, 4.9500017, 7.6000013, 0.59999996, 4.9500017, 7.6000013, 0.59999996, 4.6500015, -4.1, 1.2, 7.800001, -4.1, 1.2, 8.100002, -3.7999997, 1.2, 8.100002, -3.7999997, 1.2, 7.800001, -7.55, 1.1, 7.950001, -7.55, 1.1, 8.250002, -6.05, 1.1, 8.250002, -6.05, 1.1, 7.950001)
@@ -187,236 +440,501 @@ directional_shadow_max_distance = 45.0
 
 [node name="OuterShell" type="Node3D" parent="EnvironmentRoot" unique_id=2001772530]
 
-[node name="WallOuterNorth" type="CSGBox3D" parent="EnvironmentRoot/OuterShell" unique_id=2041591926 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -9.15)
-use_collision = true
-size = Vector3(22.6, 4, 0.3)
-material = SubResource("Mat_Cream")
+[node name="WallOuterNorth" type="StaticBody3D" parent="EnvironmentRoot/OuterShell" unique_id=1820850674 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -12.65)
+collision_mask = 0
 
-[node name="WallOuterSouth" type="CSGBox3D" parent="EnvironmentRoot/OuterShell" unique_id=1699805357 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 9.15)
-use_collision = true
-size = Vector3(22.6, 4, 0.3)
-material = SubResource("Mat_Cream")
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/OuterShell/WallOuterNorth" unique_id=1633567365]
+shape = SubResource("BoxShape3D_WallOuterNorth")
 
-[node name="WallOuterWest" type="CSGBox3D" parent="EnvironmentRoot/OuterShell" unique_id=1332449016 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.15, 2, 0)
-use_collision = true
-size = Vector3(0.3, 4, 18)
-material = SubResource("Mat_Teal")
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/OuterShell/WallOuterNorth" unique_id=822120218]
+mesh = SubResource("BoxMesh_WallOuterNorth")
+surface_material_override/0 = SubResource("Mat_Cream")
 
-[node name="WallOuterEast" type="CSGBox3D" parent="EnvironmentRoot/OuterShell" unique_id=1586144045 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.15, 2, 0)
-use_collision = true
-size = Vector3(0.3, 4, 18)
-material = SubResource("Mat_VelvetRed")
+[node name="WallOuterSouth" type="StaticBody3D" parent="EnvironmentRoot/OuterShell" unique_id=1120947889 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 12.65)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/OuterShell/WallOuterSouth" unique_id=1116021510]
+shape = SubResource("BoxShape3D_WallOuterSouth")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/OuterShell/WallOuterSouth" unique_id=194585471]
+mesh = SubResource("BoxMesh_WallOuterSouth")
+surface_material_override/0 = SubResource("Mat_Cream")
+
+[node name="WallOuterWest" type="StaticBody3D" parent="EnvironmentRoot/OuterShell" unique_id=1667566526 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.15, 2, 0)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/OuterShell/WallOuterWest" unique_id=1273500164]
+shape = SubResource("BoxShape3D_WallOuterWest")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/OuterShell/WallOuterWest" unique_id=2145012295]
+mesh = SubResource("BoxMesh_WallOuterWest")
+surface_material_override/0 = SubResource("Mat_Teal")
+
+[node name="WallOuterEast" type="StaticBody3D" parent="EnvironmentRoot/OuterShell" unique_id=776233754 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.15, 2, 0)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/OuterShell/WallOuterEast" unique_id=730321934]
+shape = SubResource("BoxShape3D_WallOuterEast")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/OuterShell/WallOuterEast" unique_id=670006040]
+mesh = SubResource("BoxMesh_WallOuterEast")
+surface_material_override/0 = SubResource("Mat_VelvetRed")
 
 [node name="CorniceNorth" type="CSGBox3D" parent="EnvironmentRoot/OuterShell" unique_id=155059472]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.85, -8.98)
-size = Vector3(22, 0.16, 0.08)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.85, -12.48)
+size = Vector3(32, 0.16, 0.08)
 material = SubResource("Mat_Brass")
 
 [node name="CorniceSouth" type="CSGBox3D" parent="EnvironmentRoot/OuterShell" unique_id=2003645506]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.85, 8.98)
-size = Vector3(22, 0.16, 0.08)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.85, 12.48)
+size = Vector3(32, 0.16, 0.08)
 material = SubResource("Mat_Brass")
 
 [node name="DividingWalls" type="Node3D" parent="EnvironmentRoot" unique_id=797516046]
 
-[node name="WallKD_Seg1" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1637938705 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, -8.675)
-use_collision = true
-size = Vector3(0.3, 4, 0.65)
-material = SubResource("Mat_VelvetRed")
+[node name="WallKD_NorthExt" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1670243684 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, -10.525)
+collision_mask = 0
 
-[node name="WallKD_MouseHoleLintel" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1225811422 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2.13, -8.2)
-use_collision = true
-size = Vector3(0.3, 3.74, 0.3)
-material = SubResource("Mat_VelvetRed")
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallKD_NorthExt" unique_id=1386372570]
+shape = SubResource("BoxShape3D_WallKD_NorthExt")
 
-[node name="WallKD_Seg2" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=280262597 groups=["nav_walkable", "occludable"]]
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallKD_NorthExt" unique_id=1387516810]
+mesh = SubResource("BoxMesh_WallKD_NorthExt")
+surface_material_override/0 = SubResource("Mat_VelvetRed")
+
+[node name="WallKD_MouseHoleLintel" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=885489243 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2.25, -8.2)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallKD_MouseHoleLintel" unique_id=494826084]
+shape = SubResource("BoxShape3D_WallKD_MouseHoleLintel")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallKD_MouseHoleLintel" unique_id=1444673508]
+mesh = SubResource("BoxMesh_WallKD_MouseHoleLintel")
+surface_material_override/0 = SubResource("Mat_VelvetRed")
+
+[node name="WallKD_Seg2" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=389046411 groups=["nav_walkable", "occludable"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, -7.65)
-use_collision = true
-size = Vector3(0.3, 4, 0.8)
-material = SubResource("Mat_VelvetRed")
+collision_mask = 0
 
-[node name="WallKD_WireLow" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1889316831 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.9, -6.9)
-use_collision = true
-size = Vector3(0.3, 1.8, 0.7)
-material = SubResource("Mat_VelvetRed")
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallKD_Seg2" unique_id=1977727068]
+shape = SubResource("BoxShape3D_WallKD_Seg2")
 
-[node name="WallKD_WireTop" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=211370554 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 3.275, -6.9)
-use_collision = true
-size = Vector3(0.3, 1.45, 0.7)
-material = SubResource("Mat_VelvetRed")
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallKD_Seg2" unique_id=1324640024]
+mesh = SubResource("BoxMesh_WallKD_Seg2")
+surface_material_override/0 = SubResource("Mat_VelvetRed")
+
+[node name="WallKD_WireLow" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1334012073 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.8, -6.9)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallKD_WireLow" unique_id=1066864092]
+shape = SubResource("BoxShape3D_WallKD_WireLow")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallKD_WireLow" unique_id=346921755]
+mesh = SubResource("BoxMesh_WallKD_WireLow")
+surface_material_override/0 = SubResource("Mat_VelvetRed")
+
+[node name="WallKD_WireTop" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=425175170 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 3.375, -6.9)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallKD_WireTop" unique_id=1650102327]
+shape = SubResource("BoxShape3D_WallKD_WireTop")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallKD_WireTop" unique_id=1900141363]
+mesh = SubResource("BoxMesh_WallKD_WireTop")
+surface_material_override/0 = SubResource("Mat_VelvetRed")
+
+[node name="WallKD_Seg3" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=721896636 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, -5.725)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallKD_Seg3" unique_id=581449434]
+shape = SubResource("BoxShape3D_WallKD_Seg3")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallKD_Seg3" unique_id=1897487385]
+mesh = SubResource("BoxMesh_WallKD_Seg3")
+surface_material_override/0 = SubResource("Mat_VelvetRed")
+
+[node name="WallKD_Door1Header" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=469872691 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 3.8, -4)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallKD_Door1Header" unique_id=1351364239]
+shape = SubResource("BoxShape3D_WallKD_Door1Header")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallKD_Door1Header" unique_id=1684576459]
+mesh = SubResource("BoxMesh_WallKD_Door1Header")
+surface_material_override/0 = SubResource("Mat_VelvetRed")
+
+[node name="WallKD_Seg4" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=613498851 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, -0.975)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallKD_Seg4" unique_id=1342812452]
+shape = SubResource("BoxShape3D_WallKD_Seg4")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallKD_Seg4" unique_id=1894089427]
+mesh = SubResource("BoxMesh_WallKD_Seg4")
+surface_material_override/0 = SubResource("Mat_VelvetRed")
+
+[node name="WallCross_WestExtA" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=207745982 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.785, 2, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_WestExtA" unique_id=1958079673]
+shape = SubResource("BoxShape3D_WallCross_WestExtA")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_WestExtA" unique_id=1105185092]
+mesh = SubResource("BoxMesh_WallCross_WestExtA")
+surface_material_override/0 = SubResource("Mat_Teal")
+
+[node name="WallCross_MouseHolePU" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1206224896 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.2, 2.25, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_MouseHolePU" unique_id=1607726232]
+shape = SubResource("BoxShape3D_WallCross_MouseHolePU")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_MouseHolePU" unique_id=706143150]
+mesh = SubResource("BoxMesh_WallCross_MouseHolePU")
+surface_material_override/0 = SubResource("Mat_Teal")
+
+[node name="WallCross_WestExtB" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=446470637 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.715, 2, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_WestExtB" unique_id=2008844035]
+shape = SubResource("BoxShape3D_WallCross_WestExtB")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_WestExtB" unique_id=177773504]
+mesh = SubResource("BoxMesh_WallCross_WestExtB")
+surface_material_override/0 = SubResource("Mat_Teal")
+
+[node name="WallCross_WestDoorHeader" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=67341168 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.5, 3.8, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_WestDoorHeader" unique_id=658655249]
+shape = SubResource("BoxShape3D_WallCross_WestDoorHeader")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_WestDoorHeader" unique_id=2019432149]
+mesh = SubResource("BoxMesh_WallCross_WestDoorHeader")
+surface_material_override/0 = SubResource("Mat_Teal")
+
+[node name="WallCross_Seg1" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=84268057 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.225, 2, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_Seg1" unique_id=1376776044]
+shape = SubResource("BoxShape3D_WallCross_Seg1")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_Seg1" unique_id=1947238722]
+mesh = SubResource("BoxMesh_WallCross_Seg1")
+surface_material_override/0 = SubResource("Mat_Teal")
+
+[node name="WallCross_WireBathLow" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1014298732 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 0.775, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_WireBathLow" unique_id=335813916]
+shape = SubResource("BoxShape3D_WallCross_WireBathLow")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_WireBathLow" unique_id=1582702762]
+mesh = SubResource("BoxMesh_WallCross_WireBathLow")
+surface_material_override/0 = SubResource("Mat_Teal")
+
+[node name="WallCross_WireBathTop" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1636756836 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 3.35, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_WireBathTop" unique_id=2124988757]
+shape = SubResource("BoxShape3D_WallCross_WireBathTop")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_WireBathTop" unique_id=1042327235]
+mesh = SubResource("BoxMesh_WallCross_WireBathTop")
+surface_material_override/0 = SubResource("Mat_Teal")
+
+[node name="WallCross_Seg2" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1428260267 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.9, 2, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_Seg2" unique_id=1105013763]
+shape = SubResource("BoxShape3D_WallCross_Seg2")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_Seg2" unique_id=485869311]
+mesh = SubResource("BoxMesh_WallCross_Seg2")
+surface_material_override/0 = SubResource("Mat_Teal")
+
+[node name="WallCross_MouseHoleBK" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1689052628 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 2.25, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_MouseHoleBK" unique_id=139462929]
+shape = SubResource("BoxShape3D_WallCross_MouseHoleBK")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_MouseHoleBK" unique_id=1390428394]
+mesh = SubResource("BoxMesh_WallCross_MouseHoleBK")
+surface_material_override/0 = SubResource("Mat_Teal")
+
+[node name="WallCross_Seg3" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=137114775 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.825, 2, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_Seg3" unique_id=216918881]
+shape = SubResource("BoxShape3D_WallCross_Seg3")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_Seg3" unique_id=1158904746]
+mesh = SubResource("BoxMesh_WallCross_Seg3")
+surface_material_override/0 = SubResource("Mat_Teal")
+
+[node name="WallCross_HallArchHeader" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=394575669 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 3.8, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_HallArchHeader" unique_id=845313270]
+shape = SubResource("BoxShape3D_WallCross_HallArchHeader")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_HallArchHeader" unique_id=1531750161]
+mesh = SubResource("BoxMesh_WallCross_HallArchHeader")
+surface_material_override/0 = SubResource("Mat_Plum")
+
+[node name="WallCross_Seg4A" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1661509819 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.015, 2, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_Seg4A" unique_id=1820686242]
+shape = SubResource("BoxShape3D_WallCross_Seg4A")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_Seg4A" unique_id=1490673089]
+mesh = SubResource("BoxMesh_WallCross_Seg4A")
+surface_material_override/0 = SubResource("Mat_Plum")
+
+[node name="WallCross_Seg4_MouseHoleLintel" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1152416535 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.7, 2.25, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_Seg4_MouseHoleLintel" unique_id=1159728244]
+shape = SubResource("BoxShape3D_WallCross_Seg4_MouseHoleLintel")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_Seg4_MouseHoleLintel" unique_id=1432151439]
+mesh = SubResource("BoxMesh_WallCross_Seg4_MouseHoleLintel")
+surface_material_override/0 = SubResource("Mat_Plum")
+
+[node name="WallCross_Seg4B" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1788666544 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.085, 2, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_Seg4B" unique_id=476788744]
+shape = SubResource("BoxShape3D_WallCross_Seg4B")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_Seg4B" unique_id=962612693]
+mesh = SubResource("BoxMesh_WallCross_Seg4B")
+surface_material_override/0 = SubResource("Mat_Plum")
+
+[node name="WallCross_Door2Header" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1837491072 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 3.8, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_Door2Header" unique_id=1434601849]
+shape = SubResource("BoxShape3D_WallCross_Door2Header")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_Door2Header" unique_id=312707200]
+mesh = SubResource("BoxMesh_WallCross_Door2Header")
+surface_material_override/0 = SubResource("Mat_Plum")
+
+[node name="WallCross_Seg5" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1932913600 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.675, 2, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_Seg5" unique_id=971872376]
+shape = SubResource("BoxShape3D_WallCross_Seg5")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_Seg5" unique_id=645424349]
+mesh = SubResource("BoxMesh_WallCross_Seg5")
+surface_material_override/0 = SubResource("Mat_Plum")
+
+[node name="WallCross_MouseHoleDL" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1118465787 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.4, 2.25, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_MouseHoleDL" unique_id=1029335830]
+shape = SubResource("BoxShape3D_WallCross_MouseHoleDL")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_MouseHoleDL" unique_id=1299758185]
+mesh = SubResource("BoxMesh_WallCross_MouseHoleDL")
+surface_material_override/0 = SubResource("Mat_Plum")
+
+[node name="WallCross_Seg6" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=212425951 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.65, 2, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_Seg6" unique_id=1332927801]
+shape = SubResource("BoxShape3D_WallCross_Seg6")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_Seg6" unique_id=1968917557]
+mesh = SubResource("BoxMesh_WallCross_Seg6")
+surface_material_override/0 = SubResource("Mat_Plum")
+
+[node name="WallCross_WireDL_Low" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1044871386 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.15, 0.825, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_WireDL_Low" unique_id=1879691067]
+shape = SubResource("BoxShape3D_WallCross_WireDL_Low")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_WireDL_Low" unique_id=1859543192]
+mesh = SubResource("BoxMesh_WallCross_WireDL_Low")
+surface_material_override/0 = SubResource("Mat_Plum")
+
+[node name="WallCross_WireDL_Top" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1203264158 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.15, 3.425, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_WireDL_Top" unique_id=675642455]
+shape = SubResource("BoxShape3D_WallCross_WireDL_Top")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_WireDL_Top" unique_id=132982946]
+mesh = SubResource("BoxMesh_WallCross_WireDL_Top")
+surface_material_override/0 = SubResource("Mat_Plum")
+
+[node name="WallCross_Seg7" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1185058968 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.575, 2, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_Seg7" unique_id=1510624842]
+shape = SubResource("BoxShape3D_WallCross_Seg7")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_Seg7" unique_id=986312651]
+mesh = SubResource("BoxMesh_WallCross_Seg7")
+surface_material_override/0 = SubResource("Mat_Plum")
+
+[node name="WallCross_EastDoorHeader" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1821357080 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.5, 3.8, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_EastDoorHeader" unique_id=1423376386]
+shape = SubResource("BoxShape3D_WallCross_EastDoorHeader")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_EastDoorHeader" unique_id=723463796]
+mesh = SubResource("BoxMesh_WallCross_EastDoorHeader")
+surface_material_override/0 = SubResource("Mat_Plum")
+
+[node name="WallCross_EastExtA" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1255784461 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.615, 2, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_EastExtA" unique_id=863687932]
+shape = SubResource("BoxShape3D_WallCross_EastExtA")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_EastExtA" unique_id=1014345777]
+mesh = SubResource("BoxMesh_WallCross_EastExtA")
+surface_material_override/0 = SubResource("Mat_Plum")
+
+[node name="WallCross_MouseHoleLB" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=349354864 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 2.25, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_MouseHoleLB" unique_id=1123842433]
+shape = SubResource("BoxShape3D_WallCross_MouseHoleLB")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_MouseHoleLB" unique_id=255973647]
+mesh = SubResource("BoxMesh_WallCross_MouseHoleLB")
+surface_material_override/0 = SubResource("Mat_Plum")
+
+[node name="WallCross_EastExtB" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1443987495 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.685, 2, 1)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallCross_EastExtB" unique_id=461400552]
+shape = SubResource("BoxShape3D_WallCross_EastExtB")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallCross_EastExtB" unique_id=1924737009]
+mesh = SubResource("BoxMesh_WallCross_EastExtB")
+surface_material_override/0 = SubResource("Mat_Plum")
+
+[node name="WallHB_Seg1" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1052454384 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2, 2.375)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallHB_Seg1" unique_id=390932520]
+shape = SubResource("BoxShape3D_WallHB_Seg1")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallHB_Seg1" unique_id=913500160]
+mesh = SubResource("BoxMesh_WallHB_Seg1")
+surface_material_override/0 = SubResource("Mat_PastelMint")
+
+[node name="WallHB_Door3Header" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1243662338 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 3.8, 4.8)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallHB_Door3Header" unique_id=2032990795]
+shape = SubResource("BoxShape3D_WallHB_Door3Header")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallHB_Door3Header" unique_id=369027353]
+mesh = SubResource("BoxMesh_WallHB_Door3Header")
+surface_material_override/0 = SubResource("Mat_PastelMint")
+
+[node name="WallHB_Seg2" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=2143071374 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2, 6.875)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallHB_Seg2" unique_id=2015702083]
+shape = SubResource("BoxShape3D_WallHB_Seg2")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallHB_Seg2" unique_id=801099397]
+mesh = SubResource("BoxMesh_WallHB_Seg2")
+surface_material_override/0 = SubResource("Mat_PastelMint")
+
+[node name="WallHB_MouseHoleBL" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=1783252773 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2.25, 8.2)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallHB_MouseHoleBL" unique_id=1303461746]
+shape = SubResource("BoxShape3D_WallHB_MouseHoleBL")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallHB_MouseHoleBL" unique_id=478441503]
+mesh = SubResource("BoxMesh_WallHB_MouseHoleBL")
+surface_material_override/0 = SubResource("Mat_PastelMint")
+
+[node name="WallHB_SouthExt" type="StaticBody3D" parent="EnvironmentRoot/DividingWalls" unique_id=2080876125 groups=["nav_walkable", "occludable"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2, 10.525)
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/DividingWalls/WallHB_SouthExt" unique_id=1913330309]
+shape = SubResource("BoxShape3D_WallHB_SouthExt")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EnvironmentRoot/DividingWalls/WallHB_SouthExt" unique_id=283688659]
+mesh = SubResource("BoxMesh_WallHB_SouthExt")
+surface_material_override/0 = SubResource("Mat_PastelMint")
 
 [node name="WireVent_KD_Frame" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1331978289]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2.175, -6.9)
 size = Vector3(0.34, 0.78, 0.74)
 material = SubResource("Mat_Brass")
 
-[node name="WallKD_Seg3" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=20283054 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, -5.615)
-use_collision = true
-size = Vector3(0.3, 4, 1.87)
-material = SubResource("Mat_VelvetRed")
-
-[node name="WallKD_Door1Header" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=2017747717 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 3.6, -4)
-use_collision = true
-size = Vector3(0.3, 0.8, 1.36)
-material = SubResource("Mat_VelvetRed")
-
-[node name="WallKD_Seg4" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1972623239 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, -1.16)
-use_collision = true
-size = Vector3(0.3, 4, 4.32)
-material = SubResource("Mat_VelvetRed")
-
-[node name="WallCross_Seg1" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=880821395 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.425, 2, 1)
-use_collision = true
-size = Vector3(1.15, 4, 0.3)
-material = SubResource("Mat_Teal")
-
-[node name="WallCross_WireBathLow" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=498820418 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 0.875, 1)
-use_collision = true
-size = Vector3(0.7, 1.75, 0.3)
-material = SubResource("Mat_Teal")
-
-[node name="WallCross_WireBathTop" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1409781659 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 3.25, 1)
-use_collision = true
-size = Vector3(0.7, 1.5, 0.3)
-material = SubResource("Mat_Teal")
-
 [node name="WireVent_BK_Frame" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=795824582]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 2.125, 1)
 size = Vector3(0.74, 0.78, 0.34)
 material = SubResource("Mat_Brass")
-
-[node name="WallCross_Seg2" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1260656237 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.9, 2, 1)
-use_collision = true
-size = Vector3(2.5, 4, 0.3)
-material = SubResource("Mat_Teal")
-
-[node name="WallCross_MouseHoleBK" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1464772843 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 2.13, 1)
-use_collision = true
-size = Vector3(0.3, 3.74, 0.3)
-material = SubResource("Mat_Teal")
-
-[node name="WallCross_Seg3" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=513730380 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.975, 2, 1)
-use_collision = true
-size = Vector3(4.75, 4, 0.3)
-material = SubResource("Mat_Teal")
-
-[node name="WallCross_HallArchHeader" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1141195736 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.375, 3.6, 1)
-use_collision = true
-size = Vector3(2.45, 0.8, 0.3)
-material = SubResource("Mat_Plum")
-
-[node name="HallArchTrim" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1157461543]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.375, 3.16, 1)
-size = Vector3(2.52, 0.14, 0.36)
-material = SubResource("Mat_Brass")
-
-[node name="WallCross_Seg4" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=314638068 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.685, 2, 1)
-use_collision = true
-size = Vector3(1.67, 4, 0.3)
-material = SubResource("Mat_Plum")
-
-[node name="WallCross_Door2Header" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1864767469 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 3.6, 1)
-use_collision = true
-size = Vector3(1.36, 0.8, 0.3)
-material = SubResource("Mat_Plum")
-
-[node name="WallCross_Seg5" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=733605325 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.565, 2, 1)
-use_collision = true
-size = Vector3(5.37, 4, 0.3)
-material = SubResource("Mat_Plum")
-
-[node name="WallCross_MouseHoleDL" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=937986869 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.4, 2.13, 1)
-use_collision = true
-size = Vector3(0.3, 3.74, 0.3)
-material = SubResource("Mat_Plum")
-
-[node name="WallCross_Seg6" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=247799492 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.65, 2, 1)
-use_collision = true
-size = Vector3(0.2, 4, 0.3)
-material = SubResource("Mat_Plum")
-
-[node name="WallCross_WireDL_Low" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=912753595 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.15, 0.925, 1)
-use_collision = true
-size = Vector3(0.8, 1.85, 0.3)
-material = SubResource("Mat_Plum")
-
-[node name="WallCross_WireDL_Top" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=94321640 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.15, 3.325, 1)
-use_collision = true
-size = Vector3(0.8, 1.35, 0.3)
-material = SubResource("Mat_Plum")
 
 [node name="WireVent_DL_Frame" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=529775208]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.15, 2.25, 1)
 size = Vector3(0.84, 0.82, 0.34)
 material = SubResource("Mat_Brass")
 
-[node name="WallCross_Seg7" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=387145967 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.775, 2, 1)
-use_collision = true
-size = Vector3(0.45, 4, 0.3)
-material = SubResource("Mat_Plum")
-
-[node name="WallHB_Seg1" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1957120111 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2, 2.635)
-use_collision = true
-size = Vector3(0.3, 4, 2.97)
-material = SubResource("Mat_PastelMint")
-
-[node name="WallHB_Door3Header" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=95540120 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 3.6, 4.8)
-use_collision = true
-size = Vector3(0.3, 0.8, 1.36)
-material = SubResource("Mat_PastelMint")
-
-[node name="WallHB_Seg2" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1093479490 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2, 6.765)
-use_collision = true
-size = Vector3(0.3, 4, 2.57)
-material = SubResource("Mat_PastelMint")
-
-[node name="WallHB_MouseHoleBL" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=1200115496 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2.13, 8.2)
-use_collision = true
-size = Vector3(0.3, 3.74, 0.3)
-material = SubResource("Mat_PastelMint")
-
-[node name="WallHB_Seg3" type="CSGBox3D" parent="EnvironmentRoot/DividingWalls" unique_id=557686904 groups=["nav_walkable", "occludable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2, 8.675)
-use_collision = true
-size = Vector3(0.3, 4, 0.65)
-material = SubResource("Mat_PastelMint")
-
 [node name="Room_Kitchen" type="Node3D" parent="EnvironmentRoot" unique_id=1619824095]
 
 [node name="Floor_Kitchen_Base" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=387034205 groups=["nav_walkable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, -0.1, -4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, -0.1, -5.75)
 use_collision = true
-size = Vector3(12, 0.2, 10)
+size = Vector3(17, 0.2, 13.5)
 material = SubResource("Mat_TileWhite")
 
 [node name="KTile_1" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=128869249]
@@ -720,15 +1238,15 @@ size = Vector3(0.98, 0.004, 0.98)
 material = SubResource("Mat_TileBlack")
 
 [node name="KitchenLight_A" type="OmniLight3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=914867076]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.0, 2.75, -4.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 2.75, -4.2)
 light_color = Color(1, 0.74, 0.28, 1)
 light_energy = 1.15
 shadow_enabled = true
 omni_range = 7.5
 
 [node name="KitchenLight_B" type="OmniLight3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1962307234]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.0, 2.85, -7.8)
-light_color = Color(1, 0.70, 0.24, 1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2.85, -7.8)
+light_color = Color(1, 0.7, 0.24, 1)
 light_energy = 0.78
 omni_range = 6.2
 
@@ -744,21 +1262,21 @@ size = Vector3(7.02, 0.08, 0.04)
 material = SubResource("Mat_Brass")
 
 [node name="KitchenCounterLegL" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=260143761 groups=["nav_walkable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0.15, -8.45)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0.15, -8.26)
 use_collision = true
-size = Vector3(0.2, 0.3, 1)
+size = Vector3(0.2, 0.3, 0.62)
 material = SubResource("Mat_DarkSlate")
 
 [node name="KitchenCounterLegMid" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1473610837 groups=["nav_walkable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.1, 0.15, -8.45)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.1, 0.15, -8.26)
 use_collision = true
-size = Vector3(0.2, 0.3, 1)
+size = Vector3(0.2, 0.3, 0.62)
 material = SubResource("Mat_DarkSlate")
 
 [node name="KitchenCounterLegR" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1309677051 groups=["nav_walkable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.7, 0.15, -8.45)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.7, 0.15, -8.26)
 use_collision = true
-size = Vector3(0.2, 0.3, 1)
+size = Vector3(0.2, 0.3, 0.62)
 material = SubResource("Mat_DarkSlate")
 
 [node name="HideZone_KitchenCounterNorth" parent="EnvironmentRoot/Room_Kitchen" unique_id=1274242909 instance=ExtResource("2_hide")]
@@ -845,7 +1363,8 @@ material = SubResource("Mat_DarkSlate")
 
 [node name="HideZone_KitchenCounterWest" parent="EnvironmentRoot/Room_Kitchen" unique_id=1850150200 instance=ExtResource("2_hide")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.4, 0.14, -3.9)
-hide_zone_name = "Gầm quầy bếp Tây"
+hide_zone_name = "Gầm quầy bếp Tây (Ẩn sâu)"
+hide_type = 1
 
 [node name="KitchenStepCrateW" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1259481940 groups=["nav_walkable"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.45, 0.24, -5.6)
@@ -891,7 +1410,7 @@ material = SubResource("Mat_VelvetRed")
 
 [node name="HideZone_KitchenIsland" parent="EnvironmentRoot/Room_Kitchen" unique_id=1198512357 instance=ExtResource("2_hide")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0.14, -3.8)
-hide_zone_name = "Gầm đảo bếp"
+hide_zone_name = "Gầm đảo bếp (Nông)"
 
 [node name="KitchenHigh_ShelfPlank" type="CSGBox3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=34834668 groups=["occludable"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 2, -7.2)
@@ -920,35 +1439,23 @@ zone_name = "Kệ gia vị trên cao (Bếp)"
 shape = SubResource("BoxShape3D_Det_KitchenHigh_")
 
 [node name="KitchenHigh_ClimbWire" type="Area3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1425782264]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 1.045, -7.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.85, 1.045, -6.8)
 collision_layer = 8
 collision_mask = 2
 script = ExtResource("5_climb")
-wire_top_y = 2.04
+outward_normal = Vector3(-1, 0, 0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/Room_Kitchen/KitchenHigh_ClimbWire" unique_id=1181556711]
 shape = SubResource("BoxShape3D_Climb_KitchenHigh_")
 
 [node name="WireVisual" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Kitchen/KitchenHigh_ClimbWire" unique_id=595832411 groups=["camera_ignore"]]
-transform = Transform3D(1, 0, 0, 0, 0.9999989, -0.0014486228, 0, 0.0014486228, 0.9999989, 1.1283646, -0.06674278, 0.7359967)
-radius = 0.025
-height = 1.99
-material = SubResource("Mat_Wire")
-
-[node name="WireVisual2" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Kitchen/KitchenHigh_ClimbWire" unique_id=1569187054 groups=["camera_ignore"]]
-transform = Transform3D(1, 0, 0, 0, 0.9999989, -0.0014486228, 0, 0.0014486228, 0.9999989, -3.4799998, 0.6942636, -1.3666196)
-radius = 0.025
-height = 2.3449414
-material = SubResource("Mat_Wire")
-
-[node name="WireVisual3" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Kitchen/KitchenHigh_ClimbWire" unique_id=1217988897 groups=["camera_ignore"]]
-transform = Transform3D(1, 0, 0, 0, 0.9999989, -0.0014486228, 0, 0.0014486228, 0.9999989, -9.660912, -0.8987087, -1.0122409)
-radius = 0.025
-height = 4.070254
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0)
+radius = 0.028
+height = 2.07
 material = SubResource("Mat_Wire")
 
 [node name="TopDismountPoint" type="Marker3D" parent="EnvironmentRoot/Room_Kitchen/KitchenHigh_ClimbWire" unique_id=1949993198]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 1.055, 0.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.38, 1.055, 0)
 
 [node name="KitchenHigh_Loot" type="Area3D" parent="EnvironmentRoot/Room_Kitchen" unique_id=1029725451]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 2.2, -7.2)
@@ -981,9 +1488,9 @@ material = SubResource("Mat_Brass")
 [node name="Room_Dining" type="Node3D" parent="EnvironmentRoot" unique_id=1836497356]
 
 [node name="Floor_Dining_Base" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1823853213 groups=["nav_walkable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, -0.1, -4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.5, -0.1, -5.75)
 use_collision = true
-size = Vector3(10, 0.2, 10)
+size = Vector3(15, 0.2, 13.5)
 material = SubResource("Mat_TileWhite")
 
 [node name="DTile_1" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=347067952]
@@ -1281,7 +1788,8 @@ material = SubResource("Mat_Brass")
 
 [node name="HideZone_DiningBooth" parent="EnvironmentRoot/Room_Dining" unique_id=1983809582 instance=ExtResource("2_hide")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2, 0.14, -8.4)
-hide_zone_name = "Gầm ghế Booth Nhà ăn"
+hide_zone_name = "Gầm ghế Booth Nhà ăn (Ẩn sâu)"
+hide_type = 1
 
 [node name="DiningTableTop" type="CSGBox3D" parent="EnvironmentRoot/Room_Dining" unique_id=1051285509 groups=["nav_walkable", "occludable"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0.88, -4.4)
@@ -1410,24 +1918,24 @@ zone_name = "Kệ treo cao (Nhà ăn)"
 shape = SubResource("BoxShape3D_Det_DiningHighWest_")
 
 [node name="DiningHighWest_ClimbWire" type="Area3D" parent="EnvironmentRoot/Room_Dining" unique_id=1262853190]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 1.095, -7.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 1.095, -7.2)
 collision_layer = 8
 collision_mask = 2
 script = ExtResource("5_climb")
-wire_top_y = 2.14
+wire_top_y = 2.22
+outward_normal = Vector3(1, 0, 0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/Room_Dining/DiningHighWest_ClimbWire" unique_id=497961056]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.20721936, -0.06390631, 0.9048424)
 shape = SubResource("BoxShape3D_Climb_DiningHighWest_")
 
 [node name="WireVisual" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Dining/DiningHighWest_ClimbWire" unique_id=667212684 groups=["camera_ignore"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.20794058, -0.060887456, 0.9049282)
-radius = 0.025
-height = 2.09
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0)
+radius = 0.028
+height = 2.17
 material = SubResource("Mat_Wire")
 
 [node name="TopDismountPoint" type="Marker3D" parent="EnvironmentRoot/Room_Dining/DiningHighWest_ClimbWire" unique_id=579198549]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 1.105, 0.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.38, 1.105, 0)
 
 [node name="DiningHighWest_Loot" type="Area3D" parent="EnvironmentRoot/Room_Dining" unique_id=1643331626]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.3, 2.3, -7.2)
@@ -1462,9 +1970,9 @@ material = SubResource("Mat_Walnut")
 [node name="Room_Living" type="Node3D" parent="EnvironmentRoot" unique_id=555643077]
 
 [node name="Floor_Living" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=162400628 groups=["nav_walkable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, -0.1, 5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, -0.1, 6.75)
 use_collision = true
-size = Vector3(13, 0.2, 8)
+size = Vector3(18, 0.2, 11.5)
 material = SubResource("Mat_Walnut")
 
 [node name="LivingRugBorder" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=869756357]
@@ -1537,7 +2045,8 @@ material = SubResource("Mat_Brass")
 
 [node name="HideZone_LivingSofa" parent="EnvironmentRoot/Room_Living" unique_id=1370469734 instance=ExtResource("2_hide")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 0.14, 7.2)
-hide_zone_name = "Gầm Sofa rộng"
+hide_zone_name = "Gầm Sofa rộng (Ẩn sâu)"
+hide_type = 1
 
 [node name="CoffeeTableTop" type="CSGBox3D" parent="EnvironmentRoot/Room_Living" unique_id=366437941 groups=["nav_walkable"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 0.39, 4.8)
@@ -1697,9 +2206,9 @@ omni_range = 6.2
 [node name="Room_Bathroom" type="Node3D" parent="EnvironmentRoot" unique_id=1647546427]
 
 [node name="Floor_Bathroom" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=330928364 groups=["nav_walkable"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, -0.1, 5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, -0.1, 6.75)
 use_collision = true
-size = Vector3(9, 0.2, 8)
+size = Vector3(14, 0.2, 11.5)
 material = SubResource("Mat_Porcelain")
 
 [node name="BTile_1" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=611157680]
@@ -1884,7 +2393,7 @@ material = SubResource("Mat_PastelMint")
 
 [node name="BathroomLight" type="OmniLight3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1965432963]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 3.2, 4.8)
-light_color = Color(0.95, 0.70, 0.28, 1)
+light_color = Color(0.95, 0.7, 0.28, 1)
 light_energy = 0.65
 omni_range = 6.5
 
@@ -1974,7 +2483,8 @@ material = SubResource("Mat_Brass")
 
 [node name="HideZone_BathroomTub" parent="EnvironmentRoot/Room_Bathroom" unique_id=27754534 instance=ExtResource("2_hide")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.8, 0.14, 8.1)
-hide_zone_name = "Gầm Bồn tắm chân sư tử"
+hide_zone_name = "Gầm Bồn tắm chân sư tử (Ẩn sâu)"
+hide_type = 1
 
 [node name="WashingMachine" type="CSGBox3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=1561352580 groups=["nav_walkable", "occludable"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.9, 0.525, 7.95)
@@ -2023,18 +2533,20 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 0.995, 2.9)
 collision_layer = 8
 collision_mask = 2
 script = ExtResource("5_climb")
-wire_top_y = 1.94
+wire_top_y = 2.02
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EnvironmentRoot/Room_Bathroom/BathroomHigh_ClimbWire" unique_id=1682735167]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0016050339, 0, -0.0030713081)
 shape = SubResource("BoxShape3D_Climb_BathroomHigh_")
 
 [node name="WireVisual" type="CSGCylinder3D" parent="EnvironmentRoot/Room_Bathroom/BathroomHigh_ClimbWire" unique_id=1943475058 groups=["camera_ignore"]]
-radius = 0.025
-height = 1.89
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0)
+radius = 0.028
+height = 1.97
 material = SubResource("Mat_Wire")
 
 [node name="TopDismountPoint" type="Marker3D" parent="EnvironmentRoot/Room_Bathroom/BathroomHigh_ClimbWire" unique_id=1753494319]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.005, -0.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.005, -0.45)
 
 [node name="BathroomHigh_Loot" type="Area3D" parent="EnvironmentRoot/Room_Bathroom" unique_id=178035822]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.6, 2.1, 2)
@@ -2071,6 +2583,16 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 0, 1)
 
 [node name="RoomDoor_HallBathroom" parent="EnvironmentRoot/Doors" unique_id=444847881 instance=ExtResource("1_door")]
 transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, -2, 0, 4.8)
+
+[node name="RoomDoor_KitchenLiving" parent="EnvironmentRoot/Doors" unique_id=108082697 instance=ExtResource("1_door")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 0, 1)
+is_double_swing = true
+
+[node name="RoomDoor_PantryUtility" parent="EnvironmentRoot/Doors" unique_id=1705131415 instance=ExtResource("1_door")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.5, 0, 1)
+
+[node name="RoomDoor_EastCorridor" parent="EnvironmentRoot/Doors" unique_id=1809270546 instance=ExtResource("1_door")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.5, 0, 1)
 
 [node name="MouseHoles" type="Node3D" parent="EnvironmentRoot" unique_id=2160853]
 
@@ -2218,10 +2740,11 @@ target_light_path = NodePath("../../Room_Living/LivingLampLight")
 [node name="RoomZones" type="Node3D" parent="." unique_id=1275022851]
 
 [node name="Zone_Kitchen" type="Area3D" parent="RoomZones" unique_id=2006904024]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 2, -4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 2, -5.75)
 collision_layer = 0
 collision_mask = 6
 script = ExtResource("8_rzone")
+room_bounds_size = Vector3(17, 4, 13.5)
 adjacent_rooms = Array[String](["Room_Dining", "Room_Living", "Room_Bathroom"])
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_Kitchen" unique_id=1681914633]
@@ -2242,13 +2765,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2, 2)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, -2, -2.5)
 
 [node name="Zone_Dining" type="Area3D" parent="RoomZones" unique_id=243726813]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 2, -4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.5, 2, -5.75)
 collision_layer = 0
 collision_mask = 6
 script = ExtResource("8_rzone")
 room_id = "Room_Dining"
 display_name = "Nhà ăn"
-room_bounds_size = Vector3(10, 4, 10)
+room_bounds_size = Vector3(15, 4, 13.5)
 adjacent_rooms = Array[String](["Room_Kitchen", "Room_Living"])
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_Dining" unique_id=286048639]
@@ -2269,13 +2792,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, -2, -3)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, -2, 0)
 
 [node name="Zone_Living" type="Area3D" parent="RoomZones" unique_id=63999539]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 2, 5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 2, 6.75)
 collision_layer = 0
 collision_mask = 6
 script = ExtResource("8_rzone")
 room_id = "Room_Living"
 display_name = "Phòng khách"
-room_bounds_size = Vector3(13, 4, 8)
+room_bounds_size = Vector3(18, 4, 11.5)
 adjacent_rooms = Array[String](["Room_Dining", "Room_Kitchen", "Room_Bathroom"])
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_Living" unique_id=1579491741]
@@ -2296,13 +2819,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.7, -2, 0.7)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.7, -2, -2.1)
 
 [node name="Zone_Bathroom" type="Area3D" parent="RoomZones" unique_id=989626382]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 2, 5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 2, 6.75)
 collision_layer = 0
 collision_mask = 6
 script = ExtResource("8_rzone")
 room_id = "Room_Bathroom"
 display_name = "Nhà tắm"
-room_bounds_size = Vector3(9, 4, 8)
+room_bounds_size = Vector3(14, 4, 11.5)
 adjacent_rooms = Array[String](["Room_Living", "Room_Kitchen"])
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_Bathroom" unique_id=559125597]
@@ -2351,8 +2874,20 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0, -1.4)
 [node name="ChefPoint_BathroomSink" type="Marker3D" parent="ChefSchedulePoints" unique_id=1960418929]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.2, 0, 4.8)
 
+[node name="ChefPoint_PantryBreaker" type="Marker3D" parent="ChefSchedulePoints" unique_id=1419848061]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.2, 0, -9.8)
+
+[node name="ChefPoint_BackCorridor" type="Marker3D" parent="ChefSchedulePoints" unique_id=341558913]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.4, 0, -1.5)
+
+[node name="ChefPoint_LivingSouth" type="Marker3D" parent="ChefSchedulePoints" unique_id=1638722513]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 0, 10.2)
+
 [node name="KitchenNavRegion" type="NavigationRegion3D" parent="." unique_id=827917166]
 navigation_mesh = SubResource("NavigationMesh_House")
 
-[node name="KitchenDressing" type="Node3D" parent="."]
+[node name="KitchenDressing" type="Node3D" parent="." unique_id=1388954289]
 script = ExtResource("9_dressing")
+
+[node name="LevelExpansionBuilder" type="Node3D" parent="." unique_id=2088214715]
+script = ExtResource("10_expansion")

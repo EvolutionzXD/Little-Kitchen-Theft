@@ -3,11 +3,11 @@ class_name ChefGridPathfinder
 ## Simple 2D A* shortest-path finder (AStarGrid2D on the XZ floor plane) for Chef AI.
 ## Automatically scans World obstacles while treating RoomDoors as passable — no NavMesh bake required!
 
-@export var bounds_min: Vector2 = Vector2(-12.0, -10.0)
-@export var bounds_max: Vector2 = Vector2(12.0, 10.0)
+@export var bounds_min: Vector2 = Vector2(-16.5, -13.0)
+@export var bounds_max: Vector2 = Vector2(16.5, 13.0)
 @export var cell_size: float = 0.5
-@export var chef_clearance_radius: float = 0.46
-@export var sample_height_y: float = 0.85
+@export var chef_clearance_radius: float = 0.56
+@export var sample_height_y: float = 1.50
 
 var _astar: AStarGrid2D = AStarGrid2D.new()
 var _grid_size: Vector2i = Vector2i.ZERO
@@ -63,7 +63,7 @@ func build_grid(world_3d: World3D) -> void:
 
 	var probe_shape := CylinderShape3D.new()
 	probe_shape.radius = chef_clearance_radius
-	probe_shape.height = 1.3
+	probe_shape.height = 2.6
 
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = probe_shape
@@ -80,7 +80,7 @@ func build_grid(world_3d: World3D) -> void:
 			var blocked := false
 			for h in hits:
 				var col: Object = h.get("collider")
-				if _is_unlocked_door_collider(col):
+				if _is_unlocked_door_collider(col) or col is PushableProp:
 					continue
 				blocked = true
 				break
@@ -88,8 +88,9 @@ func build_grid(world_3d: World3D) -> void:
 				_astar.set_point_solid(Vector2i(gx, gz), true)
 				_blocked_count += 1
 
-	# Explicitly carve clean walkable corridors through every RoomDoor so Chef never snags on door frames
+	# Explicitly carve clean walkable corridors through every RoomDoor and BreakerStandPoint
 	_carve_unlocked_doors()
+	_carve_breaker_stand_points()
 	_is_built = true
 
 
@@ -111,6 +112,19 @@ func _carve_unlocked_doors() -> void:
 				var c := Vector2i(center_cell.x + dx, center_cell.y + dz)
 				if c.x >= 0 and c.y >= 0 and c.x < _grid_size.x and c.y < _grid_size.y:
 					_astar.set_point_solid(c, false)
+
+
+func _carve_breaker_stand_points() -> void:
+	if get_tree() == null:
+		return
+	for node in get_tree().get_nodes_in_group("breaker_stand_points"):
+		if node is Node3D and is_instance_valid(node):
+			var center_cell := world_to_grid((node as Node3D).global_position)
+			for dx in range(-1, 2):
+				for dz in range(-1, 2):
+					var c := Vector2i(center_cell.x + dx, center_cell.y + dz)
+					if c.x >= 0 and c.y >= 0 and c.x < _grid_size.x and c.y < _grid_size.y:
+						_astar.set_point_solid(c, false)
 
 
 func get_nearest_walkable_world_pos(world_pos: Vector3, world_3d: World3D = null) -> Vector3:
@@ -172,7 +186,7 @@ func grid_to_world(cell: Vector2i) -> Vector3:
 func _find_nearest_walkable(cell: Vector2i) -> Vector2i:
 	if not _astar.is_point_solid(cell):
 		return cell
-	for radius in range(1, 7):
+	for radius in range(1, 13):
 		var best := Vector2i(-1, -1)
 		var best_dist := 999999.0
 		for dx in range(-radius, radius + 1):

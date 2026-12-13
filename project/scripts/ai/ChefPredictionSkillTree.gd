@@ -14,7 +14,12 @@ var annoyance_level: int = 0
 
 func record_missed_catch() -> void:
 	missed_catch_count += 1
-	# TODO [Team Task 2]: Tính tăng annoyance_level & mở khóa kỹ năng dự đoán nâng cao
+	annoyance_level += 1
+
+
+func reset_skill_tree() -> void:
+	missed_catch_count = 0
+	annoyance_level = 0
 
 
 func predict_target(last_seen_pos: Vector3, last_seen_vel: Vector3, space_state: PhysicsDirectSpaceState3D) -> Vector3:
@@ -40,10 +45,8 @@ func predict_target(last_seen_pos: Vector3, last_seen_vel: Vector3, space_state:
 
 
 func get_give_up_time() -> float:
-	# TODO [Team Task 2]: Tăng thời gian kiên trì tìm kiếm theo cây kỹ năng Dự đoán
-	return base_give_up_time
+	return base_give_up_time + float(mini(annoyance_level, 4)) * 1.5
 
 
 func should_enter_trap_ambush() -> bool:
-	# TODO [Team Task 2]: Khi annoyance_level đạt cấp X -> chuyển sang trạng thái Canh me / Đặt bẫy!
-	return false
+	return annoyance_level >= 2

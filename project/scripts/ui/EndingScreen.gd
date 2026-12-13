@@ -1,0 +1,82 @@
+extends CanvasLayer
+class_name EndingScreen
+## Summary screen shown on GameManager.game_escaped displaying Good vs Bad Ending, full run stats, and Reset/Quit.
+
+signal restart_requested
+signal quit_requested
+
+@onready var title_label: Label = $CenterContainer/Panel/VBox/TitleLabel
+@onready var subtitle_label: Label = $CenterContainer/Panel/VBox/SubtitleLabel
+@onready var stats_label: Label = $CenterContainer/Panel/VBox/StatsLabel
+@onready var restart_button: Button = $CenterContainer/Panel/VBox/ButtonRow/RestartButton
+@onready var quit_button: Button = $CenterContainer/Panel/VBox/ButtonRow/QuitButton
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	visible = false
+	if restart_button:
+		restart_button.pressed.connect(_on_restart_pressed)
+	if quit_button:
+		quit_button.pressed.connect(_on_quit_pressed)
+
+
+func show_ending(ending_id: String, stats: Dictionary) -> void:
+	visible = true
+	var is_good := ending_id == "GOOD_ENDING"
+	var food := int(stats.get("food_count", 0))
+	var quota := int(stats.get("good_ending_food_quota", 5))
+	var cheese_ok := bool(stats.get("royal_cheese_secured", false))
+	var blackouts := int(stats.get("blackout_count", 0))
+	var grabs := int(stats.get("grab_count", 0))
+	var incidents := int(stats.get("incident_count", 0))
+	var time_sec := float(stats.get("survival_time", 0.0))
+	var mins := int(time_sec) / 60
+	var secs := int(time_sec) % 60
+
+	if title_label:
+		if is_good:
+			title_label.text = "👑 GOOD ENDING: VUA TRỘM BẾP HOÀN HẢO!"
+			title_label.modulate = Color(1.0, 0.85, 0.25, 1.0)
+		else:
+			title_label.text = "🚪 BAD ENDING: THOÁT THÂN NHƯNG VẪN ĐÓI..."
+			title_label.modulate = Color(1.0, 0.58, 0.28, 1.0)
+
+	if subtitle_label:
+		if is_good:
+			subtitle_label.text = "Bạn đã bảo toàn Phô Mai Hoàng Gia, gom đủ chỉ tiêu thức ăn và trốn thoát ngoạn mục qua Ống Thông Gió trên cao!"
+		else:
+			var missing_parts: Array[String] = []
+			if not cheese_ok:
+				missing_parts.append("chưa kéo Phô Mai Hoàng Gia về Vùng Tập Kết")
+			if food < quota:
+				missing_parts.append("chưa đủ %d/%d thức ăn" % [food, quota])
+			if not bool(stats.get("is_secret_exit", false)):
+				missing_parts.append("thoát bằng khe cửa sau thay vì Ống Thông Gió trên cao")
+			subtitle_label.text = "Chuột thoát được ra ngoài nhưng %s. Hãy đọc kỹ ghi chú lịch trình và thử tận dụng cầu dao!" % ", ".join(missing_parts)
+
+	if stats_label:
+		var cheese_text := "Đã bảo toàn (+3)" if cheese_ok else "Chưa lấy"
+		stats_label.text = (
+			"⏱ Thời gian: %02d:%02d   |   🧀 Đồ ăn: %d / %d\n" +
+			"👑 Phô Mai Hoàng Gia: %s   |   ⚡ Số lần ngắt điện: %d\n" +
+			"🐾 Số lần bị tóm: %d   |   ⚠ Số lần khả nghi: %d"
+		) % [mins, secs, food, quota, cheese_text, blackouts, grabs, incidents]
+
+	if DisplayServer.get_name() != "headless":
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+
+func _on_restart_pressed() -> void:
+	visible = false
+	restart_requested.emit()
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_method("reset_run"):
+		gm.reset_run(DisplayServer.get_name() != "headless")
+
+
+func _on_quit_pressed() -> void:
+	quit_requested.emit()
+	get_tree().paused = false
+	if DisplayServer.get_name() != "headless":
+		get_tree().quit()

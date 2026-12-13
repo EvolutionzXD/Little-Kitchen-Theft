@@ -18,6 +18,13 @@ class_name Billboard8Dir
 @export var land_hold_seconds: float = 0.18
 @export var crouch_height_scale: float = 0.72
 
+@export_group("Rendering & Environment Tint")
+@export var frame_uv_inset_px: float = 2.0
+@export var normal_tint: Color = Color(0.95, 0.90, 0.84, 1.0)
+@export var hide_tint: Color = Color(0.68, 0.62, 0.56, 1.0)
+@export var blackout_tint: Color = Color(0.55, 0.52, 0.50, 1.0)
+@export var min_tint_brightness: float = 0.50
+
 @export var panic_marks_path: NodePath = NodePath("../PanicMarks")
 
 var _anim_time: float = 0.0
@@ -35,6 +42,7 @@ var _is_caught: bool = false
 var _squash_scale: Vector3 = Vector3.ONE
 var _base_y: float = 0.0
 var _base_offset: Vector2 = Vector2(0, 120)
+var _env_tint: Color = Color(0.95, 0.90, 0.84, 1.0)
 
 @onready var _panic_marks: Label3D = get_node_or_null(panic_marks_path) as Label3D
 
@@ -42,8 +50,35 @@ var _base_offset: Vector2 = Vector2(0, 120)
 func _ready() -> void:
 	_base_y = position.y
 	_base_offset = offset
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shaded = false
+	alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+	alpha_scissor_threshold = 0.45
+	texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	region_enabled = true
+	_env_tint = _clamp_min_brightness(normal_tint)
+	modulate = _env_tint
 	if _panic_marks:
 		_panic_marks.visible = false
+	if idle_texture != null:
+		_set_sheet_frame(idle_texture, 4, 2, 0, false)
+
+
+func _clamp_min_brightness(c: Color) -> Color:
+	return Color(
+		maxf(c.r, min_tint_brightness),
+		maxf(c.g, min_tint_brightness),
+		maxf(c.b, min_tint_brightness),
+		1.0
+	)
+
+
+func set_environment_tint(hide_factor: float, blackout_factor: float) -> void:
+	var blended := normal_tint.lerp(hide_tint, clampf(hide_factor, 0.0, 1.0))
+	blended = blended.lerp(blackout_tint, clampf(blackout_factor, 0.0, 1.0))
+	_env_tint = _clamp_min_brightness(blended)
+	if not _is_caught:
+		modulate = _env_tint
 
 
 func set_caught(caught: bool) -> void:
@@ -56,7 +91,7 @@ func set_caught(caught: bool) -> void:
 		offset = _base_offset
 		position = Vector3(0.0, _base_y, 0.0)
 		scale = Vector3.ONE
-		modulate = Color.WHITE
+		modulate = _env_tint
 		_panic_surge_timer = 0.0
 		if _panic_marks:
 			_panic_marks.visible = false
@@ -94,8 +129,7 @@ func _process(delta: float) -> void:
 
 	if _is_caught and caught_texture != null:
 		var sector_caught := _compute_8dir_sector()
-		_set_sheet(caught_texture, 4, 2, false)
-		frame = sector_caught
+		_set_sheet_frame(caught_texture, 4, 2, sector_caught, false)
 
 		if _panic_surge_timer > 0.0:
 			_panic_surge_timer = maxf(_panic_surge_timer - delta, 0.0)
@@ -178,45 +212,60 @@ func _apply_sprite_frame(sector: int, delta: float) -> void:
 
 	# 1. Airborne: Jump Up (col 1) or Falling (col 2)
 	if not _is_on_floor and jump_texture != null:
-		_set_sheet(jump_texture, 4, 5, should_flip)
 		var col := 1 if _vertical_speed > 0.2 else 2
-		frame = row5 * 4 + col
+		_set_sheet_frame(jump_texture, 4, 5, row5 * 4 + col, should_flip)
 		return
 
 	# 2. Just landed: Landing Splat (col 3)
 	if _land_timer > 0.0 and jump_texture != null:
-		_set_sheet(jump_texture, 4, 5, should_flip)
-		frame = row5 * 4 + 3
+		_set_sheet_frame(jump_texture, 4, 5, row5 * 4 + 3, should_flip)
 		return
 
 	# 3. Moving on floor: 4-frame Walk / Run / Crawl cycle
 	if _horizontal_speed > 0.2 and walk_texture != null:
-		_set_sheet(walk_texture, 4, 5, should_flip)
 		var fps := crouch_walk_fps if _is_crouching else (run_fps if _is_sprinting else walk_fps)
 		_walk_frame = fmod(_walk_frame + delta * fps, 4.0)
-		frame = row5 * 4 + int(floor(_walk_frame))
+		_set_sheet_frame(walk_texture, 4, 5, row5 * 4 + int(floor(_walk_frame)), should_flip)
 		return
 
 	# 4. Crouching Idle: Crouch pose (col 0 of jump sheet)
 	if _is_crouching and jump_texture != null:
-		_set_sheet(jump_texture, 4, 5, should_flip)
-		frame = row5 * 4 + 0
+		_set_sheet_frame(jump_texture, 4, 5, row5 * 4 + 0, should_flip)
 		return
 
 	# 5. Standing Idle: 8-direction idle sheet (4x2)
 	if idle_texture != null:
-		_set_sheet(idle_texture, 4, 2, false)
-		frame = sector
+		_set_sheet_frame(idle_texture, 4, 2, sector, false)
 
 
-func _set_sheet(tex: Texture2D, hf: int, vf: int, flip: bool) -> void:
+func _set_sheet_frame(tex: Texture2D, hf: int, vf: int, frame_idx: int, flip: bool) -> void:
 	if texture != tex:
 		texture = tex
-	if hframes != hf:
-		hframes = hf
-	if vframes != vf:
-		vframes = vf
+	if hframes != 1:
+		hframes = 1
+	if vframes != 1:
+		vframes = 1
+	if not region_enabled:
+		region_enabled = true
 	flip_h = flip
+	var tex_size := tex.get_size()
+	if tex_size.x <= 0.0 or tex_size.y <= 0.0:
+		return
+	var safe_hf := maxi(hf, 1)
+	var safe_vf := maxi(vf, 1)
+	var total := safe_hf * safe_vf
+	var idx := clampi(frame_idx, 0, total - 1)
+	var col := idx % safe_hf
+	var row := idx / safe_hf
+	var cell_w := tex_size.x / float(safe_hf)
+	var cell_h := tex_size.y / float(safe_vf)
+	var inset := clampf(frame_uv_inset_px, 0.0, minf(cell_w, cell_h) * 0.2)
+	region_rect = Rect2(
+		float(col) * cell_w + inset,
+		float(row) * cell_h + inset,
+		maxf(cell_w - inset * 2.0, 1.0),
+		maxf(cell_h - inset * 2.0, 1.0)
+	)
 
 
 func _apply_paper_squash(delta: float) -> void:

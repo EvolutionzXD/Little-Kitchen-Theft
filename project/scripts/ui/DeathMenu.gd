@@ -13,6 +13,7 @@ signal quit_confirmed_signal
 
 @onready var reason_label: Label = $CenterContainer/Panel/VBox/ReasonLabel
 @onready var stats_label: Label = $CenterContainer/Panel/VBox/StatsLabel
+@onready var first_death_hint_label: Label = get_node_or_null("CenterContainer/Panel/VBox/FirstDeathHintLabel") as Label
 @onready var main_buttons: HBoxContainer = $CenterContainer/Panel/VBox/MainButtons
 @onready var reset_button: Button = $CenterContainer/Panel/VBox/MainButtons/ResetButton
 @onready var quit_button: Button = $CenterContainer/Panel/VBox/MainButtons/QuitButton
@@ -61,6 +62,12 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 	var secs := int(time_sec) % 60
 	if stats_label:
 		stats_label.text = "Đồ ăn đã gom: %d | Số lần khả nghi: %d\nSố lần bị tóm: %d | Thời gian sống sót: %02d:%02d" % [food, incidents, grabs, mins, secs]
+
+	if first_death_hint_label:
+		var show_hint := bool(stats.get("show_first_death_hint", false))
+		first_death_hint_label.visible = show_hint
+		if show_hint:
+			first_death_hint_label.text = "💡 Gợi ý lần đầu: Hãy đọc tờ Ghi chú lịch trình trước Tủ lạnh [Q], tận dụng Cầu dao tổng và các lỗ chuột để cắt đuôi Đầu bếp!"
 
 	if DisplayServer.get_name() != "headless":
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)

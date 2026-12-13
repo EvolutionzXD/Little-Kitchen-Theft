@@ -8,6 +8,11 @@
 [ext_resource type="Script" uid="uid://ub1dle16wq0a" path="res://scripts/ai/ChefSuspicion.gd" id="6_susp"]
 [ext_resource type="PackedScene" path="res://scenes/ui/StruggleOverlay.tscn" id="7_strug"]
 [ext_resource type="PackedScene" path="res://scenes/ui/DeathMenu.tscn" id="8_death"]
+[ext_resource type="PackedScene" path="res://scenes/ui/NoteViewerUI.tscn" id="9_noteui"]
+[ext_resource type="PackedScene" path="res://scenes/ui/EndingScreen.tscn" id="10_ending"]
+[ext_resource type="PackedScene" path="res://scenes/ui/MouseSenseUI.tscn" id="11_sense"]
+[ext_resource type="PackedScene" path="res://scenes/ui/PauseMenu.tscn" id="12_pause"]
+[ext_resource type="PackedScene" path="res://scenes/ui/MainMenu.tscn" id="13_mainmenu"]
 
 [node name="Main" type="Node3D" unique_id=908611580]
 script = ExtResource("1_main")
@@ -28,3 +33,13 @@ script = ExtResource("6_susp")
 [node name="StruggleOverlay" parent="." unique_id=1193492155 instance=ExtResource("7_strug")]
 
 [node name="DeathMenu" parent="." unique_id=1643968957 instance=ExtResource("8_death")]
+
+[node name="NoteViewerUI" parent="." unique_id=983967555 instance=ExtResource("9_noteui")]
+
+[node name="EndingScreen" parent="." unique_id=361923085 instance=ExtResource("10_ending")]
+
+[node name="MouseSenseUI" parent="." instance=ExtResource("11_sense")]
+
+[node name="PauseMenu" parent="." instance=ExtResource("12_pause")]
+
+[node name="MainMenu" parent="." instance=ExtResource("13_mainmenu")]
