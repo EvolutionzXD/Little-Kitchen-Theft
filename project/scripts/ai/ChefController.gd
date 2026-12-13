@@ -918,7 +918,7 @@ func _process_patrol(delta: float) -> void:
 	# Priority Schedule Task: if power is out, Chef ALWAYS walks to the Breaker to flip it back on!
 	if _pending_breaker_restore:
 		var breaker_stand := Vector3(_breaker_restore_pos.x, 0.0, _breaker_restore_pos.z + 0.95)
-		var dist_breaker := _move_toward_target(breaker_stand, walk_speed, delta, ChefBillboard.AnimState.WALK, false)
+		var dist_breaker := move_toward_target(breaker_stand, walk_speed, delta, ChefBillboard.AnimState.WALK, false)
 		if dist_breaker <= 0.75 or is_stuck:
 			stop_moving(delta)
 			_face_position_xz(_breaker_restore_pos, delta)
