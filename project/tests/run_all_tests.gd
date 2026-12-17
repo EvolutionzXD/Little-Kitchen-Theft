@@ -965,7 +965,293 @@ func _run_suite() -> void:
 		_assert(cheese_12.global_position.z >= 1.25, "Royal Cheese passes cleanly through z=1.00 wall mousehole (z=%.2f >= 1.25)" % cheese_12.global_position.z)
 		_assert(cheese_12.is_being_dragged and cheese_12.global_position.distance_to(mouse.global_position) <= 0.65, "Royal Cheese remains attached within 0.65m after exiting tunnel")
 
+	# 13. ANNOYED LEVEL FORMULA & 11+ LEVEL CHEF AI ESCALATION
+	print("--- 13. Annoyed Level Formula & 11+ Level Chef AI Escalation ---")
+	gm.reset_run(false)
+	await physics_frame
+	var annoy_sys: ChefAnnoyanceSystem = chef.get_annoyance_system()
+	var chase_tree: ChefChaseSkillTree = chef.get("_chase_skill_tree") as ChefChaseSkillTree
+	var pred_tree: ChefPredictionSkillTree = chef.get("_prediction_skill_tree") as ChefPredictionSkillTree
+	var patrol_state: ChefPatrolState = chef.get("_state_patrol") as ChefPatrolState
+	_assert(annoy_sys != null and chase_tree != null and pred_tree != null and patrol_state != null, "OOP AnnoyanceSystem, SkillTrees & PatrolState exist")
+
+	# Formula check: detection=2 (+2.0), chase=100s (+1.0), food=25g (+2.5), playtime=300s (+0.99) -> raw=6.49, level=6
+	var lvl_calc := annoy_sys.set_manual_inputs(2, 100.0, 25.0, 300.0, false)
+	_assert_approx(annoy_sys.annoyance_raw, 6.49, 0.005, "Annoyed raw formula matches 2*1 + 100*0.01 + 25*0.1 + 300*0.0033 = 6.49")
+	_assert(lvl_calc == 6 and annoy_sys.annoyance_level == 6, "Annoyed level floors 6.49 -> 6")
+
+	# Patrol/Cook ratios across Lv0, Lv1, Lv6, Lv10
+	_assert(patrol_state.get_patrol_cook_ratio(1).is_equal_approx(Vector2(0.20, 0.80)), "Lv1 Patrol/Cook ratio is 20/80")
+	_assert(patrol_state.get_patrol_cook_ratio(6).is_equal_approx(Vector2(0.50, 0.50)), "Lv6 Patrol/Cook ratio is 50/50")
+	_assert(patrol_state.get_patrol_cook_ratio(10).is_equal_approx(Vector2(1.00, 0.00)), "Lv10 Patrol/Cook ratio is 100/0")
+	var stove_wp := Vector3(-5.0, 0.0, -7.0)
+	var pause_lv1 := patrol_state.get_waypoint_pause_duration(stove_wp, 1, 0.75)
+	var pause_lv6 := patrol_state.get_waypoint_pause_duration(stove_wp, 6, 0.75)
+	var pause_lv10 := patrol_state.get_waypoint_pause_duration(stove_wp, 10, 0.75)
+	_assert(pause_lv1 > pause_lv6 and pause_lv10 <= 0.35, "Cook stop pause scales down Lv1(%.2f) > Lv6(%.2f) > Lv10(%.2f)" % [pause_lv1, pause_lv6, pause_lv10])
+
+	# Speed multipliers across Lv1, Lv2, Lv7, Lv11, Lv12
+	_assert_approx(chase_tree.get_speed_multiplier_for_level(1), 1.00, 0.001, "Lv1 speed multiplier = 1.00")
+	_assert_approx(chase_tree.get_speed_multiplier_for_level(2), 1.20, 0.001, "Lv2 speed multiplier = 1.20 (+20%)")
+	_assert_approx(chase_tree.get_speed_multiplier_for_level(7), 1.56, 0.001, "Lv7 speed multiplier = 1.56 (+30% over Lv2)")
+	_assert_approx(chase_tree.get_speed_multiplier_for_level(11), 1.56 * 1.10, 0.001, "Lv11 speed multiplier = +10% over Lv10")
+	_assert_approx(chase_tree.get_speed_multiplier_for_level(12), 1.56 * 1.20, 0.001, "Lv12 speed multiplier = +20% over Lv10")
+
+	# Trap categories, limits, milestone waves & Lv9 BaitFoodProp
+	_assert(pred_tree.get_max_active_traps_for_level(3) == 3, "Lv3 max traps = 3")
+	_assert(pred_tree.get_max_active_traps_for_level(4) == 6, "Lv4 max traps = 6")
+	_assert(pred_tree.get_max_active_traps_for_level(5) == 8, "Lv5 max traps = 8")
+	_assert(pred_tree.get_max_active_traps_for_level(8) == 12, "Lv8 max traps = 12")
+	_assert(pred_tree.get_unlocked_trap_categories(3).has(ChefPredictionSkillTree.TrapSpotCategory.DARK_CORNER), "Lv3 unlocks DARK_CORNER traps")
+	_assert(pred_tree.get_unlocked_trap_categories(4).has(ChefPredictionSkillTree.TrapSpotCategory.FOOD_SPOT), "Lv4 unlocks FOOD_SPOT traps")
+	_assert(pred_tree.get_unlocked_trap_categories(5).has(ChefPredictionSkillTree.TrapSpotCategory.RECENT_DETECTION), "Lv5 unlocks RECENT_DETECTION traps")
+	_assert(pred_tree.get_unlocked_trap_categories(8).has(ChefPredictionSkillTree.TrapSpotCategory.PREDICTED), "Lv8 unlocks PREDICTED traps")
+	_assert(not pred_tree.should_spawn_bait_near_trap(8) and pred_tree.should_spawn_bait_near_trap(9), "Bait near traps unlocks at Lv9")
+
+	pred_tree.record_detection_position(Vector3(-4.0, 0.0, -2.0))
+	var wave_count := pred_tree.evaluate_milestone_trap_wave(9, main.get_world_3d().direct_space_state, Vector3(-4.0, 0.0, -2.0), Vector3(1.5, 0.0, 0.0), [])
+	_assert(wave_count >= 5, "Milestone wave up to Lv9 queues traps across categories (queued=%d)" % wave_count)
+
+	annoy_sys.set_manual_inputs(9, 0.0, 0.0, 0.0, false)
+	var lv9_trap := chef.place_ambush_trap(Vector3(-5.0, 0.0, -2.5), true)
+	await physics_frame
+	var bait_nodes := get_nodes_in_group("bait_food_props")
+	_assert(lv9_trap != null and bait_nodes.size() >= 1, "Lv9 trap placement spawns BaitFoodProp")
+	if lv9_trap != null and bait_nodes.size() >= 1:
+		var bait_n := bait_nodes[bait_nodes.size() - 1] as Node3D
+		var bait_dist := Vector2(bait_n.global_position.x - lv9_trap.global_position.x, bait_n.global_position.z - lv9_trap.global_position.z).length()
+		_assert(bait_dist >= 0.30 and bait_dist <= 0.70, "BaitFoodProp spawns 0.30..0.70m near MouseTrapProp (dist=%.2f)" % bait_dist)
+
+	# GameManager.add_food_grams & reset_run cleanup
+	gm.reset_run(false)
+	await physics_frame
+	_assert(annoy_sys.detection_count == 0 and is_equal_approx(annoy_sys.total_chase_seconds, 0.0) and is_equal_approx(float(gm.get("food_grams_stolen")), 0.0) and annoy_sys.annoyance_level == 0, "GameManager.reset_run resets all Annoyed Level inputs")
+	_assert(get_nodes_in_group("mouse_traps").is_empty() and get_nodes_in_group("bait_food_props").is_empty(), "GameManager.reset_run clears all traps and bait props")
+
+	# 14. UNIVERSAL RUNTIME MESH-VS-COLLIDER AUDIT & MOUSE-HEIGHT PENETRATION TEST
+	print("--- 14. Universal Mesh-vs-Collider & Mouse-Height Audit ---")
+	var space_14: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
+	var probe_box := BoxShape3D.new()
+	probe_box.size = Vector3(0.06, 0.06, 0.06)
+	var probe_q := PhysicsShapeQueryParameters3D.new()
+	probe_q.shape = probe_box
+	probe_q.collision_mask = 1
+	probe_q.collide_with_areas = false
+
+	var mesh_audit_checked := 0
+	var mesh_audit_failures := 0
+	var exempt_keywords := [
+		"floor", "tile", "rug", "carpet", "puddle", "drape", "wire", "cable",
+		"hook", "outlet", "junction", "lamp", "bulb", "light", "sconce",
+		"flame", "beam", "cornice", "backsplash", "wainscot", "trim", "frame",
+		"hide", "stash", "escape", "detection", "note", "loot", "pushable",
+		"heavy", "trap", "bait", "door", "shadow", "debug", "mote", "steam",
+		"pastry", "bread", "flour", "barrel", "jar", "canister", "book",
+		"gramophone", "plant", "linen", "towel", "pipe", "clock"
+	]
+
+	var k_lvl: Node = main.kitchen_level
+	var all_vis_nodes: Array[Node] = k_lvl.find_children("*", "MeshInstance3D", true, false) + k_lvl.find_children("*", "CSGBox3D", true, false)
+	for vnode in all_vis_nodes:
+		var g3 := vnode as GeometryInstance3D
+		if g3 == null or not g3.is_visible_in_tree():
+			continue
+		if vnode is CSGBox3D and (vnode as CSGBox3D).use_collision:
+			continue
+		var path_lower := str(vnode.get_path()).to_lower()
+		var is_exempt := false
+		for kw in exempt_keywords:
+			if path_lower.find(kw) >= 0:
+				is_exempt = true
+				break
+		if is_exempt:
+			continue
+		var local_aabb: AABB = vnode.get_aabb()
+		var world_center: Vector3 = (vnode as Node3D).global_transform * local_aabb.get_center()
+		var world_size: Vector3 = (vnode as Node3D).global_transform.basis.get_scale().abs() * local_aabb.size
+		var min_y: float = world_center.y - world_size.y * 0.5
+		var big_dims := 0
+		for d in [world_size.x, world_size.y, world_size.z]:
+			if d >= 0.35:
+				big_dims += 1
+		if big_dims < 2 or min_y > 0.60 or world_size.y < 0.08:
+			continue
+		mesh_audit_checked += 1
+		probe_q.transform = Transform3D(Basis.IDENTITY, world_center)
+		var hits: Array[Dictionary] = space_14.intersect_shape(probe_q, 2)
+		if hits.is_empty():
+			mesh_audit_failures += 1
+			print("  [FAIL-MESH-AUDIT] Missing Layer-1 collider at %s (center=%s size=%s)" % [str(vnode.get_path()), str(world_center), str(world_size)])
+	_assert(mesh_audit_failures == 0, "Universal Mesh-vs-Collider Audit: all %d solid blocks have Layer-1 colliders (failures=%d)" % [mesh_audit_checked, mesh_audit_failures])
+
+	# Test B: Mouse-height (y=0.12m & y=0.22m) raycast seal across all 3 dividing walls (excluding RoomDoors & MouseHoleTunnels)
+	var hole_centers_x: Array[float] = [-15.20, -9.50, -6.50, 1.70, 9.40, 15.00]
+	var door_x_list: Array[float] = [-13.5, -0.4, 3.2, 13.5]
+	var low_gaps := 0
+	for test_y in [0.12, 0.22]:
+		var x_scan := -15.8
+		while x_scan <= 15.81:
+			var skip_x := false
+			for dx in door_x_list:
+				if absf(x_scan - dx) <= 0.98:
+					skip_x = true
+					break
+			if not skip_x:
+				for hx in hole_centers_x:
+					if absf(x_scan - hx) <= 0.30:
+						skip_x = true
+						break
+			if not skip_x:
+				var lq := PhysicsRayQueryParameters3D.create(Vector3(x_scan, test_y, 0.2), Vector3(x_scan, test_y, 1.8), 1)
+				lq.collide_with_areas = false
+				if space_14.intersect_ray(lq).is_empty():
+					low_gaps += 1
+					print("  [FAIL-LOW-GAP] Cross wall z=1.0 open at x=%.2f y=%.2f" % [x_scan, test_y])
+			x_scan += 0.4
+	_assert(low_gaps == 0, "Mouse-height (0.12m & 0.22m) partition wall raycasts have 0 leaks (gaps=%d)" % low_gaps)
+
+	# Push MousePlayer (both standing & crouching) into China Hutch (8.5, 1.1, -12.02, front face z=-11.595)
+	mouse.is_caught = false
+	mouse.is_climbing = false
+	mouse._is_mantling = false
+	mouse.is_dragging_heavy = false
+	mouse.camera_rig.set("_yaw", 0.0)
+	for crouch_mode in [false, true]:
+		mouse._apply_crouch_state(crouch_mode)
+		mouse.global_position = Vector3(8.50, 0.05, -11.35)
+		mouse.velocity = Vector3.ZERO
+		Input.action_press("move_forward")
+		for _pf in range(25):
+			await physics_frame
+		Input.action_release("move_forward")
+		_assert(mouse.global_position.z > -11.62, "Mouse (crouch=%s) blocked outside China Hutch solid collider (z=%.3f)" % [str(crouch_mode), mouse.global_position.z])
+	mouse._apply_crouch_state(false)
+	_assert(mouse.camera_rig != null and mouse.camera_rig.spring_arm != null and (mouse.camera_rig.spring_arm.collision_mask & 1) != 0, "CameraRig SpringArm3D has Layer 1 collision_mask enabled")
+
+	print("-- 15. Wire Corner-Clearance, Chef Catch/Escape Anti-OOB & OutOfBoundsDeadzone --")
+	# 15a. ElectricalWire End Pads & Orthogonal Alignment
+	var wires_checked := 0
+	var wires_with_pads := 0
+	var wire_nodes: Array[Node] = []
+	_collect_nodes_by_class(main, "ElectricalWire", wire_nodes)
+	for wn in wire_nodes:
+		var ew := wn as ElectricalWire
+		if ew == null or ew.wire_type == ElectricalWire.WireType.CHEWABLE_SWITCH:
+			continue
+		wires_checked += 1
+		_assert(ew.walkable_width >= 0.22, "ElectricalWire '%s' walkable_width >= 0.22m (got %.2f)" % [ew.name, ew.walkable_width])
+		if ew.walkable_body != null and ew.walkable_body.get_node_or_null("StartPad") != null and ew.walkable_body.get_node_or_null("EndPad") != null:
+			wires_with_pads += 1
+	_assert(wires_checked >= 5 and wires_with_pads == wires_checked, "All %d walkable ElectricalWires have StartPad & EndPad transition colliders" % wires_checked)
+
+	var w_kd := main.find_child("Wire_KitchenToDining", true, false) as ElectricalWire
+	var w_ed := main.find_child("Wire_EastShelfToDining", true, false) as ElectricalWire
+	if w_kd:
+		var span_kd := w_kd.end_point - w_kd.start_point
+		_assert(absf(span_kd.z) < 0.05, "Wire_KitchenToDining runs orthogonally along X into shelf center (dz=%.3f)" % span_kd.z)
+	if w_ed:
+		var span_ed := w_ed.end_point - w_ed.start_point
+		_assert(absf(span_ed.z) < 0.05, "Wire_EastShelfToDining runs orthogonally along X into shelf center (dz=%.3f)" % span_ed.z)
+
+	# 15b. Chef Catch & Struggle Escape In-Bounds Corner Test (NW outer wall corner)
+	var saved_chef_pos := chef.global_position
+	var saved_mouse_pos := mouse.global_position
+	gm.reset_run(false)
+	await physics_frame
+	chef.global_position = Vector3(-15.0, 0.0, -11.6)
+	mouse.global_position = Vector3(-15.2, 0.05, -11.8)
+	var hand_pos := chef.get_raised_hand_world_pos()
+	_assert(absf(hand_pos.x) <= 15.6 and absf(hand_pos.z) <= 12.1 and hand_pos.y >= 0.35, "Chef raised hand clamped inside outer walls in NW corner (pos=%s)" % str(hand_pos))
+
+	gm.start_struggle()
+	mouse.begin_struggle(chef, hand_pos, 1)
+	mouse._complete_struggle_escape()
+	var esc_pos := mouse.global_position
+	_assert(absf(esc_pos.x) <= 15.6 and absf(esc_pos.z) <= 12.1 and esc_pos.y >= 0.0, "Struggle escape in NW corner keeps Mouse inside map bounds (pos=%s)" % str(esc_pos))
+	_assert((mouse.collision_mask & 1) != 0, "Mouse preserves Layer 1 collision_mask after struggle escape")
+
+	# 15c. OutOfBoundsDeadzone Instant Full Loss & Clean Reset
+	var deadzone := main.get_node_or_null("OutOfBoundsDeadzone") as OutOfBoundsDeadzone
+	_assert(deadzone != null, "OutOfBoundsDeadzone node exists on Main")
+	if deadzone:
+		for dz_name in ["DeadzoneFloor", "DeadzoneWallNorth", "DeadzoneWallSouth", "DeadzoneWallWest", "DeadzoneWallEast"]:
+			_assert(deadzone.get_node_or_null(dz_name) is Area3D, "OutOfBoundsDeadzone has %s Area3D" % dz_name)
+
+		var oob_death_menu := main.get_node_or_null("DeathMenu") as CanvasLayer
+		gm.set_state(GameManager.GameState.PLAYING)
+		mouse.global_position = Vector3(0.0, -2.0, 0.0)
+		var triggered_floor := deadzone.check_bounds_now()
+		_assert(triggered_floor, "OutOfBoundsDeadzone triggers on under-floor fall (y=-2.0)")
+		_assert(gm.current_state == GameManager.GameState.DEAD, "Under-floor fall transitions immediately to GameState.DEAD")
+		_assert(oob_death_menu != null and oob_death_menu.visible, "DeathMenu becomes visible on OutOfBoundsDeadzone trigger")
+		_assert(gm.last_death_reason.length() > 0, "OutOfBoundsDeadzone sets non-empty death reason")
+
+		gm.reset_run(false)
+		await physics_frame
+		_assert(gm.current_state == GameManager.GameState.PLAYING, "GameManager.reset_run(false) restores PLAYING state")
+		_assert(oob_death_menu != null and not oob_death_menu.visible, "DeathMenu hides on reset_run(false)")
+		_assert(absf(mouse.global_position.x) <= 15.6 and absf(mouse.global_position.z) <= 12.1 and mouse.global_position.y >= 0.0, "Mouse respawned inside bounds on reset_run(false)")
+
+		mouse.global_position = Vector3(18.0, 0.5, 0.0)
+		var triggered_east := deadzone.check_bounds_now()
+		_assert(triggered_east and gm.current_state == GameManager.GameState.DEAD, "OutOfBoundsDeadzone triggers DEAD on horizontal OOB (x=18.0)")
+		gm.reset_run(false)
+		await physics_frame
+
+	chef.global_position = saved_chef_pos
+	mouse.global_position = saved_mouse_pos
+
+	print("-- 16. Canonical 3D Cheese Model & Random Cheese Spawner --")
+	var cheese_gltf_path := "res://assets/models/cheese_wedge/scene.gltf"
+	_assert(ResourceLoader.exists(cheese_gltf_path), "Canonical cheese_wedge scene.gltf exists in assets/models/cheese_wedge/")
+	var cheese_packed := load(cheese_gltf_path) as PackedScene
+	_assert(cheese_packed != null, "cheese_wedge scene.gltf loads cleanly as PackedScene")
+
+	var test_heavy := HeavyFoodItem.new()
+	main.add_child(test_heavy)
+	_assert(test_heavy.find_child("CheeseWedgeModel", true, false) != null, "HeavyFoodItem (Royal Cheese) uses CheeseWedgeModel 3D mesh")
+	test_heavy.queue_free()
+
+	var exp_builder := main.find_child("LevelExpansionBuilder", true, false) as LevelExpansionBuilder
+	_assert(exp_builder != null, "LevelExpansionBuilder exists for random cheese spawning")
+	if exp_builder:
+		var rc_root := exp_builder.get_node_or_null("RandomCheeses")
+		_assert(rc_root != null and rc_root.get_child_count() == exp_builder.random_cheese_spawn_count, "RandomCheeses spawns %d CheeseCollectibles" % exp_builder.random_cheese_spawn_count)
+
+		var set_a := exp_builder.respawn_random_cheeses(101)
+		var pos_a: Array[Vector3] = []
+		for ca in set_a:
+			pos_a.append(ca.position)
+		await physics_frame
+		var set_b := exp_builder.respawn_random_cheeses(202)
+		var pos_b: Array[Vector3] = []
+		for cb in set_b:
+			pos_b.append(cb.position)
+		var differs := false
+		for p in pos_a:
+			if not pos_b.has(p):
+				differs = true
+				break
+		_assert(differs, "respawn_random_cheeses produces distinct random positions across seeds (101 vs 202)")
+
+		if not set_b.is_empty():
+			var c0 := set_b[0]
+			_assert(c0.find_child("CheeseWedgeModel", true, false) != null, "Random CheeseCollectible uses CheeseWedgeModel 3D mesh")
+			var before_food: int = gm.food_count
+			var before_grams: float = gm.food_grams_stolen
+			var collected := c0.collect()
+			_assert(collected and gm.food_count == before_food + c0.food_value and gm.food_grams_stolen > before_grams, "Collecting Random CheeseCollectible increments food_count and food_grams_stolen")
+		gm.reset_run(false)
+		await physics_frame
+
 	_finish()
+
+
+func _collect_nodes_by_class(root: Node, target_script_class: String, out: Array[Node]) -> void:
+	for child in root.get_children():
+		if target_script_class == "ElectricalWire" and child is ElectricalWire:
+			out.append(child)
+		_collect_nodes_by_class(child, target_script_class, out)
 
 
 func _finish() -> void:

@@ -2,6 +2,11 @@ extends CharacterBody3D
 class_name MouseController
 ## Third-person 3D controller for the tiny mouse with stamina, wire climb, 3-pt loudness, and WASD struggle.
 
+const SAFE_INNER_MIN_X: float = -15.55
+const SAFE_INNER_MAX_X: float = 15.55
+const SAFE_INNER_MIN_Z: float = -12.05
+const SAFE_INNER_MAX_Z: float = 12.05
+
 signal state_text_changed(state_text: String)
 signal stamina_changed(current_stamina: float, max_stamina: float, is_exhausted: bool)
 signal detection_changed(loudness_level: float, detection_percent: float, zone_name: String, zone_multiplier: float)
@@ -157,6 +162,7 @@ var _death_seq_timer: float = 0.0
 
 
 func _ready() -> void:
+	collision_mask |= 1
 	_spawn_position = global_position
 	# Face West (-X), looking directly out the Janitor door into the Kitchen
 	_spawn_facing_rad = -PI * 0.5
@@ -411,20 +417,21 @@ func _complete_struggle_escape() -> void:
 	stamina_changed.emit(current_stamina, maxf(sprint_stamina, 0.0), is_exhausted)
 
 	var away_dir := Vector3(0.0, 0.0, 1.0)
+	var release_origin := global_position
 	if _holding_chef and is_instance_valid(_holding_chef):
+		release_origin = _holding_chef.global_position
 		var chef_bb := _holding_chef.get_node_or_null("ChefBillboard")
 		if chef_bb:
 			var ang := float(chef_bb.get("facing_angle_rad"))
 			away_dir = Vector3(sin(ang), 0.0, cos(ang)).normalized()
-		global_position = Vector3(
-			_holding_chef.global_position.x + away_dir.x * 1.15,
-			0.05,
-			_holding_chef.global_position.z + away_dir.z * 1.15
-		)
-	else:
-		global_position.y = 0.05
+	global_position = find_safe_release_position(release_origin, away_dir, 1.15)
+	collision_mask = collision_mask | 1
 
-	velocity = Vector3(away_dir.x * escape_push_speed, 1.8, away_dir.z * escape_push_speed)
+	var escape_push := Vector3(away_dir.x * escape_push_speed, 0.0, away_dir.z * escape_push_speed)
+	if test_move(global_transform, escape_push * 0.08):
+		velocity = Vector3(0.0, 1.4, 0.0)
+	else:
+		velocity = Vector3(escape_push.x, 1.8, escape_push.z)
 	_was_on_floor = false
 	_update_blob_shadow()
 	_emit_state_text()
@@ -436,6 +443,94 @@ func _complete_struggle_escape() -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_method("finish_struggle_escaped"):
 		gm.finish_struggle_escaped()
+
+
+func find_safe_release_position(origin_pos: Vector3, preferred_dir: Vector3, desired_dist: float = 1.15) -> Vector3:
+	var base_dir := Vector3(preferred_dir.x, 0.0, preferred_dir.z)
+	if base_dir.length_squared() < 0.0001:
+		base_dir = Vector3(0.0, 0.0, 1.0)
+	else:
+		base_dir = base_dir.normalized()
+
+	var angles_deg: Array[float] = [0.0, 45.0, -45.0, 90.0, -90.0, 135.0, -135.0, 180.0]
+	var dists: Array[float] = [desired_dist, 0.75, 0.45]
+	var space := get_world_3d().direct_space_state if get_world_3d() != null else null
+
+	for d: float in dists:
+		for ang_deg: float in angles_deg:
+			var dir: Vector3 = base_dir.rotated(Vector3.UP, deg_to_rad(ang_deg))
+			var cand_x: float = origin_pos.x + dir.x * d
+			var cand_z: float = origin_pos.z + dir.z * d
+			if cand_x < SAFE_INNER_MIN_X or cand_x > SAFE_INNER_MAX_X:
+				continue
+			if cand_z < SAFE_INNER_MIN_Z or cand_z > SAFE_INNER_MAX_Z:
+				continue
+			if space == null:
+				return Vector3(cand_x, 0.05, cand_z)
+
+			var ray_from := Vector3(
+				clampf(origin_pos.x, SAFE_INNER_MIN_X, SAFE_INNER_MAX_X),
+				0.25,
+				clampf(origin_pos.z, SAFE_INNER_MIN_Z, SAFE_INNER_MAX_Z)
+			)
+			var ray_to := Vector3(cand_x, 0.25, cand_z)
+			if ray_from.distance_squared_to(ray_to) > 0.0025:
+				var wall_q := PhysicsRayQueryParameters3D.create(ray_from, ray_to, 1, [get_rid()])
+				wall_q.hit_from_inside = true
+				var wall_hit: Dictionary = space.intersect_ray(wall_q)
+				if not wall_hit.is_empty():
+					continue
+
+			var floor_q := PhysicsRayQueryParameters3D.create(
+				Vector3(cand_x, 1.0, cand_z),
+				Vector3(cand_x, -0.5, cand_z),
+				1,
+				[get_rid()]
+			)
+			var floor_hit: Dictionary = space.intersect_ray(floor_q)
+			if floor_hit.is_empty():
+				continue
+			var floor_y := (floor_hit["position"] as Vector3).y
+			if floor_y < -0.05 or floor_y > 0.65:
+				continue
+
+			var shape_q := PhysicsShapeQueryParameters3D.new()
+			var sphere := SphereShape3D.new()
+			sphere.radius = 0.105
+			shape_q.shape = sphere
+			shape_q.transform = Transform3D(Basis.IDENTITY, Vector3(cand_x, floor_y + 0.16, cand_z))
+			shape_q.collision_mask = 1
+			shape_q.exclude = [get_rid()]
+			if not space.intersect_shape(shape_q, 1).is_empty():
+				continue
+
+			return Vector3(cand_x, maxf(floor_y + 0.04, 0.05), cand_z)
+
+	return Vector3(
+		clampf(origin_pos.x, SAFE_INNER_MIN_X, SAFE_INNER_MAX_X),
+		maxf(origin_pos.y, 0.08),
+		clampf(origin_pos.z, SAFE_INNER_MIN_Z, SAFE_INNER_MAX_Z)
+	)
+
+
+func force_cancel_interactions_for_death() -> void:
+	is_struggling = false
+	is_dying_in_grip = false
+	is_caught = false
+	is_climbing = false
+	_is_mantling = false
+	_holding_chef = null
+	_active_wire = null
+	if is_dragging_heavy and dragged_item != null:
+		stop_dragging_heavy(true)
+	else:
+		is_dragging_heavy = false
+		dragged_item = null
+	velocity = Vector3.ZERO
+	collision_mask = collision_mask | 1
+	if billboard_sprite:
+		billboard_sprite.set_caught(false)
+	_emit_state_text()
 
 
 func _handle_crouch() -> void:
@@ -679,7 +774,9 @@ func _handle_wire_climbing(delta: float, pressed_f: bool = false) -> void:
 
 	var out_dir := _active_wire.get_outward_direction_xz()
 	if pressed_f and _climb_input_lock_timer <= 0.0:
-		global_position += out_dir * 0.08
+		var release_pos := global_position + out_dir * 0.08
+		if not _is_position_blocked_layer1(release_pos):
+			global_position = release_pos
 		is_climbing = false
 		_active_wire = null
 		_climb_cooldown_timer = climb_reenter_cooldown
@@ -726,6 +823,22 @@ func _handle_wire_climbing(delta: float, pressed_f: bool = false) -> void:
 		_emit_movement_noise(delta, loudness_climb, climb_noise_interval, climb_noise_radius, "mouse_climb")
 	else:
 		_noise_timer = 0.0
+
+
+func _is_position_blocked_layer1(world_pos: Vector3) -> bool:
+	if not is_inside_tree() or get_world_3d() == null or get_world_3d().direct_space_state == null:
+		return false
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.07
+	cap.height = 0.18
+	q.shape = cap
+	q.collision_mask = 1
+	q.collide_with_areas = false
+	q.exclude = [get_rid()]
+	q.transform = Transform3D(Basis.IDENTITY, world_pos + Vector3(0.0, 0.12, 0.0))
+	return not space.intersect_shape(q, 1).is_empty()
 
 
 func _emit_movement_noise(delta: float, loudness: float, interval: float, radius: float, source_tag: String) -> void:

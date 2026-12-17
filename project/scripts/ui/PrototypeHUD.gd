@@ -69,6 +69,7 @@ var _eavesdrop_timer: float = 0.0
 var _eavesdrop_alpha: float = 0.0
 var _alert_panel_alpha: float = 0.0
 var use_external_pause_menu: bool = true
+var annoyance_debug_label: Label = null
 
 
 func _ready() -> void:
@@ -83,6 +84,7 @@ func _ready() -> void:
 		fear_warning_label.visible = false
 
 	_apply_amber_wood_theme()
+	_ensure_annoyance_debug_label()
 	set_hearing_zone("Ngoài tầm nghe")
 
 	if camera_option:
@@ -350,6 +352,41 @@ func set_incident_count(count: int) -> void:
 		else:
 			incident_label.text = "Số lần khả nghi: %d" % count
 			incident_label.modulate = Color(1.0, 1.0, 1.0, 1.0)
+
+
+func _ensure_annoyance_debug_label() -> void:
+	if annoyance_debug_label != null:
+		return
+	var vbox := get_node_or_null("Panel/VBox") as VBoxContainer
+	if vbox == null:
+		return
+	annoyance_debug_label = Label.new()
+	annoyance_debug_label.name = "AnnoyanceDebugLabel"
+	annoyance_debug_label.add_theme_font_size_override("font_size", 12)
+	annoyance_debug_label.modulate = Color(1.0, 0.84, 0.48, 1.0)
+	annoyance_debug_label.text = "Annoyed Lv 0 (0.00) | Patrol/Cook: 10/90% | Spd: x1.00 | Traps: 0/2"
+	vbox.add_child(annoyance_debug_label)
+
+
+func set_annoyance_debug_info(info: Dictionary) -> void:
+	if annoyance_debug_label == null:
+		_ensure_annoyance_debug_label()
+	if annoyance_debug_label == null or info.is_empty():
+		return
+	var lvl := int(info.get("level", 0))
+	var raw := float(info.get("raw", 0.0))
+	var det := int(info.get("detections", 0))
+	var chase_s := float(info.get("chase_seconds", 0.0))
+	var food_g := float(info.get("food_grams", 0.0))
+	var play_s := float(info.get("play_seconds", 0.0))
+	var p_pct := int(round(float(info.get("patrol_ratio", 0.1)) * 100.0))
+	var c_pct := int(round(float(info.get("cook_ratio", 0.9)) * 100.0))
+	var spd := float(info.get("speed_mult", 1.0))
+	var act_t := int(info.get("active_traps", 0))
+	var max_t := int(info.get("max_traps", 2))
+	annoyance_debug_label.text = "Annoyed Lv %d (%.2f) | Det:%d Chase:%.0fs Food:%.0fg Time:%.0fs | Patrol/Cook:%d/%d%% | Spd:x%.2f | Traps:%d/%d" % [
+		lvl, raw, det, chase_s, food_g, play_s, p_pct, c_pct, spd, act_t, max_t
+	]
 
 
 func set_chef_state(state_name: String) -> void:

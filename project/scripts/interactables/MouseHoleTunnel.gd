@@ -118,6 +118,31 @@ func _add_path_shapes(pts: PackedVector3Array) -> void:
 			trim_mi.rotation.y = yaw
 			cover_body.add_child(trim_mi)
 
+			# Left & Right enclosing side walls (Layer 1) leaving open clearance at both ends
+			var side_len := maxf(seg_len - 0.36, 0.15)
+			var side_w := 0.06
+			var side_h := tunnel_height + 0.08
+			var side_offset := tunnel_width * 0.5 + side_w * 0.5
+			var right_dir := Vector3(cos(yaw), 0.0, -sin(yaw))
+			for sign_s: float in [-1.0, 1.0]:
+				var s_pos: Vector3 = mid + right_dir * (side_offset * sign_s) + Vector3(0.0, side_h * 0.5, 0.0)
+				var s_col := CollisionShape3D.new()
+				var s_box := BoxShape3D.new()
+				s_box.size = Vector3(side_w, side_h, side_len)
+				s_col.shape = s_box
+				s_col.position = s_pos
+				s_col.rotation.y = yaw
+				cover_body.add_child(s_col)
+
+				var s_mi := MeshInstance3D.new()
+				var s_bm := BoxMesh.new()
+				s_bm.size = Vector3(side_w, side_h, side_len)
+				s_mi.mesh = s_bm
+				s_mi.material_override = cover_mat
+				s_mi.position = s_pos
+				s_mi.rotation.y = yaw
+				cover_body.add_child(s_mi)
+
 
 func get_all_polylines_world() -> Array[PackedVector3Array]:
 	var lines: Array[PackedVector3Array] = []

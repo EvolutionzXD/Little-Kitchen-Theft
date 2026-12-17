@@ -3,6 +3,25 @@ class_name LevelExpansionBuilder
 ## Builds the 3-Tier Map Expansion (MouseHoleTunnels, Deep L-Hide baffles, Tabletop distraction props,
 ## High-Altitude Parkour walkways, SurfaceZones, AmbientNoiseZone) plus Phase 2-4 interactables.
 
+@export var random_cheese_spawn_count: int = 5
+
+const RANDOM_CHEESE_SPAWN_POOL: Array[Dictionary] = [
+	{ "label": "Quầy Bắc Tây", "pos": Vector3(-8.00, 1.02, -8.35) },
+	{ "label": "Quầy Bắc Đông", "pos": Vector3(-3.80, 1.02, -8.35) },
+	{ "label": "Quầy Tây Bếp", "pos": Vector3(-10.35, 1.02, -3.90) },
+	{ "label": "Kho Đồ Khô", "pos": Vector3(-15.10, 1.02, -8.80) },
+	{ "label": "Bàn Ăn Giữa", "pos": Vector3(5.20, 1.02, -4.40) },
+	{ "label": "Tủ Chén Nhà Ăn", "pos": Vector3(10.25, 1.02, -4.40) },
+	{ "label": "Tủ Nhà Ăn Đông", "pos": Vector3(15.10, 1.02, -5.50) },
+	{ "label": "Sàn Nhà Ăn Bắc", "pos": Vector3(8.50, 0.02, -9.80) },
+	{ "label": "Bàn Trà Phòng Khách", "pos": Vector3(7.15, 0.52, 4.80) },
+	{ "label": "Tủ Phòng Khách Nam", "pos": Vector3(12.20, 0.62, 11.40) },
+	{ "label": "Sàn Phòng Khách", "pos": Vector3(4.80, 0.02, 9.80) },
+	{ "label": "Lavabo Phòng Tắm", "pos": Vector3(-10.25, 1.06, 3.40) },
+	{ "label": "Bàn Giặt Ủi Tây", "pos": Vector3(-15.05, 1.02, 7.60) },
+]
+
+var _random_cheeses_root: Node3D = null
 var _mat_wood_dark: StandardMaterial3D
 var _mat_wood_warm: StandardMaterial3D
 var _mat_brass: StandardMaterial3D
@@ -23,6 +42,52 @@ func _ready() -> void:
 	_build_kitchen_timers()
 	_build_stash_zone()
 	_build_notes_and_exits()
+	respawn_random_cheeses()
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(_on_run_reset_cheeses):
+		gm.run_reset.connect(_on_run_reset_cheeses)
+
+
+func _on_run_reset_cheeses() -> void:
+	respawn_random_cheeses()
+
+
+func respawn_random_cheeses(custom_seed: int = -1) -> Array[CheeseCollectible]:
+	if _random_cheeses_root == null:
+		_random_cheeses_root = Node3D.new()
+		_random_cheeses_root.name = "RandomCheeses"
+		add_child(_random_cheeses_root)
+	for child in _random_cheeses_root.get_children():
+		child.queue_free()
+
+	var indices: Array[int] = []
+	for i in range(RANDOM_CHEESE_SPAWN_POOL.size()):
+		indices.append(i)
+
+	var rng := RandomNumberGenerator.new()
+	if custom_seed >= 0:
+		rng.seed = custom_seed
+	else:
+		rng.randomize()
+
+	for i in range(indices.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp := indices[i]
+		indices[i] = indices[j]
+		indices[j] = tmp
+
+	var spawned: Array[CheeseCollectible] = []
+	var count := mini(random_cheese_spawn_count, indices.size())
+	for k in range(count):
+		var spec: Dictionary = RANDOM_CHEESE_SPAWN_POOL[indices[k]]
+		var cheese := CheeseCollectible.new()
+		cheese.name = "RandomCheese_%d" % k
+		cheese.item_name = "Phô Mai Vàng (%s)" % str(spec["label"])
+		cheese.position = spec["pos"]
+		_random_cheeses_root.add_child(cheese)
+		spawned.append(cheese)
+
+	return spawned
 
 
 func _init_materials() -> void:
@@ -170,24 +235,42 @@ func _build_2x_wing_architecture() -> void:
 	wall_body.name = "ExpandedWallsAndFurniture"
 	wall_body.collision_layer = 1
 	wall_body.collision_mask = 0
+	wall_body.add_to_group("nav_walkable")
 	arch_root.add_child(wall_body)
 
 	var blocks := [
 		# Dividing walls are now 100% sealed StaticBody3D partitions directly in Kitchen_Greybox.tscn.
 		# 1. Pantry & Breaker Alcove (NW): Pantry counter leaving >= 2.6m x 2.6m open space in front of Breaker
 		{ "pos": Vector3(-15.35, 0.65, -9.6), "size": Vector3(0.85, 0.7, 3.6), "mat": _mat_wood_warm },
+		{ "pos": Vector3(-15.35, 0.15, -11.30), "size": Vector3(0.85, 0.30, 0.18), "mat": _mat_wood_dark },
+		{ "pos": Vector3(-15.35, 0.15, -7.90), "size": Vector3(0.85, 0.30, 0.18), "mat": _mat_wood_dark },
 		{ "pos": Vector3(-15.2, 2.15, -8.05), "size": Vector3(1.0, 0.08, 2.6), "mat": _mat_wood_warm },
 
 		# 2. Extended Dining Banquet Wing (NE): Sideboard + East High Shelf for DiningLivingClimbWire
 		{ "pos": Vector3(15.2, 0.65, -6.2), "size": Vector3(0.95, 0.7, 4.4), "mat": _mat_wood_warm },
+		{ "pos": Vector3(15.2, 0.15, -8.30), "size": Vector3(0.95, 0.30, 0.18), "mat": _mat_wood_dark },
+		{ "pos": Vector3(15.2, 0.15, -4.10), "size": Vector3(0.95, 0.30, 0.18), "mat": _mat_wood_dark },
 		{ "pos": Vector3(15.2, 2.10, -1.2), "size": Vector3(0.90, 0.08, 3.2), "mat": _mat_wood_warm },
 
-		# 3. Extended Living & Library Wing (SE): Bookshelf + Coffee table
+		# 3. Extended Living & Library Wing (SE): Bookshelf + Coffee table + 4 grounded legs
 		{ "pos": Vector3(12.2, 0.45, 11.4), "size": Vector3(2.8, 0.30, 1.1), "mat": _mat_wood_warm },
+		{ "pos": Vector3(10.92, 0.15, 10.95), "size": Vector3(0.14, 0.30, 0.14), "mat": _mat_wood_dark },
+		{ "pos": Vector3(13.48, 0.15, 10.95), "size": Vector3(0.14, 0.30, 0.14), "mat": _mat_wood_dark },
+		{ "pos": Vector3(10.92, 0.15, 11.85), "size": Vector3(0.14, 0.30, 0.14), "mat": _mat_wood_dark },
+		{ "pos": Vector3(13.48, 0.15, 11.85), "size": Vector3(0.14, 0.30, 0.14), "mat": _mat_wood_dark },
 		{ "pos": Vector3(15.2, 1.10, 9.8), "size": Vector3(0.9, 2.2, 2.2), "mat": _mat_wood_dark },
 
-		# 4. Extended Bathroom & Utility Wing (SW): Laundry bench + cabinet
+		# 4. Extended Bathroom & Utility Wing (SW): Laundry bench + grounded legs
 		{ "pos": Vector3(-15.1, 0.65, 7.6), "size": Vector3(1.0, 0.7, 3.6), "mat": _mat_wood_warm },
+		{ "pos": Vector3(-15.1, 0.15, 5.90), "size": Vector3(1.0, 0.30, 0.18), "mat": _mat_wood_dark },
+		{ "pos": Vector3(-15.1, 0.15, 9.30), "size": Vector3(1.0, 0.30, 0.18), "mat": _mat_wood_dark },
+
+		# 5. Architectural Feature Back-Walls supporting 1x wall-mounted counters, upper cabinets, mirrors & bookcases
+		{ "pos": Vector3(-5.10, 1.90, -9.12), "size": Vector3(7.30, 4.20, 0.26), "mat": _mat_wood_warm },
+		{ "pos": Vector3(-11.12, 1.90, -3.90), "size": Vector3(0.26, 4.20, 4.40), "mat": _mat_wood_warm },
+		{ "pos": Vector3(11.02, 1.90, -4.40), "size": Vector3(0.26, 4.20, 3.90), "mat": _mat_wood_warm },
+		{ "pos": Vector3(11.12, 1.90, 4.80), "size": Vector3(0.26, 4.20, 6.40), "mat": _mat_wood_dark },
+		{ "pos": Vector3(-11.12, 1.90, 3.40), "size": Vector3(0.26, 4.20, 2.50), "mat": _mat_wood_warm },
 	]
 	for b in blocks:
 		var col := CollisionShape3D.new()
@@ -441,17 +524,17 @@ func _build_tier3_high_parkour() -> void:
 	if wire_scene:
 		var w_east := wire_scene.instantiate() as ElectricalWire
 		w_east.name = "Wire_EastShelfToDining"
-		w_east.position = Vector3(14.80, 2.14, -2.50)
+		w_east.position = Vector3(14.75, 2.16, -0.50)
 		w_east.start_point = Vector3.ZERO
-		w_east.end_point = Vector3(-4.30, 0.0, 2.00)
+		w_east.end_point = Vector3(-3.95, 0.0, 0.0)
 		w_east.sag_amount = 0.16
 		root.add_child(w_east)
 
 		var w_pantry := wire_scene.instantiate() as ElectricalWire
 		w_pantry.name = "Wire_PantryToFridge"
-		w_pantry.position = Vector3(-14.75, 2.15, -8.05)
+		w_pantry.position = Vector3(-14.70, 2.21, -8.05)
 		w_pantry.start_point = Vector3.ZERO
-		w_pantry.end_point = Vector3(4.25, 0.03, 0.0)
+		w_pantry.end_point = Vector3(4.20, -0.02, 0.0)
 		w_pantry.sag_amount = 0.16
 		root.add_child(w_pantry)
 

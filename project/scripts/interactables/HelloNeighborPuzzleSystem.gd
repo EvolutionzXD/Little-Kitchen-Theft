@@ -641,22 +641,31 @@ func _build_royal_cheese_vault() -> void:
 	_vault_cheese.position = Vector3(0.0, 0.20, 0.0)
 	vault.add_child(_vault_cheese)
 
-	var cmat := StandardMaterial3D.new()
-	cmat.albedo_color = Color(1.0, 0.84, 0.22)
-	cmat.roughness = 0.35
-	cmat.emission_enabled = true
-	cmat.emission = Color(1.0, 0.72, 0.14)
-	cmat.emission_energy_multiplier = 1.1
+	var cheese_gltf_path := "res://assets/models/cheese_wedge/scene.gltf"
+	var model_scene := load(cheese_gltf_path) as PackedScene if ResourceLoader.exists(cheese_gltf_path) else null
+	if model_scene != null:
+		var cheese_model := model_scene.instantiate() as Node3D
+		if cheese_model:
+			cheese_model.name = "CheeseWedgeModel"
+			cheese_model.scale = Vector3.ONE * 0.14
+			_vault_cheese.add_child(cheese_model)
+	else:
+		var cmat := StandardMaterial3D.new()
+		cmat.albedo_color = Color(1.0, 0.84, 0.22)
+		cmat.roughness = 0.35
+		cmat.emission_enabled = true
+		cmat.emission = Color(1.0, 0.72, 0.14)
+		cmat.emission_energy_multiplier = 1.1
 
-	var cheese_mi := MeshInstance3D.new()
-	var chm := CylinderMesh.new()
-	chm.top_radius = 0.18
-	chm.bottom_radius = 0.18
-	chm.height = 0.16
-	chm.radial_segments = 3
-	cheese_mi.mesh = chm
-	cheese_mi.material_override = cmat
-	_vault_cheese.add_child(cheese_mi)
+		var cheese_mi := MeshInstance3D.new()
+		var chm := CylinderMesh.new()
+		chm.top_radius = 0.18
+		chm.bottom_radius = 0.18
+		chm.height = 0.16
+		chm.radial_segments = 3
+		cheese_mi.mesh = chm
+		cheese_mi.material_override = cmat
+		_vault_cheese.add_child(cheese_mi)
 
 	var vlight := OmniLight3D.new()
 	vlight.position = Vector3(0.0, 0.30, 0.0)

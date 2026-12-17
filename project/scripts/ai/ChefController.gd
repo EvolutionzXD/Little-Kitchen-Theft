@@ -2,6 +2,11 @@ extends CharacterBody3D
 class_name ChefController
 ## 3.28m Giant Chef AI preserving b4105a7 sprites/colliders/patrol with edge-stop, 3-phase grab, and HideZone checks.
 
+const SAFE_INNER_MIN_X: float = -15.55
+const SAFE_INNER_MAX_X: float = 15.55
+const SAFE_INNER_MIN_Z: float = -12.05
+const SAFE_INNER_MAX_Z: float = 12.05
+
 enum AIState {
 	PATROL,
 	INVESTIGATE,
@@ -38,6 +43,8 @@ signal chase_fear_changed(intensity: float)
 signal chef_footstep(world_pos: Vector3, intensity: float)
 signal chef_mutter_line(line_text: String, world_pos: Vector3, radius: float)
 signal trap_placed(trap: MouseTrapProp)
+signal bait_placed(bait: BaitFoodProp)
+signal annoyance_level_changed(new_level: int, raw_value: float)
 
 @export_group("Patrol (b4105a7 Preserved)")
 @export var walk_speed: float = 2.45
@@ -220,6 +227,8 @@ var _grope_sway_time: float = 0.0
 
 var _chase_skill_tree: ChefChaseSkillTree = null
 var _prediction_skill_tree: ChefPredictionSkillTree = null
+var _annoyance_system: ChefAnnoyanceSystem = null
+var _active_bait_props: Array[BaitFoodProp] = []
 var _state_patrol: ChefPatrolState = null
 var _state_chase: ChefChaseState = null
 var _state_predict_confused: ChefPredictConfusedState = null
@@ -282,13 +291,22 @@ func _ready() -> void:
 
 
 func _init_oop_ai_modules() -> void:
+	_annoyance_system = ChefAnnoyanceSystem.new()
+	_annoyance_system.name = "AnnoyanceSystem"
+	add_child(_annoyance_system)
+	_annoyance_system.annoyance_level_changed.connect(func(new_lvl: int, raw_val: float):
+		annoyance_level_changed.emit(new_lvl, raw_val)
+	)
+
 	_chase_skill_tree = ChefChaseSkillTree.new()
 	_chase_skill_tree.name = "ChaseSkillTree"
 	_chase_skill_tree.base_run_speed = run_speed
+	_chase_skill_tree.bind_annoyance_system(_annoyance_system)
 	add_child(_chase_skill_tree)
 
 	_prediction_skill_tree = ChefPredictionSkillTree.new()
 	_prediction_skill_tree.name = "PredictionSkillTree"
+	_prediction_skill_tree.bind_annoyance_system(_annoyance_system)
 	add_child(_prediction_skill_tree)
 
 	_state_patrol = ChefPatrolState.new()
@@ -324,10 +342,14 @@ func _on_game_run_reset() -> void:
 	_has_pending_sound = false
 	_sound_reaction_timer = 0.0
 	clear_all_traps()
+	if _annoyance_system:
+		_annoyance_system.reset()
 	if _prediction_skill_tree:
 		_prediction_skill_tree.reset_skill_tree()
 	if _chase_skill_tree:
 		_chase_skill_tree.destruction_score = 0.0
+	if billboard:
+		billboard.modulate = Color.WHITE
 	if _virtual_mouse:
 		_virtual_mouse.deactivate()
 	transition_to(AIState.PATROL)
@@ -513,6 +535,11 @@ func transition_to(new_state: AIState) -> void:
 				last_known_player_pos = _mouse.global_position
 			elif _suspicion and _suspicion.has_last_known_player:
 				_last_chase_target = _suspicion.last_known_player_position
+			if changed:
+				if _annoyance_system:
+					_annoyance_system.record_detection(false)
+				if _prediction_skill_tree and _mouse != null:
+					_prediction_skill_tree.record_detection_position(_mouse.global_position)
 				last_known_player_pos = _last_chase_target
 		AIState.SEARCH:
 			_arrived_at_search = false
@@ -588,17 +615,41 @@ func transition_to(new_state: AIState) -> void:
 func _physics_process(delta: float) -> void:
 	_sync_sensor_pivot()
 	evaluate_vision(delta)
+	_step_annoyance_tracking(delta)
 	tick_ai(delta)
 	_update_footstep_rumble(delta)
 	_update_chase_fear()
+
+
+func _step_annoyance_tracking(delta: float) -> void:
+	if _annoyance_system == null:
+		return
+	_annoyance_system.step_cooldown(delta)
+	var gm := get_node_or_null("/root/GameManager")
+	if gm:
+		_annoyance_system.sync_from_game_manager(gm)
+	if current_state == AIState.CHASE:
+		_annoyance_system.add_chase_time(delta)
+		if billboard and _chase_skill_tree:
+			billboard.modulate = _chase_skill_tree.get_chase_rage_tint()
+	elif billboard and billboard.modulate != Color.WHITE:
+		billboard.modulate = Color.WHITE
+	if _prediction_skill_tree != null:
+		var lvl := _annoyance_system.annoyance_level
+		var trap_positions: Array[Vector3] = []
+		for t in _active_traps:
+			if is_instance_valid(t):
+				trap_positions.append(t.global_position)
+		_prediction_skill_tree.evaluate_milestone_trap_wave(lvl, get_world_3d().direct_space_state if get_world_3d() else null, last_known_player_pos, last_known_move_dir * 2.4, trap_positions)
 
 
 func _update_footstep_rumble(delta: float) -> void:
 	if actual_horizontal_speed < min_walk_anim_speed or is_peeking_low:
 		_footstep_timer = 0.0
 		return
-	var is_running := current_state == AIState.CHASE or actual_horizontal_speed >= run_speed * 0.78
-	var step_interval := 0.28 if is_running else 0.48
+	var spd_mult := _chase_skill_tree.get_current_speed_multiplier() if _chase_skill_tree else 1.0
+	var is_running := current_state == AIState.CHASE or actual_horizontal_speed >= run_speed * spd_mult * 0.78
+	var step_interval := (0.28 if is_running else 0.48) / clampf(spd_mult, 1.0, 2.0)
 	_footstep_timer += delta
 	if _footstep_timer >= step_interval:
 		_footstep_timer -= step_interval
@@ -624,7 +675,10 @@ func tick_ai(delta: float) -> void:
 	_high_grab_miss_cooldown_timer = maxf(_high_grab_miss_cooldown_timer - delta, 0.0)
 	match current_state:
 		AIState.PATROL:
-			_process_patrol(delta)
+			if _state_patrol:
+				_state_patrol.physics_update(self, delta)
+			else:
+				_process_patrol(delta)
 		AIState.INVESTIGATE:
 			_process_investigate(delta)
 		AIState.CHASE:
@@ -1138,9 +1192,10 @@ func _process_patrol(delta: float) -> void:
 		return
 
 	# Priority Schedule Task: if power is out, Chef ALWAYS walks to the BreakerStandPoint to flip it back on!
+	var cur_walk_speed := _chase_skill_tree.get_walk_speed(walk_speed) if _chase_skill_tree else walk_speed
 	if _pending_breaker_restore:
 		var breaker_stand := _breaker_stand_pos if _breaker_stand_pos != Vector3.ZERO else Vector3(_breaker_restore_pos.x, 0.0, _breaker_restore_pos.z + 1.25)
-		var dist_stand := move_toward_target(breaker_stand, walk_speed, delta, ChefBillboard.AnimState.WALK, false)
+		var dist_stand := move_toward_target(breaker_stand, cur_walk_speed, delta, ChefBillboard.AnimState.WALK, false)
 		var dist_breaker_raw := Vector2(global_position.x - _breaker_restore_pos.x, global_position.z - _breaker_restore_pos.z).length()
 		if dist_stand <= 1.05 or dist_breaker_raw <= breaker_interact_reach:
 			stop_moving(delta)
@@ -1162,16 +1217,18 @@ func _process_patrol(delta: float) -> void:
 	var target := patrol_points[_current_wp_idx]
 	var to_target := target - global_position
 	to_target.y = 0.0
+	var annoyance_lvl := _annoyance_system.annoyance_level if _annoyance_system else 0
+	var wp_pause := _state_patrol.get_waypoint_pause_duration(target, annoyance_lvl, pause_at_waypoint) if _state_patrol else pause_at_waypoint
 
 	if to_target.length() <= waypoint_tolerance:
 		_current_wp_idx = (_current_wp_idx + 1) % patrol_points.size()
-		_pause_timer = pause_at_waypoint
+		_pause_timer = wp_pause
 		stop_moving(delta)
 	else:
-		var dist := move_toward_target(target, walk_speed, delta, ChefBillboard.AnimState.WALK, false)
+		var dist := move_toward_target(target, cur_walk_speed, delta, ChefBillboard.AnimState.WALK, false)
 		if dist <= waypoint_tolerance or is_stuck:
 			_current_wp_idx = (_current_wp_idx + 1) % patrol_points.size()
-			_pause_timer = pause_at_waypoint
+			_pause_timer = wp_pause
 			stop_moving(delta)
 
 
@@ -1271,7 +1328,8 @@ func _process_chase(delta: float) -> void:
 				transition_to(AIState.GRAB_ATTEMPT)
 				return
 
-	move_toward_target(_last_chase_target, run_speed, delta, ChefBillboard.AnimState.RUN, true)
+	var cur_run_speed := _chase_skill_tree.get_chase_speed(run_speed) if _chase_skill_tree else run_speed
+	move_toward_target(_last_chase_target, cur_run_speed, delta, ChefBillboard.AnimState.RUN, true)
 
 	if mouse_too_high and _mouse != null:
 		var dist_xz := Vector2(_mouse.global_position.x - global_position.x, _mouse.global_position.z - global_position.z).length()
@@ -1699,22 +1757,65 @@ func on_player_escaped_grip() -> void:
 	mouse_caught_finished.emit()
 
 
+func cancel_hold_on_oob() -> void:
+	if billboard:
+		billboard.set_crushing(false)
+	transition_to(AIState.PATROL)
+	mouse_caught_finished.emit()
+
+
 func get_raised_hand_world_pos() -> Vector3:
 	return _get_raised_hand_world_pos()
 
 
 func _get_raised_hand_world_pos() -> Vector3:
+	var desired_pos: Vector3
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
-		return global_position + Vector3(-1.12, 2.55, 0.12)
-	var cam_right := cam.global_transform.basis.x
-	cam_right.y = 0.0
-	cam_right = cam_right.normalized()
-	var cam_fwd := -cam.global_transform.basis.z
-	cam_fwd.y = 0.0
-	cam_fwd = cam_fwd.normalized()
-	# Align directly onto the cut wrist of the 3.28m-tall Chef's raised right arm
-	return global_position - cam_right * 1.12 + Vector3(0.0, 2.55, 0.0) - cam_fwd * 0.12
+		desired_pos = global_position + Vector3(-1.12, 2.55, 0.12)
+	else:
+		var cam_right := cam.global_transform.basis.x
+		cam_right.y = 0.0
+		cam_right = cam_right.normalized()
+		var cam_fwd := -cam.global_transform.basis.z
+		cam_fwd.y = 0.0
+		cam_fwd = cam_fwd.normalized()
+		# Align directly onto the cut wrist of the 3.28m-tall Chef's raised right arm
+		desired_pos = global_position - cam_right * 1.12 + Vector3(0.0, 2.55, 0.0) - cam_fwd * 0.12
+
+	desired_pos.x = clampf(desired_pos.x, SAFE_INNER_MIN_X, SAFE_INNER_MAX_X)
+	desired_pos.z = clampf(desired_pos.z, SAFE_INNER_MIN_Z, SAFE_INNER_MAX_Z)
+	desired_pos.y = clampf(desired_pos.y, 0.35, 3.65)
+
+	if get_world_3d() != null:
+		var space := get_world_3d().direct_space_state
+		var torso_origin := Vector3(
+			clampf(global_position.x, SAFE_INNER_MIN_X, SAFE_INNER_MAX_X),
+			global_position.y + 1.35,
+			clampf(global_position.z, SAFE_INNER_MIN_Z, SAFE_INNER_MAX_Z)
+		)
+		var q1 := PhysicsRayQueryParameters3D.create(torso_origin, desired_pos, 1, [get_rid()])
+		q1.hit_from_inside = true
+		var hit1: Dictionary = space.intersect_ray(q1)
+		if not hit1.is_empty():
+			var back_dir := (torso_origin - desired_pos)
+			if back_dir.length_squared() > 0.0001:
+				desired_pos = (hit1["position"] as Vector3) + back_dir.normalized() * 0.28
+
+		var horiz_origin := Vector3(torso_origin.x, desired_pos.y, torso_origin.z)
+		if horiz_origin.distance_squared_to(desired_pos) > 0.0025:
+			var q2 := PhysicsRayQueryParameters3D.create(horiz_origin, desired_pos, 1, [get_rid()])
+			q2.hit_from_inside = true
+			var hit2: Dictionary = space.intersect_ray(q2)
+			if not hit2.is_empty():
+				var h_back := (horiz_origin - desired_pos)
+				if h_back.length_squared() > 0.0001:
+					desired_pos = (hit2["position"] as Vector3) + h_back.normalized() * 0.28
+
+	desired_pos.x = clampf(desired_pos.x, SAFE_INNER_MIN_X, SAFE_INNER_MAX_X)
+	desired_pos.z = clampf(desired_pos.z, SAFE_INNER_MIN_Z, SAFE_INNER_MAX_Z)
+	desired_pos.y = clampf(desired_pos.y, 0.35, 3.65)
+	return desired_pos
 
 
 func _can_trigger_grab() -> bool:
@@ -1832,6 +1933,10 @@ func _sync_alert_indicator(suspicion: float) -> void:
 
 
 func _on_mouse_detected() -> void:
+	if _annoyance_system:
+		_annoyance_system.record_detection(false)
+	if _prediction_skill_tree and _mouse != null:
+		_prediction_skill_tree.record_detection_position(_mouse.global_position)
 	if current_state in [AIState.CHASE, AIState.GRAB_ATTEMPT, AIState.HIGH_GRAB_ATTEMPT, AIState.CHECK_HIDESPOT, AIState.HOLDING_PLAYER, AIState.STUNNED]:
 		return
 	transition_to(AIState.CHASE)
@@ -2092,10 +2197,21 @@ func emit_mutter_now(custom_line: String = "") -> void:
 		chef_mutter_line.emit(custom_line, global_position, eavesdrop_radius)
 
 
+func should_trigger_proactive_trap_wave() -> bool:
+	if _pending_breaker_restore or _prediction_skill_tree == null:
+		return false
+	return _prediction_skill_tree.has_pending_trap_jobs()
+
+
 func on_enter_trap_ambush() -> void:
 	_ambush_arrived = false
 	_ambush_trap_placed = false
 	_ambush_scan_phase = 0.0
+	if _ambush_reason != "breaker" and _prediction_skill_tree != null and _prediction_skill_tree.has_pending_trap_jobs():
+		var job := _prediction_skill_tree.pop_next_trap_job()
+		if job.has("pos"):
+			_ambush_target_pos = job["pos"]
+			_ambush_reason = "annoyance_wave"
 	if _ambush_target_pos == Vector3.ZERO:
 		_ambush_target_pos = _find_best_trap_spot()
 	set_alert_flash("AMBUSH", 0.0)
@@ -2107,14 +2223,18 @@ func step_trap_ambush_behavior(delta: float, elapsed: float, duration: float) ->
 		transition_to(AIState.CHASE)
 		return
 
+	var lvl := _annoyance_system.annoyance_level if _annoyance_system else 0
+	var spawn_bait := _prediction_skill_tree.should_spawn_bait_near_trap(lvl) if _prediction_skill_tree else false
+	var ambush_spd := _chase_skill_tree.get_walk_speed(alert_investigate_speed) if _chase_skill_tree else alert_investigate_speed
+
 	if not _ambush_arrived:
-		var dist := move_toward_target(_ambush_target_pos, alert_investigate_speed, delta, ChefBillboard.AnimState.WALK, true)
+		var dist := move_toward_target(_ambush_target_pos, ambush_spd, delta, ChefBillboard.AnimState.WALK, true)
 		if dist <= 1.05 or stopped_at_edge or is_stuck:
 			_ambush_arrived = true
 			stop_moving(delta)
 			if not _ambush_trap_placed:
 				_ambush_trap_placed = true
-				place_ambush_trap(_ambush_target_pos)
+				place_ambush_trap(_ambush_target_pos, spawn_bait)
 	else:
 		stop_moving(delta)
 		_ambush_scan_phase += delta
@@ -2125,7 +2245,9 @@ func step_trap_ambush_behavior(delta: float, elapsed: float, duration: float) ->
 	if elapsed >= duration:
 		if not _ambush_trap_placed:
 			_ambush_trap_placed = true
-			place_ambush_trap(_ambush_target_pos)
+			place_ambush_trap(_ambush_target_pos, spawn_bait)
+		_ambush_reason = ""
+		_ambush_target_pos = Vector3.ZERO
 		set_alert_flash("", 0.0)
 		if _suspicion:
 			_suspicion.cool_down_to_patrol()
@@ -2151,17 +2273,20 @@ func _find_best_trap_spot() -> Vector3:
 	return Vector3(best_pos.x, 0.0, best_pos.z)
 
 
-func place_ambush_trap(spot: Vector3) -> MouseTrapProp:
+func place_ambush_trap(spot: Vector3, with_bait: bool = false) -> MouseTrapProp:
 	for i in range(_active_traps.size() - 1, -1, -1):
 		if not is_instance_valid(_active_traps[i]):
 			_active_traps.remove_at(i)
-	while _active_traps.size() >= maxi(max_active_traps, 1):
+	var lvl := _annoyance_system.annoyance_level if _annoyance_system else 0
+	var dynamic_max := _prediction_skill_tree.get_max_active_traps_for_level(lvl) if _prediction_skill_tree else max_active_traps
+	var effective_max := maxi(max_active_traps, dynamic_max)
+	while _active_traps.size() >= effective_max:
 		var oldest := _active_traps.pop_front() as MouseTrapProp
 		if is_instance_valid(oldest):
 			oldest.queue_free()
 
 	var trap := MouseTrapProp.new()
-	trap.name = "ChefMouseTrap_%d" % Time.get_ticks_msec()
+	trap.name = "ChefMouseTrap_%d_%d" % [Time.get_ticks_msec(), _active_traps.size()]
 	var spawn_pos := Vector3(spot.x, 0.01, spot.z)
 	if _grid_pathfinder != null and _grid_pathfinder.is_built():
 		var walkable := _grid_pathfinder.get_nearest_walkable_world_pos(spot, get_world_3d())
@@ -2171,8 +2296,55 @@ func place_ambush_trap(spot: Vector3) -> MouseTrapProp:
 	var parent_target := get_parent() if get_parent() != null else self
 	parent_target.add_child(trap)
 	_active_traps.append(trap)
+	if _prediction_skill_tree:
+		_prediction_skill_tree.record_trap_placed(spawn_pos)
 	trap_placed.emit(trap)
+
+	var should_bait := with_bait or (_prediction_skill_tree != null and _prediction_skill_tree.should_spawn_bait_near_trap(lvl))
+	if should_bait:
+		spawn_bait_near_trap(trap)
 	return trap
+
+
+func spawn_bait_near_trap(trap: MouseTrapProp) -> BaitFoodProp:
+	if trap == null or not is_instance_valid(trap):
+		return null
+	var bait := BaitFoodProp.new()
+	bait.name = "ChefBaitFood_%d_%d" % [Time.get_ticks_msec(), _active_bait_props.size()]
+	var offset_dir := Vector3(0.45, 0.0, 0.0)
+	var candidate := Vector3(trap.global_position.x + offset_dir.x, 0.01, trap.global_position.z + offset_dir.z)
+	if _grid_pathfinder != null and _grid_pathfinder.is_built():
+		var w := _grid_pathfinder.get_nearest_walkable_world_pos(candidate, get_world_3d())
+		if Vector2(w.x - trap.global_position.x, w.z - trap.global_position.z).length() <= 0.85:
+			candidate = Vector3(w.x, 0.01, w.z)
+	bait.position = candidate
+	if _mouse != null:
+		bait.bind_mouse(_mouse)
+	var parent_target := get_parent() if get_parent() != null else self
+	parent_target.add_child(bait)
+	_active_bait_props.append(bait)
+	bait_placed.emit(bait)
+	return bait
+
+
+func get_annoyance_system() -> ChefAnnoyanceSystem:
+	return _annoyance_system
+
+
+func get_annoyance_debug_info() -> Dictionary:
+	var snap := _annoyance_system.get_debug_snapshot() if _annoyance_system else {
+		"level": 0, "raw": 0.0, "detections": 0, "chase_seconds": 0.0, "food_grams": 0.0, "play_seconds": 0.0
+	}
+	var lvl := int(snap["level"])
+	var ratio := _state_patrol.get_patrol_cook_ratio(lvl) if _state_patrol else Vector2(0.10, 0.90)
+	var spd := _chase_skill_tree.get_speed_multiplier_for_level(lvl) if _chase_skill_tree else 1.0
+	var max_t := _prediction_skill_tree.get_max_active_traps_for_level(lvl) if _prediction_skill_tree else max_active_traps
+	snap["patrol_ratio"] = ratio.x
+	snap["cook_ratio"] = ratio.y
+	snap["speed_mult"] = spd
+	snap["active_traps"] = get_active_trap_count()
+	snap["max_traps"] = maxi(max_active_traps, max_t)
+	return snap
 
 
 func get_active_trap_count() -> int:
@@ -2188,7 +2360,14 @@ func clear_all_traps() -> void:
 		if is_instance_valid(t):
 			t.queue_free()
 	_active_traps.clear()
+	for b in _active_bait_props:
+		if is_instance_valid(b):
+			b.queue_free()
+	_active_bait_props.clear()
 	if is_inside_tree() and get_tree() != null:
 		for node in get_tree().get_nodes_in_group("mouse_traps"):
+			if is_instance_valid(node):
+				node.queue_free()
+		for node in get_tree().get_nodes_in_group("bait_food_props"):
 			if is_instance_valid(node):
 				node.queue_free()

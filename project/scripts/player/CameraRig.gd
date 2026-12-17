@@ -76,6 +76,8 @@ var _shake_time: float = 0.0
 
 func _ready() -> void:
 	top_level = true
+	if spring_arm:
+		spring_arm.collision_mask = 1
 	_target_height = standing_height
 	_yaw = _facing_to_camera_yaw(_mouse_facing_rad)
 	_pitch = deg_to_rad(fixed_pitch_deg)

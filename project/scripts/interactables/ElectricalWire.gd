@@ -18,6 +18,8 @@ signal wire_chewed(wire: ElectricalWire)
 @export var sag_amount: float = 0.25
 @export var walkable_width: float = 0.26
 @export var segment_count: int = 10
+@export var end_overlap: float = 0.18
+@export var end_surface_lift: float = 0.02
 @export var heavy_weight_limit: float = 2.5
 
 @export_group("Spark Hazard")
@@ -119,6 +121,36 @@ func rebuild_wire_geometry() -> void:
 			var seg_up := forward.cross(right).normalized()
 			col.transform = Transform3D(Basis(right, seg_up, forward), center)
 			walkable_body.add_child(col)
+
+		if wire_type != WireType.CHEWABLE_SWITCH:
+			var h_vec := Vector3(end_point.x - start_point.x, 0.0, end_point.z - start_point.z)
+			if h_vec.length() > 0.05:
+				var h_dir := h_vec.normalized()
+				var pad_right := Vector3.UP.cross(h_dir).normalized()
+				var pad_basis := Basis(pad_right, Vector3.UP, h_dir)
+				var pad_size := Vector3(maxf(walkable_width + 0.04, 0.28), 0.04, end_overlap + 0.14)
+
+				var start_pad := CollisionShape3D.new()
+				start_pad.name = "StartPad"
+				var start_box := BoxShape3D.new()
+				start_box.size = pad_size
+				start_pad.shape = start_box
+				start_pad.transform = Transform3D(
+					pad_basis,
+					start_point - h_dir * (end_overlap * 0.5) + Vector3(0.0, end_surface_lift - 0.02, 0.0)
+				)
+				walkable_body.add_child(start_pad)
+
+				var end_pad := CollisionShape3D.new()
+				end_pad.name = "EndPad"
+				var end_box := BoxShape3D.new()
+				end_box.size = pad_size
+				end_pad.shape = end_box
+				end_pad.transform = Transform3D(
+					pad_basis,
+					end_point + h_dir * (end_overlap * 0.5) + Vector3(0.0, end_surface_lift - 0.02, 0.0)
+				)
+				walkable_body.add_child(end_pad)
 
 	var mid_pos := curve.sample_baked(curve.get_baked_length() * 0.5)
 	if spark_light:

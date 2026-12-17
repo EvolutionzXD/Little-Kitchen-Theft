@@ -11,6 +11,7 @@ enum GameState {
 
 signal state_changed(new_state: GameState)
 signal food_collected(current_count: int, total_weight: float)
+signal food_grams_changed(total_grams: float)
 signal royal_cheese_stashed
 signal game_escaped(ending_id: String, stats: Dictionary)
 signal note_read(note_id: String)
@@ -22,9 +23,13 @@ signal run_reset
 
 @export var good_ending_food_quota: int = 5
 @export var required_food_for_good_ending: int = 5
+@export var small_food_grams: float = 10.0
+@export var high_shelf_food_grams: float = 20.0
+@export var royal_cheese_grams: float = 30.0
 
 var current_state: GameState = GameState.PLAYING
 var food_count: int = 0
+var food_grams_stolen: float = 0.0
 var carried_weight: float = 0.0
 var royal_cheese_secured: bool = false
 var blackout_count: int = 0
@@ -62,9 +67,20 @@ func set_state(new_state: GameState) -> void:
 	state_changed.emit(current_state)
 
 
-func add_food(weight: float = 1.0, amount: int = 1) -> void:
-	food_count += maxi(amount, 1)
+func add_food_grams(grams: float) -> void:
+	var gained := maxf(grams, 0.0)
+	if gained <= 0.0:
+		return
+	food_grams_stolen += gained
+	food_grams_changed.emit(food_grams_stolen)
+
+
+func add_food(weight: float = 1.0, amount: int = 1, grams: float = -1.0) -> void:
+	var count_added := maxi(amount, 1)
+	food_count += count_added
 	carried_weight += maxf(weight, 0.0)
+	var grams_added := grams if grams >= 0.0 else float(count_added) * small_food_grams
+	add_food_grams(grams_added)
 	food_collected.emit(food_count, carried_weight)
 
 
@@ -73,7 +89,7 @@ func secure_royal_cheese(_weight: float = 0.0, food_val: int = 3) -> void:
 		return
 	royal_cheese_secured = true
 	# Stashed safely near exit: award food count without carried movement penalty
-	add_food(0.0, food_val)
+	add_food(0.0, food_val, royal_cheese_grams)
 	royal_cheese_stashed.emit()
 
 
@@ -115,6 +131,14 @@ func trigger_player_death(reason: String = "Bị Lão Đầu Bếp tóm gọn!")
 	player_died.emit(reason)
 
 
+func trigger_out_of_bounds_death(reason: String = "Bạn đã rơi ra ngoài bản đồ!") -> void:
+	if current_state == GameState.DEAD or current_state == GameState.ESCAPED:
+		return
+	Engine.time_scale = 1.0
+	_hit_stop_active = false
+	trigger_player_death(reason)
+
+
 func trigger_caught() -> void:
 	start_struggle()
 
@@ -154,6 +178,7 @@ func reset_run(reload_scene: bool = true) -> void:
 	Engine.time_scale = 1.0
 	_hit_stop_active = false
 	food_count = 0
+	food_grams_stolen = 0.0
 	carried_weight = 0.0
 	royal_cheese_secured = false
 	blackout_count = 0

@@ -3,6 +3,8 @@ class_name HeavyFoodItem
 ## Heavy Royal Cheese wedge unlocked from the 2-layer Vault.
 ## Press [Q] to drag (40% slower, no sprint/jump, periodic drag noise), and [Q] or Right-Click to drop anytime.
 
+const CHEESE_MODEL_PATH: String = "res://assets/models/cheese_wedge/scene.gltf"
+
 signal prompt_requested(text: String, duration: float)
 signal drag_state_changed(is_dragging: bool)
 signal dropped_loudly(world_pos: Vector3)
@@ -60,23 +62,33 @@ func _build_visuals_and_collider() -> void:
 		add_child(col)
 
 	if get_node_or_null("CheeseVisual") == null:
-		var mi := MeshInstance3D.new()
-		mi.name = "CheeseVisual"
-		var chm := CylinderMesh.new()
-		chm.top_radius = 0.14
-		chm.bottom_radius = 0.14
-		chm.height = 0.15
-		chm.radial_segments = 3
-		mi.mesh = chm
+		var vis := Node3D.new()
+		vis.name = "CheeseVisual"
+		add_child(vis)
 
-		var cmat := StandardMaterial3D.new()
-		cmat.albedo_color = Color(1.0, 0.84, 0.22)
-		cmat.roughness = 0.32
-		cmat.emission_enabled = true
-		cmat.emission = Color(1.0, 0.72, 0.14)
-		cmat.emission_energy_multiplier = 1.25
-		mi.material_override = cmat
-		add_child(mi)
+		var model_scene := load(CHEESE_MODEL_PATH) as PackedScene if ResourceLoader.exists(CHEESE_MODEL_PATH) else null
+		if model_scene != null:
+			var model_inst := model_scene.instantiate() as Node3D
+			if model_inst:
+				model_inst.name = "CheeseWedgeModel"
+				model_inst.scale = Vector3.ONE * 0.12
+				vis.add_child(model_inst)
+		else:
+			var mi := MeshInstance3D.new()
+			var chm := CylinderMesh.new()
+			chm.top_radius = 0.14
+			chm.bottom_radius = 0.14
+			chm.height = 0.15
+			chm.radial_segments = 3
+			mi.mesh = chm
+			var cmat := StandardMaterial3D.new()
+			cmat.albedo_color = Color(1.0, 0.84, 0.22)
+			cmat.roughness = 0.32
+			cmat.emission_enabled = true
+			cmat.emission = Color(1.0, 0.72, 0.14)
+			cmat.emission_energy_multiplier = 1.25
+			mi.material_override = cmat
+			vis.add_child(mi)
 
 		var light := OmniLight3D.new()
 		light.position = Vector3(0.0, 0.22, 0.0)
@@ -84,7 +96,7 @@ func _build_visuals_and_collider() -> void:
 		light.light_energy = 0.65
 		light.omni_range = 2.0
 		light.set_meta("keep_on_in_blackout", true)
-		add_child(light)
+		vis.add_child(light)
 
 
 func _process(delta: float) -> void:

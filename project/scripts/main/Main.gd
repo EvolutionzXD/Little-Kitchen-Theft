@@ -19,12 +19,17 @@ var _debug_vision_drawer: DebugVisionDrawer = null
 var _debug_cam_active: bool = false
 var _puzzle_system: HelloNeighborPuzzleSystem = null
 var _darkness_controller: AtmosphereDarknessController = null
+var _oob_deadzone: OutOfBoundsDeadzone = null
+var _initial_mouse_spawn: Vector3 = Vector3(-1.5, 0.12, 4.5)
 
 
 func _ready() -> void:
+	if mouse_player:
+		_initial_mouse_spawn = mouse_player.global_position
 	_setup_atmosphere_particles()
 	_setup_darkness_controller()
 	_setup_puzzle_system()
+	_setup_out_of_bounds_deadzone()
 	_setup_debug_tools()
 	if mouse_player and prototype_hud:
 		mouse_player.state_text_changed.connect(prototype_hud.set_state_text)
@@ -68,7 +73,7 @@ func _ready() -> void:
 
 	if mouse_player and struggle_overlay:
 		mouse_player.struggle_key_pressed.connect(struggle_overlay.on_key_pressed)
-		mouse_player.struggle_key_pressed.connect(func(_k):
+		mouse_player.struggle_key_pressed.connect(func(_k: String, _is_alt: bool):
 			var am := get_node_or_null("/root/AudioManager")
 			if am and am.has_method("play_sfx_2d"):
 				am.play_sfx_2d("struggle_tap", -4.0, randf_range(0.92, 1.12))
@@ -114,6 +119,10 @@ func _ready() -> void:
 			chef_ai.chef_mutter_line.connect(_on_chef_mutter_line)
 		if chef_ai.has_signal("trap_placed"):
 			chef_ai.trap_placed.connect(_on_chef_trap_placed)
+		if chef_ai.has_signal("bait_placed"):
+			chef_ai.bait_placed.connect(_on_chef_bait_placed)
+		if chef_ai.has_signal("annoyance_level_changed"):
+			chef_ai.annoyance_level_changed.connect(_on_chef_annoyance_level_changed)
 		if prototype_hud:
 			chef_ai.mouse_caught_started.connect(func(): prototype_hud.set_caught_banner_visible(true))
 			chef_ai.mouse_caught_finished.connect(func(): prototype_hud.set_caught_banner_visible(false))
@@ -200,6 +209,11 @@ func _bind_level_interactables(node: Node) -> void:
 		hf.bind_mouse(mouse_player)
 		if not hf.prompt_requested.is_connected(prototype_hud.set_prompt_text):
 			hf.prompt_requested.connect(prototype_hud.set_prompt_text)
+	elif node is CheeseCollectible:
+		var cc := node as CheeseCollectible
+		cc.bind_mouse(mouse_player)
+		if not cc.prompt_requested.is_connected(prototype_hud.set_prompt_text):
+			cc.prompt_requested.connect(prototype_hud.set_prompt_text)
 
 	for child in node.get_children():
 		_bind_level_interactables(child)
@@ -213,6 +227,9 @@ func _bind_expansion_interactables() -> void:
 		var pf: ChefGridPathfinder = data.get("pathfinder") as ChefGridPathfinder
 		if pf:
 			pf.build_grid(get_world_3d())
+		var pred := chef_ai.get("_prediction_skill_tree") as ChefPredictionSkillTree
+		if pred and kitchen_level:
+			pred.collect_map_trap_spots(kitchen_level, pf, get_world_3d())
 
 
 func _on_note_opened(note: NoteItem) -> void:
@@ -244,6 +261,38 @@ func _on_chef_trap_placed(trap: MouseTrapProp) -> void:
 	trap.trap_triggered_mouse.connect(func(_pos: Vector3):
 		prototype_hud.set_prompt_text("💥 DÍNH BẪY CHUỘT! Lão Đầu Bếp đang lao tới!", 3.2)
 	)
+
+
+func _on_chef_bait_placed(bait: BaitFoodProp) -> void:
+	if bait == null or prototype_hud == null:
+		return
+	if not bait.prompt_requested.is_connected(prototype_hud.set_prompt_text):
+		bait.prompt_requested.connect(prototype_hud.set_prompt_text)
+
+
+func _on_chef_annoyance_level_changed(new_level: int, _raw_value: float) -> void:
+	if prototype_hud == null:
+		return
+	var msg := ""
+	match new_level:
+		3:
+			msg = "⚠ Độ Khó Chịu Lv 3: Đầu bếp bắt đầu đặt bẫy ở các góc tối!"
+		4:
+			msg = "⚠ Độ Khó Chịu Lv 4: Đầu bếp đặt thêm bẫy quanh khu vực đồ ăn!"
+		5:
+			msg = "⚠ Độ Khó Chịu Lv 5: Đầu bếp đặt bẫy ngay tại nơi vừa phát hiện bạn!"
+		7:
+			msg = "🔥 Độ Khó Chịu Lv 7: Lão Đầu Bếp bứt tốc (+30% tốc độ)!"
+		8:
+			msg = "🔥 Độ Khó Chịu Lv 8: Đầu bếp giăng bẫy dày đặc theo hướng chạy dự đoán!"
+		9:
+			msg = "🧀 Độ Khó Chịu Lv 9: Cẩn thận! Đầu bếp bắt đầu rải thức ăn mồi cạnh bẫy!"
+		10:
+			msg = "🚨 Độ Khó Chịu Lv 10: Đầu bếp bỏ bếp đi tuần toàn thời gian!"
+	if msg.is_empty() and new_level >= 11:
+		msg = "💀 Độ Khó Chịu Lv %d: Lão Đầu Bếp tăng thêm +10%% tốc độ!" % new_level
+	if not msg.is_empty():
+		prototype_hud.set_prompt_text(msg, 4.0)
 
 
 func _on_game_escaped(ending_id: String, stats: Dictionary) -> void:
@@ -310,6 +359,12 @@ func _on_player_died(reason: String) -> void:
 
 
 func _on_run_reset() -> void:
+	if _oob_deadzone:
+		_oob_deadzone.reset_deadzone()
+	if mouse_player and is_instance_valid(mouse_player):
+		if mouse_player.has_method("force_cancel_interactions_for_death"):
+			mouse_player.force_cancel_interactions_for_death()
+		mouse_player.global_position = _initial_mouse_spawn
 	if struggle_overlay:
 		struggle_overlay.hide_overlay()
 	if death_menu:
@@ -323,6 +378,8 @@ func _on_run_reset() -> void:
 		prototype_hud.set_food_count(0, 0.0)
 		prototype_hud.set_chase_fear(0.0)
 		prototype_hud.set_chew_progress(0.0)
+	if kitchen_level and prototype_hud:
+		call_deferred("_bind_level_interactables", kitchen_level)
 
 
 func _on_game_state_changed(new_state: int) -> void:
@@ -403,6 +460,8 @@ func _setup_menus_and_settings() -> void:
 		if DisplayServer.get_name() != "headless" and not skip_menu:
 			main_menu.open_menu()
 	_refresh_objective_status()
+	if prototype_hud and chef_ai and prototype_hud.debug_panel and prototype_hud.debug_panel.visible:
+		prototype_hud.set_annoyance_debug_info(chef_ai.get_annoyance_debug_info())
 
 
 func _refresh_objective_status() -> void:
@@ -476,6 +535,19 @@ func _process(delta: float) -> void:
 		if am.has_method("update_adaptive_bgm"):
 			am.update_adaptive_bgm(chef_state, gs, delta)
 	_refresh_objective_status()
+	if prototype_hud and chef_ai and prototype_hud.debug_panel and prototype_hud.debug_panel.visible:
+		prototype_hud.set_annoyance_debug_info(chef_ai.get_annoyance_debug_info())
+
+
+func _setup_out_of_bounds_deadzone() -> void:
+	if get_node_or_null("OutOfBoundsDeadzone") != null:
+		_oob_deadzone = get_node_or_null("OutOfBoundsDeadzone") as OutOfBoundsDeadzone
+	else:
+		_oob_deadzone = OutOfBoundsDeadzone.new()
+		_oob_deadzone.name = "OutOfBoundsDeadzone"
+		add_child(_oob_deadzone)
+	if _oob_deadzone:
+		_oob_deadzone.bind_targets(mouse_player, chef_ai)
 
 
 func _setup_debug_tools() -> void:

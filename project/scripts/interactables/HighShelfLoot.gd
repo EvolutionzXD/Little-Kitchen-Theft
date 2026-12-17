@@ -22,7 +22,27 @@ var _player_in_range: bool = false
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
+	_apply_canonical_cheese_visual()
 	roll_loot()
+
+
+func _apply_canonical_cheese_visual() -> void:
+	if delicious_mesh == null:
+		return
+	var cheese_gltf_path := "res://assets/models/cheese_wedge/scene.gltf"
+	if not ResourceLoader.exists(cheese_gltf_path):
+		return
+	var model_scene := load(cheese_gltf_path) as PackedScene
+	if model_scene == null:
+		return
+	var model_inst := model_scene.instantiate() as Node3D
+	if model_inst == null:
+		return
+	model_inst.name = "CheeseWedgeModel"
+	model_inst.scale = Vector3.ONE * 0.11
+	if delicious_mesh is CSGBox3D:
+		(delicious_mesh as CSGBox3D).size = Vector3(0.001, 0.001, 0.001)
+	delicious_mesh.add_child(model_inst)
 
 
 func roll_loot(forced_roll: float = -1.0) -> bool:
@@ -42,7 +62,8 @@ func interact() -> String:
 	if is_delicious:
 		var gm := get_node_or_null("/root/GameManager")
 		if gm and gm.has_method("add_food"):
-			gm.add_food(delicious_weight, delicious_food_value)
+			var shelf_grams := float(gm.get("high_shelf_food_grams")) if gm.get("high_shelf_food_grams") != null else 20.0
+			gm.add_food(delicious_weight, delicious_food_value, shelf_grams)
 		msg = "Lấy được %s! (+%d đồ ăn)" % [delicious_item_name, delicious_food_value]
 	else:
 		msg = "Kệ cao: %s — không có gì ngon cả!" % dull_item_name

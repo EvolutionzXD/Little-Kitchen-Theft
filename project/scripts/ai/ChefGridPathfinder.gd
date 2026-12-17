@@ -107,8 +107,11 @@ func _carve_unlocked_doors() -> void:
 		if door == null:
 			continue
 		var center_cell := world_to_grid(door.global_position)
-		for dx in range(-1, 2):
-			for dz in range(-1, 2):
+		var door_along_z := absf(door.global_transform.basis.z.z) > 0.5
+		var dx_range := [0] if door_along_z else [-1, 0, 1]
+		var dz_range := [-1, 0, 1] if door_along_z else [0]
+		for dx in dx_range:
+			for dz in dz_range:
 				var c := Vector2i(center_cell.x + dx, center_cell.y + dz)
 				if c.x >= 0 and c.y >= 0 and c.x < _grid_size.x and c.y < _grid_size.y:
 					_astar.set_point_solid(c, false)

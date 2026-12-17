@@ -39,6 +39,7 @@ func _rebuild_dressing() -> void:
 	_build_wooden_ceiling_beams()
 	_build_2x_perimeter_trim()
 	_build_2x_wing_decor()
+	_build_2x_floor_tiling_and_feature_trim()
 	_build_2x_perimeter_lighting()
 
 
@@ -285,9 +286,7 @@ func _build_upper_cabinets_and_spice_jars() -> void:
 		_add_cyl(cab, Vector3(-10.78, 1.90, jz), 0.065, 0.075, 0.22, _mat_glass_amber)
 		_add_cyl(cab, Vector3(-10.78, 2.02, jz), 0.058, 0.058, 0.04, _mat_dark_wood)
 
-	# Wooden wall wainscoting panels around Kitchen base for rich wood-kitchen look
-	_add_box(cab, Vector3(-5.0, 0.55, -8.98), Vector3(11.6, 1.1, 0.05), _mat_dark_wood)
-	_add_box(cab, Vector3(-10.98, 0.55, -4.0), Vector3(0.05, 1.1, 9.6), _mat_dark_wood)
+	# (2x perimeter wainscoting is built cleanly in _build_2x_perimeter_trim())
 
 
 func _build_wooden_ceiling_beams() -> void:
@@ -308,6 +307,17 @@ func _add_solid_box(body: StaticBody3D, pos: Vector3, sz: Vector3, mat: Material
 	col.position = pos
 	body.add_child(col)
 	_add_box(body, pos, sz, mat)
+
+
+func _add_solid_cyl(body: StaticBody3D, pos: Vector3, r_top: float, r_bot: float, h: float, mat: Material) -> void:
+	var col := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = maxf(r_top, r_bot)
+	cyl.height = h
+	col.shape = cyl
+	col.position = pos
+	body.add_child(col)
+	_add_cyl(body, pos, r_top, r_bot, h, mat)
 
 
 func _build_2x_perimeter_trim() -> void:
@@ -341,6 +351,7 @@ func _build_2x_wing_decor() -> void:
 	solid.name = "WingDecorSolidBody"
 	solid.collision_layer = 1
 	solid.collision_mask = 0
+	solid.add_to_group("nav_walkable")
 	decor.add_child(solid)
 
 	# --- 1. NW PANTRY & KITCHEN PERIMETER (away from BreakerStandPoint (-13.2,-10.85) & Tunnel (-15.2,-4.5)) ---
@@ -363,9 +374,9 @@ func _build_2x_wing_decor() -> void:
 		_add_cyl(decor, Vector3(ux, 1.92, -12.38), 0.015, 0.015, 0.24, _mat_cast_iron)
 		_add_cyl(decor, Vector3(ux, 1.72, -12.38), 0.14, 0.14, 0.04, _mat_copper, Vector3(90.0, 0.0, 0.0))
 
-	# Metal trash bin & mop bucket in far NW corner (-15.55, -12.0)
-	_add_cyl(decor, Vector3(-15.55, 0.32, -12.00), 0.24, 0.20, 0.64, _mat_blade)
-	_add_cyl(decor, Vector3(-14.95, 0.18, -12.05), 0.18, 0.15, 0.36, _mat_brass)
+	# Metal trash bin & mop bucket in far NW corner (-15.55, -12.0) — solid Layer 1
+	_add_solid_cyl(solid, Vector3(-15.55, 0.32, -12.00), 0.24, 0.20, 0.64, _mat_blade)
+	_add_solid_cyl(solid, Vector3(-14.95, 0.18, -12.05), 0.18, 0.15, 0.36, _mat_brass)
 
 	# --- 2. NE DINING WING ---
 	# Tall China Hutch / Sideboard along North-East Wall (8.5, -12.02)
@@ -404,13 +415,13 @@ func _build_2x_wing_decor() -> void:
 	_add_box(decor, Vector3(15.42, 1.02, 6.20), Vector3(0.42, 0.22, 0.42), _mat_dark_wood)
 	_add_cyl(decor, Vector3(15.32, 1.24, 6.20), 0.22, 0.06, 0.26, _mat_brass, Vector3(0.0, 0.0, 40.0))
 
-	# Standing Amber Floor Lamp in SE corner (15.35, 11.85) + Potted Plants
-	_add_cyl(decor, Vector3(15.35, 0.06, 11.85), 0.22, 0.26, 0.12, _mat_brass)
-	_add_cyl(decor, Vector3(15.35, 1.00, 11.85), 0.04, 0.04, 1.80, _mat_brass)
+	# Standing Amber Floor Lamp in SE corner (15.35, 11.85) + Potted Plants — solid Layer 1 bases
+	_add_solid_cyl(solid, Vector3(15.35, 0.06, 11.85), 0.22, 0.26, 0.12, _mat_brass)
+	_add_solid_cyl(solid, Vector3(15.35, 1.00, 11.85), 0.04, 0.04, 1.80, _mat_brass)
 	_add_cyl(decor, Vector3(15.35, 1.98, 11.85), 0.28, 0.36, 0.38, _mat_bulb_glow)
 	for ppos in [Vector3(15.35, 0.0, 3.20), Vector3(-1.20, 0.0, 11.95)]:
-		_add_cyl(decor, ppos + Vector3(0.0, 0.25, 0.0), 0.26, 0.20, 0.50, _mat_ceramic)
-		_add_cyl(decor, ppos + Vector3(0.0, 0.72, 0.0), 0.12, 0.34, 0.58, _mat_plant_leaf)
+		_add_solid_cyl(solid, ppos + Vector3(0.0, 0.25, 0.0), 0.26, 0.20, 0.50, _mat_ceramic)
+		_add_solid_cyl(solid, ppos + Vector3(0.0, 0.72, 0.0), 0.12, 0.34, 0.58, _mat_plant_leaf)
 
 	# Expanded Living Rug
 	_add_box(decor, Vector3(11.8, 0.008, 9.8), Vector3(5.4, 0.015, 2.3), _mat_carpet_red)
@@ -428,7 +439,58 @@ func _build_2x_wing_decor() -> void:
 
 	# Neatly stacked logistics crates against East Wall near StashZone (clear of StashZone (14.2,-1.5) & Wire (14.7,-1.2))
 	_add_solid_box(solid, Vector3(15.45, 0.45, -3.50), Vector3(0.85, 0.90, 1.10), _mat_honey_wood)
-	_add_box(decor, Vector3(15.45, 1.12, -3.55), Vector3(0.55, 0.44, 0.65), _mat_warm_wood)
+	_add_solid_box(solid, Vector3(15.45, 1.12, -3.55), Vector3(0.55, 0.44, 0.65), _mat_warm_wood)
+
+
+func _build_2x_floor_tiling_and_feature_trim() -> void:
+	var root := Node3D.new()
+	root.name = "FloorTilingAndFeatureTrim2x"
+	add_child(root)
+
+	# 1. Feature Back-Wall Architectural Trim (thin visual panels <= 0.04m thick, exempt from solid collider audit)
+	# KitchenNorthBackWall (-5.10, z=-9.12, width=7.30): South backsplash + North corridor wainscoting
+	_add_box(root, Vector3(-5.10, 1.48, -8.98), Vector3(7.15, 0.90, 0.03), _mat_tile_cream)
+	_add_box(root, Vector3(-5.10, 3.88, -8.98), Vector3(7.25, 0.14, 0.04), _mat_dark_wood)
+	_add_box(root, Vector3(-5.10, 0.10, -9.26), Vector3(7.25, 0.20, 0.03), _mat_dark_wood)
+	_add_box(root, Vector3(-5.10, 0.58, -9.26), Vector3(7.25, 0.76, 0.025), _mat_warm_wood)
+	_add_box(root, Vector3(-5.10, 2.10, -9.26), Vector3(1.50, 0.85, 0.03), _mat_brass)
+	_add_box(root, Vector3(-5.10, 2.10, -9.27), Vector3(1.26, 0.64, 0.025), _mat_honey_wood)
+
+	# KitchenWestBackWall (x=-11.12, z=-3.90, len=4.40)
+	_add_box(root, Vector3(-11.26, 0.10, -3.90), Vector3(0.03, 0.20, 4.35), _mat_dark_wood)
+	_add_box(root, Vector3(-11.26, 0.58, -3.90), Vector3(0.025, 0.76, 4.35), _mat_warm_wood)
+	_add_box(root, Vector3(-10.98, 1.48, -3.90), Vector3(0.025, 0.85, 4.25), _mat_tile_cream)
+
+	# DiningEastBackWall (x=11.02, z=-4.40, len=3.90)
+	_add_box(root, Vector3(11.16, 0.10, -4.40), Vector3(0.03, 0.20, 3.85), _mat_dark_wood)
+	_add_box(root, Vector3(11.16, 0.58, -4.40), Vector3(0.025, 0.76, 3.85), _mat_warm_wood)
+
+	# LivingBookcaseBackWall (x=11.12, z=4.80, len=6.40)
+	_add_box(root, Vector3(11.26, 0.10, 4.80), Vector3(0.03, 0.20, 6.35), _mat_dark_wood)
+	_add_box(root, Vector3(11.26, 0.58, 4.80), Vector3(0.025, 0.76, 6.35), _mat_warm_wood)
+
+	# BathroomVanityBackWall (x=-11.12, z=3.40, len=2.50)
+	_add_box(root, Vector3(-11.26, 0.10, 3.40), Vector3(0.03, 0.20, 2.45), _mat_dark_wood)
+	_add_box(root, Vector3(-11.26, 1.45, 3.40), Vector3(0.025, 0.90, 2.40), _mat_tile_cream)
+
+	# 2. Full 2x Floor Covering (visual-only thin tiles at y=0.002..0.004, below rugs at y=0.008)
+	# Expanded Kitchen Checkered Dark Tiles covering NW/N/W Kitchen wings (x in -15.5..0.5, z in -11.5..0.5)
+	for ix in range(-15, 1):
+		for iz in range(-11, 1):
+			if ix >= -9 and iz >= -8:
+				continue # Original 1x Kitchen already has KTile_1..60
+			if (ix + iz) % 2 == 0:
+				_add_box(root, Vector3(float(ix) - 0.5, 0.004, float(iz) - 0.5), Vector3(0.96, 0.004, 0.96), _mat_cast_iron)
+
+	# Expanded Dining & Living Warm Oak Floor Panels (east wing x in 1..16, z in -12.4..12.4)
+	_add_box(root, Vector3(8.5, 0.002, -5.75), Vector3(14.8, 0.003, 13.3), _mat_honey_wood)
+	_add_box(root, Vector3(8.5, 0.002, 6.75), Vector3(14.8, 0.003, 11.3), _mat_warm_wood)
+
+	# Expanded Bathroom & Utility Wing Cream Ceramic Tiles (x in -15.5..-11.5, z in 1.5..11.5)
+	for bx in range(-15, -10):
+		for bz in range(2, 12):
+			if (bx + bz) % 2 == 0:
+				_add_box(root, Vector3(float(bx) - 0.5, 0.004, float(bz) - 0.5), Vector3(0.94, 0.004, 0.94), _mat_tile_cream)
 
 
 func _build_2x_perimeter_lighting() -> void:
