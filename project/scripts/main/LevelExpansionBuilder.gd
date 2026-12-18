@@ -6,19 +6,18 @@ class_name LevelExpansionBuilder
 @export var random_cheese_spawn_count: int = 5
 
 const RANDOM_CHEESE_SPAWN_POOL: Array[Dictionary] = [
-	{ "label": "Quầy Bắc Tây", "pos": Vector3(-8.00, 1.02, -8.35) },
-	{ "label": "Quầy Bắc Đông", "pos": Vector3(-3.80, 1.02, -8.35) },
-	{ "label": "Quầy Tây Bếp", "pos": Vector3(-10.35, 1.02, -3.90) },
-	{ "label": "Kho Đồ Khô", "pos": Vector3(-15.10, 1.02, -8.80) },
-	{ "label": "Bàn Ăn Giữa", "pos": Vector3(5.20, 1.02, -4.40) },
-	{ "label": "Tủ Chén Nhà Ăn", "pos": Vector3(10.25, 1.02, -4.40) },
-	{ "label": "Tủ Nhà Ăn Đông", "pos": Vector3(15.10, 1.02, -5.50) },
-	{ "label": "Sàn Nhà Ăn Bắc", "pos": Vector3(8.50, 0.02, -9.80) },
-	{ "label": "Bàn Trà Phòng Khách", "pos": Vector3(7.15, 0.52, 4.80) },
-	{ "label": "Tủ Phòng Khách Nam", "pos": Vector3(12.20, 0.62, 11.40) },
-	{ "label": "Sàn Phòng Khách", "pos": Vector3(4.80, 0.02, 9.80) },
-	{ "label": "Lavabo Phòng Tắm", "pos": Vector3(-10.25, 1.06, 3.40) },
-	{ "label": "Bàn Giặt Ủi Tây", "pos": Vector3(-15.05, 1.02, 7.60) },
+	{ "label": "Quầy Bếp Bắc", "pos": Vector3(6.80, 1.02, -6.15) },
+	{ "label": "Quầy Bếp Đông", "pos": Vector3(15.20, 1.02, -1.20) },
+	{ "label": "Kho Nguyên Liệu", "pos": Vector3(8.30, 1.12, -11.80) },
+	{ "label": "Bàn Sảnh Bắc Tây", "pos": Vector3(-12.60, 0.86, -7.20) },
+	{ "label": "Bàn Sảnh Bắc Giữa", "pos": Vector3(-4.20, 0.86, -7.20) },
+	{ "label": "Quầy Lễ Tân Foyer", "pos": Vector3(-8.50, 1.24, -1.50) },
+	{ "label": "Quầy Bar Chữ U", "pos": Vector3(-9.00, 1.14, 4.40) },
+	{ "label": "Đảo Quầy Bar", "pos": Vector3(-9.00, 0.98, 6.60) },
+	{ "label": "Bàn Phòng Ăn Tây", "pos": Vector3(-13.80, 0.86, 4.60) },
+	{ "label": "Bàn Quản Lý (MNG Office)", "pos": Vector3(15.20, 1.02, 6.80) },
+	{ "label": "Bàn Khu Nghỉ Nhân Viên", "pos": Vector3(13.60, 0.86, 11.10) },
+	{ "label": "Bồn Rửa Nhà Vệ Sinh", "pos": Vector3(6.50, 1.06, 5.68) },
 ]
 
 var _random_cheeses_root: Node3D = null
@@ -33,19 +32,121 @@ var _mat_puddle: StandardMaterial3D
 
 func _ready() -> void:
 	_init_materials()
-	_build_2x_wing_architecture()
-	_build_mouse_tunnels()
-	_build_deep_hide_baffles()
-	_build_tier2_tabletop_props()
-	_build_tier3_high_parkour()
-	_build_surface_and_ambient_zones()
-	_build_kitchen_timers()
-	_build_stash_zone()
-	_build_notes_and_exits()
+	_build_restaurant_gameplay_props()
 	respawn_random_cheeses()
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(_on_run_reset_cheeses):
 		gm.run_reset.connect(_on_run_reset_cheeses)
+
+
+func _build_restaurant_gameplay_props() -> void:
+	# 1. Boiling Pot AmbientNoiseZone at Kitchen Stove (5.15, 1.0, -6.15)
+	var boiling := AmbientNoiseZone.new()
+	boiling.name = "Ambient_BoilingPot"
+	boiling.zone_name = "Nồi nước sôi (Giảm 50% tiếng ồn)"
+	boiling.masking_radius = 3.0
+	boiling.noise_mask_multiplier = 0.50
+	boiling.position = Vector3(5.15, 1.0, -6.15)
+	add_child(boiling)
+
+	# 2. Kitchen Timers for tactical Chef distractions
+	var timers_root := Node3D.new()
+	timers_root.name = "KitchenTimers"
+	add_child(timers_root)
+	for sp in [
+		{ "name": "Timer_KitchenEast", "label": "Đồng hồ Quầy Bếp Đông", "pos": Vector3(15.20, 1.01, -2.50) },
+		{ "name": "Timer_UBar",        "label": "Đồng hồ Quầy Bar",      "pos": Vector3(-9.00, 1.12, 8.80) },
+	]:
+		var t := KitchenTimer.new()
+		t.name = sp["name"]
+		t.timer_name = sp["label"]
+		t.position = sp["pos"]
+		timers_root.add_child(t)
+
+	# 3. StashZone in Employee Break Area / Back Service Corridor (East Exit)
+	var stash := StashZone.new()
+	stash.name = "RoyalCheeseStashZone"
+	stash.position = Vector3(14.5, 0.25, 4.1)
+	add_child(stash)
+
+	# 4. World Notes guiding the player through the new Restaurant layout
+	var notes_root := Node3D.new()
+	notes_root.name = "WorldNotes"
+	add_child(notes_root)
+	for ns in [
+		{
+			"name": "Note_FoyerGuide",
+			"id": "note_foyer_guide",
+			"title": "Bản Đồ Nhà Hàng & Lồng Phô Mai",
+			"pos": Vector3(-7.4, 0.04, -1.5),
+			"body": "SƠ ĐỒ NHÀ HÀNG:\n- Phía Đông Bắc: KHO (Storage) có Cầu Dao Tổng trên tường Bắc.\n- Phía Đông Giữa: BẾP CHÍNH (Kitchen) có Lồng Phô Mai Hoàng Gia trên Đảo Bếp.\n- Phía Đông Nam: 2 Nhà vệ sinh, Văn phòng Sếp (MNG OFFICE - giữ Chìa Khóa Đồng) và Khu nghỉ nhân viên.\n- Phía Tây Nam: Sảnh chính & Quầy Bar chữ U + Đài phun nước tròn.",
+		},
+		{
+			"name": "Note_OfficeKeyHint",
+			"id": "note_office_key",
+			"title": "Chìa Khóa Văn Phòng Sếp",
+			"pos": Vector3(11.0, 0.04, 4.1),
+			"body": "MẸO LẤY CHÌA KHÓA:\n- Chìa Khóa Đồng nằm trên bàn chữ L trong MNG OFFICE.\n- Gạt Cầu Dao ở Kho (Storage) để cúp điện toàn nhà hàng -> Đầu bếp sẽ mò mẫm đi lên Kho bật điện lại, tranh thủ lẻn vào MNG OFFICE!",
+		},
+	]:
+		var note := NoteItem.new()
+		note.name = ns["name"]
+		note.note_id = ns["id"]
+		note.note_title = ns["title"]
+		note.note_body = ns["body"]
+		note.position = ns["pos"]
+		notes_root.add_child(note)
+
+	# 5. Escape Exits (Back Service Corridor East Door + High Kitchen Vent)
+	var exits_root := Node3D.new()
+	exits_root.name = "EscapeExits"
+	add_child(exits_root)
+
+	var back_exit := EscapeZone.new()
+	back_exit.name = "Escape_BackDoor"
+	back_exit.exit_type = EscapeZone.ExitType.BACK_DOOR_FLOOR
+	back_exit.exit_name = "Khe cửa hậu hành lang"
+	back_exit.is_unlocked = true
+	back_exit.position = Vector3(15.72, 0.25, 4.1)
+	exits_root.add_child(back_exit)
+
+	var crack_light := OmniLight3D.new()
+	crack_light.name = "BackDoorCrackLight"
+	crack_light.position = Vector3(0.05, 0.0, 0.0)
+	crack_light.light_color = Color(0.95, 0.78, 0.42)
+	crack_light.light_energy = 0.55
+	crack_light.omni_range = 2.4
+	crack_light.add_to_group("residual_light_source")
+	crack_light.set_meta("keep_on_in_blackout", true)
+	crack_light.set_meta("residual_light_radius", 2.0)
+	back_exit.add_child(crack_light)
+
+	# 6. Mouse Hole Tunnels connecting Dining <-> Kitchen <-> Storage <-> Office!
+	var tunnels_root := Node3D.new()
+	tunnels_root.name = "MouseHoleTunnels"
+	add_child(tunnels_root)
+
+	var t_dk := MouseHoleTunnel.new()
+	t_dk.name = "Tunnel_Foyer_Kitchen"
+	t_dk.tunnel_id = "foyer_kitchen"
+	t_dk.display_name = "Hầm chuột (Sảnh <-> Bếp chính)"
+	t_dk.waypoints = PackedVector3Array([
+		Vector3(1.15, 0.0, 0.5),
+		Vector3(2.85, 0.0, 0.5),
+	])
+	t_dk.build_physical_enclosure = true
+	tunnels_root.add_child(t_dk)
+
+	var t_ko := MouseHoleTunnel.new()
+	t_ko.name = "Tunnel_Restroom_Office"
+	t_ko.tunnel_id = "restroom_office"
+	t_ko.display_name = "Hầm chuột (Nhà vệ sinh <-> Văn phòng Sếp)"
+	t_ko.waypoints = PackedVector3Array([
+		Vector3(10.1, 0.0, 8.2),
+		Vector3(12.3, 0.0, 8.2),
+	])
+	t_ko.build_physical_enclosure = true
+	tunnels_root.add_child(t_ko)
 
 
 func _on_run_reset_cheeses() -> void:

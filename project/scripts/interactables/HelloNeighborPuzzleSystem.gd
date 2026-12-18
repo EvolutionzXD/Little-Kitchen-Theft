@@ -22,12 +22,12 @@ var blackout_count: int = 0
 var _chef_restore_timer: float = 0.0
 var _chef_recall_cooldown: float = 0.0
 
-# Interactive world anchors
+# Interactive world anchors (aligned with RestaurantMapBuilder floor plan)
 @export var breaker_interact_reach: float = 2.0
-var _breaker_pos: Vector3 = Vector3(-13.8, 1.05, -12.15)
-var _breaker_stand_pos: Vector3 = Vector3(-13.2, 0.0, -10.85)
-var _key_pos: Vector3 = Vector3(12.2, 0.32, 9.8)
-var _vault_pos: Vector3 = Vector3(-4.65, 1.02, -3.8)
+var _breaker_pos: Vector3 = Vector3(13.4, 1.05, -12.35)
+var _breaker_stand_pos: Vector3 = Vector3(13.4, 0.0, -11.2)
+var _key_pos: Vector3 = Vector3(14.2, 1.08, 8.2)
+var _vault_pos: Vector3 = Vector3(8.8, 1.02, 0.5)
 
 # Visual refs updated dynamically
 var _breaker_lever: Node3D = null
@@ -298,9 +298,9 @@ func _spawn_pushable_props() -> void:
 
 	# 1) Pushable Wooden Step Crates (mouse pushes them to walls/counters & jumps on top!)
 	var crates := [
-		{ "name": "Thùng gỗ kê chân (Cầu dao)", "pos": Vector3(-12.35, 0.23, -11.55), "size": Vector3(0.46, 0.44, 0.46) },
-		{ "name": "Thùng gỗ kê chân (Đảo bếp)", "pos": Vector3(-3.35, 0.23, -2.65), "size": Vector3(0.46, 0.44, 0.46) },
-		{ "name": "Hộp gỗ nhỏ (Nhà ăn)",       "pos": Vector3(6.2, 0.21, -2.5),    "size": Vector3(0.42, 0.40, 0.42) },
+		{ "name": "Thùng gỗ kê chân (Kho Cầu Dao)", "pos": Vector3(13.2, 0.23, -11.2), "size": Vector3(0.46, 0.44, 0.46) },
+		{ "name": "Thùng gỗ kê chân (Đảo Bếp)",     "pos": Vector3(10.6, 0.23, 0.5),   "size": Vector3(0.46, 0.44, 0.46) },
+		{ "name": "Hộp gỗ nhỏ (Sảnh Lễ Tân)",       "pos": Vector3(-6.2, 0.21, -0.4),  "size": Vector3(0.42, 0.40, 0.42) },
 	]
 	for c in crates:
 		_create_box_prop(
@@ -316,13 +316,14 @@ func _spawn_pushable_props() -> void:
 	# 2) Pushable Distraction Props (push off tables/counters to crash & lure Chef!)
 	var distractors := [
 		# On Kitchen Prep Island (easy to knock onto floor to lure Chef!)
-		{ "name": "Hũ gia vị thủy tinh", "pos": Vector3(-4.05, 1.15, -3.35), "r": 0.09, "h": 0.24, "col": Color(0.86, 0.58, 0.18), "mass": 0.55 },
-		{ "name": "Lon đồ hộp đồng",     "pos": Vector3(-5.95, 1.13, -4.20), "r": 0.08, "h": 0.20, "col": Color(0.84, 0.62, 0.22), "mass": 0.60 },
-		# On Kitchen West Counter
-		{ "name": "Chai dầu ô-liu",      "pos": Vector3(-10.05, 1.18, -3.1), "r": 0.07, "h": 0.30, "col": Color(0.72, 0.52, 0.16), "mass": 0.50 },
-		# On Dining Room floor near spawn so player can immediately push & test physics!
-		{ "name": "Lon thiếc cũ",        "pos": Vector3(6.9, 0.12, -2.1),    "r": 0.09, "h": 0.22, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
-		{ "name": "Hũ mật ong gỗ",       "pos": Vector3(7.1, 0.13, -1.6),    "r": 0.10, "h": 0.24, "col": Color(0.90, 0.64, 0.18), "mass": 0.50 },
+		{ "name": "Hũ gia vị thủy tinh", "pos": Vector3(9.6, 1.15, 0.25),   "r": 0.09, "h": 0.24, "col": Color(0.86, 0.58, 0.18), "mass": 0.55 },
+		{ "name": "Lon đồ hộp đồng",     "pos": Vector3(7.9, 1.13, 0.85),   "r": 0.08, "h": 0.20, "col": Color(0.84, 0.62, 0.22), "mass": 0.60 },
+		# On Kitchen East Counter
+		{ "name": "Chai dầu ô-liu",      "pos": Vector3(15.1, 1.18, -1.2),  "r": 0.07, "h": 0.30, "col": Color(0.72, 0.52, 0.16), "mass": 0.50 },
+		# On U-Bar Counter & Foyer floor near spawn so player can immediately push & test physics!
+		{ "name": "Chai rượu Quầy Bar",  "pos": Vector3(-9.0, 1.24, 4.4),   "r": 0.07, "h": 0.28, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
+		{ "name": "Lon thiếc cũ",        "pos": Vector3(-4.6, 0.12, -1.4),  "r": 0.09, "h": 0.22, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
+		{ "name": "Hũ mật ong gỗ",       "pos": Vector3(-4.4, 0.13, -0.9),  "r": 0.10, "h": 0.24, "col": Color(0.90, 0.64, 0.18), "mass": 0.50 },
 	]
 	for d in distractors:
 		_create_cyl_prop(
