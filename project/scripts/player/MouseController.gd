@@ -22,7 +22,7 @@ signal death_sequence_started(duration: float)
 @export var acceleration: float = 16.0
 @export var jump_velocity: float = 4.6
 @export var gravity: float = 12.5
-@export var push_prop_force: float = 2.8
+@export var push_prop_force: float = 1.45
 
 @export_group("Climbing")
 @export var climb_speed: float = 1.8
@@ -679,10 +679,16 @@ func _push_rigid_bodies() -> void:
 	var horiz_speed := Vector2(velocity.x, velocity.z).length()
 	if horiz_speed < 0.12:
 		return
+	var pushed_ids: Dictionary = {}
+	var dt := get_physics_process_delta_time()
 	for i in get_slide_collision_count():
 		var col := get_slide_collision(i)
 		var collider := col.get_collider()
 		if collider is RigidBody3D:
+			var rb := collider as RigidBody3D
+			var rid_id := rb.get_instance_id()
+			if pushed_ids.has(rid_id):
+				continue
 			var normal := col.get_normal()
 			# Don't push props when standing on top of them (so crates work as jump steps)
 			if absf(normal.y) > 0.65:
@@ -691,9 +697,10 @@ func _push_rigid_bodies() -> void:
 			if push_dir.length_squared() < 0.001:
 				continue
 			push_dir = push_dir.normalized()
-			var rb := collider as RigidBody3D
-			var speed_factor := clampf(horiz_speed / maxf(walk_speed, 0.1), 0.5, 1.8)
-			rb.apply_central_impulse(push_dir * push_prop_force * speed_factor * get_physics_process_delta_time() * 20.0)
+			pushed_ids[rid_id] = true
+			if Vector2(rb.linear_velocity.x, rb.linear_velocity.z).length() < 1.8:
+				var speed_factor := clampf(horiz_speed / maxf(walk_speed, 0.1), 0.5, 1.5)
+				rb.apply_central_impulse(push_dir * push_prop_force * speed_factor * minf(rb.mass, 1.4) * dt * 8.0)
 
 
 func start_climbing(wire: ClimbableWire) -> bool:

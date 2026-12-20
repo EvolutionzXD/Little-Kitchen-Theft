@@ -127,12 +127,12 @@ func collect_map_trap_spots(level_root: Node, pathfinder: ChefGridPathfinder, wo
 
 	# FOOD_SPOT: around HighShelfLoot, StashZone, Fridge, Island, and Dining Buffet
 	var default_food := [
-		Vector3(-8.4, 0.0, -7.2),
-		Vector3(-3.8, 0.0, -3.2),
-		Vector3(13.2, 0.0, -1.5),
-		Vector3(9.8, 0.0, -4.5),
-		Vector3(13.8, 0.0, -5.8),
-		Vector3(-14.2, 0.0, -8.5),
+		Vector3(8.8, 0.0, 2.1),
+		Vector3(5.5, 0.0, -4.0),
+		Vector3(12.6, 0.0, -8.8),
+		Vector3(-1.6, 0.0, 0.5),
+		Vector3(-9.6, 0.0, -7.4),
+		Vector3(12.2, 0.0, 9.0),
 	]
 	for p in default_food:
 		add_valid_spot.call(food_spots, p)

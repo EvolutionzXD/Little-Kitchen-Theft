@@ -24,9 +24,21 @@ var _chef_recall_cooldown: float = 0.0
 
 # Interactive world anchors (aligned with RestaurantMapBuilder floor plan)
 @export var breaker_interact_reach: float = 2.0
+const KEY_SPAWN_POOL: Array[Dictionary] = [
+	{ "label": "Bàn Quản lý (MNG Office)", "pos": Vector3(14.2, 1.08, 11.0) },
+	{ "label": "Quầy Cà phê Nhân viên", "pos": Vector3(15.2, 1.08, 7.4) },
+	{ "label": "Quầy Order Thu ngân", "pos": Vector3(0.8, 1.06, -1.2) },
+	{ "label": "Quầy Nước ngọt tự phục vụ", "pos": Vector3(-5.8, 1.06, 1.2) },
+	{ "label": "Kệ Kho nguyên liệu Tây", "pos": Vector3(4.2, 1.16, -11.9) },
+	{ "label": "Bàn Ăn nhanh Bắc", "pos": Vector3(-12.2, 0.92, -9.6) },
+	{ "label": "Bàn Ăn nhanh Nam", "pos": Vector3(-7.0, 0.92, 9.8) },
+	{ "label": "Bồn rửa Nhà vệ sinh", "pos": Vector3(8.02, 1.10, 8.4) },
+]
+
 var _breaker_pos: Vector3 = Vector3(13.4, 1.05, -12.35)
 var _breaker_stand_pos: Vector3 = Vector3(13.4, 0.0, -11.2)
-var _key_pos: Vector3 = Vector3(14.2, 1.08, 8.2)
+var _key_pos: Vector3 = Vector3(14.2, 1.08, 11.0)
+var _key_location_label: String = "Bàn Quản lý (MNG Office)"
 var _vault_pos: Vector3 = Vector3(8.8, 1.02, 0.5)
 
 # Visual refs updated dynamically
@@ -53,6 +65,7 @@ func bind_chef(chef: ChefController) -> void:
 
 
 func _ready() -> void:
+	randomize_key_location()
 	_spawn_pushable_props()
 	_build_power_breaker()
 	_build_visual_power_wire()
@@ -63,6 +76,23 @@ func _ready() -> void:
 		gm.run_reset.connect(reset_puzzle_state)
 
 
+func randomize_key_location(custom_seed: int = -1) -> Vector3:
+	if KEY_SPAWN_POOL.is_empty():
+		return _key_pos
+	var rng := RandomNumberGenerator.new()
+	if custom_seed >= 0:
+		rng.seed = custom_seed
+	else:
+		rng.randomize()
+	var idx := rng.randi_range(0, KEY_SPAWN_POOL.size() - 1)
+	var chosen: Dictionary = KEY_SPAWN_POOL[idx]
+	_key_pos = chosen["pos"] as Vector3
+	_key_location_label = str(chosen["label"])
+	if _key_node and is_instance_valid(_key_node):
+		_key_node.position = _key_pos
+	return _key_pos
+
+
 func reset_puzzle_state() -> void:
 	power_cut = false
 	has_brass_key = false
@@ -70,6 +100,7 @@ func reset_puzzle_state() -> void:
 	blackout_count = 0
 	_chef_restore_timer = 0.0
 	_chef_recall_cooldown = 0.0
+	randomize_key_location()
 	if is_instance_valid(spawned_royal_cheese):
 		spawned_royal_cheese.queue_free()
 	spawned_royal_cheese = null
@@ -298,9 +329,9 @@ func _spawn_pushable_props() -> void:
 
 	# 1) Pushable Wooden Step Crates (mouse pushes them to walls/counters & jumps on top!)
 	var crates := [
-		{ "name": "Thùng gỗ kê chân (Kho Cầu Dao)", "pos": Vector3(13.2, 0.23, -11.2), "size": Vector3(0.46, 0.44, 0.46) },
-		{ "name": "Thùng gỗ kê chân (Đảo Bếp)",     "pos": Vector3(10.6, 0.23, 0.5),   "size": Vector3(0.46, 0.44, 0.46) },
-		{ "name": "Hộp gỗ nhỏ (Sảnh Lễ Tân)",       "pos": Vector3(-6.2, 0.21, -0.4),  "size": Vector3(0.42, 0.40, 0.42) },
+		{ "name": "Thùng gỗ kê chân (Kho Cầu Dao)", "pos": Vector3(13.2, 0.24, -10.8), "size": Vector3(0.46, 0.44, 0.46) },
+		{ "name": "Thùng gỗ kê chân (Đảo Bếp)",     "pos": Vector3(10.8, 0.24, 0.5),   "size": Vector3(0.46, 0.44, 0.46) },
+		{ "name": "Hộp gỗ nhỏ (Quầy Order)",        "pos": Vector3(-3.2, 0.22, -0.5),  "size": Vector3(0.42, 0.40, 0.42) },
 	]
 	for c in crates:
 		_create_box_prop(
@@ -358,6 +389,7 @@ func _create_box_prop(parent: Node3D, label: String, pos: Vector3, sz: Vector3, 
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = col
 	mat.roughness = 0.72
+	_attach_ink_outline(mat)
 	mi.material_override = mat
 	prop.add_child(mi)
 
@@ -377,6 +409,17 @@ func _create_box_prop(parent: Node3D, label: String, pos: Vector3, sz: Vector3, 
 	prop.prop_crashed.connect(_on_prop_crashed)
 	parent.add_child(prop)
 	return prop
+
+
+func _attach_ink_outline(mat: StandardMaterial3D) -> void:
+	var sh := load("res://shaders/ink_outline.gdshader") as Shader
+	if sh == null:
+		return
+	var sm := ShaderMaterial.new()
+	sm.shader = sh
+	sm.set_shader_parameter("outline_color", Color(0.06, 0.04, 0.03, 1.0))
+	sm.set_shader_parameter("outline_thickness", 0.012)
+	mat.next_pass = sm
 
 
 func _create_cyl_prop(parent: Node3D, label: String, pos: Vector3, radius: float, height: float, col: Color, m: float) -> PushableProp:

@@ -11,6 +11,9 @@ signal prop_crashed(world_pos: Vector3, prop_name: String)
 @export var impact_noise_radius: float = 16.0
 @export var impact_loudness: float = 3.0
 @export var is_step_crate: bool = false
+@export var max_crate_horiz_speed: float = 2.0
+@export var max_prop_horiz_speed: float = 3.4
+@export var max_upward_speed: float = 0.8
 
 var _noise_cooldown: float = 0.0
 var _last_speed: float = 0.0
@@ -24,8 +27,8 @@ func _ready() -> void:
 	continuous_cd = true
 	contact_monitor = true
 	max_contacts_reported = 4
-	linear_damp = 1.2 if is_step_crate else 0.45
-	angular_damp = 4.5 if is_step_crate else 1.2
+	linear_damp = 4.5 if is_step_crate else 1.5
+	angular_damp = 6.0 if is_step_crate else 2.2
 	if is_step_crate:
 		# Keep step crates upright so the mouse can reliably push & jump on top of them
 		axis_lock_angular_x = true
@@ -39,6 +42,19 @@ func _physics_process(delta: float) -> void:
 	if _noise_cooldown > 0.0:
 		_noise_cooldown = maxf(_noise_cooldown - delta, 0.0)
 	_last_speed = linear_velocity.length()
+
+
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	var v := state.linear_velocity
+	var max_h := max_crate_horiz_speed if is_step_crate else max_prop_horiz_speed
+	var h := Vector2(v.x, v.z)
+	if h.length() > max_h:
+		var clamped := h.normalized() * max_h
+		v.x = clamped.x
+		v.z = clamped.y
+	if v.y > max_upward_speed:
+		v.y = max_upward_speed
+	state.linear_velocity = v
 
 
 func _on_body_entered(body: Node) -> void:
