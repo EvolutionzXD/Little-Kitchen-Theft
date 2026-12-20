@@ -157,6 +157,37 @@ func _add_solid_cyl(parent: Node3D, pos: Vector3, radius: float, h: float, mat: 
 	return c
 
 
+func _spawn_kaykit_model(parent: Node3D, gltf_name: String, pos: Vector3, rot_y_deg: float = 0.0, scale_val: float = 0.85) -> void:
+	var path := "res://assets/models/kaykit_restaurant/" + gltf_name
+	if not ResourceLoader.exists(path):
+		return
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return
+	var inst := packed.instantiate() as Node3D
+	if inst == null:
+		return
+	inst.position = pos
+	inst.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
+	inst.scale = Vector3(scale_val, scale_val, scale_val)
+	_apply_ink_outline_recursive(inst)
+	parent.add_child(inst)
+
+
+func _apply_ink_outline_recursive(node: Node) -> void:
+	if node is MeshInstance3D and _mat_outline != null:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			for s in mi.mesh.get_surface_count():
+				var smat := mi.get_active_material(s)
+				if smat != null:
+					var dup := smat.duplicate()
+					dup.next_pass = _mat_outline
+					mi.set_surface_override_material(s, dup)
+	for c in node.get_children():
+		_apply_ink_outline_recursive(c)
+
+
 func _add_hide_zone(parent: Node3D, pos: Vector3, zone_name: String) -> void:
 	if Engine.is_editor_hint():
 		return
@@ -230,8 +261,10 @@ func _build_floors_and_outer_shell() -> void:
 	_add_visual_box(root, Vector3(-16.15, 0.46, -1.5), Vector3(0.36, 0.05, 0.68), _mat_brass)
 	_add_solid_box(root, Vector3(16.15, 2.0, 0.0), Vector3(0.3, 4.0, 25.6), _mat_wood_dark, Vector3.ZERO, true)
 
+	# Subtle brass crown molding along outer walls + Interior Restaurant Roof (leaves Outdoor Alley OPEN to the starry night sky!)
 	_add_visual_box(root, Vector3(0.0, 3.85, -12.46), Vector3(32.0, 0.14, 0.08), _mat_brass)
 	_add_visual_box(root, Vector3(0.0, 3.85, 12.46), Vector3(32.0, 0.14, 0.08), _mat_brass)
+	_add_solid_box(root, Vector3(0.0, 4.10, 0.0), Vector3(32.6, 0.22, 25.6), _mat_wood_dark)
 
 
 func _build_interior_walls_and_doors() -> void:
@@ -354,8 +387,14 @@ func _build_kitchen_room() -> void:
 	_add_solid_box(root, Vector3(10.3, 0.15, 0.5), Vector3(0.2, 0.3, 1.45), _mat_brass)
 	_add_hide_zone(root, Vector3(8.8, 0.14, 0.5), "Gầm đảo bếp trung tâm")
 
-	_add_visual_box(root, Vector3(7.55, 1.19, 0.48), Vector3(0.015, 0.24, 0.36), _mat_blade, Vector3(0, 14, -10))
-	_add_visual_cyl(root, Vector3(7.51, 1.30, 0.72), 0.026, 0.026, 0.22, _mat_wood_dark, Vector3(82, 14, 0))
+	# Giant Cleaver embedded in Cutting Board + KayKit Low-Poly Knife, Cutting Board & Dishrack!
+	_add_visual_box(root, Vector3(7.15, 1.19, 0.48), Vector3(0.015, 0.24, 0.36), _mat_blade, Vector3(0, 14, -10))
+	_add_visual_cyl(root, Vector3(7.11, 1.30, 0.72), 0.026, 0.026, 0.22, _mat_wood_dark, Vector3(82, 14, 0))
+	_spawn_kaykit_model(root, "cuttingboard.gltf", Vector3(7.55, 1.01, 0.45), 15.0, 0.90)
+	_spawn_kaykit_model(root, "knife.gltf", Vector3(7.65, 1.07, 0.55), -35.0, 0.95)
+	_spawn_kaykit_model(root, "dishrack_plates.gltf", Vector3(9.65, 1.00, -6.10), 0.0, 0.72)
+	_spawn_kaykit_model(root, "crate.gltf", Vector3(3.6, 0.0, -4.8), 12.0, 0.65)
+	_spawn_kaykit_model(root, "chair_stool.gltf", Vector3(6.2, 0.0, 1.45), 0.0, 0.80)
 
 	_add_visual_box(root, Vector3(8.8, 2.55, 0.5), Vector3(2.5, 0.06, 0.90), _mat_cast_iron)
 	for cx in [7.6, 10.0]:
@@ -487,10 +526,29 @@ func _build_outdoor_trash_alley() -> void:
 	var mat_trash_bag := _make_mat(Color(0.10, 0.09, 0.08), 0.55, 0.05, true)
 	var mat_cardboard := _make_mat(Color(0.58, 0.42, 0.22), 0.88, 0.0, true)
 
+	# Alley ground slab extending outside West Wall + Night City Street beyond the alley!
 	_add_solid_box(alley, Vector3(-19.4, -0.15, -2.5), Vector3(6.8, 0.30, 14.4), mat_asphalt)
-	_add_solid_box(alley, Vector3(-22.65, 1.4, -2.5), Vector3(0.28, 2.8, 14.4), _mat_wood_dark, Vector3.ZERO, true)
-	_add_solid_box(alley, Vector3(-19.4, 1.4, -9.65), Vector3(6.8, 2.8, 0.28), _mat_wood_dark, Vector3.ZERO, true)
-	_add_solid_box(alley, Vector3(-19.4, 1.4, 4.65), Vector3(6.8, 2.8, 0.28), _mat_wood_dark, Vector3.ZERO, true)
+	# Sidewalk curb & wide Night Street along X: -29.5 .. -22.5 (open to starry sky, cars drive past!)
+	var mat_road := _make_mat(Color(0.09, 0.09, 0.11), 0.90, 0.0, false)
+	var mat_stripe := _make_mat(Color(0.88, 0.68, 0.22), 0.70, 0.0, false)
+	_add_visual_box(alley, Vector3(-26.2, -0.22, -2.5), Vector3(7.4, 0.20, 46.0), mat_road)
+	_add_solid_box(alley, Vector3(-22.55, 0.04, -2.5), Vector3(0.45, 0.14, 14.4), _mat_ceramic) # Sidewalk curb
+	for sz in range(-20, 20, 4):
+		_add_visual_box(alley, Vector3(-26.2, -0.11, float(sz)), Vector3(0.22, 0.02, 2.0), mat_stripe)
+
+	# Low iron railing on West edge of alley (lets mouse see the night street & passing cars without falling out!)
+	_add_solid_box(alley, Vector3(-22.65, 0.32, -2.5), Vector3(0.16, 0.64, 14.4), _mat_cast_iron)
+	# Invisible high boundary above railing so mouse cannot jump onto the road
+	var rail_block := CSGBox3D.new()
+	rail_block.position = Vector3(-22.65, 1.8, -2.5)
+	rail_block.size = Vector3(0.2, 3.0, 14.4)
+	rail_block.use_collision = true
+	rail_block.visible = false
+	alley.add_child(rail_block)
+
+	# North & South alley brick/wood walls framing the alley opening toward the street
+	_add_solid_box(alley, Vector3(-19.4, 1.8, -9.65), Vector3(6.8, 3.6, 0.28), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(alley, Vector3(-19.4, 1.8, 4.65), Vector3(6.8, 3.6, 0.28), _mat_wood_dark, Vector3.ZERO, true)
 
 	_add_solid_box(alley, Vector3(-17.8, 0.72, -6.2), Vector3(1.8, 1.44, 2.6), mat_dumpster, Vector3.ZERO, true)
 	_add_solid_box(alley, Vector3(-17.8, 1.48, -6.2), Vector3(1.9, 0.12, 2.7), _mat_cast_iron, Vector3(0, 0, -5))
