@@ -186,23 +186,23 @@ func _step_paint_can_fall(delta: float) -> void:
 	if _paint_can_root == null:
 		return
 	_can_anim_t += delta
-	# Phase A (0.00 -> 0.30s): Hộp sơn dịch nhẹ & nghiêng đổ qua mép kệ
-	if _can_anim_t < 0.30:
-		var u := _can_anim_t / 0.30
+	# Phase A (0.00 -> 0.28s): Hộp sơn dịch nhẹ & nghiêng đổ qua mép kệ
+	if _can_anim_t < 0.28:
+		var u := _can_anim_t / 0.28
 		var ease_u := u * u
-		_paint_can_root.position = _paint_can_start_pos.lerp(Vector3(-2.0, 1.15, -15.62), ease_u)
-		_paint_can_root.rotation_degrees = Vector3(ease_u * 48.0, 0.0, 0.0)
-	# Phase B (0.30 -> 0.68s): Rớt xuống dốc đứng (Z: -15.62 -> -14.68, Y: 1.15 -> 0.20) & tăng tốc mạnh!
-	elif _can_anim_t < 0.68:
-		var u := (_can_anim_t - 0.30) / 0.38
+		_paint_can_root.position = _paint_can_start_pos.lerp(Vector3(-2.0, 1.14, -15.72), ease_u)
+		_paint_can_root.rotation_degrees = Vector3(ease_u * 65.0, 0.0, 0.0)
+	# Phase B (0.28 -> 0.58s): Rớt dọc dốc đứng 65° (Z: -15.72 -> -15.22, Y: 1.14 -> 0.18) & tăng tốc mạnh!
+	elif _can_anim_t < 0.58:
+		var u := (_can_anim_t - 0.28) / 0.30
 		var accel := u * u
-		_paint_can_root.position = Vector3(-2.0, lerpf(1.12, 0.20, accel), lerpf(-15.62, -14.68, accel))
-		_paint_can_root.rotation_degrees = Vector3(48.0 + u * 220.0, 0.0, 0.0)
-	# Phase C (0.68 -> 0.96s): Lao thẳng qua hẻm (Z: -14.68 -> -12.78) đập thẳng vào cửa thông gió!
-	elif _can_anim_t < 0.96:
-		var u := (_can_anim_t - 0.68) / 0.28
-		_paint_can_root.position = Vector3(-2.0, 0.20 + sin(u * PI) * 0.08, lerpf(-14.68, -12.78, u))
-		_paint_can_root.rotation_degrees = Vector3(268.0 + u * 310.0, 0.0, 0.0)
+		_paint_can_root.position = Vector3(-2.0, lerpf(1.14, 0.18, accel), lerpf(-15.72, -15.22, accel))
+		_paint_can_root.rotation_degrees = Vector3(65.0 + u * 210.0, 0.0, 0.0)
+	# Phase C (0.58 -> 0.90s): Lao thẳng qua hẻm (Z: -15.22 -> -12.78) đập thẳng vào cửa thông gió!
+	elif _can_anim_t < 0.90:
+		var u := (_can_anim_t - 0.58) / 0.32
+		_paint_can_root.position = Vector3(-2.0, 0.18 + sin(u * PI) * 0.09, lerpf(-15.22, -12.78, u))
+		_paint_can_root.rotation_degrees = Vector3(275.0 + u * 340.0, 0.0, 0.0)
 	else:
 		_shatter_loose_vent()
 
@@ -420,21 +420,20 @@ func _build_loose_vent() -> void:
 
 
 func _build_compact_steep_ramp_and_paint_can() -> void:
-	# Subtle, compact steep ramp ("dốc đứng") tucked right against the crate ledge (only ~1.05m Z footprint!)
-	# Leaves plenty of open alley floor so it doesn't look obvious or take up the whole alley.
+	# Subtle, compact steep ramp ("dốc đứng" 65°) tucked tightly against the crate ledge (~0.45m Z footprint!)
 	var ramp := StaticBody3D.new()
 	ramp.name = "AlleySteepRamp"
 	ramp.collision_layer = 1
-	ramp.position = Vector3(-2.0, 0.52, -15.22)
-	ramp.rotation_degrees = Vector3(43.0, 0.0, 0.0)
+	ramp.position = Vector3(-2.0, 0.51, -15.52)
+	ramp.rotation_degrees = Vector3(65.0, 0.0, 0.0)
 	var rcol := CollisionShape3D.new()
 	var rbs := BoxShape3D.new()
-	rbs.size = Vector3(0.62, 0.06, 1.38)
+	rbs.size = Vector3(0.60, 0.06, 1.08)
 	rcol.shape = rbs
 	ramp.add_child(rcol)
 	var rmi := MeshInstance3D.new()
 	var rbm := BoxMesh.new()
-	rbm.size = Vector3(0.62, 0.06, 1.38)
+	rbm.size = Vector3(0.60, 0.06, 1.08)
 	rmi.mesh = rbm
 	var rmat := StandardMaterial3D.new()
 	rmat.albedo_color = Color(0.38, 0.26, 0.14)
