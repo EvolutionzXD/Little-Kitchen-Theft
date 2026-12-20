@@ -232,20 +232,24 @@ func _build_high_vent_and_access_routes(exits_root: Node3D) -> void:
 	vent_chew.bind_escape_zone(vent_exit)
 	exits_root.add_child(vent_chew)
 
-	# 3. Route A — Jumpable Step Route (every jump <= 0.60m, mouse max jump ~0.84m):
-	#    Floor (0.0) -> StepCrate (0.50) -> East Prep Counter (1.00) -> MidShelf (1.60) -> Fridge Top (2.20)
+	# 3. Route A — Jumpable Step Route (every jump <= 0.34m, works even with jump_velocity = 3.2):
+	#    Floor (0.0) -> StepCrate_Low (0.34) -> StepCrate_EastCounter (0.68) -> East Prep Counter (1.00)
+	#    -> MidShelf_Low (1.34) -> MidShelf_FridgeStep (1.68) -> MidShelf_Upper (1.98) -> Fridge Top (2.20)
 	var route_root := Node3D.new()
 	route_root.name = "HighVentJumpRoute"
 	exits_root.add_child(route_root)
 
-	_add_solid_platform_box(route_root, "StepCrate_EastCounter", Vector3(14.55, 0.25, 1.35), Vector3(0.58, 0.50, 0.58), _mat_wood_warm)
-	_add_solid_platform_box(route_root, "MidShelf_FridgeStep", Vector3(15.35, 1.56, -2.95), Vector3(0.95, 0.08, 0.90), _mat_wood_warm)
-	for bz in [-3.25, -2.65]:
+	_add_solid_platform_box(route_root, "StepCrate_Low", Vector3(14.55, 0.17, 1.95), Vector3(0.55, 0.34, 0.55), _mat_wood_warm)
+	_add_solid_platform_box(route_root, "StepCrate_EastCounter", Vector3(14.55, 0.34, 1.35), Vector3(0.58, 0.68, 0.58), _mat_wood_warm)
+	_add_solid_platform_box(route_root, "MidShelf_Low", Vector3(15.35, 1.30, -2.55), Vector3(0.90, 0.08, 0.65), _mat_wood_warm)
+	_add_solid_platform_box(route_root, "MidShelf_FridgeStep", Vector3(15.35, 1.64, -3.15), Vector3(0.95, 0.08, 0.65), _mat_wood_warm)
+	_add_solid_platform_box(route_root, "MidShelf_Upper", Vector3(15.35, 1.94, -3.50), Vector3(0.90, 0.08, 0.50), _mat_wood_warm)
+	for bz in [-3.40, -2.65]:
 		var brk := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = Vector3(0.42, 0.16, 0.06)
 		brk.mesh = bm
-		brk.position = Vector3(15.72, 1.44, bz)
+		brk.position = Vector3(15.72, 1.52, bz)
 		brk.material_override = _mat_brass
 		route_root.add_child(brk)
 
