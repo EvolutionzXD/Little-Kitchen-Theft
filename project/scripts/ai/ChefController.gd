@@ -226,6 +226,7 @@ var _last_path_goal: Vector3 = Vector3(INF, INF, INF)
 var _last_fear_intensity: float = -1.0
 var _footstep_timer: float = 0.0
 var is_blackout_mode: bool = false
+var ai_active: bool = true
 var is_blackout_active: bool = false
 var _pending_breaker_restore: bool = false
 var _breaker_restore_pos: Vector3 = Vector3.ZERO
@@ -618,7 +619,23 @@ func transition_to(new_state: AIState) -> void:
 		ai_state_changed.emit(get_state_name(current_state))
 
 
+func set_ai_active(active: bool) -> void:
+	ai_active = active
+	if not active:
+		velocity = Vector3.ZERO
+		actual_horizontal_speed = 0.0
+		if billboard:
+			billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
+		_sync_alert_indicator(0.0)
+
+
 func _physics_process(delta: float) -> void:
+	if not ai_active:
+		velocity = Vector3.ZERO
+		actual_horizontal_speed = 0.0
+		if billboard:
+			billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
+		return
 	_sync_sensor_pivot()
 	evaluate_vision(delta)
 	_step_annoyance_tracking(delta)

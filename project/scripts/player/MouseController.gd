@@ -20,7 +20,7 @@ signal death_sequence_started(duration: float)
 @export var sprint_speed: float = 4.2
 @export var crouch_speed: float = 0.72
 @export var acceleration: float = 16.0
-@export var jump_velocity: float = 4.6
+@export var jump_velocity: float = 3.2
 @export var gravity: float = 12.5
 @export var push_prop_force: float = 1.45
 

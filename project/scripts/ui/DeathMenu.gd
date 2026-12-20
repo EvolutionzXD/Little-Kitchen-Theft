@@ -14,8 +14,8 @@ enum PendingAction {
 signal reset_confirmed
 signal quit_confirmed_signal
 
-const CHEF_HOLD_TEX := preload("res://assets/sprites/chef_hold_up_8dir.png")
-const MOUSE_FIST_TEX := preload("res://assets/sprites/mouse_caught_fist_8dir.png")
+const CARRY_ILLUST := preload("res://assets/ui/bad_ending_carry.jpg")
+const TRASH_ILLUST := preload("res://assets/ui/ending_bad.jpg")
 
 const CLUE_DIALOGUES: Array = [
 	[
@@ -132,35 +132,21 @@ func _build_cinematic_overlay() -> void:
 	_black_bg.color = Color(0.05, 0.03, 0.015, 0.92)
 	_cinematic_root.add_child(_black_bg)
 
-	# Chef holding mouse portrait (AtlasTexture slicing first frame of 4x2 sheet)
+	# Frame 1: Fullscreen hand-drawn illustration of Chef carrying mouse by fist
 	_chef_art = TextureRect.new()
-	var chef_atlas := AtlasTexture.new()
-	chef_atlas.atlas = CHEF_HOLD_TEX
-	chef_atlas.region = Rect2(0, 0, CHEF_HOLD_TEX.get_width() / 4.0, CHEF_HOLD_TEX.get_height() / 2.0)
-	_chef_art.texture = chef_atlas
+	_chef_art.texture = CARRY_ILLUST
 	_chef_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_chef_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_chef_art.set_anchors_preset(Control.PRESET_CENTER)
-	_chef_art.offset_left = -220
-	_chef_art.offset_top = -240
-	_chef_art.offset_right = 220
-	_chef_art.offset_bottom = 200
+	_chef_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_chef_art.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_cinematic_root.add_child(_chef_art)
 
-	# Mouse in fist sprite that gets tossed spinning off-screen!
+	# Frame 2: Fullscreen hand-drawn illustration of Mouse tossed flat inside the Dumpster!
 	_mouse_art = TextureRect.new()
-	var mouse_atlas := AtlasTexture.new()
-	mouse_atlas.atlas = MOUSE_FIST_TEX
-	mouse_atlas.region = Rect2(0, 0, MOUSE_FIST_TEX.get_width() / 4.0, MOUSE_FIST_TEX.get_height() / 2.0)
-	_mouse_art.texture = mouse_atlas
+	_mouse_art.texture = TRASH_ILLUST
 	_mouse_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_mouse_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_mouse_art.set_anchors_preset(Control.PRESET_CENTER)
-	_mouse_art.offset_left = -90
-	_mouse_art.offset_top = -150
-	_mouse_art.offset_right = 90
-	_mouse_art.offset_bottom = 30
-	_mouse_art.pivot_offset = Vector2(90, 90)
+	_mouse_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_mouse_art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_mouse_art.modulate.a = 0.0
 	_cinematic_root.add_child(_mouse_art)
 
 	# Bilingual Subtitle Box at bottom of black screen
@@ -210,21 +196,23 @@ func _process(delta: float) -> void:
 
 	_cutscene_time += delta
 	if _cutscene_phase == 0:
-		# Phase 0 (0.0 - 1.35s): Hold mouse tightly (0.0-0.55s), then TOSS mouse flying off-screen & fade to black!
-		if _cutscene_time < 0.55:
-			var shake_x := sin(_cutscene_time * 42.0) * 6.0
-			_mouse_art.position.x += shake_x * delta * 10.0
+		# Phase 0 (0.0 - 3.4s):
+		# 0.0 - 1.5s: Chef striding away holding mouse (bad_ending_carry.jpg)
+		# 1.5 - 2.9s: Crossfade to Mouse dumped inside the open dumpster (ending_bad.jpg)
+		# 2.9 - 3.4s: Fade to black -> bilingual Chef & Manager clue dialogue!
+		if _cutscene_time < 1.5:
+			_chef_art.modulate.a = 1.0
+			_mouse_art.modulate.a = 0.0
+		elif _cutscene_time < 2.9:
+			var t_swap := clampf((_cutscene_time - 1.5) / 0.45, 0.0, 1.0)
+			_chef_art.modulate.a = 1.0 - t_swap
+			_mouse_art.modulate.a = t_swap
 		else:
-			var t := clampf((_cutscene_time - 0.55) / 0.80, 0.0, 1.0)
-			_mouse_art.offset_left = lerpf(-90.0, 560.0, t * t)
-			_mouse_art.offset_right = _mouse_art.offset_left + 180.0
-			_mouse_art.offset_top = lerpf(-150.0, -340.0, t)
-			_mouse_art.offset_bottom = _mouse_art.offset_top + 180.0
-			_mouse_art.rotation = t * 9.5
-			_mouse_art.modulate.a = 1.0 - t
-			_chef_art.modulate.a = 1.0 - t
-			_black_bg.color = Color(0.05, 0.03, 0.015, 0.92).lerp(Color(0.01, 0.01, 0.01, 1.0), t)
-		if _cutscene_time >= 1.35:
+			var t_fade := clampf((_cutscene_time - 2.9) / 0.50, 0.0, 1.0)
+			_chef_art.modulate.a = 0.0
+			_mouse_art.modulate.a = 1.0 - t_fade
+			_black_bg.color = Color(0.01, 0.01, 0.01, 1.0)
+		if _cutscene_time >= 3.4:
 			_enter_dialogue_phase()
 	elif _cutscene_phase == 1:
 		_dialogue_timer += delta
@@ -315,13 +303,8 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 			_chef_art.visible = true
 			_chef_art.modulate.a = 1.0
 			_mouse_art.visible = true
-			_mouse_art.modulate.a = 1.0
-			_mouse_art.offset_left = -90.0
-			_mouse_art.offset_right = 90.0
-			_mouse_art.offset_top = -150.0
-			_mouse_art.offset_bottom = 30.0
-			_mouse_art.rotation = 0.0
-			_black_bg.color = Color(0.05, 0.03, 0.015, 0.92)
+			_mouse_art.modulate.a = 0.0
+			_black_bg.color = Color(0.01, 0.01, 0.01, 1.0)
 			_subtitle_box.visible = false
 			_continue_button.visible = false
 			var gm := get_node_or_null("/root/GameManager")
