@@ -214,7 +214,7 @@ func set_chase_fear(intensity: float) -> void:
 	_chase_fear = clampf(intensity, 0.0, 1.0)
 
 
-func _physics_process(delta: float) -> void:
+func _process(delta: float) -> void:
 	var parent_node := get_parent() as Node3D
 	if parent_node == null:
 		return
@@ -222,7 +222,8 @@ func _physics_process(delta: float) -> void:
 	if current_mode != CameraMode.MOUSE_ORBIT:
 		_update_camera_yaw(delta)
 
-	var target_pos := parent_node.global_position + Vector3(0.0, _target_height, 0.0)
+	var parent_origin := parent_node.get_global_transform_interpolated().origin
+	var target_pos := parent_origin + Vector3(0.0, _target_height, 0.0)
 	var follow_t := 1.0 - exp(-follow_rate * delta)
 	global_position = global_position.lerp(target_pos, follow_t)
 	var active_pitch := _pitch if current_mode == CameraMode.MOUSE_ORBIT else deg_to_rad(fixed_pitch_deg)
@@ -264,6 +265,12 @@ func _physics_process(delta: float) -> void:
 		camera.h_offset = h_off
 		camera.v_offset = v_off
 
+
+func _physics_process(_delta: float) -> void:
+	var parent_node := get_parent() as Node3D
+	if parent_node == null:
+		return
+	var target_pos := parent_node.global_position + Vector3(0.0, _target_height, 0.0)
 	_update_occlusion_fade(target_pos)
 
 

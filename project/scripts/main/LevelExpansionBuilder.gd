@@ -4,12 +4,14 @@ class_name LevelExpansionBuilder
 ## High-Altitude Parkour walkways, SurfaceZones, AmbientNoiseZone) plus Phase 2-4 interactables.
 
 @export var random_cheese_spawn_count: int = 5
+@export var poison_cheese_min_annoyance: int = 5
+@export var poison_cheese_chance: float = 0.40
 
 const RANDOM_CHEESE_SPAWN_POOL: Array[Dictionary] = [
 	{ "label": "Bếp Nướng Bắc", "pos": Vector3(4.2, 1.05, -5.85) },
 	{ "label": "Bồn Rửa Bếp", "pos": Vector3(9.6, 1.05, -5.85) },
 	{ "label": "Quầy Chuẩn Bị Đông", "pos": Vector3(15.2, 1.05, -0.6) },
-	{ "label": "Kệ Kho Tây", "pos": Vector3(3.8, 1.14, -11.95) },
+	{ "label": "Kệ Kho Tây", "pos": Vector3(6.8, 1.10, -11.95) },
 	{ "label": "Kệ Kho Đông", "pos": Vector3(15.35, 1.14, -9.2) },
 	{ "label": "Quầy Order Thu Ngân", "pos": Vector3(0.8, 1.05, 1.4) },
 	{ "label": "Quầy Nước Ngọt", "pos": Vector3(-5.8, 1.05, -0.4) },
@@ -22,7 +24,28 @@ const RANDOM_CHEESE_SPAWN_POOL: Array[Dictionary] = [
 	{ "label": "Bồn Rửa Nhà Vệ Sinh", "pos": Vector3(2.48, 1.06, 8.4) },
 ]
 
+const OUTER_EXIT_SPAWN_POOL: Array[Dictionary] = [
+	{
+		"id": "east_back_door",
+		"exit_name": "Khe cửa hậu hành lang Đông",
+		"exit_pos": Vector3(15.72, 0.25, 4.75),
+		"stash_pos": Vector3(14.35, 0.25, 4.75),
+		"light_offset": Vector3(-0.15, 0.0, 0.0),
+	},
+	{
+		"id": "south_main_door",
+		"exit_name": "Khe cửa chính Sảnh Nam",
+		"exit_pos": Vector3(-2.5, 0.25, 12.22),
+		"stash_pos": Vector3(-2.5, 0.25, 10.85),
+		"light_offset": Vector3(0.0, 0.0, -0.15),
+	},
+]
+
 var _random_cheeses_root: Node3D = null
+var _stash_zone: StashZone = null
+var _back_exit: EscapeZone = null
+var _back_exit_light: OmniLight3D = null
+var active_exit_id: String = ""
 var _mat_wood_dark: StandardMaterial3D
 var _mat_wood_warm: StandardMaterial3D
 var _mat_brass: StandardMaterial3D
@@ -35,6 +58,7 @@ var _mat_puddle: StandardMaterial3D
 func _ready() -> void:
 	_init_materials()
 	_build_restaurant_gameplay_props()
+	randomize_exit_and_stash_location()
 	respawn_random_cheeses()
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(_on_run_reset_cheeses):
@@ -57,19 +81,21 @@ func _build_restaurant_gameplay_props() -> void:
 	add_child(timers_root)
 	for sp in [
 		{ "name": "Timer_KitchenEast", "label": "Đồng hồ Quầy Bếp Đông", "pos": Vector3(15.20, 1.01, -2.50) },
-		{ "name": "Timer_UBar",        "label": "Đồng hồ Quầy Bar",      "pos": Vector3(-9.00, 1.12, 8.80) },
+		{ "name": "Timer_DrinkStation", "label": "Đồng hồ Quầy Nước Ngọt", "pos": Vector3(-5.80, 1.04, 1.55) },
 	]:
 		var t := KitchenTimer.new()
 		t.name = sp["name"]
 		t.timer_name = sp["label"]
 		t.position = sp["pos"]
 		timers_root.add_child(t)
+	call_deferred("_snap_timers_to_surfaces")
 
 	# 3. StashZone in Employee Break Area / Back Service Corridor (East Exit)
 	var stash := StashZone.new()
 	stash.name = "RoyalCheeseStashZone"
-	stash.position = Vector3(14.5, 0.25, 4.1)
+	stash.position = Vector3(14.35, 0.25, 4.75)
 	add_child(stash)
+	_stash_zone = stash
 
 	# 4. World Notes guiding the player through the new Restaurant layout
 	var notes_root := Node3D.new()
@@ -81,7 +107,7 @@ func _build_restaurant_gameplay_props() -> void:
 			"id": "note_foyer_guide",
 			"title": "Bản Đồ Nhà Hàng & Lồng Phô Mai",
 			"pos": Vector3(-7.4, 0.04, -1.5),
-			"body": "SƠ ĐỒ NHÀ HÀNG:\n- Phía Đông Bắc: KHO (Storage) có Cầu Dao Tổng trên tường Bắc.\n- Phía Đông Giữa: BẾP CHÍNH (Kitchen) có Lồng Phô Mai Hoàng Gia trên Đảo Bếp.\n- Phía Đông Nam: 2 Nhà vệ sinh, Văn phòng Sếp (MNG OFFICE - giữ Chìa Khóa Đồng) và Khu nghỉ nhân viên.\n- Phía Tây Nam: Sảnh chính & Quầy Bar chữ U + Đài phun nước tròn.",
+			"body": "SƠ ĐỒ NHÀ HÀNG:\n- Phía Đông Bắc: KHO (Storage) có Cầu Dao Tổng trên tường Bắc.\n- Phía Đông Giữa: BẾP CHÍNH (Kitchen) có Lồng Phô Mai Hoàng Gia trên Đảo Bếp và ỐNG THÔNG GIÓ trên nóc Tủ Lạnh (Good Ending — nhảy qua bậc kệ quầy Đông hoặc leo dây [F] cạnh Tủ Lạnh).\n- Phía Đông Nam: 2 Nhà vệ sinh, Văn phòng Sếp (MNG OFFICE - giữ Chìa Khóa Đồng) và Khu nghỉ nhân viên.\n- Phía Tây Nam: Sảnh chính & Quầy Bar chữ U + Đài phun nước tròn.",
 		},
 		{
 			"name": "Note_OfficeKeyHint",
@@ -107,14 +133,15 @@ func _build_restaurant_gameplay_props() -> void:
 	var back_exit := EscapeZone.new()
 	back_exit.name = "Escape_BackDoor"
 	back_exit.exit_type = EscapeZone.ExitType.BACK_DOOR_FLOOR
-	back_exit.exit_name = "Khe cửa hậu hành lang"
+	back_exit.exit_name = "Khe cửa hậu hành lang Đông"
 	back_exit.is_unlocked = true
-	back_exit.position = Vector3(15.72, 0.25, 4.1)
+	back_exit.position = Vector3(15.72, 0.25, 4.75)
 	exits_root.add_child(back_exit)
+	_back_exit = back_exit
 
 	var crack_light := OmniLight3D.new()
 	crack_light.name = "BackDoorCrackLight"
-	crack_light.position = Vector3(0.05, 0.0, 0.0)
+	crack_light.position = Vector3(-0.15, 0.0, 0.0)
 	crack_light.light_color = Color(0.95, 0.78, 0.42)
 	crack_light.light_energy = 0.55
 	crack_light.omni_range = 2.4
@@ -122,6 +149,11 @@ func _build_restaurant_gameplay_props() -> void:
 	crack_light.set_meta("keep_on_in_blackout", true)
 	crack_light.set_meta("residual_light_radius", 2.0)
 	back_exit.add_child(crack_light)
+	_back_exit_light = crack_light
+
+	# Exit 2: High-Altitude Secret Escape Vent above East Kitchen Fridge (Good Ending)
+	# Accessible BOTH by jumping step shelves (<= 0.60m per jump) AND by climbing Fridge wire [F]!
+	_build_high_vent_and_access_routes(exits_root)
 
 	# 6. Mouse Hole Tunnels connecting Dining <-> Kitchen <-> Storage <-> Office!
 	var tunnels_root := Node3D.new()
@@ -151,8 +183,152 @@ func _build_restaurant_gameplay_props() -> void:
 	tunnels_root.add_child(t_ko)
 
 
+func _build_high_vent_and_access_routes(exits_root: Node3D) -> void:
+	# 1. Visual metallic/brass vent frame on East Wall above Fridge (X=15.92, Y=2.50, Z=-4.20)
+	var vent_frame := Node3D.new()
+	vent_frame.name = "HighVentFrame"
+	vent_frame.position = Vector3(15.92, 2.50, -4.20)
+	exits_root.add_child(vent_frame)
+
+	var frame_mesh := MeshInstance3D.new()
+	var fm := BoxMesh.new()
+	fm.size = Vector3(0.14, 0.56, 0.68)
+	frame_mesh.mesh = fm
+	frame_mesh.material_override = _mat_brass
+	vent_frame.add_child(frame_mesh)
+
+	var duct_dark := MeshInstance3D.new()
+	var dm := BoxMesh.new()
+	dm.size = Vector3(0.16, 0.42, 0.52)
+	duct_dark.mesh = dm
+	duct_dark.material_override = _mat_wood_dark
+	vent_frame.add_child(duct_dark)
+
+	var vent_glow := OmniLight3D.new()
+	vent_glow.name = "HighVentGlow"
+	vent_glow.position = Vector3(-0.35, 0.05, 0.0)
+	vent_glow.light_color = Color(0.55, 0.92, 0.72)
+	vent_glow.light_energy = 0.75
+	vent_glow.omni_range = 3.2
+	vent_glow.add_to_group("residual_light_source")
+	vent_glow.set_meta("keep_on_in_blackout", true)
+	vent_glow.set_meta("residual_light_radius", 2.2)
+	vent_frame.add_child(vent_glow)
+
+	# 2. High Vent EscapeZone + Chewable mesh gate on top of the Kitchen Fridge (y = 2.20m)
+	var vent_exit := EscapeZone.new()
+	vent_exit.name = "Escape_HighVent"
+	vent_exit.exit_type = EscapeZone.ExitType.HIGH_VENT_SECRET
+	vent_exit.exit_name = "Ống Thông Gió Bếp trên cao"
+	vent_exit.is_unlocked = false
+	vent_exit.position = Vector3(15.52, 2.34, -4.20)
+	exits_root.add_child(vent_exit)
+
+	var vent_chew := Chewable.new()
+	vent_chew.name = "VentChewable"
+	vent_chew.obstacle_name = "Lưới dây Ống Thông Gió"
+	vent_chew.chew_duration = 3.5
+	vent_chew.position = Vector3(15.62, 2.38, -4.20)
+	vent_chew.bind_escape_zone(vent_exit)
+	exits_root.add_child(vent_chew)
+
+	# 3. Route A — Jumpable Step Route (every jump <= 0.60m, mouse max jump ~0.84m):
+	#    Floor (0.0) -> StepCrate (0.50) -> East Prep Counter (1.00) -> MidShelf (1.60) -> Fridge Top (2.20)
+	var route_root := Node3D.new()
+	route_root.name = "HighVentJumpRoute"
+	exits_root.add_child(route_root)
+
+	_add_solid_platform_box(route_root, "StepCrate_EastCounter", Vector3(14.55, 0.25, 1.35), Vector3(0.58, 0.50, 0.58), _mat_wood_warm)
+	_add_solid_platform_box(route_root, "MidShelf_FridgeStep", Vector3(15.35, 1.56, -2.95), Vector3(0.95, 0.08, 0.90), _mat_wood_warm)
+	for bz in [-3.25, -2.65]:
+		var brk := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.42, 0.16, 0.06)
+		brk.mesh = bm
+		brk.position = Vector3(15.72, 1.44, bz)
+		brk.material_override = _mat_brass
+		route_root.add_child(brk)
+
+	# 4. Route B — Climbable Electrical Wire [F] on West face of Fridge (X=14.44, Z=-4.20)
+	var wire := ClimbableWire.new()
+	wire.name = "FridgeVentClimbWire"
+	wire.position = Vector3(14.44, 1.14, -4.20)
+	wire.collision_layer = 8
+	wire.collision_mask = 2
+	wire.wire_bottom_y = 0.05
+	wire.wire_top_y = 2.28
+	wire.surface_top_y = 2.20
+	wire.outward_normal = Vector3(-1.0, 0.0, 0.0)
+	wire.prompt_label = "[F] Leo dây điện lên Tủ Lạnh (Ống Thông Gió)"
+
+	var wcol := CollisionShape3D.new()
+	var wbox := BoxShape3D.new()
+	wbox.size = Vector3(0.45, 2.30, 0.45)
+	wcol.shape = wbox
+	wire.add_child(wcol)
+
+	var wmesh := MeshInstance3D.new()
+	var wcyl := CylinderMesh.new()
+	wcyl.top_radius = 0.018
+	wcyl.bottom_radius = 0.018
+	wcyl.height = 2.25
+	wmesh.mesh = wcyl
+	wmesh.material_override = _mat_copper
+	wire.add_child(wmesh)
+
+	var dismount := Marker3D.new()
+	dismount.name = "TopDismountPoint"
+	dismount.position = Vector3(0.42, 1.12, 0.0)
+	wire.add_child(dismount)
+
+	exits_root.add_child(wire)
+
+
+func _add_solid_platform_box(parent: Node3D, node_name: String, pos: Vector3, sz: Vector3, mat: Material) -> StaticBody3D:
+	var sb := StaticBody3D.new()
+	sb.name = node_name
+	sb.position = pos
+	sb.collision_layer = 1
+	sb.collision_mask = 0
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = sz
+	col.shape = box
+	sb.add_child(col)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = sz
+	mi.mesh = bm
+	mi.material_override = mat
+	sb.add_child(mi)
+	parent.add_child(sb)
+	return sb
+
+
 func _on_run_reset_cheeses() -> void:
+	randomize_exit_and_stash_location()
 	respawn_random_cheeses()
+
+
+func randomize_exit_and_stash_location(custom_seed: int = -1) -> Dictionary:
+	if OUTER_EXIT_SPAWN_POOL.is_empty():
+		return {}
+	var rng := RandomNumberGenerator.new()
+	if custom_seed >= 0:
+		rng.seed = custom_seed
+	else:
+		rng.randomize()
+	var idx := rng.randi_range(0, OUTER_EXIT_SPAWN_POOL.size() - 1)
+	var spec: Dictionary = OUTER_EXIT_SPAWN_POOL[idx]
+	active_exit_id = str(spec["id"])
+	if _stash_zone and is_instance_valid(_stash_zone):
+		_stash_zone.position = spec["stash_pos"] as Vector3
+	if _back_exit and is_instance_valid(_back_exit):
+		_back_exit.position = spec["exit_pos"] as Vector3
+		_back_exit.exit_name = str(spec["exit_name"])
+	if _back_exit_light and is_instance_valid(_back_exit_light):
+		_back_exit_light.position = spec["light_offset"] as Vector3
+	return spec
 
 
 func respawn_random_cheeses(custom_seed: int = -1) -> Array[CheeseCollectible]:
@@ -188,9 +364,93 @@ func respawn_random_cheeses(custom_seed: int = -1) -> Array[CheeseCollectible]:
 		cheese.item_name = "Phô Mai Vàng (%s)" % str(spec["label"])
 		cheese.position = spec["pos"]
 		_random_cheeses_root.add_child(cheese)
+		if is_inside_tree() and get_world_3d() != null:
+			var snapped: Dictionary = _snap_to_physical_surface(cheese.global_position, 0.0)
+			if bool(snapped.get("valid", false)):
+				cheese.global_position = snapped["pos"] as Vector3
 		spawned.append(cheese)
 
+	call_deferred("_snap_all_spawned_cheeses_to_surfaces")
 	return spawned
+
+
+func apply_poison_cheese_for_annoyance(annoyance_level: int, custom_seed: int = -1) -> int:
+	if annoyance_level < poison_cheese_min_annoyance or _random_cheeses_root == null:
+		return 0
+	var uncollected: Array[CheeseCollectible] = []
+	var poisoned_count: int = 0
+	for child in _random_cheeses_root.get_children():
+		if child is CheeseCollectible:
+			var cc := child as CheeseCollectible
+			if not cc.is_collected:
+				uncollected.append(cc)
+				if cc.is_poisoned:
+					poisoned_count += 1
+	if uncollected.is_empty():
+		return 0
+	if poisoned_count > 0:
+		return poisoned_count
+	var rng := RandomNumberGenerator.new()
+	if custom_seed >= 0:
+		rng.seed = custom_seed
+	else:
+		rng.randomize()
+	for cc in uncollected:
+		if rng.randf() <= poison_cheese_chance:
+			cc.set_poisoned(true)
+			poisoned_count += 1
+	if poisoned_count == 0 and uncollected.size() >= 2:
+		var pick := rng.randi_range(0, uncollected.size() - 1)
+		uncollected[pick].set_poisoned(true)
+		poisoned_count = 1
+	return poisoned_count
+
+
+func _snap_to_physical_surface(candidate: Vector3, half_height: float = 0.0) -> Dictionary:
+	if not is_inside_tree() or get_world_3d() == null:
+		return { "valid": false, "pos": candidate }
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return { "valid": false, "pos": candidate }
+	var ray := PhysicsRayQueryParameters3D.create(
+		Vector3(candidate.x, candidate.y + 0.85, candidate.z),
+		Vector3(candidate.x, -0.5, candidate.z),
+		1
+	)
+	var hit := space.intersect_ray(ray)
+	if hit.is_empty():
+		return { "valid": false, "pos": candidate }
+	var hit_pos: Vector3 = hit["position"] as Vector3
+	if hit_pos.y < -0.05:
+		return { "valid": false, "pos": candidate }
+	return {
+		"valid": true,
+		"pos": Vector3(candidate.x, hit_pos.y + half_height, candidate.z),
+		"collider": hit.get("collider"),
+	}
+
+
+func _snap_all_spawned_cheeses_to_surfaces() -> void:
+	if _random_cheeses_root == null or not is_inside_tree() or get_world_3d() == null:
+		return
+	for child in _random_cheeses_root.get_children():
+		if child is CheeseCollectible:
+			var cheese := child as CheeseCollectible
+			var snapped: Dictionary = _snap_to_physical_surface(cheese.global_position, 0.0)
+			if bool(snapped.get("valid", false)):
+				cheese.global_position = snapped["pos"] as Vector3
+
+
+func _snap_timers_to_surfaces() -> void:
+	var timers_root := get_node_or_null("KitchenTimers")
+	if timers_root == null or not is_inside_tree() or get_world_3d() == null:
+		return
+	for child in timers_root.get_children():
+		if child is KitchenTimer:
+			var t := child as KitchenTimer
+			var snapped: Dictionary = _snap_to_physical_surface(t.global_position, 0.01)
+			if bool(snapped.get("valid", false)):
+				t.global_position = snapped["pos"] as Vector3
 
 
 func _init_materials() -> void:

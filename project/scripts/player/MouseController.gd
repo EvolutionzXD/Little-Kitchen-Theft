@@ -163,6 +163,8 @@ var _death_seq_timer: float = 0.0
 
 func _ready() -> void:
 	collision_mask |= 1
+	floor_snap_length = 0.12
+	floor_max_angle = deg_to_rad(46.0)
 	_spawn_position = global_position
 	# Face West (-X), looking directly out the Janitor door into the Kitchen
 	_spawn_facing_rad = -PI * 0.5
@@ -624,14 +626,15 @@ func _handle_movement(delta: float) -> void:
 	if move_dir.length_squared() > 0.001:
 		velocity.x = move_toward(velocity.x, move_dir.x * target_speed, acceleration * delta)
 		velocity.z = move_toward(velocity.z, move_dir.z * target_speed, acceleration * delta)
-		billboard_sprite.facing_angle_rad = atan2(move_dir.x, move_dir.z)
+		var target_facing := atan2(move_dir.x, move_dir.z)
+		billboard_sprite.facing_angle_rad = lerp_angle(billboard_sprite.facing_angle_rad, target_facing, minf(16.0 * delta, 1.0))
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, acceleration * delta)
 		velocity.z = move_toward(velocity.z, 0.0, acceleration * delta)
 
 	_last_vertical_velocity = velocity.y
 	move_and_slide()
-	_push_rigid_bodies()
+	_push_rigid_bodies(move_dir, target_speed, jumped_this_frame)
 
 	var on_floor_now := is_on_floor()
 	if _was_on_floor and not on_floor_now:
@@ -639,7 +642,7 @@ func _handle_movement(delta: float) -> void:
 	if jumped_this_frame:
 		_fall_start_y = global_position.y
 		billboard_sprite.trigger_jump()
-	elif not _was_on_floor and on_floor_now and _last_vertical_velocity < -1.0:
+	elif not _was_on_floor and on_floor_now and _last_vertical_velocity < -2.0:
 		var impact_speed := absf(_last_vertical_velocity)
 		var fall_drop := maxf(_fall_start_y - global_position.y, 0.0)
 		billboard_sprite.trigger_land(impact_speed)
@@ -675,10 +678,12 @@ func _handle_movement(delta: float) -> void:
 		_creak_timer = 0.0
 
 
-func _push_rigid_bodies() -> void:
+func _push_rigid_bodies(move_dir: Vector3 = Vector3.ZERO, target_speed: float = 0.0, jumped_this_frame: bool = false) -> void:
 	var horiz_speed := Vector2(velocity.x, velocity.z).length()
-	if horiz_speed < 0.12:
+	var input_active := move_dir.length_squared() > 0.01
+	if horiz_speed < 0.12 and not input_active:
 		return
+	var effective_speed := maxf(horiz_speed, target_speed * 0.65) if input_active else horiz_speed
 	var pushed_ids: Dictionary = {}
 	var dt := get_physics_process_delta_time()
 	for i in get_slide_collision_count():
@@ -693,13 +698,16 @@ func _push_rigid_bodies() -> void:
 			# Don't push props when standing on top of them (so crates work as jump steps)
 			if absf(normal.y) > 0.65:
 				continue
+			# Prevent curved sphere props from popping the mouse upward off the floor
+			if not jumped_this_frame and velocity.y > 0.0:
+				velocity.y = 0.0
 			var push_dir := Vector3(-normal.x, 0.0, -normal.z)
 			if push_dir.length_squared() < 0.001:
 				continue
 			push_dir = push_dir.normalized()
 			pushed_ids[rid_id] = true
 			if Vector2(rb.linear_velocity.x, rb.linear_velocity.z).length() < 1.8:
-				var speed_factor := clampf(horiz_speed / maxf(walk_speed, 0.1), 0.5, 1.5)
+				var speed_factor := clampf(effective_speed / maxf(walk_speed, 0.1), 0.5, 1.5)
 				rb.apply_central_impulse(push_dir * push_prop_force * speed_factor * minf(rb.mass, 1.4) * dt * 8.0)
 
 

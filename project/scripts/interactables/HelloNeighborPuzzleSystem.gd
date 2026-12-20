@@ -31,7 +31,7 @@ const KEY_SPAWN_POOL: Array[Dictionary] = [
 	{ "label": "Quầy Cà phê Nhân viên", "pos": Vector3(15.2, 1.08, 7.4) },
 	{ "label": "Quầy Order Thu ngân", "pos": Vector3(0.8, 1.06, -1.2) },
 	{ "label": "Quầy Nước ngọt tự phục vụ", "pos": Vector3(-5.8, 1.06, 1.2) },
-	{ "label": "Kệ Kho nguyên liệu Tây", "pos": Vector3(4.2, 1.16, -11.9) },
+	{ "label": "Kệ Kho nguyên liệu Tây", "pos": Vector3(6.8, 1.14, -11.95) },
 	{ "label": "Bàn Ăn nhanh Bắc", "pos": Vector3(-12.2, 0.92, -9.6) },
 	{ "label": "Bàn Ăn nhanh Nam", "pos": Vector3(-7.0, 0.92, 9.8) },
 	{ "label": "Bồn rửa Nhà vệ sinh", "pos": Vector3(8.02, 1.10, 8.4) },
@@ -92,7 +92,27 @@ func randomize_key_location(custom_seed: int = -1) -> Vector3:
 	_key_location_label = str(chosen["label"])
 	if _key_node and is_instance_valid(_key_node):
 		_key_node.position = _key_pos
+	call_deferred("_snap_key_to_physical_surface")
 	return _key_pos
+
+
+func _snap_key_to_physical_surface() -> void:
+	if _key_node == null or not is_instance_valid(_key_node) or not is_inside_tree() or get_world_3d() == null:
+		return
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return
+	var ray := PhysicsRayQueryParameters3D.create(
+		Vector3(_key_pos.x, _key_pos.y + 0.85, _key_pos.z),
+		Vector3(_key_pos.x, -0.5, _key_pos.z),
+		1
+	)
+	var hit := space.intersect_ray(ray)
+	if not hit.is_empty():
+		var hit_pos: Vector3 = hit["position"] as Vector3
+		if hit_pos.y >= -0.05:
+			_key_pos = Vector3(_key_pos.x, hit_pos.y + 0.04, _key_pos.z)
+			_key_node.global_position = _key_pos
 
 
 func reset_puzzle_state() -> void:
@@ -323,7 +343,6 @@ func _trigger_open_vault() -> void:
 
 	_active_prompt = ""
 	inventory_item_consumed.emit("Chìa Khóa Đồng")
-	inventory_item_picked.emit("🧀", "Phô Mai Hoàng Gia")
 	prompt_requested.emit("🧀 MỞ LỒNG THÀNH CÔNG! Nhấn [Q] để KÉO Phô Mai Hoàng Gia về Vùng Tập Kết!", 5.0)
 
 
@@ -357,8 +376,8 @@ func _spawn_pushable_props() -> void:
 		{ "name": "Lon đồ hộp đồng",     "pos": Vector3(7.9, 1.13, 0.85),   "r": 0.08, "h": 0.20, "col": Color(0.84, 0.62, 0.22), "mass": 0.60 },
 		# On Kitchen East Counter
 		{ "name": "Chai dầu ô-liu",      "pos": Vector3(15.1, 1.18, -1.2),  "r": 0.07, "h": 0.30, "col": Color(0.72, 0.52, 0.16), "mass": 0.50 },
-		# On U-Bar Counter & Foyer floor near spawn so player can immediately push & test physics!
-		{ "name": "Chai rượu Quầy Bar",  "pos": Vector3(-9.0, 1.24, 4.4),   "r": 0.07, "h": 0.28, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
+		# On Dining Table near spawn so player can immediately push & test physics!
+		{ "name": "Chai rượu Bàn Ăn",    "pos": Vector3(-7.0, 1.02, 5.8),   "r": 0.07, "h": 0.28, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
 		# In Outdoor Trash Alley Tutorial + Foyer so player can test pushing right away!
 		{ "name": "Lon thiếc Bãi Rác",   "pos": Vector3(-18.8, 0.12, -2.1), "r": 0.09, "h": 0.22, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
 		{ "name": "Lon thiếc cũ",        "pos": Vector3(-4.6, 0.12, -1.4),  "r": 0.09, "h": 0.22, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
