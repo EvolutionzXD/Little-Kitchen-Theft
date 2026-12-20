@@ -371,6 +371,8 @@ func _on_run_reset() -> void:
 		if mouse_player.has_method("force_cancel_interactions_for_death"):
 			mouse_player.force_cancel_interactions_for_death()
 		mouse_player.global_position = _initial_mouse_spawn
+	if _alley_intro and is_instance_valid(_alley_intro):
+		_alley_intro.reset_intro()
 	if struggle_overlay:
 		struggle_overlay.hide_overlay()
 	if death_menu:
@@ -553,6 +555,8 @@ func _setup_alley_intro() -> void:
 	add_child(_alley_intro)
 	if mouse_player:
 		_alley_intro.bind_mouse(mouse_player)
+	if chef_ai:
+		_alley_intro.bind_chef(chef_ai)
 	if prototype_hud:
 		_alley_intro.prompt_requested.connect(func(msg: String, dur: float):
 			prototype_hud.set_prompt_text(msg, dur)
