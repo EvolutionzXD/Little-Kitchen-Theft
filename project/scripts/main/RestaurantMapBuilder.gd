@@ -755,6 +755,43 @@ func _build_outdoor_trash_alley() -> void:
 	hole_glow.omni_range = 3.2
 	alley.add_child(hole_glow)
 
+	# === RESTAURANT KITCHEN EXTERIOR WALL DECORATION (South side of Alley, Z = -12.80) ===
+	# Timber exterior pilasters + stone plinth base along the kitchen wall (skipping vent at X = -2.0)
+	_add_visual_box(alley, Vector3(-7.0, 0.22, -12.82), Vector3(8.6, 0.44, 0.08), _mat_wood_dark)
+	_add_visual_box(alley, Vector3(7.2, 0.22, -12.82), Vector3(17.2, 0.44, 0.08), _mat_wood_dark)
+	for kpx in [-5.0, 0.5, 4.5, 8.5, 12.5, 15.5]:
+		_add_visual_box(alley, Vector3(float(kpx), 2.0, -12.84), Vector3(0.24, 4.0, 0.14), _mat_wood_dark)
+
+	# High amber-lit Kitchen Exhaust Windows along the restaurant wall (Y = 2.65m)
+	for kwx in [2.5, 6.5, 10.5, 14.0]:
+		_add_visual_box(alley, Vector3(kwx, 2.65, -12.82), Vector3(1.45, 0.92, 0.08), _mat_wood_dark)
+		_add_visual_box(alley, Vector3(kwx, 2.65, -12.85), Vector3(1.22, 0.70, 0.06), mat_win_glow)
+		_add_visual_box(alley, Vector3(kwx, 2.65, -12.88), Vector3(0.06, 0.74, 0.04), _mat_wood_dark)
+		_add_visual_box(alley, Vector3(kwx, 2.65, -12.88), Vector3(1.26, 0.06, 0.04), _mat_wood_dark)
+		_add_visual_box(alley, Vector3(kwx, 2.16, -12.89), Vector3(1.56, 0.08, 0.18), _mat_wood_warm)
+
+	# Copper & cast-iron kitchen exhaust ducts / pipes running along the restaurant wall
+	_add_visual_cyl(alley, Vector3(5.5, 3.45, -12.96), 0.12, 0.12, 16.0, _mat_copper, Vector3(0.0, 0.0, 90.0))
+	_add_visual_cyl(alley, Vector3(0.2, 1.85, -12.94), 0.09, 0.09, 3.5, _mat_cast_iron)
+	_add_visual_cyl(alley, Vector3(8.9, 1.85, -12.94), 0.09, 0.09, 3.5, _mat_cast_iron)
+	# Wall-mounted vintage gooseneck sconces on the kitchen wall
+	for klx in [4.5, 12.2]:
+		_add_visual_box(alley, Vector3(klx, 2.95, -13.02), Vector3(0.08, 0.08, 0.42), _mat_cast_iron)
+		_add_visual_cyl(alley, Vector3(klx, 2.85, -13.20), 0.07, 0.22, 0.16, _mat_brass)
+		_add_visual_cyl(alley, Vector3(klx, 2.75, -13.20), 0.055, 0.055, 0.09, _mat_bulb_glow)
+
+	# Ground-level lived-in kitchen alley props along Z = -13.15 (keeping Vent at X = -2.0 wide open!)
+	_add_solid_box(alley, Vector3(1.4, 0.42, -13.18), Vector3(0.85, 0.84, 0.65), _mat_wood_warm, Vector3.ZERO, true) # Wooden supply box
+	_add_solid_cyl(alley, Vector3(2.35, 0.34, -13.15), 0.28, 0.68, _mat_wood_dark) # Vintage barrel
+	_add_solid_cyl(alley, Vector3(6.2, 0.18, -13.15), 0.20, 0.36, _mat_copper)     # Copper mop bucket
+	_add_visual_cyl(alley, Vector3(6.48, 0.72, -13.02), 0.025, 0.025, 1.45, _mat_wood_honey, Vector3(8.0, 0.0, -10.0)) # Broom handle
+	_add_visual_box(alley, Vector3(6.62, 0.12, -13.08), Vector3(0.26, 0.20, 0.08), _mat_wood_warm) # Broom head
+	_spawn_kaykit_model(alley, "crate.gltf", Vector3(8.2, 0.0, -13.22), 6.0, 0.68, true)
+	_spawn_kaykit_model(alley, "crate.gltf", Vector3(11.4, 0.0, -13.20), -12.0, 0.62, true)
+	_add_solid_box(alley, Vector3(-4.2, 0.30, -13.18), Vector3(0.75, 0.60, 0.60), _mat_wood_honey, Vector3.ZERO, true) # Crate near vent
+	_add_visual_box(alley, Vector3(14.5, 1.65, -12.86), Vector3(1.30, 0.85, 0.08), _mat_wood_dark) # Back-alley vintage chalkboard menu sign
+	_add_visual_box(alley, Vector3(14.5, 1.65, -12.89), Vector3(1.12, 0.68, 0.05), _mat_cast_iron)
+
 
 func _build_lighting_and_beams() -> void:
 	var root := Node3D.new()

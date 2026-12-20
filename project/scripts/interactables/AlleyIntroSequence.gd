@@ -144,9 +144,9 @@ func _process(delta: float) -> void:
 	if _mouse == null or not is_instance_valid(_mouse):
 		return
 
-	# Fail-safe: if mouse ever reaches deep inside the restaurant while Chef is still inactive, wake Chef up immediately!
+	# Fail-safe: ONLY if mouse is actually INSIDE the restaurant (z > -11.5) and deep inside!
 	if phase != IntroPhase.SEALED_DONE and phase != IntroPhase.CHEF_CUTSCENE:
-		if _mouse.global_position.z > -6.0 or _mouse.global_position.x > 2.2:
+		if _mouse.global_position.z > -11.5 and (_mouse.global_position.z > -6.0 or _mouse.global_position.x > 2.2):
 			_seal_vent_physically()
 			_finish_cutscene_and_start_game()
 			return
