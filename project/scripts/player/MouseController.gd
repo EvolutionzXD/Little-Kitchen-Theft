@@ -643,7 +643,7 @@ func _handle_movement(delta: float) -> void:
 		var impact_speed := absf(_last_vertical_velocity)
 		var fall_drop := maxf(_fall_start_y - global_position.y, 0.0)
 		billboard_sprite.trigger_land(impact_speed)
-		if fall_drop >= high_fall_height_threshold or impact_speed >= 5.8:
+		if fall_drop >= maxf(high_fall_height_threshold, 1.55) or impact_speed >= 6.8:
 			var mask_mult := get_ambient_noise_mask_multiplier()
 			var sound_bus := get_node_or_null("/root/SoundEventBus")
 			if sound_bus and sound_bus.has_method("emit_sound"):

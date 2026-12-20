@@ -4,12 +4,16 @@
 [ext_resource type="Script" path="res://scripts/main/RestaurantMapBuilder.gd" id="2_restaurant"]
 [ext_resource type="Script" uid="uid://ct7l4wep13fbc" path="res://scripts/main/LevelExpansionBuilder.gd" id="3_expansion"]
 [ext_resource type="NavigationMesh" path="res://resources/nav/Kitchen_2x_NavMesh.tres" id="4_navmesh2x"]
+[ext_resource type="Shader" path="res://shaders/night_sky_vintage.gdshader" id="5_nightsky"]
 
-[sub_resource type="ProceduralSkyMaterial" id="SkyMat_HouseOfMouse"]
-sky_top_color = Color(0.05, 0.03, 0.015, 1)
-sky_horizon_color = Color(0.16, 0.10, 0.04, 1)
-ground_bottom_color = Color(0.04, 0.025, 0.01, 1)
-ground_horizon_color = Color(0.12, 0.075, 0.03, 1)
+[sub_resource type="ShaderMaterial" id="SkyMat_HouseOfMouse"]
+shader = ExtResource("5_nightsky")
+shader_parameter/zenith_color = Color(0.018, 0.026, 0.065, 1)
+shader_parameter/mid_sky_color = Color(0.045, 0.045, 0.095, 1)
+shader_parameter/horizon_color = Color(0.14, 0.095, 0.055, 1)
+shader_parameter/ground_color = Color(0.025, 0.02, 0.015, 1)
+shader_parameter/moon_dir = Vector3(-0.62, 0.48, -0.62)
+shader_parameter/moon_color = Color(1, 0.88, 0.62, 1)
 
 [sub_resource type="Sky" id="Sky_HouseOfMouse"]
 sky_material = SubResource("SkyMat_HouseOfMouse")
@@ -22,8 +26,8 @@ ambient_light_color = Color(0.95, 0.68, 0.24, 1)
 ambient_light_energy = 0.48
 tonemap_mode = 2
 glow_enabled = true
-glow_intensity = 0.75
-glow_bloom = 0.22
+glow_intensity = 0.65
+glow_bloom = 0.18
 fog_enabled = true
 fog_mode = 1
 fog_light_color = Color(0.14, 0.09, 0.04, 1)
@@ -60,7 +64,7 @@ light_color = Color(0.96, 0.72, 0.34, 1)
 light_energy = 0.44
 shadow_enabled = true
 shadow_bias = 0.06
-directional_shadow_max_distance = 50.0
+directional_shadow_max_distance = 55.0
 
 [node name="RestaurantMapBuilder" type="Node3D" parent="."]
 script = ExtResource("2_restaurant")

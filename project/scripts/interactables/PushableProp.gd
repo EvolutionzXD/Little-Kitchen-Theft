@@ -21,7 +21,7 @@ var _spawn_grace: float = 0.6
 
 
 func _ready() -> void:
-	mass = maxf(push_mass, 0.25)
+	mass = maxf(push_mass, 0.35)
 	collision_layer = 1
 	collision_mask = 3
 	continuous_cd = true

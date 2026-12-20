@@ -1,7 +1,8 @@
 @tool
 extends Node3D
 class_name RestaurantMapBuilder
-## Clean 32m x 25m Fast-Food Restaurant Map (vintage amber-wood + black ink outlines):
+## Clean 32m x 25m Fast-Food Restaurant Map + Outdoor Trash Alley Tutorial (vintage amber-wood + black ink outlines):
+## - W-OUT: OUTDOOR TRASH ALLEY (X: -22.5..-16.0, Z: -9.5..+4.5) entering via Alley Mouse Hole at Z = -1.5
 ## - NE: STORAGE (X: +2..+16, Z: -12.5..-6.5) with Pantry Racks, Crates & Power Breaker
 ## - E:  FAST-FOOD KITCHEN (X: +2..+16, Z: -6.5..+3.5) with Burger Grill, Fryers, Prep Island, Fridge
 ## - S-HALL: SERVICE CORRIDOR (X: +2..+16, Z: +3.5..+6.0) connecting Dining, Kitchen, Restrooms & Office
@@ -48,6 +49,7 @@ func _rebuild_restaurant() -> void:
 	_build_kitchen_room()
 	_build_restrooms_and_office()
 	_build_fastfood_dining_and_counter()
+	_build_outdoor_trash_alley()
 	_build_lighting_and_beams()
 
 
@@ -57,7 +59,7 @@ func _init_materials() -> void:
 		_mat_outline = ShaderMaterial.new()
 		_mat_outline.shader = outline_shader
 		_mat_outline.set_shader_parameter("outline_color", Color(0.06, 0.04, 0.03, 1.0))
-		_mat_outline.set_shader_parameter("outline_thickness", 0.014)
+		_mat_outline.set_shader_parameter("outline_width", 0.015)
 
 	_mat_wall_cream = _make_mat(Color(0.76, 0.59, 0.32), 0.78, 0.0)
 	_mat_wood_dark = _make_mat(Color(0.22, 0.13, 0.06), 0.78, 0.0)
@@ -221,7 +223,11 @@ func _build_floors_and_outer_shell() -> void:
 	# Outer Perimeter Walls (X: -16..+16, Z: -12.5..+12.5, H: 4.0m)
 	_add_solid_box(root, Vector3(0.0, 2.0, -12.65), Vector3(32.6, 4.0, 0.3), _mat_wall_cream, Vector3.ZERO, true)
 	_add_solid_box(root, Vector3(0.0, 2.0, 12.65), Vector3(32.6, 4.0, 0.3), _mat_wall_cream, Vector3.ZERO, true)
-	_add_solid_box(root, Vector3(-16.15, 2.0, 0.0), Vector3(0.3, 4.0, 25.6), _mat_wood_dark, Vector3.ZERO, true)
+	# West Outer Wall split with glowing Mouse Hole at Z = -1.5 (height 0.44m) connecting Trash Alley -> Dining Hall!
+	_add_solid_box(root, Vector3(-16.15, 2.0, -7.25), Vector3(0.3, 4.0, 10.9), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(root, Vector3(-16.15, 2.0, 5.75), Vector3(0.3, 4.0, 13.9), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(root, Vector3(-16.15, 2.22, -1.5), Vector3(0.3, 3.56, 0.60), _mat_wood_dark, Vector3.ZERO, true)
+	_add_visual_box(root, Vector3(-16.15, 0.46, -1.5), Vector3(0.36, 0.05, 0.68), _mat_brass)
 	_add_solid_box(root, Vector3(16.15, 2.0, 0.0), Vector3(0.3, 4.0, 25.6), _mat_wood_dark, Vector3.ZERO, true)
 
 	_add_visual_box(root, Vector3(0.0, 3.85, -12.46), Vector3(32.0, 0.14, 0.08), _mat_brass)
@@ -234,7 +240,6 @@ func _build_interior_walls_and_doors() -> void:
 	add_child(walls)
 
 	# 1. Spine Wall (X = +2.0) separating West Dining Hall from East Storage/Kitchen/Service
-	#    - Z: -12.5 .. -1.5 with clean Door_Kitchen_Dining at Z = -4.2 (gap 1.48m)
 	_add_wall_with_door_gap(walls, false, 2.0, -12.5, -1.5, -4.2, 1.48, _mat_wood_warm)
 	_add_door(walls, Vector3(2.0, 0.0, -4.2), 90.0, "Door_Kitchen_Dining")
 	#    - Pass-through Order Window above Order Counter (X = 2.0, Z: -1.5 .. +2.5): lower wall + upper header
@@ -249,7 +254,6 @@ func _build_interior_walls_and_doors() -> void:
 	_add_wall_with_door_gap(walls, true, -6.5, 2.0, 16.0, 12.5, 2.6, _mat_wood_warm)
 
 	# 3. Kitchen <-> Service Hallway Wall at Z = +3.5 (X: +2.0..+16.0)
-	#    - Door_Kitchen_Hallway at X = 5.0 (gap 1.48m) + wide 2.4m East passage at X = 14.0
 	_add_solid_box(walls, Vector3(3.13, 2.0, 3.5), Vector3(2.26, 4.0, 0.3), _mat_wood_warm, Vector3.ZERO, true)
 	_add_solid_box(walls, Vector3(5.0, 3.60, 3.5), Vector3(1.48, 0.80, 0.3), _mat_wood_warm, Vector3.ZERO, true)
 	_add_door(walls, Vector3(5.0, 0.0, 3.5), 0.0, "Door_Kitchen_Hallway")
@@ -258,10 +262,9 @@ func _build_interior_walls_and_doors() -> void:
 	_add_solid_box(walls, Vector3(15.6, 2.0, 3.5), Vector3(0.80, 4.0, 0.3), _mat_wood_warm, Vector3.ZERO, true)
 
 	# 4. RESTROOMS Block (X: +2.0..+8.5, Z: +6.0..+12.5) — 2 clean stalls, 1.48m doors clear of all walls!
-	_add_solid_box(walls, Vector3(2.0, 2.0, 9.25), Vector3(0.3, 4.0, 6.5), _mat_wood_dark, Vector3.ZERO, true)   # West wall
-	_add_solid_box(walls, Vector3(5.25, 2.0, 9.25), Vector3(0.26, 4.0, 6.5), _mat_wood_dark, Vector3.ZERO, true) # Center divider
-	_add_solid_box(walls, Vector3(8.5, 2.0, 9.25), Vector3(0.3, 4.0, 6.5), _mat_wood_dark, Vector3.ZERO, true)   # East wall
-	# North Restroom Wall (Z = 6.0): Left Stall door at X = 3.6 (gap 1.48m), Right Stall door at X = 6.9 (gap 1.48m)
+	_add_solid_box(walls, Vector3(2.0, 2.0, 9.25), Vector3(0.3, 4.0, 6.5), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(walls, Vector3(5.25, 2.0, 9.25), Vector3(0.26, 4.0, 6.5), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(walls, Vector3(8.5, 2.0, 9.25), Vector3(0.3, 4.0, 6.5), _mat_wood_dark, Vector3.ZERO, true)
 	_add_solid_box(walls, Vector3(2.43, 2.0, 6.0), Vector3(0.86, 4.0, 0.3), _mat_wood_dark, Vector3.ZERO, true)
 	_add_solid_box(walls, Vector3(3.60, 3.60, 6.0), Vector3(1.48, 0.80, 0.3), _mat_wood_dark, Vector3.ZERO, true)
 	_add_door(walls, Vector3(3.60, 0.0, 6.0), 0.0, "Door_Restroom_Left")
@@ -280,7 +283,6 @@ func _build_storage_room() -> void:
 	root.name = "Room_Storage"
 	add_child(root)
 
-	# Storage alcove dividers leaving >= 2.6m open space in front of Breaker (13.4, -12.35)
 	_add_solid_box(root, Vector3(5.8, 1.8, -10.4), Vector3(0.24, 3.6, 4.0), _mat_wood_warm, Vector3.ZERO, true)
 	_add_solid_box(root, Vector3(10.5, 1.8, -10.8), Vector3(0.24, 3.6, 3.2), _mat_wood_warm, Vector3.ZERO, true)
 
@@ -309,42 +311,35 @@ func _build_kitchen_room() -> void:
 	root.name = "Room_Kitchen"
 	add_child(root)
 
-	# North Fast-Food Cook Line (X: 3.5..10.5, Z = -5.85): Burger Grill + Deep Fryers + Prep Sink
 	_add_solid_box(root, Vector3(7.0, 0.65, -5.85), Vector3(7.0, 0.70, 1.0), _mat_wood_honey, Vector3.ZERO, true)
 	_add_visual_box(root, Vector3(7.0, 0.98, -5.34), Vector3(7.02, 0.07, 0.04), _mat_brass)
 	for lx in [3.6, 7.0, 10.4]:
 		_add_solid_box(root, Vector3(lx, 0.15, -5.85), Vector3(0.2, 0.3, 1.0), _mat_cast_iron)
 	_add_hide_zone(root, Vector3(7.0, 0.14, -5.85), "Gầm bếp Chiên & Nướng")
 
-	# Burger Flat-Top Grill & Twin Deep Fryers (X: 5.5, Z: -5.85)
 	_add_solid_box(root, Vector3(5.5, 1.05, -5.85), Vector3(1.6, 0.10, 0.85), _mat_cast_iron)
 	for i in 4:
 		_add_visual_cyl(root, Vector3(4.95 + float(i) * 0.36, 1.04, -5.41), 0.04, 0.04, 0.05, _mat_brass, Vector3(90, 0, 0))
 	_add_visual_cyl(root, Vector3(5.15, 1.24, -5.85), 0.24, 0.22, 0.24, _mat_copper)
 	_add_visual_cyl(root, Vector3(5.15, 1.12, -5.85), 0.16, 0.16, 0.02, _mat_flame_glow)
 	_add_visual_box(root, Vector3(5.85, 1.15, -5.85), Vector3(0.55, 0.12, 0.48), _mat_brass)
-	# Range Hood above Cook Line
 	_add_visual_box(root, Vector3(5.5, 2.75, -5.85), Vector3(1.9, 0.35, 0.95), _mat_brass)
 	_add_visual_box(root, Vector3(5.5, 3.45, -5.95), Vector3(0.55, 1.1, 0.50), _mat_copper)
 
-	# Wall Utensil Rack on North Kitchen Wall
 	_add_visual_box(root, Vector3(7.0, 2.05, -6.28), Vector3(2.4, 0.08, 0.06), _mat_brass)
 	for ux in [6.1, 6.7, 7.3, 7.9]:
 		_add_visual_cyl(root, Vector3(ux, 1.90, -6.22), 0.015, 0.015, 0.24, _mat_cast_iron)
 		_add_visual_cyl(root, Vector3(ux, 1.70, -6.22), 0.14, 0.14, 0.04, _mat_copper, Vector3(90, 0, 0))
 
-	# Prep Sink (X: 8.8, Z: -5.85)
 	_add_solid_box(root, Vector3(8.8, 1.03, -5.85), Vector3(1.2, 0.06, 0.78), _mat_brass)
 	_add_visual_cyl(root, Vector3(8.8, 1.26, -6.20), 0.038, 0.042, 0.44, _mat_brass)
 	_add_visual_box(root, Vector3(8.8, 1.46, -6.06), Vector3(0.05, 0.05, 0.28), _mat_brass)
 	for i in 5:
 		_add_visual_cyl(root, Vector3(7.85, 1.02 + float(i) * 0.032, -5.82), 0.19, 0.14, 0.026, _mat_ceramic)
 
-	# Walk-in Fridge on East Kitchen Wall (X: 15.1, Z: -4.2)
 	_add_solid_box(root, Vector3(15.1, 1.10, -4.2), Vector3(1.2, 2.20, 1.3), _mat_wall_cream, Vector3.ZERO, true)
 	_add_visual_box(root, Vector3(14.48, 1.35, -3.85), Vector3(0.06, 0.65, 0.06), _mat_brass)
 
-	# East Prep Counter (X: 15.35, Z: -0.6)
 	_add_solid_box(root, Vector3(15.35, 0.65, -0.6), Vector3(1.0, 0.70, 4.2), _mat_wood_honey, Vector3.ZERO, true)
 	_add_solid_box(root, Vector3(15.35, 0.15, -2.5), Vector3(1.0, 0.30, 0.2), _mat_cast_iron)
 	_add_solid_box(root, Vector3(15.35, 0.15, 1.3), Vector3(1.0, 0.30, 0.2), _mat_cast_iron)
@@ -353,7 +348,6 @@ func _build_kitchen_room() -> void:
 	for j in 7:
 		_add_visual_cyl(root, Vector3(15.74, 1.90, -1.9 + float(j) * 0.42), 0.065, 0.075, 0.22, _mat_glass_amber)
 
-	# Central Assembly / Prep Island (X: 8.8, Z: 0.5) — Royal Cheese Vault + Cutting Board + Step Stool
 	_add_solid_box(root, Vector3(8.8, 0.65, 0.5), Vector3(3.2, 0.70, 1.45), _mat_wood_warm, Vector3.ZERO, true)
 	_add_solid_box(root, Vector3(7.7, 1.03, 0.5), Vector3(0.90, 0.06, 0.72), _mat_wood_honey)
 	_add_solid_box(root, Vector3(7.3, 0.15, 0.5), Vector3(0.2, 0.3, 1.45), _mat_brass)
@@ -381,8 +375,6 @@ func _build_restrooms_and_office() -> void:
 	root.name = "Room_StaffAndRestrooms"
 	add_child(root)
 
-	# RESTROOMS (Left stall X: 2.0..5.25, Right stall X: 5.25..8.5, Z: 6.0..12.5)
-	# Sinks cleanly placed on outer side walls away from the doors at Z=6.0, toilets at South Z=11.6 (NO dining tables!)
 	var stall_specs := [
 		{ "door_x": 3.60, "sink_x": 2.48, "toilet_x": 3.60 },
 		{ "door_x": 6.90, "sink_x": 8.02, "toilet_x": 6.90 },
@@ -396,8 +388,6 @@ func _build_restrooms_and_office() -> void:
 		_add_solid_box(root, Vector3(tx, 0.24, 11.55), Vector3(0.48, 0.48, 0.66), _mat_ceramic)
 		_add_solid_box(root, Vector3(tx, 0.62, 11.92), Vector3(0.48, 0.46, 0.24), _mat_ceramic)
 
-	# MNG OFFICE & STAFF BREAK ROOM (X: +8.5..+16.0, Z: +6.0..+12.5)
-	# Manager L-Desk in SE corner (X: 14.2, Z: 10.6)
 	_add_solid_box(root, Vector3(14.2, 0.65, 11.0), Vector3(2.6, 0.70, 0.95), _mat_wood_dark, Vector3.ZERO, true)
 	_add_solid_box(root, Vector3(15.25, 0.65, 9.6), Vector3(0.95, 0.70, 1.9), _mat_wood_dark, Vector3.ZERO, true)
 	_add_hide_zone(root, Vector3(14.0, 0.14, 11.0), "Gầm bàn Quản lý (MNG Office)")
@@ -406,10 +396,8 @@ func _build_restrooms_and_office() -> void:
 	_add_visual_box(root, Vector3(13.8, 1.05, 11.0), Vector3(0.32, 0.10, 0.24), _mat_carpet_red)
 	_add_visual_box(root, Vector3(13.8, 1.13, 11.02), Vector3(0.28, 0.06, 0.22), _mat_ceramic)
 
-	# Staff Lockers along West wall (X: 9.0, Z: 9.8)
 	_add_solid_box(root, Vector3(9.05, 1.05, 9.8), Vector3(0.65, 2.1, 2.2), _mat_wood_dark, Vector3.ZERO, true)
 
-	# Staff Coffee Counter against East wall (X: 15.2, Z: 7.4)
 	_add_solid_box(root, Vector3(15.2, 0.65, 7.4), Vector3(0.90, 0.70, 1.6), _mat_wood_honey, Vector3.ZERO, true)
 	_add_hide_zone(root, Vector3(15.2, 0.14, 7.4), "Gầm quầy cà phê Nhân viên")
 	_add_visual_cyl(root, Vector3(15.2, 1.11, 7.4), 0.11, 0.13, 0.22, _mat_copper)
@@ -420,7 +408,6 @@ func _build_fastfood_dining_and_counter() -> void:
 	root.name = "Room_FastFoodDining"
 	add_child(root)
 
-	# 1. Front Order & Pickup Counter (X: 0.8, Z: 0.5) facing Dining Hall + 3 Cash Registers + Menu Boards
 	_add_solid_box(root, Vector3(0.8, 0.62, 0.5), Vector3(1.05, 0.68, 5.0), _mat_wood_dark, Vector3.ZERO, true)
 	_add_visual_box(root, Vector3(0.8, 0.99, 0.5), Vector3(1.14, 0.06, 5.10), _mat_brass)
 	_add_solid_box(root, Vector3(0.8, 0.14, -1.85), Vector3(1.05, 0.28, 0.22), _mat_cast_iron)
@@ -431,28 +418,23 @@ func _build_fastfood_dining_and_counter() -> void:
 		_add_visual_box(root, Vector3(0.78, 1.14, rz), Vector3(0.36, 0.24, 0.42), _mat_cast_iron)
 		_add_visual_box(root, Vector3(0.62, 1.28, rz), Vector3(0.06, 0.18, 0.34), _mat_bulb_glow)
 
-	# Overhead Glowing Fast-Food Menu Boards along Spine Wall above Order Window
 	for mz in [-0.7, 0.5, 1.7]:
 		_add_visual_box(root, Vector3(1.82, 2.75, mz), Vector3(0.08, 0.72, 1.05), _mat_brass)
 		_add_visual_box(root, Vector3(1.77, 2.75, mz), Vector3(0.04, 0.58, 0.92), _mat_bulb_glow)
 
-	# 2. Self-Serve Drink & Condiment Island (X: -5.8, Z: 0.5)
 	_add_solid_box(root, Vector3(-5.8, 0.62, 0.5), Vector3(1.35, 0.68, 3.0), _mat_wood_warm, Vector3.ZERO, true)
 	_add_visual_box(root, Vector3(-5.8, 0.99, 0.5), Vector3(1.42, 0.06, 3.08), _mat_ceramic)
 	_add_solid_box(root, Vector3(-5.8, 0.14, -0.85), Vector3(1.35, 0.28, 0.20), _mat_cast_iron)
 	_add_solid_box(root, Vector3(-5.8, 0.14, 1.85), Vector3(1.35, 0.28, 0.20), _mat_cast_iron)
 	_add_hide_zone(root, Vector3(-5.8, 0.14, 0.5), "Gầm quầy Nước ngọt tự phục vụ")
-	# Soda fountain dispensers & cup stacks
 	for sz in [-0.2, 0.8]:
 		_add_visual_box(root, Vector3(-5.8, 1.28, sz), Vector3(0.48, 0.52, 0.58), _mat_cast_iron)
 		_add_visual_cyl(root, Vector3(-5.55, 1.22, sz - 0.12), 0.04, 0.04, 0.14, _mat_brass)
 		_add_visual_cyl(root, Vector3(-5.55, 1.22, sz + 0.12), 0.04, 0.04, 0.14, _mat_copper)
 
-	# 3. Red Carpet Runners in Order Queue & Entrance
 	_add_visual_box(root, Vector3(-2.5, 0.012, 0.5), Vector3(3.2, 0.008, 4.6), _mat_carpet_red)
 	_add_visual_box(root, Vector3(-11.5, 0.012, 0.5), Vector3(7.6, 0.008, 2.2), _mat_carpet_red)
 
-	# 4. 8 Clean Orthogonal Fast-Food Dining Tables (4 North, 4 South) — wide >= 2.6m aisles
 	var dining_tables := [
 		Vector3(-12.2, 0.0, -9.6),
 		Vector3(-7.0, 0.0, -9.6),
@@ -466,8 +448,8 @@ func _build_fastfood_dining_and_counter() -> void:
 	for tp in dining_tables:
 		_build_dining_table_set(root, tp, 0.0, "Gầm bàn Ăn nhanh")
 
-	# 5. West Entrance Waiting Bench & Framed Posters
-	_add_solid_box(root, Vector3(-15.3, 0.28, -2.5), Vector3(0.75, 0.56, 2.0), _mat_wood_warm)
+	# Waiting benches strictly clear of the Alley Mouse Hole at Z = -1.5
+	_add_solid_box(root, Vector3(-15.3, 0.28, -3.4), Vector3(0.75, 0.56, 1.8), _mat_wood_warm)
 	_add_solid_box(root, Vector3(-15.3, 0.28, 3.5), Vector3(0.75, 0.56, 2.0), _mat_wood_warm)
 	for fx in [-11.5, -4.5]:
 		_add_visual_box(root, Vector3(fx, 2.15, -12.44), Vector3(1.35, 0.95, 0.05), _mat_brass)
@@ -493,6 +475,52 @@ func _build_dining_table_set(parent: Node3D, center: Vector3, rot_y: float, hide
 
 	for offset in [Vector3(0.92, 0.24, 0.0), Vector3(-0.92, 0.24, 0.0), Vector3(0.0, 0.24, 0.92), Vector3(0.0, 0.24, -0.92)]:
 		_add_solid_box(holder, offset, Vector3(0.42, 0.48, 0.42), _mat_wood_warm)
+
+
+func _build_outdoor_trash_alley() -> void:
+	var alley := Node3D.new()
+	alley.name = "Outdoor_TrashAlley"
+	add_child(alley)
+
+	var mat_asphalt := _make_mat(Color(0.16, 0.14, 0.12), 0.92, 0.0, false)
+	var mat_dumpster := _make_mat(Color(0.24, 0.28, 0.18), 0.68, 0.35, true)
+	var mat_trash_bag := _make_mat(Color(0.10, 0.09, 0.08), 0.55, 0.05, true)
+	var mat_cardboard := _make_mat(Color(0.58, 0.42, 0.22), 0.88, 0.0, true)
+
+	_add_solid_box(alley, Vector3(-19.4, -0.15, -2.5), Vector3(6.8, 0.30, 14.4), mat_asphalt)
+	_add_solid_box(alley, Vector3(-22.65, 1.4, -2.5), Vector3(0.28, 2.8, 14.4), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(alley, Vector3(-19.4, 1.4, -9.65), Vector3(6.8, 2.8, 0.28), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(alley, Vector3(-19.4, 1.4, 4.65), Vector3(6.8, 2.8, 0.28), _mat_wood_dark, Vector3.ZERO, true)
+
+	_add_solid_box(alley, Vector3(-17.8, 0.72, -6.2), Vector3(1.8, 1.44, 2.6), mat_dumpster, Vector3.ZERO, true)
+	_add_solid_box(alley, Vector3(-17.8, 1.48, -6.2), Vector3(1.9, 0.12, 2.7), _mat_cast_iron, Vector3(0, 0, -5))
+	_add_hide_zone(alley, Vector3(-19.2, 0.14, -6.2), "Khe cạnh Thùng Rác Lớn")
+
+	_add_solid_cyl(alley, Vector3(-17.4, 0.34, -3.9), 0.42, 0.68, mat_trash_bag)
+	_add_solid_cyl(alley, Vector3(-18.2, 0.28, -3.4), 0.34, 0.56, mat_trash_bag)
+	_add_solid_box(alley, Vector3(-17.5, 0.32, 1.6), Vector3(0.95, 0.64, 0.95), mat_cardboard)
+	_add_solid_box(alley, Vector3(-17.5, 0.86, 1.8), Vector3(0.68, 0.44, 0.68), mat_cardboard, Vector3(0, 14, 0))
+	_add_solid_box(alley, Vector3(-21.2, 0.38, 1.2), Vector3(1.1, 0.76, 1.4), _mat_wood_warm)
+
+	_add_visual_box(alley, Vector3(-16.45, 3.10, -1.5), Vector3(0.55, 0.08, 0.08), _mat_cast_iron)
+	_add_visual_cyl(alley, Vector3(-16.70, 2.98, -1.5), 0.08, 0.26, 0.18, _mat_brass)
+	_add_visual_cyl(alley, Vector3(-16.70, 2.88, -1.5), 0.06, 0.06, 0.10, _mat_bulb_glow)
+
+	var alley_spot := SpotLight3D.new()
+	alley_spot.position = Vector3(-16.70, 2.84, -1.5)
+	alley_spot.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	alley_spot.light_color = Color(1.0, 0.78, 0.32)
+	alley_spot.light_energy = 3.4
+	alley_spot.spot_range = 9.5
+	alley_spot.spot_angle = 68.0
+	alley.add_child(alley_spot)
+
+	var hole_glow := OmniLight3D.new()
+	hole_glow.position = Vector3(-16.35, 0.32, -1.5)
+	hole_glow.light_color = Color(1.0, 0.80, 0.32)
+	hole_glow.light_energy = 0.85
+	hole_glow.omni_range = 2.4
+	alley.add_child(hole_glow)
 
 
 func _build_lighting_and_beams() -> void:

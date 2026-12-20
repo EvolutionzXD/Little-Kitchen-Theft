@@ -155,6 +155,10 @@ func _ready() -> void:
 			gm.player_died.connect(_on_player_died)
 		if gm.has_signal("food_collected") and prototype_hud:
 			gm.food_collected.connect(prototype_hud.set_food_count)
+			gm.food_collected.connect(func(_cnt: int, _w: float):
+				if _cnt > 0:
+					prototype_hud.add_inventory_item("🧀", "Phô Mai Vàng")
+			)
 			prototype_hud.set_food_count(int(gm.get("food_count")), float(gm.get("carried_weight")))
 		if gm.has_signal("royal_cheese_stashed"):
 			gm.royal_cheese_stashed.connect(_refresh_objective_status)
@@ -493,6 +497,8 @@ func _setup_puzzle_system() -> void:
 		_puzzle_system.prompt_requested.connect(func(msg: String, dur: float):
 			prototype_hud.set_prompt_text(msg, dur)
 		)
+		_puzzle_system.inventory_item_picked.connect(prototype_hud.add_inventory_item)
+		_puzzle_system.inventory_item_consumed.connect(prototype_hud.remove_inventory_item)
 	_puzzle_system.power_state_changed.connect(func(is_power_on: bool):
 		if _darkness_controller:
 			_darkness_controller.set_blackout(not is_power_on)

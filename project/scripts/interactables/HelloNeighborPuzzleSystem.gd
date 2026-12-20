@@ -10,6 +10,8 @@ class_name HelloNeighborPuzzleSystem
 signal prompt_requested(text: String, duration: float)
 signal power_state_changed(is_power_on: bool)
 signal heavy_cheese_spawned(item: HeavyFoodItem)
+signal inventory_item_picked(icon: String, label: String)
+signal inventory_item_consumed(label_substring: String)
 
 var _mouse: MouseController = null
 var _chef: ChefController = null
@@ -287,6 +289,7 @@ func _trigger_pickup_key() -> void:
 		_mouse.camera_rig.add_trauma(0.18)
 
 	_active_prompt = ""
+	inventory_item_picked.emit("🔑", "Chìa Khóa Đồng (Mở Lồng Phô Mai)")
 	prompt_requested.emit("🔑 Đã nhặt Chìa Khóa Đồng! Quay lại Đảo Bếp mở Lồng Phô Mai!", 4.0)
 
 
@@ -319,6 +322,8 @@ func _trigger_open_vault() -> void:
 		_mouse.camera_rig.add_trauma(0.38)
 
 	_active_prompt = ""
+	inventory_item_consumed.emit("Chìa Khóa Đồng")
+	inventory_item_picked.emit("🧀", "Phô Mai Hoàng Gia")
 	prompt_requested.emit("🧀 MỞ LỒNG THÀNH CÔNG! Nhấn [Q] để KÉO Phô Mai Hoàng Gia về Vùng Tập Kết!", 5.0)
 
 
@@ -329,6 +334,7 @@ func _spawn_pushable_props() -> void:
 
 	# 1) Pushable Wooden Step Crates (mouse pushes them to walls/counters & jumps on top!)
 	var crates := [
+		{ "name": "Thùng gỗ tập đẩy (Bãi Rác)",     "pos": Vector3(-18.6, 0.24, -0.8), "size": Vector3(0.46, 0.44, 0.46) },
 		{ "name": "Thùng gỗ kê chân (Kho Cầu Dao)", "pos": Vector3(13.2, 0.24, -10.8), "size": Vector3(0.46, 0.44, 0.46) },
 		{ "name": "Thùng gỗ kê chân (Đảo Bếp)",     "pos": Vector3(10.8, 0.24, 0.5),   "size": Vector3(0.46, 0.44, 0.46) },
 		{ "name": "Hộp gỗ nhỏ (Quầy Order)",        "pos": Vector3(-3.2, 0.22, -0.5),  "size": Vector3(0.42, 0.40, 0.42) },
@@ -353,6 +359,8 @@ func _spawn_pushable_props() -> void:
 		{ "name": "Chai dầu ô-liu",      "pos": Vector3(15.1, 1.18, -1.2),  "r": 0.07, "h": 0.30, "col": Color(0.72, 0.52, 0.16), "mass": 0.50 },
 		# On U-Bar Counter & Foyer floor near spawn so player can immediately push & test physics!
 		{ "name": "Chai rượu Quầy Bar",  "pos": Vector3(-9.0, 1.24, 4.4),   "r": 0.07, "h": 0.28, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
+		# In Outdoor Trash Alley Tutorial + Foyer so player can test pushing right away!
+		{ "name": "Lon thiếc Bãi Rác",   "pos": Vector3(-18.8, 0.12, -2.1), "r": 0.09, "h": 0.22, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
 		{ "name": "Lon thiếc cũ",        "pos": Vector3(-4.6, 0.12, -1.4),  "r": 0.09, "h": 0.22, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
 		{ "name": "Hũ mật ong gỗ",       "pos": Vector3(-4.4, 0.13, -0.9),  "r": 0.10, "h": 0.24, "col": Color(0.90, 0.64, 0.18), "mass": 0.50 },
 	]
@@ -418,7 +426,7 @@ func _attach_ink_outline(mat: StandardMaterial3D) -> void:
 	var sm := ShaderMaterial.new()
 	sm.shader = sh
 	sm.set_shader_parameter("outline_color", Color(0.06, 0.04, 0.03, 1.0))
-	sm.set_shader_parameter("outline_thickness", 0.012)
+	sm.set_shader_parameter("outline_width", 0.012)
 	mat.next_pass = sm
 
 
