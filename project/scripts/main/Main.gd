@@ -20,6 +20,7 @@ var _debug_cam_active: bool = false
 var _puzzle_system: HelloNeighborPuzzleSystem = null
 var _darkness_controller: AtmosphereDarknessController = null
 var _oob_deadzone: OutOfBoundsDeadzone = null
+var _alley_intro: AlleyIntroSequence = null
 var _initial_mouse_spawn: Vector3 = Vector3(-1.5, 0.12, 4.5)
 
 
@@ -29,6 +30,7 @@ func _ready() -> void:
 	_setup_atmosphere_particles()
 	_setup_darkness_controller()
 	_setup_puzzle_system()
+	_setup_alley_intro()
 	_setup_out_of_bounds_deadzone()
 	_setup_debug_tools()
 	if mouse_player and prototype_hud:
@@ -543,6 +545,18 @@ func _process(delta: float) -> void:
 	_refresh_objective_status()
 	if prototype_hud and chef_ai and prototype_hud.debug_panel and prototype_hud.debug_panel.visible:
 		prototype_hud.set_annoyance_debug_info(chef_ai.get_annoyance_debug_info())
+
+
+func _setup_alley_intro() -> void:
+	_alley_intro = AlleyIntroSequence.new()
+	_alley_intro.name = "AlleyIntroSequence"
+	add_child(_alley_intro)
+	if mouse_player:
+		_alley_intro.bind_mouse(mouse_player)
+	if prototype_hud:
+		_alley_intro.prompt_requested.connect(func(msg: String, dur: float):
+			prototype_hud.set_prompt_text(msg, dur)
+		)
 
 
 func _setup_out_of_bounds_deadzone() -> void:

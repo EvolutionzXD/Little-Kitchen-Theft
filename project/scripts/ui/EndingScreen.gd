@@ -5,25 +5,53 @@ class_name EndingScreen
 signal restart_requested
 signal quit_requested
 
+const GOOD_ENDING_IMG := preload("res://assets/ui/ending_good.jpg")
+const BAD_ENDING_IMG := preload("res://assets/ui/ending_bad.jpg")
+
 @onready var title_label: Label = $CenterContainer/Panel/VBox/TitleLabel
 @onready var subtitle_label: Label = $CenterContainer/Panel/VBox/SubtitleLabel
 @onready var stats_label: Label = $CenterContainer/Panel/VBox/StatsLabel
 @onready var restart_button: Button = $CenterContainer/Panel/VBox/ButtonRow/RestartButton
 @onready var quit_button: Button = $CenterContainer/Panel/VBox/ButtonRow/QuitButton
 
+var _bg_art: TextureRect = null
+var _bg_tint: ColorRect = null
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
+	_ensure_cinematic_backdrop()
 	if restart_button:
 		restart_button.pressed.connect(_on_restart_pressed)
 	if quit_button:
 		quit_button.pressed.connect(_on_quit_pressed)
 
 
+func _ensure_cinematic_backdrop() -> void:
+	_bg_art = TextureRect.new()
+	_bg_art.name = "EndingIllustrationBG"
+	_bg_art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bg_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_bg_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_bg_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bg_art)
+	move_child(_bg_art, 0)
+
+	_bg_tint = ColorRect.new()
+	_bg_tint.name = "EndingIllustrationTint"
+	_bg_tint.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bg_tint.color = Color(0.03, 0.02, 0.01, 0.42)
+	_bg_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bg_tint)
+	move_child(_bg_tint, 1)
+
+
 func show_ending(ending_id: String, stats: Dictionary) -> void:
 	visible = true
 	var is_good := ending_id == "GOOD_ENDING"
+	if _bg_art:
+		_bg_art.texture = GOOD_ENDING_IMG if is_good else BAD_ENDING_IMG
 	var food := int(stats.get("food_count", 0))
 	var quota := int(stats.get("good_ending_food_quota", 5))
 	var cheese_ok := bool(stats.get("royal_cheese_secured", false))
