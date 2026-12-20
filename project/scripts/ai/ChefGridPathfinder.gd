@@ -6,7 +6,7 @@ class_name ChefGridPathfinder
 @export var bounds_min: Vector2 = Vector2(-16.5, -13.0)
 @export var bounds_max: Vector2 = Vector2(16.5, 13.0)
 @export var cell_size: float = 0.5
-@export var chef_clearance_radius: float = 0.56
+@export var chef_clearance_radius: float = 0.40
 @export var sample_height_y: float = 1.50
 
 var _astar: AStarGrid2D = AStarGrid2D.new()

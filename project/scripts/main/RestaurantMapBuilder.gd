@@ -268,24 +268,24 @@ func _build_interior_walls_and_doors() -> void:
 	_add_wall_with_door_gap(walls, false, -13.0, -4.0, 1.0, -1.5, 1.8, _mat_wood_dark)
 	_add_solid_box(walls, Vector3(-14.5, 2.0, 1.0), Vector3(3.0, 4.0, 0.3), _mat_wood_dark, Vector3.ZERO, true)
 
-	# 6. RESTROOMS block (X: +4.2..+10.6, Z: +5.2..+10.0) — 2 side-by-side stalls!
+	# 6. RESTROOMS block (X: +4.2..+9.8, Z: +5.2..+10.0) — 2 side-by-side stalls leaving a wide 2.4m hallway to MNG Office!
 	_add_solid_box(walls, Vector3(4.2, 2.0, 7.6), Vector3(0.3, 4.0, 4.8), _mat_wood_dark, Vector3.ZERO, true)   # West wall
-	_add_solid_box(walls, Vector3(7.4, 2.0, 7.6), Vector3(0.24, 4.0, 4.8), _mat_wood_dark, Vector3.ZERO, true)  # Center divider
-	_add_solid_box(walls, Vector3(10.6, 2.0, 7.6), Vector3(0.3, 4.0, 4.8), _mat_wood_dark, Vector3.ZERO, true)  # East wall
-	_add_solid_box(walls, Vector3(7.4, 2.0, 10.0), Vector3(6.6, 4.0, 0.3), _mat_wood_dark, Vector3.ZERO, true)  # South wall
-	# North wall of Restrooms with 2 doors (left stall at X=5.8, right stall at X=9.0)
-	_add_solid_box(walls, Vector3(4.6, 2.0, 5.2), Vector3(0.8, 4.0, 0.3), _mat_wood_dark, Vector3.ZERO, true)
-	_add_solid_box(walls, Vector3(7.4, 2.0, 5.2), Vector3(1.6, 4.0, 0.3), _mat_wood_dark, Vector3.ZERO, true)
-	_add_solid_box(walls, Vector3(10.2, 2.0, 5.2), Vector3(0.8, 4.0, 0.3), _mat_wood_dark, Vector3.ZERO, true)
-	_add_solid_box(walls, Vector3(7.4, 3.58, 5.2), Vector3(6.6, 0.84, 0.3), _mat_wood_dark, Vector3.ZERO, true)
-	_add_door(walls, Vector3(5.8, 0.0, 5.2), 0.0, "Door_Restroom_Left")
-	_add_door(walls, Vector3(9.0, 0.0, 5.2), 0.0, "Door_Restroom_Right")
+	_add_solid_box(walls, Vector3(7.0, 2.0, 7.6), Vector3(0.24, 4.0, 4.8), _mat_wood_dark, Vector3.ZERO, true)  # Center divider
+	_add_solid_box(walls, Vector3(9.8, 2.0, 7.6), Vector3(0.3, 4.0, 4.8), _mat_wood_dark, Vector3.ZERO, true)   # East wall
+	_add_solid_box(walls, Vector3(7.0, 2.0, 10.0), Vector3(5.8, 4.0, 0.3), _mat_wood_dark, Vector3.ZERO, true)  # South wall
+	# North wall of Restrooms with 2 doors (left stall at X=5.6, right stall at X=8.4)
+	_add_solid_box(walls, Vector3(4.5, 2.0, 5.2), Vector3(0.6, 4.0, 0.3), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(walls, Vector3(7.0, 2.0, 5.2), Vector3(1.2, 4.0, 0.3), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(walls, Vector3(9.5, 2.0, 5.2), Vector3(0.6, 4.0, 0.3), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(walls, Vector3(7.0, 3.58, 5.2), Vector3(5.8, 0.84, 0.3), _mat_wood_dark, Vector3.ZERO, true)
+	_add_door(walls, Vector3(5.6, 0.0, 5.2), 0.0, "Door_Restroom_Left")
+	_add_door(walls, Vector3(8.4, 0.0, 5.2), 0.0, "Door_Restroom_Right")
 
-	# 7. MNG OFFICE (Manager's Office, X: +11.8..+16.0, Z: +5.2..+9.4)
-	_add_solid_box(walls, Vector3(13.9, 2.0, 5.2), Vector3(4.2, 4.0, 0.3), _mat_wood_warm, Vector3.ZERO, true)  # North wall
-	_add_solid_box(walls, Vector3(13.9, 2.0, 9.4), Vector3(4.2, 4.0, 0.3), _mat_wood_warm, Vector3.ZERO, true)  # South wall
-	_add_wall_with_door_gap(walls, false, 11.8, 5.2, 9.4, 6.4, 1.4, _mat_wood_warm)
-	_add_door(walls, Vector3(11.8, 0.0, 6.4), 90.0, "Door_MngOffice")
+	# 7. MNG OFFICE (Manager's Office, X: +12.2..+16.0, Z: +5.2..+9.4) — wide doorway at X=12.2, Z=6.6
+	_add_solid_box(walls, Vector3(14.1, 2.0, 5.2), Vector3(3.8, 4.0, 0.3), _mat_wood_warm, Vector3.ZERO, true)  # North wall
+	_add_solid_box(walls, Vector3(14.1, 2.0, 9.4), Vector3(3.8, 4.0, 0.3), _mat_wood_warm, Vector3.ZERO, true)  # South wall
+	_add_wall_with_door_gap(walls, false, 12.2, 5.2, 9.4, 6.6, 1.7, _mat_wood_warm)
+	_add_door(walls, Vector3(12.2, 0.0, 6.6), 90.0, "Door_MngOffice")
 
 	# 8. EMPLOYEE BREAK AREA (SE corner, X: +7.6..+16.0, Z: +9.4..+12.5)
 	_add_solid_box(walls, Vector3(7.6, 2.0, 11.25), Vector3(0.3, 4.0, 2.5), _mat_wood_warm, Vector3.ZERO, true)
@@ -404,8 +404,8 @@ func _build_restrooms_office_and_break() -> void:
 	root.name = "Room_StaffAndRestrooms"
 	add_child(root)
 
-	# Two Restrooms (Left X=5.8, Right X=9.0; Z: 5.2..10.0)
-	for rx in [5.8, 9.0]:
+	# Two Restrooms (Left X=5.6, Right X=8.4; Z: 5.2..10.0)
+	for rx in [5.6, 8.4]:
 		# Sink vanity on North wall (z = 5.65)
 		_add_solid_box(root, Vector3(rx + 0.7, 0.68, 5.68), Vector3(1.1, 0.64, 0.58), _mat_wood_warm)
 		_add_visual_cyl(root, Vector3(rx + 0.7, 1.04, 5.68), 0.22, 0.18, 0.08, _mat_ceramic)
