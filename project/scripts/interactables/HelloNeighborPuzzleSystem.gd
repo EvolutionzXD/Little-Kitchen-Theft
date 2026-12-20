@@ -303,7 +303,7 @@ func _spawn_pushable_props() -> void:
 
 	# 1) Pushable Wooden Step Crates (mouse pushes them to walls/counters & jumps on top!)
 	var crates := [
-		{ "name": "Thùng gỗ tập đẩy (Bãi Rác)",     "pos": Vector3(-18.6, 0.23, -0.8), "size": Vector3(0.46, 0.44, 0.46) },
+		{ "name": "Thùng gỗ tập đẩy (Bãi Rác)",     "pos": Vector3(7.0, 0.23, -15.2),  "size": Vector3(0.46, 0.44, 0.46) },
 		{ "name": "Thùng gỗ kê chân (Kho Cầu Dao)", "pos": Vector3(13.2, 0.23, -11.2), "size": Vector3(0.46, 0.44, 0.46) },
 		{ "name": "Thùng gỗ kê chân (Đảo Bếp)",     "pos": Vector3(10.6, 0.23, 0.5),   "size": Vector3(0.46, 0.44, 0.46) },
 		{ "name": "Hộp gỗ nhỏ (Sảnh Lễ Tân)",       "pos": Vector3(-6.2, 0.21, -0.4),  "size": Vector3(0.42, 0.40, 0.42) },
@@ -329,7 +329,7 @@ func _spawn_pushable_props() -> void:
 		# On U-Bar Counter & Foyer floor near spawn so player can immediately push & test physics!
 		{ "name": "Chai rượu Quầy Bar",  "pos": Vector3(-9.0, 1.24, 4.4),   "r": 0.07, "h": 0.28, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
 		# In Outdoor Trash Alley Tutorial + Foyer so player can test pushing right away!
-		{ "name": "Lon thiếc Bãi Rác",   "pos": Vector3(-18.8, 0.12, -2.1), "r": 0.09, "h": 0.22, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
+		{ "name": "Lon thiếc Bãi Rác",   "pos": Vector3(10.6, 0.12, -15.5), "r": 0.09, "h": 0.22, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
 		{ "name": "Lon thiếc cũ",        "pos": Vector3(-4.6, 0.12, -1.4),  "r": 0.09, "h": 0.22, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
 		{ "name": "Hũ mật ong gỗ",       "pos": Vector3(-4.4, 0.13, -0.9),  "r": 0.10, "h": 0.24, "col": Color(0.90, 0.64, 0.18), "mass": 0.50 },
 	]

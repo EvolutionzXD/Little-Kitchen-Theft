@@ -2,8 +2,8 @@ extends Node3D
 class_name OutOfBoundsDeadzone
 ## Perimeter + under-floor Deadzone triggers that immediately end the run (DEAD) if Mouse escapes map bounds.
 
-@export var map_half_x: float = 23.5
-@export var map_half_z: float = 13.5
+@export var map_half_x: float = 18.5
+@export var map_half_z: float = 19.5
 @export var trigger_margin_xz: float = 0.6
 @export var floor_fail_y: float = -0.8
 @export var deadzone_reason: String = "Bạn đã rơi ra ngoài bản đồ!"

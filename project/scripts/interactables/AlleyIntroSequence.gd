@@ -21,7 +21,7 @@ enum IntroPhase {
 var phase: IntroPhase = IntroPhase.OUTSIDE_LOCKED
 var _mouse: MouseController = null
 
-var _vent_pos: Vector3 = Vector3(-16.15, 0.23, -1.5)
+var _vent_pos: Vector3 = Vector3(8.5, 0.25, -12.65)
 var _loose_vent_root: Node3D = null
 var _loose_vent_blocker: StaticBody3D = null
 var _sealed_plate_root: Node3D = null
@@ -83,8 +83,8 @@ func _process(delta: float) -> void:
 				var am := get_node_or_null("/root/AudioManager")
 				if am and am.has_method("play_sfx_3d"):
 					am.play_sfx_3d("chef_footstep", _vent_pos + Vector3(-2.5, 0.0, 0.0), -2.0, randf_range(0.75, 0.90))
-			# Once mouse climbs through the vent into the restaurant & takes cover (or reaches Foyer interior)
-			if _mouse.global_position.x > -15.25 and (_mouse.is_hidden_in_hide_zone() or _mouse.global_position.x > -11.5):
+			# Once mouse climbs through the North Alley vent into Storage/Kitchen & takes cover
+			if _mouse.global_position.z > -12.1 and (_mouse.is_hidden_in_hide_zone() or _mouse.global_position.z > -10.0):
 				_begin_chef_repair_and_seal()
 		IntroPhase.CHEF_REPAIRING:
 			_repair_timer += delta
@@ -155,11 +155,11 @@ func _build_loose_vent() -> void:
 	for i in 4:
 		var bar := MeshInstance3D.new()
 		var bm := BoxMesh.new()
-		bm.size = Vector3(0.05, 0.42, 0.04)
+		bm.size = Vector3(0.04, 0.46, 0.05)
 		bar.mesh = bm
 		bar.material_override = grate_mat
-		bar.position = Vector3(-0.14, 0.0, -0.22 + float(i) * 0.14)
-		bar.rotation_degrees = Vector3(12.0 if i % 2 == 0 else -8.0, 0.0, 6.0)
+		bar.position = Vector3(-0.24 + float(i) * 0.16, 0.0, -0.14)
+		bar.rotation_degrees = Vector3(6.0, 0.0, 12.0 if i % 2 == 0 else -8.0)
 		_loose_vent_root.add_child(bar)
 
 	# Solid blocker preventing mouse from walking through until broken by rolling object
@@ -168,7 +168,7 @@ func _build_loose_vent() -> void:
 	_loose_vent_blocker.collision_layer = 1
 	var col := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
-	bs.size = Vector3(0.32, 0.48, 0.62)
+	bs.size = Vector3(0.76, 0.52, 0.34)
 	col.shape = bs
 	_loose_vent_blocker.add_child(col)
 	_loose_vent_root.add_child(_loose_vent_blocker)
@@ -180,7 +180,7 @@ func _build_rolling_breaker_ball() -> void:
 	_rolling_ball.prop_display_name = "Lon Sắt Nặng"
 	_rolling_ball.push_mass = 0.9
 	_rolling_ball.is_step_crate = false
-	_rolling_ball.position = Vector3(-18.2, 0.16, -1.5)
+	_rolling_ball.position = Vector3(8.5, 0.16, -14.6)
 
 	var col := CollisionShape3D.new()
 	var sph := SphereShape3D.new()
@@ -212,7 +212,7 @@ func _build_sealed_plate_and_chef_repair() -> void:
 
 	var plate := MeshInstance3D.new()
 	var pm := BoxMesh.new()
-	pm.size = Vector3(0.28, 0.48, 0.64)
+	pm.size = Vector3(0.76, 0.52, 0.28)
 	plate.mesh = pm
 	var pmat := StandardMaterial3D.new()
 	pmat.albedo_color = Color(0.28, 0.18, 0.09)
@@ -226,7 +226,7 @@ func _build_sealed_plate_and_chef_repair() -> void:
 	body.collision_layer = 0
 	var col := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
-	bs.size = Vector3(0.32, 0.50, 0.66)
+	bs.size = Vector3(0.78, 0.54, 0.34)
 	col.shape = bs
 	body.add_child(col)
 	_sealed_plate_root.add_child(body)
@@ -237,12 +237,12 @@ func _build_sealed_plate_and_chef_repair() -> void:
 	_chef_bend_sprite.texture = CHEF_BEND_TEX
 	_chef_bend_sprite.hframes = 4
 	_chef_bend_sprite.vframes = 2
-	_chef_bend_sprite.frame = 2 # Facing East into the vent
+	_chef_bend_sprite.frame = 0
 	_chef_bend_sprite.pixel_size = 0.0056
 	_chef_bend_sprite.offset = Vector2(0, 180)
 	_chef_bend_sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	_chef_bend_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	_chef_bend_sprite.position = Vector3(-16.95, 0.05, -1.5)
+	_chef_bend_sprite.position = Vector3(8.5, 0.05, -13.55)
 	_chef_bend_sprite.visible = false
 	add_child(_chef_bend_sprite)
 
@@ -253,7 +253,7 @@ func _build_street_car() -> void:
 	add_child(_street_cars_root)
 
 	_active_car = Node3D.new()
-	_active_car.position = Vector3(-25.6, 0.45, -24.0)
+	_active_car.position = Vector3(20.0, 0.45, -30.0)
 	_street_cars_root.add_child(_active_car)
 
 	var body_mat := StandardMaterial3D.new()
@@ -316,9 +316,9 @@ func _update_passing_cars(delta: float) -> void:
 
 	_active_car.visible = true
 	_active_car.position.z += _car_dir * _car_speed * delta
-	if absf(_active_car.position.z) > 26.0:
-		_car_spawn_timer = randf_range(4.0, 7.5)
+	if _active_car.position.z > 14.0 or _active_car.position.z < -34.0:
+		_car_spawn_timer = randf_range(3.5, 6.5)
 		_car_dir = -_car_dir
-		_active_car.position.z = -25.0 * _car_dir
-		_active_car.position.x = -25.0 if _car_dir > 0.0 else -27.2
+		_active_car.position.z = -32.0 if _car_dir > 0.0 else 12.0
+		_active_car.position.x = 19.6 if _car_dir > 0.0 else 22.0
 		_active_car.rotation_degrees.y = 0.0 if _car_dir > 0.0 else 180.0
