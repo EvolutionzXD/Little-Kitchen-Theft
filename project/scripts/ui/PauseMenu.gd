@@ -147,6 +147,8 @@ func close_pause() -> void:
 		is_settings_only = false
 		settings_closed_only.emit()
 		return
+	if get_tree():
+		get_tree().paused = false
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_method("set_state") and int(gm.get("current_state")) == gm.GameState.PAUSED:
 		gm.set_state(gm.GameState.PLAYING)

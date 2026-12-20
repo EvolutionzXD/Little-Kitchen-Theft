@@ -179,11 +179,11 @@ func _on_sound_event_emitted(origin: Vector3, radius: float, loudness: float, so
 	var vol_db := clampf(linear_to_db(clampf(loudness * 0.45, 0.12, 1.4)), -20.0, 2.0)
 	var pitch := randf_range(0.93, 1.08)
 	if is_mouse_step:
-		# Soft, subtle tiny paw taps instead of loud repetitive footstep clicks
+		# Delicate tiny mouse paw pitter-patter
 		if source_tag == "mouse_crouch":
 			return
-		vol_db = -17.0 if source_tag == "mouse_walk" else -13.0
-		pitch = randf_range(0.76, 0.90)
+		vol_db = -11.0 if source_tag == "mouse_walk" else -7.5
+		pitch = randf_range(0.92, 1.15)
 	play_sfx_3d(source_tag, origin, maxf(radius * 1.35, 6.0), vol_db, cooldown, pitch)
 
 
@@ -310,6 +310,12 @@ func _get_or_build_stream(sound_id: String, is_bgm: bool) -> AudioStream:
 	if _stream_cache.has(cache_key):
 		return _stream_cache[cache_key]
 
+	# Use delicate tiny mouse-paw pitter-patter instead of heavy human boot/heel .ogg footsteps!
+	if not is_bgm and sound_id in ["mouse_walk", "mouse_sprint", "mouse_crouch"]:
+		var paw := _build_mouse_paw_tap(sound_id == "mouse_sprint")
+		_stream_cache[cache_key] = paw
+		return paw
+
 	var folder := "bgm" if is_bgm else "sfx"
 	for ext in ["ogg", "wav"]:
 		var path := "res://assets/audio/%s/%s.%s" % [folder, sound_id, ext]
@@ -370,6 +376,39 @@ func _synthesize_procedural_wav(sound_id: String) -> AudioStreamWAV:
 			return _build_tone(420.0, 260.0, 0.07, 0.22, 0.35)
 		_:
 			return _build_tone(320.0, 220.0, 0.08, 0.18, 0.28)
+
+
+func _build_mouse_paw_tap(is_sprint: bool) -> AudioStreamWAV:
+	# Ultra-short delicate tiny mouse paw pitter-patter (no low-end heel thump!)
+	var dur := 0.055 if is_sprint else 0.032
+	var n := maxi(int(SAMPLE_RATE * dur), 128)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var prev_noise := 0.0
+	for i in range(n):
+		var t := float(i) / float(n)
+		# Soft tiny double-pat for sprint, single delicate velvet pat for walk
+		var env := 0.0
+		if is_sprint:
+			var e1 := sin(minf(t * 28.0, 1.0) * PI * 0.5) * pow(maxf(1.0 - t * 2.1, 0.0), 2.4)
+			var t2 := maxf(t - 0.48, 0.0) * 2.0
+			var e2 := sin(minf(t2 * 24.0, 1.0) * PI * 0.5) * pow(maxf(1.0 - t2, 0.0), 2.4) if t >= 0.48 else 0.0
+			env = maxf(e1, e2 * 0.85)
+		else:
+			env = sin(minf(t * 18.0, 1.0) * PI * 0.5) * pow(1.0 - t, 2.8)
+		# High-pass soft brush/patter (difference of random samples removes bass thump!)
+		var raw := randf_range(-1.0, 1.0)
+		var hp := (raw - prev_noise) * 0.55
+		prev_noise = raw
+		var s := hp * 0.72 + sin(TAU * 1350.0 * (float(i) / float(SAMPLE_RATE))) * 0.28
+		var amp := 0.26 if is_sprint else 0.18
+		var sample := clampi(int(s * env * amp * 32767.0), -32767, 32767)
+		data.encode_s16(i * 2, sample)
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = SAMPLE_RATE
+	wav.data = data
+	return wav
 
 
 func _build_tone(f_start: float, f_end: float, dur: float, amp: float, noise_mix: float) -> AudioStreamWAV:

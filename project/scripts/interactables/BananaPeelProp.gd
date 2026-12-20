@@ -68,7 +68,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _mouse == null or not is_instance_valid(_mouse):
 		return
 	if state == PeelState.CARRIED_BY_MOUSE:
-		if event.is_action_pressed("drag_action") or event.is_action_pressed("drop_item") or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_Q):
+		if event.is_action_pressed("drag_action") or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_Q):
 			_drop_peel_as_trap()
 			get_viewport().set_input_as_handled()
 	elif state in [PeelState.ON_GROUND_IDLE, PeelState.ARMED_TRAP] and _in_range:

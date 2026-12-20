@@ -43,7 +43,7 @@ signal camera_mode_changed(mode_name: String)
 @onready var spring_arm: SpringArm3D = $SpringArm3D
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
 
-var current_mode: CameraMode = CameraMode.SMOOTH_TURN
+var current_mode: CameraMode = CameraMode.MOUSE_ORBIT
 
 var _yaw: float = 0.0
 var _pitch: float = deg_to_rad(-18.0)
@@ -124,19 +124,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	if gm and int(gm.get("current_state")) == gm.GameState.DEAD:
 		return
 
-	if current_mode == CameraMode.MOUSE_ORBIT:
-		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
-			if event.pressed:
-				_is_right_dragging = true
-				_drag_start_mouse_pos = get_viewport().get_mouse_position()
-				if DisplayServer.get_name() != "headless":
-					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-			else:
-				_stop_right_drag()
-			return
-		if event is InputEventMouseMotion and _is_right_dragging:
-			apply_mouse_look_delta(event.relative)
-			return
+	# Allow Right-Click Drag to orbit the camera in EVERY camera mode (Roblox-style)!
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		if event.pressed:
+			_is_right_dragging = true
+			_drag_start_mouse_pos = get_viewport().get_mouse_position()
+			if DisplayServer.get_name() != "headless":
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		else:
+			_stop_right_drag()
+		return
+	if event is InputEventMouseMotion and _is_right_dragging:
+		apply_mouse_look_delta(event.relative)
+		return
 
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
@@ -219,14 +219,14 @@ func _process(delta: float) -> void:
 	if parent_node == null:
 		return
 
-	if current_mode != CameraMode.MOUSE_ORBIT:
+	if current_mode != CameraMode.MOUSE_ORBIT and not _is_right_dragging:
 		_update_camera_yaw(delta)
 
 	var parent_origin := parent_node.get_global_transform_interpolated().origin
 	var target_pos := parent_origin + Vector3(0.0, _target_height, 0.0)
 	var follow_t := 1.0 - exp(-follow_rate * delta)
 	global_position = global_position.lerp(target_pos, follow_t)
-	var active_pitch := _pitch if current_mode == CameraMode.MOUSE_ORBIT else deg_to_rad(fixed_pitch_deg)
+	var active_pitch := _pitch if (current_mode == CameraMode.MOUSE_ORBIT or _is_right_dragging) else deg_to_rad(fixed_pitch_deg)
 
 	# Decay trauma in real time so screen shake stays smooth even during Hit-Stop
 	var real_dt := delta / maxf(Engine.time_scale, 0.01)

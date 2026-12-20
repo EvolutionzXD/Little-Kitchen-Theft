@@ -1,6 +1,8 @@
 extends Node3D
 ## Root scene wiring the greybox level, mouse player, chef villain, suspicion, HUD, struggle overlay, and death menu.
 
+const BANANA_PEEL_SCRIPT := preload("res://scripts/interactables/BananaPeelProp.gd")
+
 @onready var mouse_player: MouseController = $MousePlayer
 @onready var chef_ai: ChefController = $ChefAI
 @onready var chef_suspicion: ChefSuspicion = $ChefSuspicion
@@ -464,6 +466,8 @@ func _setup_menus_and_settings() -> void:
 				gm_r.reset_run(DisplayServer.get_name() != "headless")
 		)
 		pause_menu.main_menu_requested.connect(func():
+			if prototype_hud:
+				prototype_hud.visible = false
 			if main_menu:
 				main_menu.open_menu()
 		)
@@ -483,6 +487,10 @@ func _setup_menus_and_settings() -> void:
 	if main_menu:
 		var player_cam := rig.camera if rig else null
 		main_menu.bind_orbit_backdrop(player_cam)
+		main_menu.play_requested.connect(func():
+			if prototype_hud:
+				prototype_hud.visible = true
+		)
 		main_menu.settings_requested.connect(func():
 			if pause_menu:
 				main_menu.visible = false
@@ -493,6 +501,8 @@ func _setup_menus_and_settings() -> void:
 		if gm:
 			gm.set("skip_main_menu_on_reload", false)
 		if DisplayServer.get_name() != "headless" and not skip_menu:
+			if prototype_hud:
+				prototype_hud.visible = false
 			main_menu.open_menu()
 	_refresh_objective_status()
 	if prototype_hud and chef_ai and prototype_hud.debug_panel and prototype_hud.debug_panel.visible:
@@ -598,7 +608,7 @@ func _setup_banana_peels() -> void:
 		Vector3(4.2, 0.02, 2.2),     # Kitchen service corner
 	]
 	for i in peel_spots.size():
-		var peel := BananaPeelProp.new()
+		var peel: Node3D = BANANA_PEEL_SCRIPT.new()
 		peel.name = "BananaPeel_%d" % i
 		peel.position = peel_spots[i]
 		add_child(peel)

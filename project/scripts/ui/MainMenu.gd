@@ -81,9 +81,13 @@ func close_menu(resume_playing: bool = true) -> void:
 	if _player_cam:
 		_player_cam.current = true
 	if resume_playing:
+		if get_tree():
+			get_tree().paused = false
 		var gm := get_node_or_null("/root/GameManager")
 		if gm and gm.has_method("set_state"):
 			gm.set_state(gm.GameState.PLAYING)
+		if DisplayServer.get_name() != "headless":
+			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 
 func _process(delta: float) -> void:

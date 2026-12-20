@@ -42,6 +42,7 @@ var _cutscene_sub_lbl: Label = null
 # Paint can trajectory & flying debris physics
 var _can_anim_t: float = 0.0
 var _can_in_range: bool = false
+var _e_key_was_down: bool = false
 var _debris_items: Array[Dictionary] = []
 
 # Cutscene state
@@ -143,6 +144,13 @@ func _process(delta: float) -> void:
 	if _mouse == null or not is_instance_valid(_mouse):
 		return
 
+	# Fail-safe: if mouse ever reaches deep inside the restaurant while Chef is still inactive, wake Chef up immediately!
+	if phase != IntroPhase.SEALED_DONE and phase != IntroPhase.CHEF_CUTSCENE:
+		if _mouse.global_position.z > -6.0 or _mouse.global_position.x > 2.2:
+			_seal_vent_physically()
+			_finish_cutscene_and_start_game()
+			return
+
 	match phase:
 		IntroPhase.OUTSIDE_LOCKED:
 			_update_paint_can_prompt()
@@ -187,13 +195,20 @@ func _update_paint_can_prompt() -> void:
 	if _paint_can_root == null or _mouse == null:
 		return
 	var dist_xz := Vector2(_mouse.global_position.x - _paint_can_root.global_position.x, _mouse.global_position.z - _paint_can_root.global_position.z).length()
-	var height_ok := _mouse.global_position.y >= 0.72
-	var now_in_range := dist_xz <= 1.25 and height_ok
+	var height_ok := _mouse.global_position.y >= 0.55
+	var now_in_range := dist_xz <= 1.75 and height_ok
 	if _paint_can_prompt_lbl:
 		_paint_can_prompt_lbl.visible = now_in_range
 	if now_in_range and not _can_in_range:
-		prompt_requested.emit("[E] Đẩy hộp sơn", 2.5)
+		prompt_requested.emit("[E] Đẩy hộp sơn", 3.0)
 	_can_in_range = now_in_range
+
+	# Direct reliable trigger: press E while in range OR physically bump right into the paint can!
+	var e_down := Input.is_action_pressed("interact") or Input.is_physical_key_pressed(KEY_E)
+	var e_just_pressed := e_down and not _e_key_was_down
+	_e_key_was_down = e_down
+	if now_in_range and (e_just_pressed or dist_xz <= 0.36):
+		_trigger_paint_can_push()
 
 
 func _trigger_paint_can_push() -> void:
@@ -286,23 +301,23 @@ func _step_chef_vent_cutscene(delta: float) -> void:
 	var inspect_pos := Vector3(-2.0, 0.05, -11.35)
 	var exit_pos := Vector3(5.5, 0.05, -4.2)
 
-	# Step 0 (0.0s -> 2.4s): Chef walks from Dining door across to the broken vent
-	if _cutscene_t < 2.4:
-		var u := _cutscene_t / 2.4
+	# Step 0 (0.0s -> 1.6s): Chef walks from Dining door across to the broken vent
+	if _cutscene_t < 1.6:
+		var u := _cutscene_t / 1.6
 		if _chef and is_instance_valid(_chef):
 			_chef.global_position = Vector3(1.2, 0.05, -4.5).lerp(inspect_pos, u)
 			if _chef.billboard:
 				_chef.billboard.facing_angle_rad = _chef.get_facing_to_position(_vent_pos)
 				_chef.billboard.set_anim_state(ChefBillboard.AnimState.WALK)
 		_step_footstep_rumble(delta, 0.14)
-	# Step 1 (2.4s -> 5.6s): Chef bends down to inspect & hammer/seal the broken vent + dramatic line!
-	elif _cutscene_t < 5.6:
+	# Step 1 (1.6s -> 4.0s): Chef bends down to inspect & hammer/seal the broken vent + dramatic line!
+	elif _cutscene_t < 4.0:
 		if _cutscene_step < 1:
 			_cutscene_step = 1
 			_seal_vent_physically()
 			var am := get_node_or_null("/root/AudioManager")
 			if am and am.has_method("play_sfx_3d"):
-				am.play_sfx_3d("breaker_clack", _vent_pos, 1.5, 0.82)
+				am.play_sfx_3d("breaker_clack", _vent_pos, 12.0, 1.5, 0.05, 0.82)
 			if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 				_mouse.camera_rig.add_trauma(0.32)
 			_set_cutscene_subtitle("ĐẦU BẾP", "Xem ra có kẻ nào đột nhập vào đây... Không thể để Sếp biết chuyện này được!")
@@ -312,12 +327,12 @@ func _step_chef_vent_cutscene(delta: float) -> void:
 				_chef.billboard.facing_angle_rad = _chef.get_facing_to_position(_vent_pos)
 				_chef.billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
 				_chef.billboard.set_posture_pose("HIDE_TELEGRAPH")
-	# Step 2 (5.6s -> 8.2s): Chef stands up & walks back into the Kitchen!
-	elif _cutscene_t < 8.2:
+	# Step 2 (4.0s -> 5.8s): Chef stands up & walks back into the Kitchen!
+	elif _cutscene_t < 5.8:
 		if _cutscene_step < 2:
 			_cutscene_step = 2
 			_set_cutscene_subtitle("ĐẦU BẾP", "Hừ... đóng kín lại rồi. Tắt đèn sảnh cho đỡ tốn điện, quay lại bếp làm việc thôi.")
-		var u := (_cutscene_t - 5.6) / 2.6
+		var u := (_cutscene_t - 4.0) / 1.8
 		if _chef and is_instance_valid(_chef):
 			_chef.global_position = inspect_pos.lerp(exit_pos, u)
 			if _chef.billboard:

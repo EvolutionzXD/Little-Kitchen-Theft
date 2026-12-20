@@ -55,10 +55,12 @@ func _process(delta: float) -> void:
 
 
 func set_state(new_state: GameState) -> void:
+	var should_pause := (new_state == GameState.PAUSED or new_state == GameState.DEAD or new_state == GameState.ESCAPED)
+	if get_tree():
+		get_tree().paused = should_pause
 	if current_state == new_state:
 		return
 	current_state = new_state
-	get_tree().paused = (new_state == GameState.PAUSED or new_state == GameState.DEAD or new_state == GameState.ESCAPED)
 	var time_manager := get_node_or_null("/root/TimeManager")
 	if time_manager:
 		time_manager.set("is_running", new_state == GameState.PLAYING)
