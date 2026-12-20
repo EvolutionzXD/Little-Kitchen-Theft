@@ -157,7 +157,7 @@ func _add_solid_cyl(parent: Node3D, pos: Vector3, radius: float, h: float, mat: 
 	return c
 
 
-func _spawn_kaykit_model(parent: Node3D, gltf_name: String, pos: Vector3, rot_y_deg: float = 0.0, scale_val: float = 0.85) -> void:
+func _spawn_kaykit_model(parent: Node3D, gltf_name: String, pos: Vector3, rot_y_deg: float = 0.0, scale_val: float = 0.85, add_collision: bool = true) -> void:
 	var path := "res://assets/models/kaykit_restaurant/" + gltf_name
 	if not ResourceLoader.exists(path):
 		return
@@ -171,7 +171,47 @@ func _spawn_kaykit_model(parent: Node3D, gltf_name: String, pos: Vector3, rot_y_
 	inst.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
 	inst.scale = Vector3(scale_val, scale_val, scale_val)
 	_apply_ink_outline_recursive(inst)
+	if add_collision:
+		var local_aabb := _compute_local_mesh_aabb(inst, Transform3D.IDENTITY)
+		if local_aabb.size.x > 0.02 and local_aabb.size.y > 0.02 and local_aabb.size.z > 0.02:
+			var sb := StaticBody3D.new()
+			sb.name = "ModelCollider"
+			sb.collision_layer = 1
+			sb.collision_mask = 0
+			var col := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = local_aabb.size
+			col.shape = box
+			col.position = local_aabb.get_center()
+			sb.add_child(col)
+			inst.add_child(sb)
 	parent.add_child(inst)
+
+
+func _compute_local_mesh_aabb(node: Node, parent_xform: Transform3D) -> AABB:
+	var xform := parent_xform
+	if node is Node3D and parent_xform != Transform3D.IDENTITY:
+		xform = parent_xform * (node as Node3D).transform
+	var result := AABB()
+	var has_aabb := false
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			var mesh_aabb := xform * mi.mesh.get_aabb()
+			result = mesh_aabb
+			has_aabb = true
+	for c in node.get_children():
+		var child_xform := xform
+		if node is Node3D and parent_xform == Transform3D.IDENTITY and c is Node3D:
+			child_xform = (c as Node3D).transform
+		var child_aabb := _compute_local_mesh_aabb(c, child_xform)
+		if child_aabb.size != Vector3.ZERO:
+			if has_aabb:
+				result = result.merge(child_aabb)
+			else:
+				result = child_aabb
+				has_aabb = true
+	return result if has_aabb else AABB()
 
 
 func _apply_ink_outline_recursive(node: Node) -> void:
@@ -348,7 +388,7 @@ func _build_storage_room() -> void:
 	_add_solid_box(root, Vector3(3.2, 1.35, -11.95), Vector3(0.6, 0.5, 0.6), _mat_wood_honey)
 	_add_solid_box(root, Vector3(4.1, 1.32, -11.95), Vector3(0.55, 0.44, 0.55), _mat_wood_dark)
 	_add_solid_box(root, Vector3(8.0, 1.38, -11.95), Vector3(0.7, 0.56, 0.6), _mat_wood_honey)
-	_add_visual_cyl(root, Vector3(9.2, 1.32, -11.95), 0.24, 0.26, 0.45, _mat_ceramic)
+	_add_solid_cyl(root, Vector3(9.2, 1.32, -11.95), 0.25, 0.45, _mat_ceramic)
 	_add_solid_cyl(root, Vector3(14.95, 0.42, -11.45), 0.34, 0.84, _mat_wood_dark)
 	_add_solid_cyl(root, Vector3(14.15, 0.42, -11.45), 0.34, 0.84, _mat_wood_warm)
 
@@ -367,9 +407,9 @@ func _build_kitchen_room() -> void:
 	_add_solid_box(root, Vector3(5.5, 1.05, -5.85), Vector3(1.6, 0.10, 0.85), _mat_cast_iron)
 	for i in 4:
 		_add_visual_cyl(root, Vector3(4.95 + float(i) * 0.36, 1.04, -5.41), 0.04, 0.04, 0.05, _mat_brass, Vector3(90, 0, 0))
-	_add_visual_cyl(root, Vector3(5.15, 1.24, -5.85), 0.24, 0.22, 0.24, _mat_copper)
+	_add_solid_cyl(root, Vector3(5.15, 1.24, -5.85), 0.23, 0.24, _mat_copper)
 	_add_visual_cyl(root, Vector3(5.15, 1.12, -5.85), 0.16, 0.16, 0.02, _mat_flame_glow)
-	_add_visual_box(root, Vector3(5.85, 1.15, -5.85), Vector3(0.55, 0.12, 0.48), _mat_brass)
+	_add_solid_box(root, Vector3(5.85, 1.15, -5.85), Vector3(0.55, 0.12, 0.48), _mat_brass)
 	_add_visual_box(root, Vector3(5.5, 2.75, -5.85), Vector3(1.9, 0.35, 0.95), _mat_brass)
 	_add_visual_box(root, Vector3(5.5, 3.45, -5.95), Vector3(0.55, 1.1, 0.50), _mat_copper)
 
@@ -391,7 +431,7 @@ func _build_kitchen_room() -> void:
 	_add_solid_box(root, Vector3(15.35, 0.15, -2.5), Vector3(1.0, 0.30, 0.2), _mat_cast_iron)
 	_add_solid_box(root, Vector3(15.35, 0.15, 1.3), Vector3(1.0, 0.30, 0.2), _mat_cast_iron)
 	_add_hide_zone(root, Vector3(15.35, 0.14, -0.6), "Gầm quầy chuẩn bị Đông")
-	_add_visual_box(root, Vector3(15.78, 1.75, -0.6), Vector3(0.32, 0.06, 3.0), _mat_wood_warm)
+	_add_solid_box(root, Vector3(15.78, 1.75, -0.6), Vector3(0.32, 0.06, 3.0), _mat_wood_warm)
 	for j in 7:
 		_add_visual_cyl(root, Vector3(15.74, 1.90, -1.9 + float(j) * 0.42), 0.065, 0.075, 0.22, _mat_glass_amber)
 
@@ -404,11 +444,11 @@ func _build_kitchen_room() -> void:
 	# Giant Cleaver embedded in Cutting Board + KayKit Low-Poly Knife, Cutting Board & Dishrack!
 	_add_visual_box(root, Vector3(7.15, 1.19, 0.48), Vector3(0.015, 0.24, 0.36), _mat_blade, Vector3(0, 14, -10))
 	_add_visual_cyl(root, Vector3(7.11, 1.30, 0.72), 0.026, 0.026, 0.22, _mat_wood_dark, Vector3(82, 14, 0))
-	_spawn_kaykit_model(root, "cuttingboard.gltf", Vector3(7.55, 1.01, 0.45), 15.0, 0.90)
-	_spawn_kaykit_model(root, "knife.gltf", Vector3(7.65, 1.07, 0.55), -35.0, 0.95)
-	_spawn_kaykit_model(root, "dishrack_plates.gltf", Vector3(9.65, 1.00, -6.10), 0.0, 0.72)
-	_spawn_kaykit_model(root, "crate.gltf", Vector3(3.6, 0.0, -4.8), 12.0, 0.65)
-	_spawn_kaykit_model(root, "chair_stool.gltf", Vector3(6.2, 0.0, 1.45), 0.0, 0.80)
+	_spawn_kaykit_model(root, "cuttingboard.gltf", Vector3(7.55, 1.01, 0.45), 15.0, 0.90, false)
+	_spawn_kaykit_model(root, "knife.gltf", Vector3(7.65, 1.07, 0.55), -35.0, 0.95, false)
+	_spawn_kaykit_model(root, "dishrack_plates.gltf", Vector3(9.65, 1.00, -6.10), 0.0, 0.72, true)
+	_spawn_kaykit_model(root, "crate.gltf", Vector3(3.6, 0.0, -4.8), 12.0, 0.65, true)
+	_spawn_kaykit_model(root, "chair_stool.gltf", Vector3(6.2, 0.0, 1.45), 0.0, 0.80, true)
 
 	_add_visual_box(root, Vector3(8.8, 2.55, 0.5), Vector3(2.5, 0.06, 0.90), _mat_cast_iron)
 	for cx in [7.6, 10.0]:
@@ -436,7 +476,7 @@ func _build_restrooms_and_office() -> void:
 		var sx: float = st["sink_x"]
 		var tx: float = st["toilet_x"]
 		_add_solid_box(root, Vector3(sx, 0.68, 8.4), Vector3(0.58, 0.64, 1.35), _mat_wood_warm)
-		_add_visual_cyl(root, Vector3(sx, 1.04, 8.4), 0.22, 0.18, 0.08, _mat_ceramic)
+		_add_solid_cyl(root, Vector3(sx, 1.04, 8.4), 0.20, 0.08, _mat_ceramic)
 		_add_hide_zone(root, Vector3(sx, 0.14, 8.4), "Gầm bồn rửa Nhà vệ sinh")
 		_add_solid_box(root, Vector3(tx, 0.24, 11.55), Vector3(0.48, 0.48, 0.66), _mat_ceramic)
 		_add_solid_box(root, Vector3(tx, 0.62, 11.92), Vector3(0.48, 0.46, 0.24), _mat_ceramic)
@@ -446,14 +486,14 @@ func _build_restrooms_and_office() -> void:
 	_add_hide_zone(root, Vector3(14.0, 0.14, 11.0), "Gầm bàn Quản lý (MNG Office)")
 	_add_visual_cyl(root, Vector3(15.30, 1.18, 9.25), 0.05, 0.12, 0.32, _mat_brass)
 	_add_visual_cyl(root, Vector3(15.30, 1.38, 9.25), 0.14, 0.18, 0.16, _mat_bulb_glow)
-	_add_visual_box(root, Vector3(13.8, 1.05, 11.0), Vector3(0.32, 0.10, 0.24), _mat_carpet_red)
-	_add_visual_box(root, Vector3(13.8, 1.13, 11.02), Vector3(0.28, 0.06, 0.22), _mat_ceramic)
+	_add_solid_box(root, Vector3(13.8, 1.05, 11.0), Vector3(0.32, 0.10, 0.24), _mat_carpet_red)
+	_add_solid_box(root, Vector3(13.8, 1.13, 11.02), Vector3(0.28, 0.06, 0.22), _mat_ceramic)
 
 	_add_solid_box(root, Vector3(9.05, 1.05, 9.8), Vector3(0.65, 2.1, 2.2), _mat_wood_dark, Vector3.ZERO, true)
 
 	_add_solid_box(root, Vector3(15.2, 0.65, 7.4), Vector3(0.90, 0.70, 1.6), _mat_wood_honey, Vector3.ZERO, true)
 	_add_hide_zone(root, Vector3(15.2, 0.14, 7.4), "Gầm quầy cà phê Nhân viên")
-	_add_visual_cyl(root, Vector3(15.2, 1.11, 7.4), 0.11, 0.13, 0.22, _mat_copper)
+	_add_solid_cyl(root, Vector3(15.2, 1.11, 7.4), 0.12, 0.22, _mat_copper)
 
 
 func _build_fastfood_dining_and_counter() -> void:
@@ -462,13 +502,13 @@ func _build_fastfood_dining_and_counter() -> void:
 	add_child(root)
 
 	_add_solid_box(root, Vector3(0.8, 0.62, 0.5), Vector3(1.05, 0.68, 5.0), _mat_wood_dark, Vector3.ZERO, true)
-	_add_visual_box(root, Vector3(0.8, 0.99, 0.5), Vector3(1.14, 0.06, 5.10), _mat_brass)
+	_add_solid_box(root, Vector3(0.8, 0.99, 0.5), Vector3(1.14, 0.06, 5.10), _mat_brass)
 	_add_solid_box(root, Vector3(0.8, 0.14, -1.85), Vector3(1.05, 0.28, 0.22), _mat_cast_iron)
 	_add_solid_box(root, Vector3(0.8, 0.14, 2.85), Vector3(1.05, 0.28, 0.22), _mat_cast_iron)
 	_add_hide_zone(root, Vector3(0.8, 0.14, 0.5), "Gầm quầy Order thu ngân")
 
 	for rz in [-0.9, 0.5, 1.9]:
-		_add_visual_box(root, Vector3(0.78, 1.14, rz), Vector3(0.36, 0.24, 0.42), _mat_cast_iron)
+		_add_solid_box(root, Vector3(0.78, 1.14, rz), Vector3(0.36, 0.24, 0.42), _mat_cast_iron)
 		_add_visual_box(root, Vector3(0.62, 1.28, rz), Vector3(0.06, 0.18, 0.34), _mat_bulb_glow)
 
 	for mz in [-0.7, 0.5, 1.7]:
@@ -476,12 +516,12 @@ func _build_fastfood_dining_and_counter() -> void:
 		_add_visual_box(root, Vector3(1.77, 2.75, mz), Vector3(0.04, 0.58, 0.92), _mat_bulb_glow)
 
 	_add_solid_box(root, Vector3(-5.8, 0.62, 0.5), Vector3(1.35, 0.68, 3.0), _mat_wood_warm, Vector3.ZERO, true)
-	_add_visual_box(root, Vector3(-5.8, 0.99, 0.5), Vector3(1.42, 0.06, 3.08), _mat_ceramic)
+	_add_solid_box(root, Vector3(-5.8, 0.99, 0.5), Vector3(1.42, 0.06, 3.08), _mat_ceramic)
 	_add_solid_box(root, Vector3(-5.8, 0.14, -0.85), Vector3(1.35, 0.28, 0.20), _mat_cast_iron)
 	_add_solid_box(root, Vector3(-5.8, 0.14, 1.85), Vector3(1.35, 0.28, 0.20), _mat_cast_iron)
 	_add_hide_zone(root, Vector3(-5.8, 0.14, 0.5), "Gầm quầy Nước ngọt tự phục vụ")
 	for sz in [-0.2, 0.8]:
-		_add_visual_box(root, Vector3(-5.8, 1.28, sz), Vector3(0.48, 0.52, 0.58), _mat_cast_iron)
+		_add_solid_box(root, Vector3(-5.8, 1.28, sz), Vector3(0.48, 0.52, 0.58), _mat_cast_iron)
 		_add_visual_cyl(root, Vector3(-5.55, 1.22, sz - 0.12), 0.04, 0.04, 0.14, _mat_brass)
 		_add_visual_cyl(root, Vector3(-5.55, 1.22, sz + 0.12), 0.04, 0.04, 0.14, _mat_copper)
 

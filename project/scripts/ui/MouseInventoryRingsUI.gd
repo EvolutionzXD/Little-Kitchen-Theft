@@ -114,7 +114,25 @@ func clear_all() -> void:
 
 
 func _refresh_visuals() -> void:
+	var any_item := false
+	for i in SLOT_COUNT:
+		if not str(slots[i]["icon"]).is_empty():
+			any_item = true
+			break
+
+	if any_item and str(slots[active_slot]["icon"]).is_empty():
+		for i in SLOT_COUNT:
+			if not str(slots[i]["icon"]).is_empty():
+				active_slot = i
+				break
+
 	for i in _slot_panels.size():
+		var icon_txt := str(slots[i]["icon"])
+		var has_item := not icon_txt.is_empty()
+		_slot_panels[i].visible = has_item
+		if not has_item:
+			continue
+
 		var is_sel := (i == active_slot)
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.16, 0.11, 0.06, 0.86) if is_sel else Color(0.09, 0.06, 0.03, 0.72)
@@ -131,10 +149,9 @@ func _refresh_visuals() -> void:
 		sb.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
 		sb.shadow_size = 5
 		_slot_panels[i].add_theme_stylebox_override("panel", sb)
+		_slot_icon_labels[i].text = icon_txt
 
-		var icon_txt := str(slots[i]["icon"])
-		_slot_icon_labels[i].text = icon_txt if not icon_txt.is_empty() else "·"
-
+	visible = any_item
 	if _slot_name_label:
 		var lbl := str(slots[active_slot]["label"])
-		_slot_name_label.text = lbl if not lbl.is_empty() else ""
+		_slot_name_label.text = lbl if any_item and not lbl.is_empty() else ""

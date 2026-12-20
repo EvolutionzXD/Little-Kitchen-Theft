@@ -22,6 +22,7 @@ var _darkness_controller: AtmosphereDarknessController = null
 var _oob_deadzone: OutOfBoundsDeadzone = null
 var _alley_intro: AlleyIntroSequence = null
 var _initial_mouse_spawn: Vector3 = Vector3(-1.5, 0.12, 4.5)
+var _active_poison_auras: Dictionary = {}
 
 
 func _ready() -> void:
@@ -157,10 +158,6 @@ func _ready() -> void:
 			gm.player_died.connect(_on_player_died)
 		if gm.has_signal("food_collected") and prototype_hud:
 			gm.food_collected.connect(prototype_hud.set_food_count)
-			gm.food_collected.connect(func(_cnt: int, _w: float):
-				if _cnt > 0:
-					prototype_hud.add_inventory_item("🧀", "Phô Mai Vàng")
-			)
 			prototype_hud.set_food_count(int(gm.get("food_count")), float(gm.get("carried_weight")))
 		if gm.has_signal("royal_cheese_stashed"):
 			gm.royal_cheese_stashed.connect(_refresh_objective_status)
@@ -220,6 +217,8 @@ func _bind_level_interactables(node: Node) -> void:
 		cc.bind_mouse(mouse_player)
 		if not cc.prompt_requested.is_connected(prototype_hud.set_prompt_text):
 			cc.prompt_requested.connect(prototype_hud.set_prompt_text)
+		if not cc.poison_aura_changed.is_connected(_on_cheese_poison_aura_changed):
+			cc.poison_aura_changed.connect(_on_cheese_poison_aura_changed)
 
 	for child in node.get_children():
 		_bind_level_interactables(child)
@@ -286,7 +285,7 @@ func _on_chef_annoyance_level_changed(new_level: int, _raw_value: float) -> void
 		4:
 			msg = "⚠ Độ Khó Chịu Lv 4: Đầu bếp đặt thêm bẫy quanh khu vực đồ ăn!"
 		5:
-			msg = "⚠ Độ Khó Chịu Lv 5: Đầu bếp đặt bẫy ngay tại nơi vừa phát hiện bạn!"
+			msg = "☠ Độ Khó Chịu Lv 5: Đầu bếp bắt đầu đặt bẫy & tẩm ĐỘC vào Phô Mai! Đứng gần 3s để kiểm tra!"
 		7:
 			msg = "🔥 Độ Khó Chịu Lv 7: Lão Đầu Bếp bứt tốc (+30% tốc độ)!"
 		8:
@@ -297,16 +296,37 @@ func _on_chef_annoyance_level_changed(new_level: int, _raw_value: float) -> void
 			msg = "🚨 Độ Khó Chịu Lv 10: Đầu bếp bỏ bếp đi tuần toàn thời gian!"
 	if msg.is_empty() and new_level >= 11:
 		msg = "💀 Độ Khó Chịu Lv %d: Lão Đầu Bếp tăng thêm +10%% tốc độ!" % new_level
+	if new_level >= 5 and kitchen_level:
+		var expansion := kitchen_level.get_node_or_null("LevelExpansionBuilder")
+		if expansion and expansion.has_method("apply_poison_cheese_for_annoyance"):
+			expansion.apply_poison_cheese_for_annoyance(new_level)
 	if not msg.is_empty():
 		prototype_hud.set_prompt_text(msg, 4.0)
 
 
+func _on_cheese_poison_aura_changed(intensity: float, warned: bool, cheese: CheeseCollectible) -> void:
+	if cheese != null:
+		var cid := cheese.get_instance_id()
+		if intensity > 0.01 and warned:
+			_active_poison_auras[cid] = intensity
+		else:
+			_active_poison_auras.erase(cid)
+	var max_intensity: float = 0.0
+	for k in _active_poison_auras.keys():
+		max_intensity = maxf(max_intensity, float(_active_poison_auras[k]))
+	if prototype_hud and prototype_hud.has_method("set_poison_warning"):
+		prototype_hud.set_poison_warning(max_intensity, max_intensity > 0.05)
+
+
 func _on_game_escaped(ending_id: String, stats: Dictionary) -> void:
+	_active_poison_auras.clear()
 	if struggle_overlay:
 		struggle_overlay.hide_overlay()
 	if prototype_hud:
 		prototype_hud.set_caught_banner_visible(false)
 		prototype_hud.set_chase_fear(0.0)
+		if prototype_hud.has_method("set_poison_warning"):
+			prototype_hud.set_poison_warning(0.0, false)
 	if ending_screen:
 		ending_screen.show_ending(ending_id, stats)
 
@@ -343,11 +363,14 @@ func _on_struggle_escaped() -> void:
 
 
 func _on_player_died(reason: String) -> void:
+	_active_poison_auras.clear()
 	if struggle_overlay:
 		struggle_overlay.hide_overlay()
 	if prototype_hud:
 		prototype_hud.set_caught_banner_visible(false)
 		prototype_hud.set_chase_fear(0.0)
+		if prototype_hud.has_method("set_poison_warning"):
+			prototype_hud.set_poison_warning(0.0, false)
 	if death_menu:
 		var gm := get_node_or_null("/root/GameManager")
 		var show_first_hint := false
@@ -365,6 +388,9 @@ func _on_player_died(reason: String) -> void:
 
 
 func _on_run_reset() -> void:
+	_active_poison_auras.clear()
+	if prototype_hud and prototype_hud.has_method("set_poison_warning"):
+		prototype_hud.set_poison_warning(0.0, false)
 	if _oob_deadzone:
 		_oob_deadzone.reset_deadzone()
 	if mouse_player and is_instance_valid(mouse_player):

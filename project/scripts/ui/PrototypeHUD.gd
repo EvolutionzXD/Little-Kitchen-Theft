@@ -71,6 +71,13 @@ var _alert_panel_alpha: float = 0.0
 var use_external_pause_menu: bool = false
 var annoyance_debug_label: Label = null
 var inventory_rings: MouseInventoryRingsUI = null
+var _poison_overlay: Control = null
+var _poison_blur_rect: ColorRect = null
+var _poison_warning_label: Label = null
+var _poison_target_intensity: float = 0.0
+var _poison_current_intensity: float = 0.0
+var _poison_warned: bool = false
+var _poison_time: float = 0.0
 
 
 func _ready() -> void:
@@ -89,6 +96,7 @@ func _ready() -> void:
 
 	_apply_amber_wood_theme()
 	_setup_inventory_rings()
+	_setup_poison_overlay()
 	_ensure_annoyance_debug_label()
 	set_hearing_zone("Ngoài tầm nghe")
 
@@ -235,6 +243,21 @@ func _process(delta: float) -> void:
 			fear_vignette.color.a = move_toward(fear_vignette.color.a, 0.0, delta * 1.5)
 		if fear_warning_label:
 			fear_warning_label.visible = false
+
+	_poison_current_intensity = move_toward(_poison_current_intensity, _poison_target_intensity, delta * 4.0)
+	if _poison_overlay:
+		_poison_overlay.visible = _poison_current_intensity > 0.01
+	if _poison_current_intensity > 0.01:
+		_poison_time += delta
+		if _poison_blur_rect and _poison_blur_rect.material is ShaderMaterial:
+			var smat := _poison_blur_rect.material as ShaderMaterial
+			smat.set_shader_parameter("intensity", _poison_current_intensity)
+		if _poison_warning_label:
+			_poison_warning_label.visible = _poison_warned and _poison_current_intensity > 0.05
+			var pulse_p := 0.65 + 0.35 * sin(_poison_time * 7.5)
+			_poison_warning_label.modulate = Color(0.75, 1.0, 0.45, pulse_p)
+	elif _poison_warning_label:
+		_poison_warning_label.visible = false
 
 
 func _on_volume_slider_changed(val: float) -> void:
@@ -489,3 +512,63 @@ func show_eavesdrop_subtitle(speaker: String, line: String, duration: float = 4.
 	_eavesdrop_timer = maxf(duration, 1.0)
 	if eavesdrop_panel:
 		eavesdrop_panel.visible = true
+
+
+func _setup_poison_overlay() -> void:
+	_poison_overlay = Control.new()
+	_poison_overlay.name = "PoisonWarningOverlay"
+	_poison_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_poison_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_poison_overlay.visible = false
+	add_child(_poison_overlay)
+
+	_poison_blur_rect = ColorRect.new()
+	_poison_blur_rect.name = "PoisonBlurVignette"
+	_poison_blur_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_poison_blur_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_poison_blur_rect.color = Color(1.0, 1.0, 1.0, 1.0)
+	var sh := Shader.new()
+	sh.code = """shader_type canvas_item;
+uniform sampler2D SCREEN_TEXTURE : hint_screen_texture, filter_linear_mipmap;
+uniform float intensity : hint_range(0.0, 1.0) = 0.0;
+void fragment() {
+	vec2 px = SCREEN_PIXEL_SIZE * (3.5 * intensity);
+	vec3 col = texture(SCREEN_TEXTURE, SCREEN_UV).rgb * 0.24;
+	col += texture(SCREEN_TEXTURE, SCREEN_UV + vec2(px.x, 0.0)).rgb * 0.12;
+	col += texture(SCREEN_TEXTURE, SCREEN_UV - vec2(px.x, 0.0)).rgb * 0.12;
+	col += texture(SCREEN_TEXTURE, SCREEN_UV + vec2(0.0, px.y)).rgb * 0.12;
+	col += texture(SCREEN_TEXTURE, SCREEN_UV - vec2(0.0, px.y)).rgb * 0.12;
+	col += texture(SCREEN_TEXTURE, SCREEN_UV + px).rgb * 0.07;
+	col += texture(SCREEN_TEXTURE, SCREEN_UV - px).rgb * 0.07;
+	col += texture(SCREEN_TEXTURE, SCREEN_UV + vec2(px.x, -px.y)).rgb * 0.07;
+	col += texture(SCREEN_TEXTURE, SCREEN_UV + vec2(-px.x, px.y)).rgb * 0.07;
+	float d = distance(SCREEN_UV, vec2(0.5));
+	float vig = smoothstep(0.24, 0.78, d) * intensity;
+	vec3 toxic = mix(col, vec3(0.18, 0.52, 0.14), clamp(vig * 0.65, 0.0, 0.65));
+	COLOR = vec4(toxic, clamp(intensity * 0.95, 0.0, 0.95));
+}
+"""
+	var smat := ShaderMaterial.new()
+	smat.shader = sh
+	smat.set_shader_parameter("intensity", 0.0)
+	_poison_blur_rect.material = smat
+	_poison_overlay.add_child(_poison_blur_rect)
+
+	_poison_warning_label = Label.new()
+	_poison_warning_label.name = "PoisonWarningLabel"
+	_poison_warning_label.text = "☠ CẢNH BÁO CÓ ĐỘC! Phô mai gần đây đã bị tẩm độc — tránh xa!"
+	_poison_warning_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_poison_warning_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_poison_warning_label.offset_top = 86.0
+	_poison_warning_label.offset_bottom = 124.0
+	_poison_warning_label.add_theme_font_size_override("font_size", 20)
+	_poison_warning_label.add_theme_color_override("font_color", Color(0.55, 1.0, 0.35, 1.0))
+	_poison_warning_label.add_theme_color_override("font_outline_color", Color(0.05, 0.12, 0.04, 1.0))
+	_poison_warning_label.add_theme_constant_override("outline_size", 5)
+	_poison_warning_label.visible = false
+	_poison_overlay.add_child(_poison_warning_label)
+
+
+func set_poison_warning(intensity: float, warned: bool) -> void:
+	_poison_target_intensity = clampf(intensity, 0.0, 1.0)
+	_poison_warned = warned

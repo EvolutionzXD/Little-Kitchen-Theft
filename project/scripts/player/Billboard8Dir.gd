@@ -17,6 +17,10 @@ class_name Billboard8Dir
 @export var crouch_walk_fps: float = 3.5
 @export var land_hold_seconds: float = 0.18
 @export var crouch_height_scale: float = 0.72
+@export var airborne_grace_seconds: float = 0.11
+@export var walk_enter_speed: float = 0.28
+@export var walk_exit_speed: float = 0.12
+@export var sector_hysteresis_deg: float = 8.0
 
 @export_group("Rendering & Environment Tint")
 @export var frame_uv_inset_px: float = 2.0
@@ -31,6 +35,9 @@ var _anim_time: float = 0.0
 var _walk_frame: float = 0.0
 var _land_timer: float = 0.0
 var _panic_surge_timer: float = 0.0
+var _airborne_time: float = 0.0
+var _is_walking_anim: bool = false
+var _current_sector: int = 0
 
 var _horizontal_speed: float = 0.0
 var _vertical_speed: float = 0.0
@@ -126,6 +133,12 @@ func _process(delta: float) -> void:
 	_anim_time += delta
 	if _land_timer > 0.0:
 		_land_timer = maxf(_land_timer - delta, 0.0)
+	_airborne_time = 0.0 if _is_on_floor else (_airborne_time + delta)
+	if _is_walking_anim:
+		if _horizontal_speed < walk_exit_speed:
+			_is_walking_anim = false
+	elif _horizontal_speed > walk_enter_speed:
+		_is_walking_anim = true
 
 	if _is_caught and caught_texture != null:
 		var sector_caught := _compute_8dir_sector()
@@ -180,7 +193,13 @@ func _compute_8dir_sector() -> int:
 	var char_fwd := Vector3(sin(facing_angle_rad), 0.0, cos(facing_angle_rad))
 	# 0=Front, 1=Front-Right, 2=Right, 3=Back-Right, 4=Back, 5=Back-Left, 6=Left, 7=Front-Left
 	var angle := atan2(char_fwd.dot(cam_right), char_fwd.dot(-cam_fwd))
-	return posmod(int(round(angle / (PI / 4.0))), 8)
+	var raw_sector := posmod(int(round(angle / (PI / 4.0))), 8)
+	if raw_sector != _current_sector:
+		var cur_center := float(_current_sector) * (PI / 4.0)
+		var diff := absf(wrapf(angle - cur_center, -PI, PI))
+		if diff > deg_to_rad(22.5 + sector_hysteresis_deg):
+			_current_sector = raw_sector
+	return _current_sector
 
 
 func _sector_to_5dir_row(sector: int) -> Vector2i:
@@ -210,8 +229,8 @@ func _apply_sprite_frame(sector: int, delta: float) -> void:
 	var row5 := dir5.x
 	var should_flip := dir5.y == 1
 
-	# 1. Airborne: Jump Up (col 1) or Falling (col 2)
-	if not _is_on_floor and jump_texture != null:
+	# 1. Airborne: Jump Up (col 1) or Falling (col 2) — wait out micro-bumps via airborne_grace_seconds
+	if not _is_on_floor and (_airborne_time >= airborne_grace_seconds or _vertical_speed > 1.2) and jump_texture != null:
 		var col := 1 if _vertical_speed > 0.2 else 2
 		_set_sheet_frame(jump_texture, 4, 5, row5 * 4 + col, should_flip)
 		return
@@ -221,8 +240,8 @@ func _apply_sprite_frame(sector: int, delta: float) -> void:
 		_set_sheet_frame(jump_texture, 4, 5, row5 * 4 + 3, should_flip)
 		return
 
-	# 3. Moving on floor: 4-frame Walk / Run / Crawl cycle
-	if _horizontal_speed > 0.2 and walk_texture != null:
+	# 3. Moving on floor: 4-frame Walk / Run / Crawl cycle (with speed hysteresis)
+	if _is_walking_anim and walk_texture != null:
 		var fps := crouch_walk_fps if _is_crouching else (run_fps if _is_sprinting else walk_fps)
 		_walk_frame = fmod(_walk_frame + delta * fps, 4.0)
 		_set_sheet_frame(walk_texture, 4, 5, row5 * 4 + int(floor(_walk_frame)), should_flip)
@@ -272,7 +291,7 @@ func _apply_paper_squash(delta: float) -> void:
 	_squash_scale = _squash_scale.lerp(Vector3.ONE, minf(12.0 * delta, 1.0))
 	var target_scale := Vector3.ONE
 
-	if _is_on_floor and _horizontal_speed <= 0.2 and _land_timer <= 0.0:
+	if _is_on_floor and not _is_walking_anim and _land_timer <= 0.0:
 		var breath := sin(_anim_time * 3.0) * 0.02
 		target_scale = Vector3(1.0 - breath * 0.5, 1.0 + breath, 1.0)
 
