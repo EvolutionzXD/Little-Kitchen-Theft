@@ -20,6 +20,8 @@ enum AnimState {
 @export var armless_texture: Texture2D
 @export var prone_texture: Texture2D
 @export var reach_hand_texture: Texture2D
+@export var slip_sheet_texture: Texture2D
+@export var slip_fallback_texture: Texture2D
 
 @export_group("Animation FPS")
 @export var walk_fps: float = 5.0
@@ -41,6 +43,7 @@ var _lunge_world_offset: Vector3 = Vector3.ZERO
 var _hold_shake_impulse: float = 0.0
 var _is_crushing: bool = false
 var _reach_progress: float = 0.0
+var _slip_anim_time: float = 0.0
 var _env_tint: Color = Color(0.95, 0.90, 0.84, 1.0)
 
 @onready var _reaching_hand: Sprite3D = get_node_or_null(reaching_hand_path) as Sprite3D
@@ -62,6 +65,8 @@ func _ready() -> void:
 		_reaching_hand.alpha_scissor_threshold = 0.45
 		_reaching_hand.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 		_reaching_hand.modulate = _env_tint
+	if slip_sheet_texture == null and ResourceLoader.exists("res://assets/sprites/chef_slip_5dir.png"):
+		slip_sheet_texture = load("res://assets/sprites/chef_slip_5dir.png") as Texture2D
 	if idle_texture != null:
 		_set_sheet_frame(idle_texture, 4, 2, 0, false)
 
@@ -92,6 +97,8 @@ func set_posture_pose(pose: String, lunge_world_dir: Vector3 = Vector3.ZERO) -> 
 	if _posture_pose != pose:
 		_posture_pose = pose
 		_reach_progress = 0.0
+		if pose == "SLIP_FALL":
+			_slip_anim_time = 0.0
 	_lunge_world_offset = lunge_world_dir
 	if pose != "HOLD_SHAKE":
 		_is_crushing = false
@@ -111,7 +118,19 @@ func _process(delta: float) -> void:
 	var sector := _compute_8dir_sector()
 
 	# Priority: specialized 2D Paper-3D posture sheets
-	if _posture_pose in ["HIDE_PEEK", "HIDE_GRAB"] and prone_texture != null:
+	if _posture_pose == "SLIP_FALL" and (slip_sheet_texture != null or slip_fallback_texture != null):
+		_slip_anim_time += delta
+		if slip_sheet_texture != null:
+			var frame_idx := mini(int(floor(_slip_anim_time * 7.5)), 4)
+			var is_5dir := slip_sheet_texture.get_height() >= slip_sheet_texture.get_width() * 0.6
+			if is_5dir:
+				var dir5 := _sector_to_5dir_row(sector)
+				_set_sheet_frame(slip_sheet_texture, 5, 5, dir5.x * 5 + frame_idx, dir5.y == 1)
+			else:
+				_set_sheet_frame(slip_sheet_texture, 5, 1, frame_idx, sector in [5, 6, 7])
+		else:
+			_set_sheet_frame(slip_fallback_texture, 1, 1, 0, sector in [5, 6, 7])
+	elif _posture_pose in ["HIDE_PEEK", "HIDE_GRAB"] and prone_texture != null:
 		var dir4 := _sector_to_4dir_col(sector)
 		_set_sheet_frame(prone_texture, 4, 1, dir4.x, dir4.y == 1)
 	elif _posture_pose in ["HIDE_TELEGRAPH", "WINDUP"] and bend_texture != null:
@@ -183,6 +202,10 @@ func _apply_posture_transform(delta: float) -> void:
 				target_scale = Vector3(0.96, 1.04, 1.0)
 				target_pos = Vector3(sway, 0.0, 0.0)
 				target_rot_z = sway * 1.4
+			"SLIP_FALL":
+				target_scale = Vector3(1.06, 0.96, 1.0)
+				target_pos = Vector3(0.0, -0.22, 0.0)
+				target_rot_z = sin(_anim_time * 10.0) * 0.04
 
 	scale = scale.lerp(target_scale, blend)
 	position = position.lerp(target_pos, blend)

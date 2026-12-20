@@ -391,6 +391,9 @@ func _build_storage_room() -> void:
 	_add_solid_cyl(root, Vector3(9.2, 1.32, -11.95), 0.25, 0.45, _mat_ceramic)
 	_add_solid_cyl(root, Vector3(14.95, 0.42, -11.45), 0.34, 0.84, _mat_wood_dark)
 	_add_solid_cyl(root, Vector3(14.15, 0.42, -11.45), 0.34, 0.84, _mat_wood_warm)
+	# Extra low-poly KayKit Fridge & Crates in Storage with automatic solid hitboxes
+	_spawn_kaykit_model(root, "fridge_A.gltf", Vector3(12.4, 0.0, -11.75), 0.0, 0.92, true)
+	_spawn_kaykit_model(root, "crate.gltf", Vector3(3.1, 0.0, -7.8), 14.0, 0.65, true)
 
 
 func _build_kitchen_room() -> void:
@@ -478,8 +481,13 @@ func _build_restrooms_and_office() -> void:
 		_add_solid_box(root, Vector3(sx, 0.68, 8.4), Vector3(0.58, 0.64, 1.35), _mat_wood_warm)
 		_add_solid_cyl(root, Vector3(sx, 1.04, 8.4), 0.20, 0.08, _mat_ceramic)
 		_add_hide_zone(root, Vector3(sx, 0.14, 8.4), "Gầm bồn rửa Nhà vệ sinh")
-		_add_solid_box(root, Vector3(tx, 0.24, 11.55), Vector3(0.48, 0.48, 0.66), _mat_ceramic)
-		_add_solid_box(root, Vector3(tx, 0.62, 11.92), Vector3(0.48, 0.46, 0.24), _mat_ceramic)
+		# Detailed low-poly vintage ceramic toilet with solid collision box
+		_add_solid_box(root, Vector3(tx, 0.22, 11.55), Vector3(0.42, 0.44, 0.56), _mat_ceramic)
+		_add_visual_cyl(root, Vector3(tx, 0.44, 11.46), 0.22, 0.16, 0.14, _mat_ceramic)
+		_add_visual_cyl(root, Vector3(tx, 0.50, 11.46), 0.23, 0.23, 0.03, _mat_wood_warm)
+		_add_solid_box(root, Vector3(tx, 0.72, 11.92), Vector3(0.46, 0.54, 0.22), _mat_ceramic)
+		_add_visual_box(root, Vector3(tx, 1.00, 11.92), Vector3(0.50, 0.04, 0.25), _mat_ceramic)
+		_add_visual_box(root, Vector3(tx + 0.25, 0.86, 11.88), Vector3(0.08, 0.03, 0.03), _mat_brass)
 
 	_add_solid_box(root, Vector3(14.2, 0.65, 11.0), Vector3(2.6, 0.70, 0.95), _mat_wood_dark, Vector3.ZERO, true)
 	_add_solid_box(root, Vector3(15.25, 0.65, 9.6), Vector3(0.95, 0.70, 1.9), _mat_wood_dark, Vector3.ZERO, true)
@@ -612,18 +620,22 @@ func _build_outdoor_trash_alley() -> void:
 			_add_visual_box(alley, Vector3(wx, wy, -16.89), Vector3(1.00, 0.06, 0.04), _mat_wood_dark)
 			_add_visual_box(alley, Vector3(wx, wy - 0.68, -16.88), Vector3(1.30, 0.09, 0.18), _mat_wood_warm)
 
-	# West Dead-End Wall (X = -10.5) + Back Kitchen Service Stairs ("Cầu thang vào bếp" — blocked so mouse cannot enter!)
+	# West Dead-End Wall (X = -10.5) + Back Kitchen Service Stairs ("Cầu thang vào bếp")
 	_add_solid_box(alley, Vector3(-10.55, 2.5, -14.85), Vector3(0.35, 5.0, 4.7), mat_neighbor, Vector3.ZERO, true)
-	# Concrete/wood stairs rising along South-West corner of alley up to a locked back kitchen door
+	# Concrete/wood stairs rising along South-West corner of alley up to a full-height locked back kitchen door (NO iron gate!)
 	_add_solid_box(alley, Vector3(-8.8, 0.55, -13.45), Vector3(3.1, 1.10, 1.45), _mat_wood_dark, Vector3.ZERO, true)
 	for s_i in 4:
 		_add_solid_box(alley, Vector3(-7.0 + float(s_i) * 0.28, 0.90 - float(s_i) * 0.22, -13.45), Vector3(0.30, 0.22, 1.38), _mat_wood_warm)
-	# Locked Back Service Door on Restaurant wall at top of stairs + Iron Grate blocking mouse entry
-	_add_visual_box(alley, Vector3(-9.2, 2.15, -12.76), Vector3(1.15, 2.10, 0.10), _mat_wood_dark)
-	_add_visual_box(alley, Vector3(-9.2, 2.15, -12.73), Vector3(0.95, 1.90, 0.08), _mat_wood_warm)
-	_add_visual_cyl(alley, Vector3(-8.82, 2.05, -12.66), 0.04, 0.04, 0.08, _mat_brass, Vector3(90, 0, 0))
-	# Iron barrier gate at foot of stairs so mouse clearly cannot climb in
-	_add_solid_box(alley, Vector3(-6.15, 0.85, -13.45), Vector3(0.10, 1.70, 1.45), _mat_cast_iron)
+	# Wooden/iron handrail ("lan can") along the stairs and upper landing
+	for rx in [-10.1, -8.8, -7.35]:
+		_add_solid_cyl(alley, Vector3(rx, 1.52, -14.14), 0.035, 0.84, _mat_cast_iron)
+	_add_visual_box(alley, Vector3(-8.72, 1.92, -14.14), Vector3(2.85, 0.06, 0.07), _mat_wood_warm)
+	_add_solid_cyl(alley, Vector3(-6.15, 0.56, -14.14), 0.035, 0.96, _mat_cast_iron)
+	_add_visual_box(alley, Vector3(-6.75, 1.44, -14.14), Vector3(1.52, 0.06, 0.07), _mat_wood_warm, Vector3(0.0, 0.0, -34.0))
+	# Full-height solid Locked Back Service Door extending ALL THE WAY DOWN to the landing floor (Y = 1.10) so mouse cannot squeeze under!
+	_add_solid_box(alley, Vector3(-9.2, 2.15, -12.74), Vector3(1.18, 2.12, 0.14), _mat_wood_dark, Vector3.ZERO, true)
+	_add_visual_box(alley, Vector3(-9.2, 2.15, -12.69), Vector3(0.96, 1.98, 0.08), _mat_wood_warm)
+	_add_visual_cyl(alley, Vector3(-8.82, 2.05, -12.64), 0.04, 0.04, 0.08, _mat_brass, Vector3(90, 0, 0))
 	# Warm lamp above Back Stairs ("Gần cầu thang có đèn")
 	_add_visual_box(alley, Vector3(-9.2, 3.35, -12.95), Vector3(0.08, 0.08, 0.45), _mat_cast_iron)
 	_add_visual_cyl(alley, Vector3(-9.2, 3.24, -13.15), 0.07, 0.22, 0.16, _mat_brass)
@@ -666,6 +678,38 @@ func _build_outdoor_trash_alley() -> void:
 	_add_visual_box(alley, Vector3(22.8, -0.22, -10.0), Vector3(8.0, 0.20, 62.0), mat_road)
 	for sz in range(-36, 22, 4):
 		_add_visual_box(alley, Vector3(22.8, -0.11, float(sz)), Vector3(0.22, 0.02, 2.0), mat_stripe)
+
+	# Overhanging pitched roof eaves ("mái nhà") on BOTH sides of the alley (leaving starry sky strip down the center!)
+	var mat_roof_tile := _make_mat(Color(0.20, 0.12, 0.08), 0.82, 0.05, true)
+	# Restaurant North overhanging roof eave (Z: -13.45 .. -12.40)
+	_add_visual_box(alley, Vector3(2.8, 4.35, -12.90), Vector3(27.2, 0.18, 1.45), mat_roof_tile, Vector3(-18.0, 0.0, 0.0))
+	# Opposite Neighbor Building overhanging roof eave (Z: -17.30 .. -16.15)
+	_add_visual_box(alley, Vector3(2.8, 5.75, -16.70), Vector3(27.2, 0.20, 1.55), mat_roof_tile, Vector3(18.0, 0.0, 0.0))
+
+	# Row of vintage buildings across the Night Street ("dãy nhà phía sau khu xe cộ") at X = +28.5
+	var across_specs := [
+		{ "z": -28.0, "len": 11.0, "h": 7.4, "col": Color(0.26, 0.19, 0.14) },
+		{ "z": -16.0, "len": 12.0, "h": 8.2, "col": Color(0.30, 0.22, 0.15) },
+		{ "z": -3.5,  "len": 11.5, "h": 7.0, "col": Color(0.24, 0.18, 0.13) },
+		{ "z": 9.0,   "len": 12.0, "h": 7.8, "col": Color(0.28, 0.21, 0.15) },
+	]
+	for b_idx in across_specs.size():
+		var bs: Dictionary = across_specs[b_idx]
+		var bz: float = float(bs["z"])
+		var blen: float = float(bs["len"])
+		var bh: float = float(bs["h"])
+		var bmat := _make_mat(bs["col"] as Color, 0.86, 0.0, true)
+		_add_visual_box(alley, Vector3(29.8, bh * 0.5, bz), Vector3(5.6, bh, blen - 0.3), bmat)
+		# Pitched roof cap
+		_add_visual_box(alley, Vector3(29.4, bh + 0.35, bz), Vector3(6.2, 0.35, blen), mat_roof_tile, Vector3(0.0, 0.0, 12.0))
+		# Across-street sidewalk strip
+		_add_visual_box(alley, Vector3(27.0, -0.04, bz), Vector3(1.2, 0.22, blen), mat_sidewalk)
+		# Multi-story windows facing the road
+		for wz_off in [-3.4, 0.0, 3.4]:
+			for wy in [2.4, 4.8]:
+				var w_lit := ((b_idx + int(wy)) % 2 == 0)
+				_add_visual_box(alley, Vector3(26.96, wy, bz + wz_off), Vector3(0.10, 1.35, 1.15), _mat_wood_dark)
+				_add_visual_box(alley, Vector3(26.92, wy, bz + wz_off), Vector3(0.06, 1.12, 0.94), mat_win_glow if w_lit else mat_win_dark)
 
 	# === PARKOUR CHAIN ALONG "NHÀ ĐỐI DIỆN" WALL (Right -> Left, tuned for nerfed mouse jump ~0.41m) ===
 	# Step 1: Round Metal Trash Can ("Thùng rác tròn") at X = +4.6, Z = -16.18, top Y = 0.34m
@@ -752,6 +796,10 @@ func _build_lighting_and_beams() -> void:
 		spot.spot_range = float(spec["range"]) + 1.5
 		spot.spot_angle = 62.0
 		spot.spot_attenuation = 1.25
+		# Dining Hall (customer area, X < 2.0) starts with lights OFF by default ("tắt đèn cho đỡ tốn điện")!
+		if p.x < 2.0:
+			spot.add_to_group("dining_hall_lights")
+			spot.visible = false
 		h.add_child(spot)
 
 	var fill_lights := [
@@ -768,4 +816,7 @@ func _build_lighting_and_beams() -> void:
 		omni.omni_range = 10.5
 		omni.omni_attenuation = 1.35
 		omni.shadow_enabled = false
+		if fp.x < 2.0:
+			omni.add_to_group("dining_hall_lights")
+			omni.visible = false
 		root.add_child(omni)

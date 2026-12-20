@@ -206,6 +206,8 @@ var _hide_phase_timer: float = 0.0
 var _hide_check_rolled: bool = false
 var _hide_target_pos: Vector3 = Vector3.ZERO
 var _hold_timer: float = 0.0
+var _is_banana_slip_stun: bool = false
+var _banana_slip_duration: float = 3.5
 var _stun_timer: float = 0.0
 var _alert_flash_mode: String = ""
 
@@ -1656,12 +1658,36 @@ func _process_holding_player(delta: float) -> void:
 		_mouse.update_caught_position(get_raised_hand_world_pos())
 
 
+func trigger_banana_slip(duration: float = 3.5) -> void:
+	if not ai_active or current_state == AIState.HOLDING_PLAYER:
+		return
+	_is_banana_slip_stun = true
+	_banana_slip_duration = maxf(duration, 1.5)
+	_stun_timer = 0.0
+	velocity = Vector3.ZERO
+	transition_to(AIState.STUNNED)
+	if billboard:
+		billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
+		billboard.set_posture_pose("SLIP_FALL")
+	chef_mutter_line.emit("ỐI GIỜI ƠI!! Vỏ chuối ở đâu ra thế này?!", global_position)
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("prop_crash", global_position, 14.0, 2.0, 0.05, 0.85)
+	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+		_mouse.camera_rig.add_trauma(0.45)
+
+
 func _process_stunned(delta: float) -> void:
 	stop_moving(delta)
 	_stun_timer += delta
-	billboard.set_posture_pose("STUNNED")
-	set_alert_flash("", 0.0)
-	if _stun_timer >= chef_stun_duration:
+	if billboard:
+		billboard.set_posture_pose("SLIP_FALL" if _is_banana_slip_stun else "STUNNED")
+	set_alert_flash("🍌 TRƯỢT NGÃ!" if _is_banana_slip_stun else "", 0.2 if _is_banana_slip_stun else 0.0)
+	var limit := _banana_slip_duration if _is_banana_slip_stun else chef_stun_duration
+	if _stun_timer >= limit:
+		_is_banana_slip_stun = false
+		if billboard:
+			billboard.set_posture_pose("NORMAL")
 		if _suspicion and _suspicion.is_player_in_sight and _suspicion.suspicion >= _suspicion.alert_threshold:
 			transition_to(AIState.CHASE)
 		else:

@@ -174,9 +174,16 @@ func get_cached_settings() -> Dictionary:
 
 
 func _on_sound_event_emitted(origin: Vector3, radius: float, loudness: float, source_tag: String) -> void:
-	var cooldown := 0.14 if source_tag in ["mouse_walk", "mouse_sprint", "mouse_crouch", "mouse_climb", "heavy_drag", "chew_vent", "wire_chew"] else 0.04
+	var is_mouse_step := source_tag in ["mouse_walk", "mouse_sprint", "mouse_crouch"]
+	var cooldown := 0.28 if is_mouse_step else (0.14 if source_tag in ["mouse_climb", "heavy_drag", "chew_vent", "wire_chew"] else 0.04)
 	var vol_db := clampf(linear_to_db(clampf(loudness * 0.45, 0.12, 1.4)), -20.0, 2.0)
 	var pitch := randf_range(0.93, 1.08)
+	if is_mouse_step:
+		# Soft, subtle tiny paw taps instead of loud repetitive footstep clicks
+		if source_tag == "mouse_crouch":
+			return
+		vol_db = -17.0 if source_tag == "mouse_walk" else -13.0
+		pitch = randf_range(0.76, 0.90)
 	play_sfx_3d(source_tag, origin, maxf(radius * 1.35, 6.0), vol_db, cooldown, pitch)
 
 

@@ -32,6 +32,7 @@ func _ready() -> void:
 	_setup_darkness_controller()
 	_setup_puzzle_system()
 	_setup_alley_intro()
+	_setup_banana_peels()
 	_setup_out_of_bounds_deadzone()
 	_setup_debug_tools()
 	if mouse_player and prototype_hud:
@@ -587,6 +588,27 @@ func _setup_alley_intro() -> void:
 		_alley_intro.prompt_requested.connect(func(msg: String, dur: float):
 			prototype_hud.set_prompt_text(msg, dur)
 		)
+
+
+func _setup_banana_peels() -> void:
+	var peel_spots := [
+		Vector3(5.2, 0.02, -15.4),   # Near Round Trash Can in North Alley
+		Vector3(10.2, 0.02, -15.5),  # Near Alley Trash Bags
+		Vector3(14.5, 0.02, -10.2),  # Storage trash barrels corner
+		Vector3(4.2, 0.02, 2.2),     # Kitchen service corner
+	]
+	for i in peel_spots.size():
+		var peel := BananaPeelProp.new()
+		peel.name = "BananaPeel_%d" % i
+		peel.position = peel_spots[i]
+		add_child(peel)
+		peel.bind_targets(mouse_player, chef_ai)
+		if prototype_hud:
+			peel.prompt_requested.connect(func(msg: String, dur: float):
+				prototype_hud.set_prompt_text(msg, dur)
+			)
+			peel.peel_picked_up.connect(prototype_hud.add_inventory_item)
+			peel.peel_dropped.connect(prototype_hud.remove_inventory_item)
 
 
 func _setup_out_of_bounds_deadzone() -> void:
