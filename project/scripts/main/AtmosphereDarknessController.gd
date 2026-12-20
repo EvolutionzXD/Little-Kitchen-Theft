@@ -150,6 +150,17 @@ func _process(delta: float) -> void:
 		target_hide = 1.0
 
 	var target_blackout := 1.0 if _is_blackout else 0.0
+	# When Mouse is inside the unlit Dining Hall (X < 2.0, Z > -12.5) while dining lights are OFF, dim the room visibly!
+	if not _is_blackout and _mouse != null and is_instance_valid(_mouse):
+		var mp := _mouse.global_position
+		if mp.x < 2.0 and mp.z > -12.5 and is_inside_tree() and get_tree() != null:
+			var dining_lit := false
+			for dl in get_tree().get_nodes_in_group("dining_hall_lights"):
+				if is_instance_valid(dl) and dl is Node3D and (dl as Node3D).visible:
+					dining_lit = true
+					break
+			if not dining_lit:
+				target_blackout = 0.62
 
 	_hide_factor = lerpf(_hide_factor, target_hide, 1.0 - exp(-hide_darkness_speed * delta))
 	_blackout_factor = lerpf(_blackout_factor, target_blackout, 1.0 - exp(-blackout_transition_speed * delta))

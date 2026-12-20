@@ -31,10 +31,10 @@ albedo_color = Color(0.75, 0.9, 0.96, 0.45)
 roughness = 0.15
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_LeafLeft"]
-size = Vector3(1.26, 2.04, 0.08)
+size = Vector3(1.26, 2.46, 0.08)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_LeafRight"]
-size = Vector3(0.62, 2.04, 0.07)
+size = Vector3(0.62, 2.46, 0.07)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Detector"]
 size = Vector3(1.9, 3, 2)
@@ -83,24 +83,24 @@ collision_mask = 0
 sync_to_physics = false
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="HingePivotLeft/DoorLeafLeft"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.63, 1.44, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.63, 1.23, 0)
 shape = SubResource("BoxShape3D_LeafLeft")
 
 [node name="SingleVisual" type="Node3D" parent="HingePivotLeft/DoorLeafLeft"]
 
 [node name="Panel" type="CSGBox3D" parent="HingePivotLeft/DoorLeafLeft/SingleVisual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.63, 1.44, 0)
-size = Vector3(1.26, 2.04, 0.08)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.63, 1.23, 0)
+size = Vector3(1.26, 2.46, 0.08)
 material = SubResource("Mat_DoorRed")
 
 [node name="BrassInlay" type="CSGBox3D" parent="HingePivotLeft/DoorLeafLeft/SingleVisual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.63, 1.48, 0)
-size = Vector3(1.06, 1.66, 0.095)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.63, 1.26, 0)
+size = Vector3(1.06, 2.02, 0.095)
 material = SubResource("Mat_Brass")
 
 [node name="InnerInset" type="CSGBox3D" parent="HingePivotLeft/DoorLeafLeft/SingleVisual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.63, 1.48, 0)
-size = Vector3(0.96, 1.56, 0.1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.63, 1.26, 0)
+size = Vector3(0.96, 1.92, 0.1)
 material = SubResource("Mat_DoorRed")
 
 [node name="Knob" type="CSGCylinder3D" parent="HingePivotLeft/DoorLeafLeft/SingleVisual"]
@@ -113,8 +113,8 @@ material = SubResource("Mat_Brass")
 visible = false
 
 [node name="PanelL" type="CSGBox3D" parent="HingePivotLeft/DoorLeafLeft/DoubleVisual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.31, 1.44, 0)
-size = Vector3(0.62, 2.04, 0.07)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.31, 1.23, 0)
+size = Vector3(0.62, 2.46, 0.07)
 material = SubResource("Mat_DoorRed")
 
 [node name="PushPlateL" type="CSGBox3D" parent="HingePivotLeft/DoorLeafLeft/DoubleVisual"]
@@ -144,7 +144,7 @@ collision_mask = 0
 sync_to_physics = false
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="HingePivotRight/DoorLeafRight"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.31, 1.44, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.31, 1.23, 0)
 shape = SubResource("BoxShape3D_LeafRight")
 disabled = true
 
@@ -152,8 +152,8 @@ disabled = true
 visible = false
 
 [node name="PanelR" type="CSGBox3D" parent="HingePivotRight/DoorLeafRight/DoubleVisual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.31, 1.44, 0)
-size = Vector3(0.62, 2.04, 0.07)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.31, 1.23, 0)
+size = Vector3(0.62, 2.46, 0.07)
 material = SubResource("Mat_DoorRed")
 
 [node name="PushPlateR" type="CSGBox3D" parent="HingePivotRight/DoorLeafRight/DoubleVisual"]

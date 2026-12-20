@@ -823,7 +823,10 @@ func _build_lighting_and_beams() -> void:
 		var cord_len := maxf(4.0 - p.y, 0.4)
 		_add_visual_cyl(h, Vector3(0.0, cord_len * 0.5, 0.0), 0.015, 0.015, cord_len, _mat_cast_iron)
 		_add_visual_cyl(h, Vector3(0.0, 0.04, 0.0), 0.08, 0.30, 0.20, _mat_brass)
-		_add_visual_cyl(h, Vector3(0.0, -0.05, 0.0), 0.06, 0.06, 0.10, _mat_bulb_glow)
+		var bulb := _add_visual_cyl(h, Vector3(0.0, -0.05, 0.0), 0.06, 0.06, 0.10, _mat_bulb_glow)
+		if p.x < 2.0:
+			bulb.add_to_group("dining_hall_lights")
+			bulb.visible = false
 
 		var spot := SpotLight3D.new()
 		spot.position = Vector3(0.0, -0.08, 0.0)
