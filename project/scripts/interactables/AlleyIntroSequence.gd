@@ -21,7 +21,7 @@ enum IntroPhase {
 var phase: IntroPhase = IntroPhase.OUTSIDE_LOCKED
 var _mouse: MouseController = null
 
-var _vent_pos: Vector3 = Vector3(8.5, 0.25, -12.65)
+var _vent_pos: Vector3 = Vector3(-16.15, 0.25, -1.5)
 var _loose_vent_root: Node3D = null
 var _loose_vent_blocker: StaticBody3D = null
 var _sealed_plate_root: Node3D = null
@@ -58,7 +58,7 @@ func _ready() -> void:
 
 
 func _emit_opening_hint() -> void:
-	prompt_requested.emit("Đẩy Lon Sắt lăn đập vỡ Cửa Thông Gió lỏng bên tường quán ăn!", 5.5)
+	prompt_requested.emit("Đẩy thùng gỗ leo lên nóc Thùng Rác, rồi đẩy Quả Cầu Sắt trượt dốc lấy quán tính đập vỡ Cửa Thông Gió!", 6.5)
 
 
 func _process(delta: float) -> void:
@@ -71,7 +71,8 @@ func _process(delta: float) -> void:
 		IntroPhase.OUTSIDE_LOCKED:
 			if _rolling_ball and is_instance_valid(_rolling_ball):
 				var dist_to_vent := Vector2(_rolling_ball.global_position.x - _vent_pos.x, _rolling_ball.global_position.z - _vent_pos.z).length()
-				if dist_to_vent <= 0.72:
+				var speed := _rolling_ball.linear_velocity.length()
+				if dist_to_vent <= 0.85 and speed >= 1.65:
 					_shatter_loose_vent()
 		IntroPhase.VENT_BROKEN_RUSH:
 			# Continuous heavy ground rumble as the giant Chef approaches!
@@ -83,8 +84,8 @@ func _process(delta: float) -> void:
 				var am := get_node_or_null("/root/AudioManager")
 				if am and am.has_method("play_sfx_3d"):
 					am.play_sfx_3d("chef_footstep", _vent_pos + Vector3(-2.5, 0.0, 0.0), -2.0, randf_range(0.75, 0.90))
-			# Once mouse climbs through the North Alley vent into Storage/Kitchen & takes cover
-			if _mouse.global_position.z > -12.1 and (_mouse.is_hidden_in_hide_zone() or _mouse.global_position.z > -10.0):
+			# Once mouse climbs through the West Alley vent into Restaurant & takes cover
+			if _mouse.global_position.x > -15.3 and (_mouse.is_hidden_in_hide_zone() or _mouse.global_position.x > -12.0):
 				_begin_chef_repair_and_seal()
 		IntroPhase.CHEF_REPAIRING:
 			_repair_timer += delta
@@ -155,32 +156,79 @@ func _build_loose_vent() -> void:
 	for i in 4:
 		var bar := MeshInstance3D.new()
 		var bm := BoxMesh.new()
-		bm.size = Vector3(0.04, 0.46, 0.05)
+		bm.size = Vector3(0.05, 0.46, 0.04)
 		bar.mesh = bm
 		bar.material_override = grate_mat
-		bar.position = Vector3(-0.24 + float(i) * 0.16, 0.0, -0.14)
-		bar.rotation_degrees = Vector3(6.0, 0.0, 12.0 if i % 2 == 0 else -8.0)
+		bar.position = Vector3(-0.14, 0.0, -0.24 + float(i) * 0.16)
+		bar.rotation_degrees = Vector3(12.0 if i % 2 == 0 else -8.0, 0.0, 6.0)
 		_loose_vent_root.add_child(bar)
 
-	# Solid blocker preventing mouse from walking through until broken by rolling object
+	# Bright warm interior light spilling through the Loose Vent slats so the player spots it immediately!
+	var vent_glow := MeshInstance3D.new()
+	var gm_box := BoxMesh.new()
+	gm_box.size = Vector3(0.04, 0.44, 0.66)
+	vent_glow.mesh = gm_box
+	var gmat := StandardMaterial3D.new()
+	gmat.albedo_color = Color(1.0, 0.84, 0.36)
+	gmat.emission_enabled = true
+	gmat.emission = Color(1.0, 0.76, 0.24)
+	gmat.emission_energy_multiplier = 2.6
+	vent_glow.material_override = gmat
+	vent_glow.position = Vector3(0.08, 0.0, 0.0)
+	_loose_vent_root.add_child(vent_glow)
+
+	var vent_lbl := Label3D.new()
+	vent_lbl.text = "CỬA THÔNG GIÓ LỎNG"
+	vent_lbl.position = Vector3(-0.32, 0.55, 0.0)
+	vent_lbl.pixel_size = 0.004
+	vent_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	vent_lbl.modulate = Color(1.0, 0.88, 0.42)
+	vent_lbl.outline_size = 8
+	_loose_vent_root.add_child(vent_lbl)
+
+	# Solid blocker preventing mouse from walking through until broken by high-momentum impact
 	_loose_vent_blocker = StaticBody3D.new()
 	_loose_vent_blocker.name = "VentBlocker"
 	_loose_vent_blocker.collision_layer = 1
 	var col := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
-	bs.size = Vector3(0.76, 0.52, 0.34)
+	bs.size = Vector3(0.34, 0.52, 0.76)
 	col.shape = bs
 	_loose_vent_blocker.add_child(col)
 	_loose_vent_root.add_child(_loose_vent_blocker)
 
 
 func _build_rolling_breaker_ball() -> void:
+	# Sloped wooden plank ramp running from Dumpster top (-17.4, 1.50, -3.9) straight down toward the Loose Vent (-16.6, 0.25, -1.7)!
+	var ramp := StaticBody3D.new()
+	ramp.name = "AlleyMomentumRamp"
+	ramp.collision_layer = 1
+	ramp.position = Vector3(-17.0, 0.88, -2.85)
+	ramp.rotation_degrees = Vector3(28.0, 18.0, 0.0)
+	var rcol := CollisionShape3D.new()
+	var rbs := BoxShape3D.new()
+	rbs.size = Vector3(0.78, 0.08, 2.55)
+	rcol.shape = rbs
+	ramp.add_child(rcol)
+	var rmi := MeshInstance3D.new()
+	var rbm := BoxMesh.new()
+	rbm.size = Vector3(0.78, 0.08, 2.55)
+	rmi.mesh = rbm
+	var rmat := StandardMaterial3D.new()
+	rmat.albedo_color = Color(0.54, 0.34, 0.14)
+	rmat.roughness = 0.65
+	rmat.next_pass = _outline_mat
+	rmi.material_override = rmat
+	ramp.add_child(rmi)
+	add_child(ramp)
+
+	# Heavy Iron Ball perched on top of the Dumpster (-17.4, 1.72, -4.3) ready to roll down the ramp with momentum!
 	_rolling_ball = PushableProp.new()
 	_rolling_ball.name = "AlleyRollingCan"
-	_rolling_ball.prop_display_name = "Lon Sắt Nặng"
-	_rolling_ball.push_mass = 0.9
+	_rolling_ball.prop_display_name = "Quả Cầu Sắt Nặng"
+	_rolling_ball.push_mass = 1.1
 	_rolling_ball.is_step_crate = false
-	_rolling_ball.position = Vector3(8.5, 0.16, -14.6)
+	_rolling_ball.position = Vector3(-17.4, 1.72, -4.3)
 
 	var col := CollisionShape3D.new()
 	var sph := SphereShape3D.new()
@@ -212,7 +260,7 @@ func _build_sealed_plate_and_chef_repair() -> void:
 
 	var plate := MeshInstance3D.new()
 	var pm := BoxMesh.new()
-	pm.size = Vector3(0.76, 0.52, 0.28)
+	pm.size = Vector3(0.28, 0.52, 0.76)
 	plate.mesh = pm
 	var pmat := StandardMaterial3D.new()
 	pmat.albedo_color = Color(0.28, 0.18, 0.09)
@@ -226,7 +274,7 @@ func _build_sealed_plate_and_chef_repair() -> void:
 	body.collision_layer = 0
 	var col := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
-	bs.size = Vector3(0.78, 0.54, 0.34)
+	bs.size = Vector3(0.34, 0.54, 0.78)
 	col.shape = bs
 	body.add_child(col)
 	_sealed_plate_root.add_child(body)
@@ -237,12 +285,12 @@ func _build_sealed_plate_and_chef_repair() -> void:
 	_chef_bend_sprite.texture = CHEF_BEND_TEX
 	_chef_bend_sprite.hframes = 4
 	_chef_bend_sprite.vframes = 2
-	_chef_bend_sprite.frame = 0
+	_chef_bend_sprite.frame = 2
 	_chef_bend_sprite.pixel_size = 0.0056
 	_chef_bend_sprite.offset = Vector2(0, 180)
 	_chef_bend_sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	_chef_bend_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	_chef_bend_sprite.position = Vector3(8.5, 0.05, -13.55)
+	_chef_bend_sprite.position = Vector3(-17.0, 0.05, -1.5)
 	_chef_bend_sprite.visible = false
 	add_child(_chef_bend_sprite)
 
@@ -253,7 +301,7 @@ func _build_street_car() -> void:
 	add_child(_street_cars_root)
 
 	_active_car = Node3D.new()
-	_active_car.position = Vector3(20.0, 0.45, -30.0)
+	_active_car.position = Vector3(-25.8, 0.45, -24.0)
 	_street_cars_root.add_child(_active_car)
 
 	var body_mat := StandardMaterial3D.new()
@@ -316,9 +364,9 @@ func _update_passing_cars(delta: float) -> void:
 
 	_active_car.visible = true
 	_active_car.position.z += _car_dir * _car_speed * delta
-	if _active_car.position.z > 14.0 or _active_car.position.z < -34.0:
+	if absf(_active_car.position.z) > 26.0:
 		_car_spawn_timer = randf_range(3.5, 6.5)
 		_car_dir = -_car_dir
-		_active_car.position.z = -32.0 if _car_dir > 0.0 else 12.0
-		_active_car.position.x = 19.6 if _car_dir > 0.0 else 22.0
+		_active_car.position.z = -25.0 * _car_dir
+		_active_car.position.x = -25.4 if _car_dir > 0.0 else -27.8
 		_active_car.rotation_degrees.y = 0.0 if _car_dir > 0.0 else 180.0

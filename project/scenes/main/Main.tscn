@@ -20,7 +20,7 @@ script = ExtResource("1_main")
 [node name="Kitchen_Greybox" parent="." unique_id=2089025361 instance=ExtResource("2_lvl")]
 
 [node name="MousePlayer" parent="." unique_id=221907524 instance=ExtResource("3_plr")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.8, 0.08, -15.0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.5, 0.08, -1.5)
 
 [node name="ChefAI" parent="." unique_id=32458370 instance=ExtResource("5_chef")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.05, -4.2)

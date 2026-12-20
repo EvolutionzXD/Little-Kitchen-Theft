@@ -252,14 +252,25 @@ func _build_floors_and_outer_shell() -> void:
 			_add_visual_box(root, Vector3(float(gx) + 1.0, 0.011, float(gz) + 1.0), Vector3(0.96, 0.004, 0.96), _mat_floor_tile_b)
 
 	# Outer Perimeter Walls (X: -16..+16, Z: -12.5..+12.5, H: 4.0m)
-	# North Outer Wall split with a single Alley Vent Hole at X = 8.5, Z = -12.65 (height 0.50m, width 0.72m) leading into Storage/Kitchen!
-	_add_solid_box(root, Vector3(-3.93, 2.0, -12.65), Vector3(24.14, 4.0, 0.3), _mat_wall_cream, Vector3.ZERO, true)
-	_add_solid_box(root, Vector3(12.58, 2.0, -12.65), Vector3(7.44, 4.0, 0.3), _mat_wall_cream, Vector3.ZERO, true)
-	_add_solid_box(root, Vector3(8.50, 2.25, -12.65), Vector3(0.72, 3.50, 0.3), _mat_wall_cream, Vector3.ZERO, true)
-	_add_visual_box(root, Vector3(8.50, 0.52, -12.65), Vector3(0.82, 0.06, 0.36), _mat_brass)
+	_add_solid_box(root, Vector3(0.0, 2.0, -12.65), Vector3(32.6, 4.0, 0.3), _mat_wall_cream, Vector3.ZERO, true)
 	_add_solid_box(root, Vector3(0.0, 2.0, 12.65), Vector3(32.6, 4.0, 0.3), _mat_wall_cream, Vector3.ZERO, true)
-	_add_solid_box(root, Vector3(-16.15, 2.0, 0.0), Vector3(0.3, 4.0, 25.6), _mat_wood_dark, Vector3.ZERO, true)
+	# West Outer Wall split with a single Alley Vent Hole at Z = -1.5 (height 0.50m, width 0.72m) leading from Alley -> Restaurant!
+	_add_solid_box(root, Vector3(-16.15, 2.0, -7.25), Vector3(0.3, 4.0, 10.78), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(root, Vector3(-16.15, 2.0, 5.75), Vector3(0.3, 4.0, 13.78), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(root, Vector3(-16.15, 2.25, -1.5), Vector3(0.3, 3.50, 0.72), _mat_wood_dark, Vector3.ZERO, true)
+	_add_visual_box(root, Vector3(-16.15, 0.52, -1.5), Vector3(0.36, 0.06, 0.82), _mat_brass)
 	_add_solid_box(root, Vector3(16.15, 2.0, 0.0), Vector3(0.3, 4.0, 25.6), _mat_wood_dark, Vector3.ZERO, true)
+
+	# Natural architectural wall details: wooden wainscoting baseboards + vertical timber pillars every 4m!
+	_add_visual_box(root, Vector3(0.0, 0.52, -12.46), Vector3(32.0, 1.04, 0.07), _mat_wood_dark)
+	_add_visual_box(root, Vector3(0.0, 0.52, 12.46), Vector3(32.0, 1.04, 0.07), _mat_wood_dark)
+	_add_visual_box(root, Vector3(15.96, 0.52, 0.0), Vector3(0.07, 1.04, 25.0), _mat_wood_dark)
+	for px in range(-14, 16, 4):
+		_add_visual_box(root, Vector3(float(px), 2.0, -12.44), Vector3(0.24, 4.0, 0.14), _mat_wood_warm)
+		_add_visual_box(root, Vector3(float(px), 2.0, 12.44), Vector3(0.24, 4.0, 0.14), _mat_wood_warm)
+	for pz in range(-10, 12, 4):
+		_add_visual_box(root, Vector3(15.94, 2.0, float(pz)), Vector3(0.14, 4.0, 0.24), _mat_wood_warm)
+		_add_visual_box(root, Vector3(-15.94, 2.0, float(pz)), Vector3(0.14, 4.0, 0.24), _mat_wood_warm)
 
 	# Subtle brass crown molding along outer walls + Interior Restaurant Roof (leaves Outdoor Alley OPEN to the starry night sky!)
 	_add_visual_box(root, Vector3(0.0, 3.85, -12.46), Vector3(32.0, 0.14, 0.08), _mat_brass)
@@ -517,8 +528,8 @@ func _build_dining_table_set(parent: Node3D, center: Vector3, rot_y: float, hide
 
 
 func _build_outdoor_trash_alley() -> void:
-	# North Alley sandwiched between Neighbor House (North, Z=-17.8) and Kitchen/Storage (South, Z=-12.65),
-	# opening directly onto the Night Street on the East (X > +16.0) — matching user's exact sketch!
+	# West Outdoor Trash Alley (original side X: -22.5..-16.0, Z: -9.5..+4.5) sandwiched between Restaurant & Neighbor House,
+	# opening South/West to the Night Street with passing vintage cars and open starry sky above!
 	var alley := Node3D.new()
 	alley.name = "Outdoor_TrashAlley"
 	add_child(alley)
@@ -530,46 +541,44 @@ func _build_outdoor_trash_alley() -> void:
 	var mat_road := _make_mat(Color(0.08, 0.08, 0.10), 0.90, 0.0, false)
 	var mat_stripe := _make_mat(Color(0.90, 0.70, 0.24), 0.70, 0.0, false)
 
-	# Alley floor (X: +2.0..+16.5, Z: -17.8..-12.65) — OPEN TO THE STARRY NIGHT SKY ABOVE!
-	_add_solid_box(alley, Vector3(9.25, -0.15, -15.25), Vector3(14.8, 0.30, 5.4), mat_asphalt)
+	# Alley floor (X: -22.6..-16.0, Z: -9.6..+4.6) — OPEN TO THE STARRY NIGHT SKY ABOVE!
+	_add_solid_box(alley, Vector3(-19.4, -0.15, -2.5), Vector3(6.8, 0.30, 14.4), mat_asphalt)
 
-	# Neighbor House Wall on North side of alley (Z = -17.95, tall 5.2m)
-	_add_solid_box(alley, Vector3(9.0, 2.6, -17.95), Vector3(14.8, 5.2, 0.4), mat_neighbor, Vector3.ZERO, true)
-	# Dead-end fence closing West end of alley (X = +2.0)
-	_add_solid_box(alley, Vector3(1.85, 1.8, -15.25), Vector3(0.3, 3.6, 5.4), _mat_wood_dark, Vector3.ZERO, true)
-
-	# Low iron curb railing at East mouth of alley (X = +16.4) so mouse sees the Night Street & passing cars without falling out!
-	_add_solid_box(alley, Vector3(16.45, 0.28, -15.25), Vector3(0.14, 0.56, 5.4), _mat_cast_iron)
+	# Neighbor House Wall framing North-West side of alley + timber pilasters for natural look
+	_add_solid_box(alley, Vector3(-19.4, 2.4, -9.65), Vector3(6.8, 4.8, 0.35), mat_neighbor, Vector3.ZERO, true)
+	_add_solid_box(alley, Vector3(-19.4, 2.4, 4.65), Vector3(6.8, 4.8, 0.35), mat_neighbor, Vector3.ZERO, true)
+	# Low iron curb railing on West mouth of alley (X = -22.6) opening directly onto the Night Street!
+	_add_solid_box(alley, Vector3(-22.65, 0.28, -2.5), Vector3(0.14, 0.56, 14.4), _mat_cast_iron)
 	var rail_block := CSGBox3D.new()
-	rail_block.position = Vector3(16.45, 1.8, -15.25)
-	rail_block.size = Vector3(0.2, 3.0, 5.4)
+	rail_block.position = Vector3(-22.65, 1.8, -2.5)
+	rail_block.size = Vector3(0.2, 3.0, 14.4)
 	rail_block.use_collision = true
 	rail_block.visible = false
 	alley.add_child(rail_block)
 
-	# Night Street running North-South on the East side (X: +16.6 .. +25.0)
-	_add_visual_box(alley, Vector3(20.8, -0.22, -10.0), Vector3(8.4, 0.20, 48.0), mat_road)
-	_add_solid_box(alley, Vector3(16.65, 0.04, -15.25), Vector3(0.45, 0.14, 18.0), _mat_ceramic)
-	for sz in range(-30, 12, 4):
-		_add_visual_box(alley, Vector3(20.8, -0.11, float(sz)), Vector3(0.22, 0.02, 2.0), mat_stripe)
+	# Night Street running North-South right outside the alley (X: -30.5 .. -22.8)
+	_add_visual_box(alley, Vector3(-26.8, -0.22, -2.5), Vector3(8.0, 0.20, 48.0), mat_road)
+	_add_solid_box(alley, Vector3(-22.85, 0.04, -2.5), Vector3(0.45, 0.14, 18.0), _mat_ceramic)
+	for sz in range(-24, 20, 4):
+		_add_visual_box(alley, Vector3(-26.8, -0.11, float(sz)), Vector3(0.22, 0.02, 2.0), mat_stripe)
 
-	# Giant Alley Dumpster sitting against Kitchen North Wall (right next to the Vent Hole, toward the Street!)
-	_add_solid_box(alley, Vector3(12.2, 0.72, -13.65), Vector3(2.5, 1.44, 1.65), mat_dumpster, Vector3.ZERO, true)
-	_add_solid_box(alley, Vector3(12.2, 1.48, -13.65), Vector3(2.6, 0.12, 1.75), _mat_cast_iron, Vector3(6, 0, 0))
-	_add_hide_zone(alley, Vector3(14.1, 0.14, -13.65), "Khe cạnh Thùng Rác Lớn")
+	# Giant Alley Dumpster sitting against West Restaurant Wall right beside the Vent Hole
+	_add_solid_box(alley, Vector3(-17.4, 0.72, -5.2), Vector3(1.65, 1.44, 2.5), mat_dumpster, Vector3.ZERO, true)
+	_add_solid_box(alley, Vector3(-17.4, 1.48, -5.2), Vector3(1.75, 0.12, 2.6), _mat_cast_iron, Vector3(0, 0, -6))
+	_add_hide_zone(alley, Vector3(-18.9, 0.14, -5.2), "Khe cạnh Thùng Rác Lớn")
 
-	# Trash bags & KayKit wooden crate beside dumpster
-	_add_solid_cyl(alley, Vector3(10.5, 0.34, -13.45), 0.38, 0.68, mat_trash_bag)
-	_add_solid_cyl(alley, Vector3(6.8, 0.30, -13.45), 0.34, 0.60, mat_trash_bag)
-	_spawn_kaykit_model(alley, "crate.gltf", Vector3(5.6, 0.0, -14.2), 18.0, 0.68)
+	# Trash bags & KayKit wooden crate
+	_add_solid_cyl(alley, Vector3(-17.2, 0.34, -3.4), 0.38, 0.68, mat_trash_bag)
+	_add_solid_cyl(alley, Vector3(-17.3, 0.30, 0.6), 0.34, 0.60, mat_trash_bag)
+	_spawn_kaykit_model(alley, "crate.gltf", Vector3(-17.4, 0.0, 2.1), 15.0, 0.70)
 
-	# Warm alley streetlamp mounted above the Alley Vent Hole at X = 8.5, Z = -12.65
-	_add_visual_box(alley, Vector3(8.5, 3.10, -13.0), Vector3(0.08, 0.08, 0.55), _mat_cast_iron)
-	_add_visual_cyl(alley, Vector3(8.5, 2.98, -13.25), 0.08, 0.26, 0.18, _mat_brass)
-	_add_visual_cyl(alley, Vector3(8.5, 2.88, -13.25), 0.06, 0.06, 0.10, _mat_bulb_glow)
+	# Warm alley streetlamp mounted above the Alley Vent Hole at X = -16.15, Z = -1.5
+	_add_visual_box(alley, Vector3(-16.5, 3.10, -1.5), Vector3(0.55, 0.08, 0.08), _mat_cast_iron)
+	_add_visual_cyl(alley, Vector3(-16.75, 2.98, -1.5), 0.08, 0.26, 0.18, _mat_brass)
+	_add_visual_cyl(alley, Vector3(-16.75, 2.88, -1.5), 0.06, 0.06, 0.10, _mat_bulb_glow)
 
 	var alley_spot := SpotLight3D.new()
-	alley_spot.position = Vector3(8.5, 2.84, -13.25)
+	alley_spot.position = Vector3(-16.75, 2.84, -1.5)
 	alley_spot.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	alley_spot.light_color = Color(1.0, 0.78, 0.32)
 	alley_spot.light_energy = 3.6
@@ -578,7 +587,7 @@ func _build_outdoor_trash_alley() -> void:
 	alley.add_child(alley_spot)
 
 	var hole_glow := OmniLight3D.new()
-	hole_glow.position = Vector3(8.5, 0.32, -13.0)
+	hole_glow.position = Vector3(-16.45, 0.32, -1.5)
 	hole_glow.light_color = Color(1.0, 0.80, 0.32)
 	hole_glow.light_energy = 0.90
 	hole_glow.omni_range = 2.6
