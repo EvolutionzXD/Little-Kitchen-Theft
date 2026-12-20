@@ -18,18 +18,18 @@ sky_material = SubResource("SkyMat_HouseOfMouse")
 background_mode = 2
 sky = SubResource("Sky_HouseOfMouse")
 ambient_light_source = 2
-ambient_light_color = Color(0.95, 0.68, 0.24, 1)
-ambient_light_energy = 0.20
+ambient_light_color = Color(0.96, 0.74, 0.34, 1)
+ambient_light_energy = 0.36
 tonemap_mode = 2
 glow_enabled = true
-glow_intensity = 0.75
-glow_bloom = 0.22
+glow_intensity = 0.65
+glow_bloom = 0.18
 fog_enabled = true
 fog_mode = 1
-fog_light_color = Color(0.14, 0.09, 0.04, 1)
-fog_density = 0.92
-fog_depth_begin = 2.5
-fog_depth_end = 16.0
+fog_light_color = Color(0.18, 0.12, 0.06, 1)
+fog_density = 0.85
+fog_depth_begin = 3.5
+fog_depth_end = 20.0
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_Zone_Kitchen"]
 size = Vector3(14, 4, 9.8)
@@ -56,11 +56,11 @@ environment = SubResource("Env_HouseOfMouse")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1085293254]
 transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 14, 0)
-light_color = Color(0.96, 0.72, 0.34, 1)
-light_energy = 0.18
+light_color = Color(0.98, 0.78, 0.42, 1)
+light_energy = 0.34
 shadow_enabled = true
 shadow_bias = 0.06
-directional_shadow_max_distance = 50.0
+directional_shadow_max_distance = 55.0
 
 [node name="RestaurantMapBuilder" type="Node3D" parent="."]
 script = ExtResource("2_restaurant")

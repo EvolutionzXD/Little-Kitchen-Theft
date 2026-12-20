@@ -692,8 +692,11 @@ func _push_rigid_bodies() -> void:
 				continue
 			push_dir = push_dir.normalized()
 			var rb := collider as RigidBody3D
-			var speed_factor := clampf(horiz_speed / maxf(walk_speed, 0.1), 0.5, 1.8)
-			rb.apply_central_impulse(push_dir * push_prop_force * speed_factor * get_physics_process_delta_time() * 20.0)
+			var current_along := rb.linear_velocity.dot(push_dir)
+			var target_push_speed := clampf(horiz_speed * 0.78, 0.45, 1.75)
+			if current_along < target_push_speed:
+				var needed := (target_push_speed - current_along) * minf(rb.mass, 2.5)
+				rb.apply_central_impulse(push_dir * minf(needed, 1.8))
 
 
 func start_climbing(wire: ClimbableWire) -> bool:

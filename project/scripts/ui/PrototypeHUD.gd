@@ -70,12 +70,16 @@ var _eavesdrop_alpha: float = 0.0
 var _alert_panel_alpha: float = 0.0
 var use_external_pause_menu: bool = true
 var annoyance_debug_label: Label = null
+var inventory_rings: MouseInventoryRingsUI = null
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if debug_panel:
 		debug_panel.visible = false
+	if bottom_left_panel:
+		# Hide cluttered legacy stat panel — replaced by minimalist 3-circle inventory rings!
+		bottom_left_panel.visible = false
 	if settings_modal:
 		settings_modal.visible = false
 	if fear_vignette:
@@ -84,6 +88,7 @@ func _ready() -> void:
 		fear_warning_label.visible = false
 
 	_apply_amber_wood_theme()
+	_setup_inventory_rings()
 	_ensure_annoyance_debug_label()
 	set_hearing_zone("Ngoài tầm nghe")
 
@@ -152,6 +157,31 @@ func _ready() -> void:
 			if get_tree():
 				get_tree().quit()
 		)
+
+
+func _setup_inventory_rings() -> void:
+	inventory_rings = MouseInventoryRingsUI.new()
+	inventory_rings.name = "MouseInventoryRingsUI"
+	var clean_hud := get_node_or_null("CleanHUD")
+	if clean_hud:
+		clean_hud.add_child(inventory_rings)
+	else:
+		add_child(inventory_rings)
+
+
+func add_inventory_item(icon: String, label: String) -> void:
+	if inventory_rings:
+		inventory_rings.add_item(icon, label)
+
+
+func remove_inventory_item(label_substring: String) -> void:
+	if inventory_rings:
+		inventory_rings.remove_item_by_label(label_substring)
+
+
+func clear_inventory_items() -> void:
+	if inventory_rings:
+		inventory_rings.clear_all()
 
 
 func _unhandled_input(event: InputEvent) -> void:

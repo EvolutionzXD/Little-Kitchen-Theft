@@ -11,7 +11,9 @@ class_name RestaurantMapBuilder
 
 const DOOR_SCENE := preload("res://scenes/props/RoomDoor.tscn")
 const HIDE_SCENE := preload("res://scenes/props/HideZone.tscn")
+const INK_OUTLINE_SHADER := preload("res://shaders/ink_outline.gdshader")
 
+var _outline_pass: ShaderMaterial
 var _mat_wall_cream: StandardMaterial3D
 var _mat_wood_dark: StandardMaterial3D
 var _mat_wood_warm: StandardMaterial3D
@@ -48,10 +50,15 @@ func _rebuild_restaurant() -> void:
 	_build_dining_north_patio()
 	_build_foyer_lobby()
 	_build_main_dining_and_ubar()
+	_build_outdoor_trash_alley()
 	_build_lighting_and_beams()
 
 
 func _init_materials() -> void:
+	_outline_pass = ShaderMaterial.new()
+	_outline_pass.shader = INK_OUTLINE_SHADER
+	_outline_pass.set_shader_parameter("outline_color", Color(0.05, 0.03, 0.015, 1.0))
+	_outline_pass.set_shader_parameter("outline_width", 0.018)
 	_mat_wall_cream = _make_mat(Color(0.76, 0.59, 0.32), 0.78, 0.0)
 	_mat_wood_dark = _make_mat(Color(0.22, 0.13, 0.06), 0.78, 0.0)
 	_mat_wood_warm = _make_mat(Color(0.45, 0.27, 0.11), 0.64, 0.0)
@@ -83,11 +90,13 @@ func _init_materials() -> void:
 	_mat_flame_glow.emission_energy_multiplier = 2.6
 
 
-func _make_mat(col: Color, rough: float, metal: float) -> StandardMaterial3D:
+func _make_mat(col: Color, rough: float, metal: float, add_outline: bool = true) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.roughness = rough
 	m.metallic = metal
+	if add_outline and _outline_pass != null:
+		m.next_pass = _outline_pass
 	return m
 
 
@@ -212,7 +221,12 @@ func _build_floors_and_outer_shell() -> void:
 	# Outer Perimeter Walls (X: -16..+16, Z: -12.5..+12.5, H: 4.0m)
 	_add_solid_box(root, Vector3(0.0, 2.0, -12.65), Vector3(32.6, 4.0, 0.3), _mat_wall_cream, Vector3.ZERO, true)
 	_add_solid_box(root, Vector3(0.0, 2.0, 12.65), Vector3(32.6, 4.0, 0.3), _mat_wall_cream, Vector3.ZERO, true)
-	_add_solid_box(root, Vector3(-16.15, 2.0, 0.0), Vector3(0.3, 4.0, 25.6), _mat_wood_dark, Vector3.ZERO, true)
+	# West Outer Wall split with a glowing Mouse Hole at Z = -1.5 (height 0.44m) connecting Trash Alley -> Foyer!
+	_add_solid_box(root, Vector3(-16.15, 2.0, -7.25), Vector3(0.3, 4.0, 10.9), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(root, Vector3(-16.15, 2.0, 5.75), Vector3(0.3, 4.0, 13.9), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(root, Vector3(-16.15, 2.22, -1.5), Vector3(0.3, 3.56, 0.60), _mat_wood_dark, Vector3.ZERO, true)
+	# Brass frame around Alley Mouse Hole
+	_add_visual_box(root, Vector3(-16.15, 0.46, -1.5), Vector3(0.36, 0.05, 0.68), _mat_brass)
 	_add_solid_box(root, Vector3(16.15, 2.0, 0.0), Vector3(0.3, 4.0, 25.6), _mat_wood_dark, Vector3.ZERO, true)
 
 	# Subtle brass crown molding along outer walls
@@ -470,9 +484,15 @@ func _build_main_dining_and_ubar() -> void:
 	_add_solid_box(root, Vector3(-9.0, 0.56, 6.6), Vector3(1.8, 0.80, 1.15), _mat_wood_warm, Vector3.ZERO, true)
 	_add_hide_zone(root, Vector3(-9.0, 0.14, 6.6), "Gầm đảo Quầy Bar chữ U")
 	_add_hide_zone(root, Vector3(-9.0, 0.14, 4.4), "Gầm Quầy Bar Bắc")
-	# Barstools along South & East side of U-Bar
+	# Barstools along South & East side of U-Bar (SOLID collision — no noclip!)
 	for bx in [-10.4, -9.2, -8.0]:
-		_add_visual_cyl(root, Vector3(bx, 0.36, 9.65), 0.22, 0.16, 0.72, _mat_wood_honey)
+		_add_solid_cyl(root, Vector3(bx, 0.36, 9.65), 0.22, 0.72, _mat_wood_honey)
+	# Bar bottles & brass glassware on U-Bar top + central bar bottle tier so the bar looks lively!
+	for i in 5:
+		_add_visual_cyl(root, Vector3(-10.4 + float(i) * 0.70, 1.24, 4.4), 0.055, 0.06, 0.26, _mat_glass_amber)
+	_add_solid_box(root, Vector3(-9.0, 1.08, 6.6), Vector3(1.1, 0.24, 0.55), _mat_wood_dark)
+	for i in 4:
+		_add_visual_cyl(root, Vector3(-9.36 + float(i) * 0.24, 1.32, 6.6), 0.05, 0.055, 0.24, _mat_copper if i % 2 == 0 else _mat_glass_amber)
 
 	# Central Circular FOUNTAIN + elongated North-South water channel at (-1.0, 0, +8.2)
 	_add_solid_cyl(root, Vector3(-1.0, 0.36, 8.2), 1.35, 0.72, _mat_ceramic)
@@ -505,9 +525,69 @@ func _build_dining_table_set(parent: Node3D, center: Vector3, rot_y: float, hide
 	_add_solid_box(holder, Vector3(0.0, 0.36, 0.0), Vector3(0.22, 0.72, 0.22), _mat_wood_dark)
 	_add_hide_zone(holder, Vector3(0.0, 0.14, 0.0), hide_label)
 
-	# 4 vintage wooden chairs around the table
+	# 4 SOLID vintage wooden chairs around the table (fixes noclip!)
 	for offset in [Vector3(0.92, 0.24, 0.0), Vector3(-0.92, 0.24, 0.0), Vector3(0.0, 0.24, 0.92), Vector3(0.0, 0.24, -0.92)]:
-		_add_visual_box(holder, offset, Vector3(0.42, 0.48, 0.42), _mat_wood_warm)
+		_add_solid_box(holder, offset, Vector3(0.42, 0.48, 0.42), _mat_wood_warm)
+
+	# Tableware dressing (ceramic plates + warm brass candle centerpiece so tables never feel empty!)
+	_add_visual_cyl(holder, Vector3(0.0, 0.92, 0.0), 0.055, 0.065, 0.16, _mat_brass)
+	_add_visual_cyl(holder, Vector3(0.0, 1.03, 0.0), 0.03, 0.03, 0.07, _mat_bulb_glow)
+	for p_off in [Vector3(0.40, 0.855, 0.0), Vector3(-0.40, 0.855, 0.0), Vector3(0.0, 0.855, 0.40), Vector3(0.0, 0.855, -0.40)]:
+		_add_visual_cyl(holder, p_off, 0.14, 0.11, 0.025, _mat_ceramic)
+
+
+func _build_outdoor_trash_alley() -> void:
+	# Outdoor Trash Alley Tutorial Area outside the West Wall (X: -22.5..-16.0, Z: -9.5..+4.5)
+	var alley := Node3D.new()
+	alley.name = "Outdoor_TrashAlley"
+	add_child(alley)
+
+	var mat_asphalt := _make_mat(Color(0.16, 0.14, 0.12), 0.92, 0.0, false)
+	var mat_dumpster := _make_mat(Color(0.24, 0.28, 0.18), 0.68, 0.35, true)
+	var mat_trash_bag := _make_mat(Color(0.10, 0.09, 0.08), 0.55, 0.05, true)
+	var mat_cardboard := _make_mat(Color(0.58, 0.42, 0.22), 0.88, 0.0, true)
+
+	# Alley ground slab extending outside West Wall
+	_add_solid_box(alley, Vector3(-19.4, -0.15, -2.5), Vector3(6.8, 0.30, 14.4), mat_asphalt)
+
+	# Wooden alley perimeter fences (West, North, South)
+	_add_solid_box(alley, Vector3(-22.65, 1.4, -2.5), Vector3(0.28, 2.8, 14.4), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(alley, Vector3(-19.4, 1.4, -9.65), Vector3(6.8, 2.8, 0.28), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(alley, Vector3(-19.4, 1.4, 4.65), Vector3(6.8, 2.8, 0.28), _mat_wood_dark, Vector3.ZERO, true)
+
+	# Giant Alley Dumpster (North-East of alley)
+	_add_solid_box(alley, Vector3(-17.8, 0.72, -6.2), Vector3(1.8, 1.44, 2.6), mat_dumpster, Vector3.ZERO, true)
+	_add_solid_box(alley, Vector3(-17.8, 1.48, -6.2), Vector3(1.9, 0.12, 2.7), _mat_cast_iron, Vector3(0, 0, -5))
+	_add_hide_zone(alley, Vector3(-19.2, 0.14, -6.2), "Khe cạnh Thùng Rác Lớn")
+
+	# Trash bags & stacked cardboard boxes in the alley
+	_add_solid_cyl(alley, Vector3(-17.4, 0.34, -3.9), 0.42, 0.68, mat_trash_bag)
+	_add_solid_cyl(alley, Vector3(-18.2, 0.28, -3.4), 0.34, 0.56, mat_trash_bag)
+	_add_solid_box(alley, Vector3(-17.5, 0.32, 1.6), Vector3(0.95, 0.64, 0.95), mat_cardboard)
+	_add_solid_box(alley, Vector3(-17.5, 0.86, 1.8), Vector3(0.68, 0.44, 0.68), mat_cardboard, Vector3(0, 14, 0))
+	_add_solid_box(alley, Vector3(-21.2, 0.38, 1.2), Vector3(1.1, 0.76, 1.4), _mat_wood_warm)
+
+	# Warm alley streetlamp mounted above the Alley Mouse Hole guiding the mouse inside!
+	_add_visual_box(alley, Vector3(-16.45, 3.10, -1.5), Vector3(0.55, 0.08, 0.08), _mat_cast_iron)
+	_add_visual_cyl(alley, Vector3(-16.70, 2.98, -1.5), 0.08, 0.26, 0.18, _mat_brass)
+	_add_visual_cyl(alley, Vector3(-16.70, 2.88, -1.5), 0.06, 0.06, 0.10, _mat_bulb_glow)
+
+	var alley_spot := SpotLight3D.new()
+	alley_spot.position = Vector3(-16.70, 2.84, -1.5)
+	alley_spot.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	alley_spot.light_color = Color(1.0, 0.78, 0.32)
+	alley_spot.light_energy = 3.4
+	alley_spot.spot_range = 9.5
+	alley_spot.spot_angle = 68.0
+	alley.add_child(alley_spot)
+
+	# Soft golden beacon right at the Mouse Hole entrance so player immediately knows where to go!
+	var hole_glow := OmniLight3D.new()
+	hole_glow.position = Vector3(-16.35, 0.32, -1.5)
+	hole_glow.light_color = Color(1.0, 0.80, 0.32)
+	hole_glow.light_energy = 0.85
+	hole_glow.omni_range = 2.4
+	alley.add_child(hole_glow)
 
 
 func _build_lighting_and_beams() -> void:

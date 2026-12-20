@@ -18,19 +18,31 @@ var _spawn_grace: float = 0.6
 
 
 func _ready() -> void:
-	mass = maxf(push_mass, 0.25)
+	mass = maxf(push_mass, 0.35)
 	collision_layer = 1
 	collision_mask = 3
 	continuous_cd = true
 	contact_monitor = true
 	max_contacts_reported = 4
-	linear_damp = 1.2 if is_step_crate else 0.45
-	angular_damp = 4.5 if is_step_crate else 1.2
+	linear_damp = 4.2 if is_step_crate else 1.2
+	angular_damp = 6.5 if is_step_crate else 2.0
 	if is_step_crate:
 		# Keep step crates upright so the mouse can reliably push & jump on top of them
 		axis_lock_angular_x = true
 		axis_lock_angular_z = true
 	body_entered.connect(_on_body_entered)
+
+
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	# Hard-clamp horizontal speed so crates/props NEVER launch like rockets on CharacterBody3D contact!
+	var max_horiz := 2.2 if is_step_crate else 4.2
+	var horiz := Vector2(state.linear_velocity.x, state.linear_velocity.z)
+	if horiz.length() > max_horiz:
+		horiz = horiz.normalized() * max_horiz
+		state.linear_velocity.x = horiz.x
+		state.linear_velocity.z = horiz.y
+	if state.linear_velocity.y > 3.0:
+		state.linear_velocity.y = 3.0
 
 
 func _physics_process(delta: float) -> void:

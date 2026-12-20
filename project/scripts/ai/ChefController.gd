@@ -51,11 +51,15 @@ signal annoyance_level_changed(new_level: int, raw_value: float)
 @export var waypoint_tolerance: float = 0.25
 @export var pause_at_waypoint: float = 0.75
 @export var patrol_points: Array[Vector3] = [
-	Vector3(2.2, 0.0, 5.6),
-	Vector3(2.2, 0.0, 8.6),
-	Vector3(-1.5, 0.0, 8.6),
-	Vector3(-1.9, 0.0, 7.2),
-	Vector3(-1.9, 0.0, 5.6),
+	Vector3(5.5, 0.0, -4.2),
+	Vector3(8.5, 0.0, 2.0),
+	Vector3(12.6, 0.0, -8.8),
+	Vector3(13.6, 0.0, -1.2),
+	Vector3(11.0, 0.0, 4.1),
+	Vector3(13.2, 0.0, 6.4),
+	Vector3(2.2, 0.0, 4.0),
+	Vector3(-4.5, 0.0, 3.0),
+	Vector3(-0.5, 0.0, -5.5),
 ]
 
 @export_group("AI Speeds & Vision")
