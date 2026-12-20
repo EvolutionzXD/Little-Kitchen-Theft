@@ -199,20 +199,20 @@ func _build_loose_vent() -> void:
 
 
 func _build_rolling_breaker_ball() -> void:
-	# Sloped wooden plank ramp running from Dumpster top (-17.4, 1.50, -3.9) straight down toward the Loose Vent (-16.6, 0.25, -1.7)!
+	# Sloped wooden plank ramp running STRAIGHT from Dumpster top (-20.0, 1.50, -1.5) directly into the Loose Vent (-16.15, 0.25, -1.5)!
 	var ramp := StaticBody3D.new()
 	ramp.name = "AlleyMomentumRamp"
 	ramp.collision_layer = 1
-	ramp.position = Vector3(-17.0, 0.88, -2.85)
-	ramp.rotation_degrees = Vector3(28.0, 18.0, 0.0)
+	ramp.position = Vector3(-18.55, 0.88, -1.5)
+	ramp.rotation_degrees = Vector3(0.0, 0.0, -23.0)
 	var rcol := CollisionShape3D.new()
 	var rbs := BoxShape3D.new()
-	rbs.size = Vector3(0.78, 0.08, 2.55)
+	rbs.size = Vector3(3.15, 0.08, 0.84)
 	rcol.shape = rbs
 	ramp.add_child(rcol)
 	var rmi := MeshInstance3D.new()
 	var rbm := BoxMesh.new()
-	rbm.size = Vector3(0.78, 0.08, 2.55)
+	rbm.size = Vector3(3.15, 0.08, 0.84)
 	rmi.mesh = rbm
 	var rmat := StandardMaterial3D.new()
 	rmat.albedo_color = Color(0.54, 0.34, 0.14)
@@ -222,13 +222,13 @@ func _build_rolling_breaker_ball() -> void:
 	ramp.add_child(rmi)
 	add_child(ramp)
 
-	# Heavy Iron Ball perched on top of the Dumpster (-17.4, 1.72, -4.3) ready to roll down the ramp with momentum!
+	# Heavy Iron Ball perched on top of the Dumpster (-20.8, 1.72, -1.5) directly facing the Loose Vent!
 	_rolling_ball = PushableProp.new()
 	_rolling_ball.name = "AlleyRollingCan"
 	_rolling_ball.prop_display_name = "Quả Cầu Sắt Nặng"
 	_rolling_ball.push_mass = 1.1
 	_rolling_ball.is_step_crate = false
-	_rolling_ball.position = Vector3(-17.4, 1.72, -4.3)
+	_rolling_ball.position = Vector3(-20.8, 1.72, -1.5)
 
 	var col := CollisionShape3D.new()
 	var sph := SphereShape3D.new()
@@ -301,7 +301,7 @@ func _build_street_car() -> void:
 	add_child(_street_cars_root)
 
 	_active_car = Node3D.new()
-	_active_car.position = Vector3(-25.8, 0.45, -24.0)
+	_active_car.position = Vector3(-26.8, 0.45, -24.0)
 	_street_cars_root.add_child(_active_car)
 
 	var body_mat := StandardMaterial3D.new()
@@ -368,5 +368,5 @@ func _update_passing_cars(delta: float) -> void:
 		_car_spawn_timer = randf_range(3.5, 6.5)
 		_car_dir = -_car_dir
 		_active_car.position.z = -25.0 * _car_dir
-		_active_car.position.x = -25.4 if _car_dir > 0.0 else -27.8
+		_active_car.position.x = -26.8 if _car_dir > 0.0 else -29.2
 		_active_car.rotation_degrees.y = 0.0 if _car_dir > 0.0 else 180.0

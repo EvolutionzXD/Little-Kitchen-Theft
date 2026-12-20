@@ -334,7 +334,7 @@ func _spawn_pushable_props() -> void:
 
 	# 1) Pushable Wooden Step Crates (mouse pushes them to walls/counters & jumps on top!)
 	var crates := [
-		{ "name": "Thùng gỗ tập đẩy (Bãi Rác)",     "pos": Vector3(-18.6, 0.24, -0.5), "size": Vector3(0.46, 0.44, 0.46) },
+		{ "name": "Thùng gỗ tập đẩy (Bãi Rác)",     "pos": Vector3(-20.9, 0.24, -3.1), "size": Vector3(0.46, 0.44, 0.46) },
 		{ "name": "Thùng gỗ kê chân (Kho Cầu Dao)", "pos": Vector3(13.2, 0.24, -10.8), "size": Vector3(0.46, 0.44, 0.46) },
 		{ "name": "Thùng gỗ kê chân (Đảo Bếp)",     "pos": Vector3(10.8, 0.24, 0.5),   "size": Vector3(0.46, 0.44, 0.46) },
 		{ "name": "Hộp gỗ nhỏ (Quầy Order)",        "pos": Vector3(-3.2, 0.22, -0.5),  "size": Vector3(0.42, 0.40, 0.42) },
