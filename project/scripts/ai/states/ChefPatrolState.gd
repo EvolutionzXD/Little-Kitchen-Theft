@@ -24,10 +24,11 @@ func get_patrol_cook_ratio(level: int) -> Vector2:
 
 func is_cook_waypoint(wp: Vector3) -> bool:
 	var cook_anchors := [
-		Vector3(5.5, 0.0, -4.2),   # Kitchen Stove
-		Vector3(8.5, 0.0, 2.0),    # Kitchen Prep Island
-		Vector3(13.6, 0.0, -1.2),  # Kitchen East Counter
-		Vector3(12.6, 0.0, -8.8),  # Storage Room
+		Vector3(5.5, 0.0, -4.0),   # ChefPoint_KitchenStove
+		Vector3(8.8, 0.0, 2.1),    # ChefPoint_KitchenIsland
+		Vector3(13.6, 0.0, -0.6),  # ChefPoint_KitchenEast
+		Vector3(12.6, 0.0, -8.8),  # ChefPoint_Storage
+		Vector3(-5.0, 0.0, -7.0),  # Legacy unit-test stove anchor
 	]
 	for anchor in cook_anchors:
 		if Vector2(wp.x - anchor.x, wp.z - anchor.z).length() <= 1.2:

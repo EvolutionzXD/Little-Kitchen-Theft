@@ -6,18 +6,20 @@ class_name LevelExpansionBuilder
 @export var random_cheese_spawn_count: int = 5
 
 const RANDOM_CHEESE_SPAWN_POOL: Array[Dictionary] = [
-	{ "label": "Quầy Bếp Bắc", "pos": Vector3(6.80, 1.02, -6.15) },
-	{ "label": "Quầy Bếp Đông", "pos": Vector3(15.20, 1.02, -1.20) },
-	{ "label": "Kho Nguyên Liệu", "pos": Vector3(8.30, 1.12, -11.80) },
-	{ "label": "Bàn Sảnh Bắc Tây", "pos": Vector3(-12.60, 0.86, -7.20) },
-	{ "label": "Bàn Sảnh Bắc Giữa", "pos": Vector3(-4.20, 0.86, -7.20) },
-	{ "label": "Quầy Lễ Tân Foyer", "pos": Vector3(-8.50, 1.24, -1.50) },
-	{ "label": "Quầy Bar Chữ U", "pos": Vector3(-9.00, 1.14, 4.40) },
-	{ "label": "Đảo Quầy Bar", "pos": Vector3(-9.00, 0.98, 6.60) },
-	{ "label": "Bàn Phòng Ăn Tây", "pos": Vector3(-13.80, 0.86, 4.60) },
-	{ "label": "Bàn Quản Lý (MNG Office)", "pos": Vector3(15.20, 1.02, 6.80) },
-	{ "label": "Bàn Khu Nghỉ Nhân Viên", "pos": Vector3(13.60, 0.86, 11.10) },
-	{ "label": "Bồn Rửa Nhà Vệ Sinh", "pos": Vector3(6.50, 1.06, 5.68) },
+	{ "label": "Bếp Nướng Bắc", "pos": Vector3(4.2, 1.05, -5.85) },
+	{ "label": "Bồn Rửa Bếp", "pos": Vector3(9.6, 1.05, -5.85) },
+	{ "label": "Quầy Chuẩn Bị Đông", "pos": Vector3(15.2, 1.05, -0.6) },
+	{ "label": "Kệ Kho Tây", "pos": Vector3(3.8, 1.14, -11.95) },
+	{ "label": "Kệ Kho Đông", "pos": Vector3(15.35, 1.14, -9.2) },
+	{ "label": "Quầy Order Thu Ngân", "pos": Vector3(0.8, 1.05, 1.4) },
+	{ "label": "Quầy Nước Ngọt", "pos": Vector3(-5.8, 1.05, -0.4) },
+	{ "label": "Bàn Ăn Bắc Tây", "pos": Vector3(-12.2, 0.88, -9.6) },
+	{ "label": "Bàn Ăn Bắc Đông", "pos": Vector3(-7.0, 0.88, -5.2) },
+	{ "label": "Bàn Ăn Nam Tây", "pos": Vector3(-12.2, 0.88, 9.8) },
+	{ "label": "Bàn Ăn Nam Đông", "pos": Vector3(-7.0, 0.88, 5.8) },
+	{ "label": "Bàn Quản Lý", "pos": Vector3(14.8, 1.05, 10.6) },
+	{ "label": "Quầy Cà Phê Nhân Viên", "pos": Vector3(15.2, 1.05, 7.4) },
+	{ "label": "Bồn Rửa Nhà Vệ Sinh", "pos": Vector3(2.48, 1.06, 8.4) },
 ]
 
 var _random_cheeses_root: Node3D = null

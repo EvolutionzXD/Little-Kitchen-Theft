@@ -51,15 +51,17 @@ signal annoyance_level_changed(new_level: int, raw_value: float)
 @export var waypoint_tolerance: float = 0.25
 @export var pause_at_waypoint: float = 0.75
 @export var patrol_points: Array[Vector3] = [
-	Vector3(5.5, 0.0, -4.2),
-	Vector3(8.5, 0.0, 2.0),
+	Vector3(5.5, 0.0, -4.0),
+	Vector3(8.8, 0.0, 2.1),
 	Vector3(12.6, 0.0, -8.8),
-	Vector3(13.6, 0.0, -1.2),
-	Vector3(11.0, 0.0, 4.1),
-	Vector3(13.2, 0.0, 6.4),
-	Vector3(2.2, 0.0, 4.0),
-	Vector3(-4.5, 0.0, 3.0),
-	Vector3(-0.5, 0.0, -5.5),
+	Vector3(13.6, 0.0, -0.6),
+	Vector3(11.2, 0.0, 4.75),
+	Vector3(12.2, 0.0, 9.0),
+	Vector3(-1.6, 0.0, 0.5),
+	Vector3(-3.5, 0.0, 4.75),
+	Vector3(-9.6, 0.0, -7.4),
+	Vector3(-9.6, 0.0, 7.8),
+	Vector3(5.25, 0.0, 4.75),
 ]
 
 @export_group("AI Speeds & Vision")
@@ -1003,7 +1005,7 @@ func _shove_blocking_props() -> void:
 				away = away.normalized()
 			var tangent := Vector3(-away.z, 0.0, away.x) * _nudge_sign
 			var impulse_dir := (away * 0.65 + tangent * 0.75).normalized()
-			prop.apply_central_impulse(impulse_dir * maxf(prop.mass * 8.5, 6.0))
+			prop.apply_central_impulse(impulse_dir * minf(prop.mass * 2.2, 3.0))
 
 
 func _push_nearby_props_away() -> void:
@@ -1020,7 +1022,7 @@ func _push_nearby_props_away() -> void:
 			if dist <= 1.25:
 				var dir := d_vec.normalized() if dist > 0.01 else Vector3.RIGHT
 				var side := Vector3(-dir.z, 0.0, dir.x) * _nudge_sign
-				prop.apply_central_impulse((dir * 0.55 + side * 0.85).normalized() * maxf(prop.mass * 9.5, 7.0))
+				prop.apply_central_impulse((dir * 0.55 + side * 0.85).normalized() * minf(prop.mass * 2.4, 3.2))
 
 
 func move_toward_target(target_pos: Vector3, speed: float, delta: float, anim_when_moving: ChefBillboard.AnimState, check_edges: bool = false) -> float:

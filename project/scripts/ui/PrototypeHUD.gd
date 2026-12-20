@@ -68,7 +68,7 @@ var _prompt_hide_timer: float = 0.0
 var _eavesdrop_timer: float = 0.0
 var _eavesdrop_alpha: float = 0.0
 var _alert_panel_alpha: float = 0.0
-var use_external_pause_menu: bool = true
+var use_external_pause_menu: bool = false
 var annoyance_debug_label: Label = null
 var inventory_rings: MouseInventoryRingsUI = null
 
