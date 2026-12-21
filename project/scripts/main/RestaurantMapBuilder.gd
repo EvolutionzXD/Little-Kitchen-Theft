@@ -216,7 +216,7 @@ func _spawn_kaykit_model(parent: Node3D, gltf_name: String, pos: Vector3, rot_y_
 	if add_collision:
 		var local_aabb := _compute_local_mesh_aabb(inst, Transform3D.IDENTITY)
 		if local_aabb.size.x > 0.02 and local_aabb.size.y > 0.02 and local_aabb.size.z > 0.02:
-			if file_name == "crate.gltf":
+			if gltf_name == "crate.gltf":
 				_build_hollow_crate_collider(inst, local_aabb)
 			else:
 				var sb := StaticBody3D.new()
