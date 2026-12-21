@@ -8,22 +8,112 @@
       "lines": [
         {
           "speaker": "???",
-          "text": "Nếu thấy quá khó thì thử chạy [Ctrl] xem! ...Sao? Không biết tui hả?",
+          "text": "Nếu thấy quá khó thì thử chạy bằng [Ctrl] xem! ...Sao? Không biết tui là ai hả?",
           "voice_en": "If that jump feels a bit too tricky... try holding Control to sprint. Wait, what? You don't know who I am?",
           "audio": "res://assets/audio/voice/subconscious_parkour_fail_p1.mp3",
-          "rate": "-4%",
+          "rate": "+6%",
           "pitch": "+2Hz",
-          "duration": 5.8
+          "duration": 5.2
         },
         {
           "speaker": "You",
           "unlocks_identity": true,
-          "text": "Tiềm thức của bạn đó! Bạn yêu!",
+          "text": "Tiềm thức của bạn đó! Jooo bạn đồng hành!",
           "voice_en": "I'm your subconscious, mate... Yooo, partner!",
           "audio": "res://assets/audio/voice/subconscious_parkour_fail_p2.mp3",
-          "rate": "-6%",
+          "rate": "+4%",
           "pitch": "+4Hz",
-          "duration": 3.4
+          "duration": 3.0
+        }
+      ]
+    },
+    "parkour_fail_2": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Thử bấm [Ctrl] đi ngốc!",
+          "voice_en": "Try Control, silly!",
+          "audio": "res://assets/audio/voice/subconscious_parkour_fail_2.mp3",
+          "rate": "+10%",
+          "pitch": "+3Hz",
+          "duration": 2.4
+        }
+      ]
+    },
+    "parkour_fail_3": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Cố lên! Tui tin bạn mà!",
+          "voice_en": "Go on! I believe in you!",
+          "audio": "res://assets/audio/voice/subconscious_parkour_fail_3.mp3",
+          "rate": "+10%",
+          "pitch": "+3Hz",
+          "duration": 2.6
+        }
+      ]
+    },
+    "parkour_fail_4": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Thử thêm một lần nữa đi!",
+          "voice_en": "One more try!",
+          "audio": "res://assets/audio/voice/subconscious_parkour_fail_4.mp3",
+          "rate": "+10%",
+          "pitch": "+2Hz",
+          "duration": 2.2
+        }
+      ]
+    },
+    "parkour_fail_10": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Mình nên đặt tên cái này là một cái ending luôn đi!",
+          "voice_en": "We should name this as an ending!",
+          "audio": "res://assets/audio/voice/subconscious_parkour_fail_10.mp3",
+          "rate": "+10%",
+          "pitch": "+3Hz",
+          "duration": 3.0
+        }
+      ]
+    },
+    "parkour_fail_11": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Kết cục chú chuột không biết nhảy, tui đoán vậy!",
+          "voice_en": "A jumpless rat ending, I would say!",
+          "audio": "res://assets/audio/voice/subconscious_parkour_fail_11.mp3",
+          "rate": "+10%",
+          "pitch": "+2Hz",
+          "duration": 3.2
+        }
+      ]
+    },
+    "parkour_fail_12": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Cứ tập tiếp nhé! Yêu bạn!",
+          "voice_en": "Keep practicing! Love you!",
+          "audio": "res://assets/audio/voice/subconscious_parkour_fail_12.mp3",
+          "rate": "+10%",
+          "pitch": "+4Hz",
+          "duration": 2.8
         }
       ]
     },
@@ -33,22 +123,85 @@
       "lines": [
         {
           "speaker": "???",
-          "text": "Whoa! Đẳng cấp game thủ! ...À ý tui là làm tốt lắm!",
+          "text": "Whoa nhìn kìa! Đúng chuẩn game thủ thứ thiệt! ...À ý tui là làm tốt lắm!",
           "voice_en": "Whoa, look at that! A true gamer... Um, I mean, good job!",
           "audio": "res://assets/audio/voice/subconscious_parkour_win_p1.mp3",
-          "rate": "-2%",
+          "rate": "+8%",
           "pitch": "+3Hz",
-          "duration": 4.4
+          "duration": 4.0
         },
         {
           "speaker": "You",
           "unlocks_identity": true,
-          "text": "Thân ái... Tiềm thức của bạn đó!",
-          "voice_en": "Sincerely... your subconscious!",
+          "text": "Thân ái... Tiềm thức của bạn đó! Jooo bạn đồng hành!",
+          "voice_en": "Sincerely... your subconscious. Yooo, partner!",
           "audio": "res://assets/audio/voice/subconscious_parkour_win_p2.mp3",
-          "rate": "-5%",
+          "rate": "+5%",
           "pitch": "+3Hz",
-          "duration": 3.6
+          "duration": 3.2
+        }
+      ]
+    },
+    "parkour_win_after_fail": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Được rồi kìa!",
+          "voice_en": "There we go!",
+          "audio": "res://assets/audio/voice/subconscious_parkour_win_late_p1.mp3",
+          "rate": "+10%",
+          "pitch": "+4Hz",
+          "duration": 2.0
+        },
+        {
+          "speaker": "auto",
+          "text": "Tui tự hào về bạn lắm, bạn hiền!",
+          "voice_en": "I'm proud of you, mate!",
+          "audio": "res://assets/audio/voice/subconscious_parkour_win_late_p2.mp3",
+          "rate": "+8%",
+          "pitch": "+2Hz",
+          "duration": 2.6
+        }
+      ]
+    },
+    "pebble_near_vent": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Không không không! Chuột ngốc, cần nặng hơn và có vận tốc nữa!",
+          "voice_en": "No, no, no! Silly mouse, it needs more weight and velocity!",
+          "audio": "res://assets/audio/voice/subconscious_pebble_vent_p1.mp3",
+          "rate": "+10%",
+          "pitch": "+3Hz",
+          "duration": 3.8
+        },
+        {
+          "speaker": "auto",
+          "text": "Thử cái gì đó to hơn ở phía sau bạn xem!",
+          "voice_en": "Try a bigger thing behind you!",
+          "audio": "res://assets/audio/voice/subconscious_pebble_vent_p2.mp3",
+          "rate": "+10%",
+          "pitch": "+2Hz",
+          "duration": 2.8
+        }
+      ]
+    },
+    "pebble_first_in_can": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Thông minh đấy!",
+          "voice_en": "Smart!",
+          "audio": "res://assets/audio/voice/subconscious_pebble_smart.mp3",
+          "rate": "+10%",
+          "pitch": "+4Hz",
+          "duration": 1.8
         }
       ]
     },
@@ -61,9 +214,9 @@
           "text": "Nó trông có vẻ yếu, sẽ bị bung ra nếu bị vật nặng rơi vào.",
           "voice_en": "Hmm... looks rather loose, doesn't it? Drop something heavy on it, and it'll pop right open.",
           "audio": "res://assets/audio/voice/subconscious_vent_inspect.mp3",
-          "rate": "-6%",
+          "rate": "+4%",
           "pitch": "-1Hz",
-          "duration": 5.2
+          "duration": 4.8
         }
       ]
     },
@@ -76,9 +229,9 @@
           "text": "Này! Ổng đang bước ra kìa! Mau chạy vào chỗ sáng cạnh cầu thang TRỐN NGAY!!",
           "voice_en": "Oi! He's coming out! Quick, get into that bright spot by the stairs and hide!",
           "audio": "res://assets/audio/voice/subconscious_hide_alley.mp3",
-          "rate": "+6%",
+          "rate": "+16%",
           "pitch": "+3Hz",
-          "duration": 4.6
+          "duration": 4.2
         }
       ]
     },
@@ -91,9 +244,9 @@
           "text": "Suỵt! Tiếng bước chân kìa! Chui ngay xuống gầm tủ góc tường trốn mau!!",
           "voice_en": "Shhh... heavy footsteps. Duck under that corner cabinet right now!",
           "audio": "res://assets/audio/voice/subconscious_hide_janitor.mp3",
-          "rate": "+2%",
-          "pitch": "-3Hz",
-          "duration": 4.4
+          "rate": "+12%",
+          "pitch": "-2Hz",
+          "duration": 4.0
         }
       ]
     },
@@ -106,9 +259,9 @@
           "text": "Có vẻ bạn vừa tắt đèn rồi nhỉ...",
           "voice_en": "Seems like you turned off the lights...",
           "audio": "res://assets/audio/voice/subconscious_blackout_1.mp3",
-          "rate": "-6%",
+          "rate": "+4%",
           "pitch": "-1Hz",
-          "duration": 3.2
+          "duration": 2.9
         }
       ]
     },
@@ -121,9 +274,9 @@
           "text": "Bạn lại tắt đèn... nữa rồi!",
           "voice_en": "You turned off the lights... again!",
           "audio": "res://assets/audio/voice/subconscious_blackout_2.mp3",
-          "rate": "-2%",
+          "rate": "+8%",
           "pitch": "+2Hz",
-          "duration": 3.2
+          "duration": 2.9
         }
       ]
     },
@@ -136,9 +289,9 @@
           "text": "Đèn đang bật sáng lại kìa... ngon lành chưa?",
           "voice_en": "Lights are getting back on... nice?",
           "audio": "res://assets/audio/voice/subconscious_power_restored.mp3",
-          "rate": "-4%",
+          "rate": "+6%",
           "pitch": "+2Hz",
-          "duration": 3.2
+          "duration": 2.9
         }
       ]
     },
@@ -151,9 +304,9 @@
           "text": "Ái chà! Tội nghiệp ông chú kia ghê...",
           "voice_en": "Ouch! Sad to be that guy...",
           "audio": "res://assets/audio/voice/subconscious_chef_slip.mp3",
-          "rate": "-4%",
+          "rate": "+6%",
           "pitch": "+1Hz",
-          "duration": 3.0
+          "duration": 2.7
         }
       ]
     },

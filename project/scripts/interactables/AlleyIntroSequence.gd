@@ -44,10 +44,23 @@ var _subconscious_voice: Node = null
 
 var _stood_on_barrel: bool = false
 var _jumped_from_barrel: bool = false
-var _parkour_hint_triggered: bool = false
+var _barrel_fail_count: int = 0
+var _first_pebble_praised: bool = false
+
+const FAIL_COUNT_CUES := {
+	1: "parkour_barrel_fail",
+	2: "parkour_fail_2",
+	3: "parkour_fail_3",
+	4: "parkour_fail_4",
+	10: "parkour_fail_10",
+	11: "parkour_fail_11",
+	12: "parkour_fail_12",
+}
 
 var _crickets_player: AudioStreamPlayer = null
 var _crickets_active: bool = true
+var _sub_bar_swiped_up: bool = false
+var _sub_bar_tween: Tween = null
 
 var _vent_pos: Vector3 = Vector3(-2.0, 0.25, -12.65)
 var _paint_can_start_pos: Vector3 = Vector3(-2.0, 1.18, -15.92)
@@ -144,7 +157,12 @@ func reset_intro() -> void:
 	_door_slammed_in_cutscene = false
 	_stood_on_barrel = false
 	_jumped_from_barrel = false
-	_parkour_hint_triggered = false
+	_barrel_fail_count = 0
+	_first_pebble_praised = false
+	_sub_bar_swiped_up = false
+	if _cutscene_sub_bar:
+		_cutscene_sub_bar.offset_top = -155.0
+		_cutscene_sub_bar.offset_bottom = -28.0
 	_set_panic_intensity(0.0)
 	_hide_countdown = 0.0
 	_cutscene_t = 0.0
@@ -240,8 +258,20 @@ func try_receive_pebble(pebble: Node3D) -> bool:
 		var am := get_node_or_null("/root/AudioManager")
 		if am and am.has_method("play_sfx_3d"):
 			am.play_sfx_3d("breaker_clack", can_top, 10.0, -2.0, 0.04, 1.25 + float(_pebble_count) * 0.08)
+		if not _first_pebble_praised and _pebble_count == 1:
+			_first_pebble_praised = true
+			_play_voice("pebble_first_in_can", true)
 		return true
 	return false
+
+
+func on_pebble_dropped_on_ground(pos: Vector3) -> void:
+	if phase != IntroPhase.OUTSIDE_LOCKED:
+		return
+	# Strictly right next to the Loose Alley Vent (<= 0.85m)!
+	var dist_xz := Vector2(pos.x - _vent_pos.x, pos.z - _vent_pos.z).length()
+	if dist_xz <= 0.85 and pos.z < -12.55:
+		_play_voice("pebble_near_vent", true)
 
 
 func _refresh_paint_can_pebbles_visual() -> void:
@@ -256,6 +286,7 @@ func _refresh_paint_can_pebbles_visual() -> void:
 func _process(delta: float) -> void:
 	_update_passing_cars(delta)
 	_update_flying_debris(delta)
+	_update_subtitle_swipe_layout()
 	if _hide_beacon_root and _hide_beacon_root.visible:
 		_hide_beacon_root.position.y = _hide_cue_pos.y + sin(Time.get_ticks_msec() * 0.008) * 0.14
 
@@ -332,8 +363,29 @@ func _update_paint_can_prompt() -> void:
 	_can_in_range = now_in_range
 
 
+func _update_subtitle_swipe_layout() -> void:
+	if _cutscene_sub_bar == null or not _cutscene_sub_bar.visible:
+		return
+	var voice_showing := false
+	if _subconscious_voice and is_instance_valid(_subconscious_voice) and _subconscious_voice.has_method("is_subtitle_visible"):
+		voice_showing = bool(_subconscious_voice.call("is_subtitle_visible"))
+	if voice_showing == _sub_bar_swiped_up:
+		return
+	_sub_bar_swiped_up = voice_showing
+	var target_top := -278.0 if voice_showing else -155.0
+	var target_bot := -151.0 if voice_showing else -28.0
+	if _sub_bar_tween and _sub_bar_tween.is_valid():
+		_sub_bar_tween.kill()
+	_sub_bar_tween = create_tween()
+	_sub_bar_tween.set_parallel(true)
+	_sub_bar_tween.set_trans(Tween.TRANS_CUBIC)
+	_sub_bar_tween.set_ease(Tween.EASE_OUT)
+	_sub_bar_tween.tween_property(_cutscene_sub_bar, "offset_top", target_top, 0.24)
+	_sub_bar_tween.tween_property(_cutscene_sub_bar, "offset_bottom", target_bot, 0.24)
+
+
 func _update_parkour_miss_hint() -> void:
-	if _parkour_hint_triggered or _mouse == null or not is_instance_valid(_mouse):
+	if _barrel_fail_count >= 100 or _mouse == null or not is_instance_valid(_mouse):
 		return
 	var p := _mouse.global_position
 	var on_floor := _mouse.is_on_floor()
@@ -357,14 +409,19 @@ func _update_parkour_miss_hint() -> void:
 	if _jumped_from_barrel and on_floor:
 		_stood_on_barrel = false
 		_jumped_from_barrel = false
-		# Landed ON the Window Sill platform (NOT on ground!) -> TRUE GAMER SUCCESS!
+		# Landed ON the Window Sill platform (NOT on ground!) -> SUCCESS!
 		if p.y >= 1.50 and p.x >= -8.35 and p.x <= -6.65:
-			_parkour_hint_triggered = true
-			_play_voice("parkour_barrel_success", true)
+			if _barrel_fail_count == 0:
+				_play_voice("parkour_barrel_success", true)
+			elif _barrel_fail_count >= 1 and _barrel_fail_count < 100:
+				_play_voice("parkour_win_after_fail", true)
+			# Lock counter to 100 so it never overlaps or retriggers again!
+			_barrel_fail_count = 100
 		# Landed back ON THE ALLEY FLOOR -> FAIL!
 		elif p.y < 0.30:
-			_parkour_hint_triggered = true
-			_play_voice("parkour_barrel_fail", true)
+			_barrel_fail_count += 1
+			if FAIL_COUNT_CUES.has(_barrel_fail_count):
+				_play_voice(str(FAIL_COUNT_CUES[_barrel_fail_count]), true)
 
 
 func _unhandled_input(event: InputEvent) -> void:

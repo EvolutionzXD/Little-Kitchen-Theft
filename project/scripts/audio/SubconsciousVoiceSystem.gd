@@ -32,7 +32,7 @@ func _ready() -> void:
 	_player = AudioStreamPlayer.new()
 	_player.name = "SubconsciousVoicePlayer"
 	_player.bus = &"Voice"
-	_player.volume_db = -2.5
+	_player.volume_db = -0.5
 	_player.finished.connect(_on_audio_finished)
 	add_child(_player)
 
@@ -44,8 +44,12 @@ func _ready() -> void:
 		gm.run_reset.connect(reset_cues)
 
 
+func is_subtitle_visible() -> bool:
+	return _ui_layer != null and _ui_layer.visible
+
+
 func _ensure_voice_bus() -> void:
-	# Dedicated atmospheric "Voice" bus (Warm Vintage Band-Pass + Inner-Mind Reverb + Compressor)
+	# Dedicated clear "Voice" bus (crisp clarity, subtle room air — less reverb, clearer highs!)
 	if AudioServer.get_bus_index("Voice") >= 0:
 		return
 	var idx := AudioServer.bus_count
@@ -54,24 +58,24 @@ func _ensure_voice_bus() -> void:
 	AudioServer.set_bus_send(idx, "Master")
 
 	var hp := AudioEffectHighPassFilter.new()
-	hp.cutoff_hz = 160.0
+	hp.cutoff_hz = 130.0
 	AudioServer.add_bus_effect(idx, hp)
 
 	var lp := AudioEffectLowPassFilter.new()
-	lp.cutoff_hz = 4400.0
+	lp.cutoff_hz = 7500.0
 	AudioServer.add_bus_effect(idx, lp)
 
 	var rev := AudioEffectReverb.new()
-	rev.room_size = 0.45
-	rev.damping = 0.70
-	rev.spread = 0.75
-	rev.wet = 0.28
-	rev.dry = 0.80
+	rev.room_size = 0.24
+	rev.damping = 0.78
+	rev.spread = 0.55
+	rev.wet = 0.10
+	rev.dry = 0.94
 	AudioServer.add_bus_effect(idx, rev)
 
 	var comp := AudioEffectCompressor.new()
 	comp.threshold = -14.0
-	comp.ratio = 3.0
+	comp.ratio = 2.6
 	AudioServer.add_bus_effect(idx, comp)
 
 

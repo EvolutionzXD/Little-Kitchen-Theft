@@ -46,9 +46,12 @@ func _on_falling_tick(_delta: float) -> bool:
 	return false
 
 
-func _on_landed_on_surface(_pos: Vector3) -> void:
-	if _alley_intro != null and is_instance_valid(_alley_intro) and _alley_intro.has_method("try_receive_pebble"):
-		_alley_intro.call("try_receive_pebble", self)
+func _on_landed_on_surface(pos: Vector3) -> void:
+	if _alley_intro != null and is_instance_valid(_alley_intro):
+		if _alley_intro.has_method("try_receive_pebble") and bool(_alley_intro.call("try_receive_pebble", self)):
+			return
+		if _alley_intro.has_method("on_pebble_dropped_on_ground"):
+			_alley_intro.call("on_pebble_dropped_on_ground", pos)
 
 
 func scatter_to_alley_floor(start_pos: Vector3, launch_vel: Vector3) -> void:
