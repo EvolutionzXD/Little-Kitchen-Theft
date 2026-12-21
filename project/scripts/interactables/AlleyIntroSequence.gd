@@ -20,6 +20,7 @@ class_name AlleyIntroSequence
 signal prompt_requested(text: String, duration: float)
 
 const INK_OUTLINE_SHADER := preload("res://shaders/ink_outline.gdshader")
+const INSPECTABLE_PROP_SCRIPT := preload("res://scripts/interactables/InspectableProp.gd")
 const CHEF_WALK_TEX := preload("res://assets/sprites/chef_walk_5dir.png")
 const CHEF_BEND_TEX := preload("res://assets/sprites/chef_bend_8dir.png")
 var _chef_angry_tex: Texture2D = null
@@ -41,9 +42,12 @@ var _mouse: MouseController = null
 var _chef: ChefController = null
 var _subconscious_voice: Node = null
 
-var _parkour_was_airborne: bool = false
-var _parkour_jump_peak_y: float = 0.0
+var _stood_on_barrel: bool = false
+var _jumped_from_barrel: bool = false
 var _parkour_hint_triggered: bool = false
+
+var _crickets_player: AudioStreamPlayer = null
+var _crickets_active: bool = true
 
 var _vent_pos: Vector3 = Vector3(-2.0, 0.25, -12.65)
 var _paint_can_start_pos: Vector3 = Vector3(-2.0, 1.18, -15.92)
@@ -51,8 +55,7 @@ var _hide_cue_pos: Vector3 = Vector3(-4.05, 0.85, -11.75)
 
 var _loose_vent_root: Node3D = null
 var _loose_vent_blocker: StaticBody3D = null
-var _vent_prompt_lbl: Label3D = null
-var _vent_in_range: bool = false
+var _vent_inspect_prop: Node3D = null
 var _sealed_plate_root: Node3D = null
 var _paint_can_root: Node3D = null
 var _paint_can_collider: StaticBody3D = null
@@ -65,6 +68,7 @@ var _alley_cutscene_chef: Sprite3D = null
 var _alley_hide_zone_beacon: Node3D = null
 var _hide_beacon_root: Node3D = null
 var _cutscene_ui: CanvasLayer = null
+var _cutscene_sub_bar: PanelContainer = null
 var _cutscene_speaker_lbl: Label = null
 var _cutscene_sub_lbl: Label = null
 var _panic_overlay_rect: ColorRect = null
@@ -100,6 +104,8 @@ var _outline_mat: ShaderMaterial = null
 
 func bind_mouse(mouse: MouseController) -> void:
 	_mouse = mouse
+	if _vent_inspect_prop and _vent_inspect_prop.has_method("bind_mouse"):
+		_vent_inspect_prop.call("bind_mouse", _mouse)
 
 
 func bind_chef(chef: ChefController) -> void:
@@ -110,6 +116,8 @@ func bind_chef(chef: ChefController) -> void:
 
 func bind_subconscious_voice(voice_sys: Node) -> void:
 	_subconscious_voice = voice_sys
+	if _vent_inspect_prop and _vent_inspect_prop.has_method("bind_voice_system"):
+		_vent_inspect_prop.call("bind_voice_system", _subconscious_voice)
 
 
 func _play_voice(cue_id: String, one_shot: bool = false) -> void:
@@ -122,22 +130,22 @@ func reset_intro() -> void:
 	_pebble_count = 0
 	_can_anim_t = 0.0
 	_can_in_range = false
-	_vent_in_range = false
 	_rumble_timer = 0.0
 	_alley_reset_t = 0.0
 	_alley_reset_step = 0
 	_tutorial_lost_triggered = false
 	_indoor_caught_triggered = false
 	_door_slammed_in_cutscene = false
-	_parkour_was_airborne = false
-	_parkour_jump_peak_y = 0.0
+	_stood_on_barrel = false
+	_jumped_from_barrel = false
 	_parkour_hint_triggered = false
 	_set_panic_intensity(0.0)
 	_hide_countdown = 0.0
 	_cutscene_t = 0.0
 	_cutscene_step = 0
-	if _vent_prompt_lbl:
-		_vent_prompt_lbl.visible = false
+	if _vent_inspect_prop:
+		_vent_inspect_prop.set("active_enabled", true)
+	_set_alley_crickets_active(true)
 	for p in _stored_pebbles:
 		if is_instance_valid(p) and p.has_method("respawn_at_origin"):
 			p.call("respawn_at_origin")
@@ -201,11 +209,13 @@ func _ready() -> void:
 	_build_hide_beacon()
 	_build_cutscene_subtitle_ui()
 	_build_street_car()
+	_setup_alley_crickets_ambience()
 
 	if _chef:
 		_chef.set_ai_active(false)
 	call_deferred("_set_dining_hall_lights", false)
 	call_deferred("_set_janitor_closet_lights", false)
+	call_deferred("_set_alley_crickets_active", true)
 
 
 func try_receive_pebble(pebble: Node3D) -> bool:
@@ -258,7 +268,6 @@ func _process(delta: float) -> void:
 	match phase:
 		IntroPhase.OUTSIDE_LOCKED:
 			_update_paint_can_prompt()
-			_update_vent_inspect_prompt()
 			_update_parkour_miss_hint()
 		IntroPhase.PAINT_CAN_FALLING:
 			_step_paint_can_fall(delta)
@@ -317,48 +326,47 @@ func _update_paint_can_prompt() -> void:
 	_can_in_range = now_in_range
 
 
-func _update_vent_inspect_prompt() -> void:
-	if _loose_vent_root == null or _mouse == null:
-		return
-	var dist_xz := Vector2(_mouse.global_position.x - _vent_pos.x, _mouse.global_position.z - _vent_pos.z).length()
-	var now_near := dist_xz <= 1.45 and _mouse.global_position.z < -12.60 and _mouse.global_position.y <= 0.75
-	if _vent_prompt_lbl:
-		_vent_prompt_lbl.visible = now_near
-	_vent_in_range = now_near
-
-
 func _update_parkour_miss_hint() -> void:
 	if _parkour_hint_triggered or _mouse == null or not is_instance_valid(_mouse):
 		return
 	var p := _mouse.global_position
-	var in_barrel_zone := (p.x >= -10.5 and p.x <= -6.0 and p.z >= -17.1 and p.z <= -14.5)
-	if not in_barrel_zone:
-		_parkour_was_airborne = false
-		_parkour_jump_peak_y = 0.0
+	var on_floor := _mouse.is_on_floor()
+
+	# Step 1: Detect standing on the Barrel (X: -10.35..-9.30, Z: -16.65..-15.40, Y >= 0.72)
+	var on_barrel := on_floor and p.x >= -10.35 and p.x <= -9.25 and p.z >= -16.70 and p.z <= -15.35 and p.y >= 0.72
+	if on_barrel:
+		_stood_on_barrel = true
+		_jumped_from_barrel = false
 		return
-	if not _mouse.is_on_floor():
-		if p.y > 0.35:
-			_parkour_was_airborne = true
-			_parkour_jump_peak_y = maxf(_parkour_jump_peak_y, p.y)
-	elif _parkour_was_airborne:
-		_parkour_was_airborne = false
-		# 1st missed jump: climbed/jumped up toward the window sill (peak 0.45..1.42) then fell back onto alley floor!
-		if p.y < 0.25 and _parkour_jump_peak_y >= 0.45 and _parkour_jump_peak_y < 1.42 and not Input.is_action_pressed("sprint"):
+
+	if not _stood_on_barrel:
+		return
+
+	# Step 2: Detect jumping from Barrel toward the first Window Sill platform (X: -8.6..-6.5)
+	if not on_floor and p.x >= -9.55 and p.x <= -6.40 and p.z <= -15.10:
+		_jumped_from_barrel = true
+		return
+
+	# Step 3: Mouse landed after attempting the jump!
+	if _jumped_from_barrel and on_floor:
+		_stood_on_barrel = false
+		_jumped_from_barrel = false
+		# Landed ON the Window Sill platform (NOT on ground!) -> TRUE GAMER SUCCESS!
+		if p.y >= 1.50 and p.x >= -8.35 and p.x <= -6.65:
 			_parkour_hint_triggered = true
-			_play_voice("parkour_barrel_hint", true)
-		_parkour_jump_peak_y = 0.0
+			_play_voice("parkour_barrel_success", true)
+		# Landed back ON THE ALLEY FLOOR -> FAIL!
+		elif p.y < 0.30:
+			_parkour_hint_triggered = true
+			_play_voice("parkour_barrel_fail", true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if phase != IntroPhase.OUTSIDE_LOCKED:
+	if phase != IntroPhase.OUTSIDE_LOCKED or not _can_in_range:
 		return
 	if event.is_action_pressed("interact"):
-		if _can_in_range:
-			_trigger_paint_can_push()
-			get_viewport().set_input_as_handled()
-		elif _vent_in_range:
-			_play_voice("vent_inspect", false)
-			get_viewport().set_input_as_handled()
+		_trigger_paint_can_push()
+		get_viewport().set_input_as_handled()
 
 
 func _trigger_paint_can_push() -> void:
@@ -433,12 +441,13 @@ func _fail_paint_can_too_light() -> void:
 
 	if _cutscene_ui:
 		_cutscene_ui.visible = true
+	if _cutscene_sub_bar:
+		_cutscene_sub_bar.visible = false
 	if _alley_hide_zone_beacon:
 		_alley_hide_zone_beacon.visible = true
 	# Naturally darken the alley while the white spotlight marks the safe hide spot!
 	_set_panic_intensity(0.45)
 	_play_voice("hide_alley_now", false)
-	_set_cutscene_subtitle("CẢNH BÁO", "💥 RẦM!! Cửa sau bếp vừa bị đá tung ra! Chạy vào vùng sáng cạnh cầu thang TRỐN NGAY!!")
 
 
 func _step_alley_chef_reset_cutscene(delta: float) -> void:
@@ -575,6 +584,8 @@ func _trigger_tutorial_lost_ending() -> void:
 func _shatter_loose_vent() -> void:
 	phase = IntroPhase.VENT_BROKEN_RUSH
 	_rumble_timer = 0.0
+	if _vent_inspect_prop:
+		_vent_inspect_prop.set("active_enabled", false)
 	if _loose_vent_root:
 		_loose_vent_root.visible = false
 	if _loose_vent_blocker:
@@ -598,7 +609,6 @@ func _enter_hide_now_phase() -> void:
 	if _hide_beacon_root:
 		_hide_beacon_root.visible = true
 	_play_voice("hide_janitor_now", false)
-	prompt_requested.emit("⚠️ ĐẦU BẾP ĐANG ĐI VÀO KHO LAU NHÀ! Trốn ngay vào gầm tủ góc Tây-Bắc!", 5.0)
 
 
 func _get_janitor_door() -> Node:
@@ -781,6 +791,7 @@ func _finish_cutscene_and_start_game() -> void:
 		_street_cars_root.visible = false
 	_set_dining_hall_lights(false)
 	_set_janitor_closet_lights(false)
+	_set_alley_crickets_active(false)
 	if _chef and is_instance_valid(_chef):
 		_chef.cutscene_anim_override = false
 		if _chef.billboard:
@@ -900,10 +911,53 @@ func _set_janitor_closet_lights(enabled: bool) -> void:
 
 
 func _set_cutscene_subtitle(speaker: String, line: String) -> void:
+	if _cutscene_sub_bar:
+		_cutscene_sub_bar.visible = not line.is_empty()
 	if _cutscene_speaker_lbl:
 		_cutscene_speaker_lbl.text = speaker
 	if _cutscene_sub_lbl:
 		_cutscene_sub_lbl.text = "“%s”" % line
+
+
+func _setup_alley_crickets_ambience() -> void:
+	_crickets_player = AudioStreamPlayer.new()
+	_crickets_player.name = "AlleyNightCrickets"
+	_crickets_player.bus = &"Master"
+	_crickets_player.volume_db = -8.0
+	add_child(_crickets_player)
+
+	var wav_path := "res://assets/audio/sfx/alley_crickets.wav"
+	var stream: AudioStream = null
+	if FileAccess.file_exists(wav_path):
+		var raw := FileAccess.get_file_as_bytes(wav_path)
+		if raw.size() > 44:
+			var wav := AudioStreamWAV.new()
+			wav.format = AudioStreamWAV.FORMAT_16_BITS
+			wav.mix_rate = 44100
+			wav.stereo = false
+			wav.data = raw.slice(44)
+			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			wav.loop_begin = 0
+			wav.loop_end = int((raw.size() - 44) / 2)
+			stream = wav
+	elif ResourceLoader.exists(wav_path):
+		stream = load(wav_path) as AudioStream
+	if stream != null:
+		_crickets_player.stream = stream
+
+
+func _set_alley_crickets_active(active: bool) -> void:
+	_crickets_active = active
+	var bgm_idx := AudioServer.get_bus_index("BGM")
+	if bgm_idx >= 0:
+		AudioServer.set_bus_mute(bgm_idx, active)
+	if _crickets_player == null or _crickets_player.stream == null:
+		return
+	if active:
+		if not _crickets_player.playing:
+			_crickets_player.play()
+	else:
+		_crickets_player.stop()
 
 
 func _spawn_impact_particles(origin: Vector3) -> void:
@@ -1060,17 +1114,18 @@ func _build_loose_vent() -> void:
 	_loose_vent_blocker.add_child(col)
 	_loose_vent_root.add_child(_loose_vent_blocker)
 
-	# Minimalist "[E] Interact" inspect prompt on Loose Alley Vent
-	_vent_prompt_lbl = Label3D.new()
-	_vent_prompt_lbl.text = "[E] Interact"
-	_vent_prompt_lbl.position = Vector3(0.0, 0.56, -0.22)
-	_vent_prompt_lbl.pixel_size = 0.0028
-	_vent_prompt_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_vent_prompt_lbl.no_depth_test = true
-	_vent_prompt_lbl.modulate = Color(1.0, 0.92, 0.56)
-	_vent_prompt_lbl.outline_size = 6
-	_vent_prompt_lbl.visible = false
-	_loose_vent_root.add_child(_vent_prompt_lbl)
+	# Data-driven InspectableProp on Loose Alley Vent (ZERO if/else — reads "vent_inspect" from dialogues.json!)
+	_vent_inspect_prop = INSPECTABLE_PROP_SCRIPT.new() as Node3D
+	_vent_inspect_prop.name = "VentInspectable"
+	_vent_inspect_prop.position = Vector3(0.0, 0.0, -0.22)
+	_vent_inspect_prop.set("dialogue_id", "vent_inspect")
+	_vent_inspect_prop.set("interact_radius", 1.45)
+	_vent_inspect_prop.set("tiny_prompt_height", 0.56)
+	if _mouse and _vent_inspect_prop.has_method("bind_mouse"):
+		_vent_inspect_prop.call("bind_mouse", _mouse)
+	if _subconscious_voice and _vent_inspect_prop.has_method("bind_voice_system"):
+		_vent_inspect_prop.call("bind_voice_system", _subconscious_voice)
+	_loose_vent_root.add_child(_vent_inspect_prop)
 
 
 func _build_compact_steep_ramp_and_paint_can() -> void:
@@ -1333,6 +1388,7 @@ void fragment() {
 	_cutscene_ui.add_child(_panic_overlay_rect)
 
 	var bar := PanelContainer.new()
+	_cutscene_sub_bar = bar
 	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bar.offset_top = -126.0
 	bar.offset_bottom = -16.0

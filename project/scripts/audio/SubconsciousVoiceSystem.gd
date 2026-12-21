@@ -1,159 +1,228 @@
 extends Node
 class_name SubconsciousVoiceSystem
 ## ============================================================================
-## SubconsciousVoiceSystem — British-Accented "Tiềm Thức" Companion Narrator
+## SubconsciousVoiceSystem — Data-Driven JSON Voice & Minimalist Subtitle Player
 ## ============================================================================
-## Plays expressive British English voice clips (en-GB-RyanNeural) with synced
-## bilingual subtitles for witty hints, vent inspection, and urgent hide calls.
+## Reads all lines, speaker names ("???", "You", "auto"), and British MP3 voice
+## paths from `res://data/dialogues.json` — ZERO hardcoded if/else chains!
+## UI: Pure transparent (no fill, no border), white font + straight divider line.
+## Audio: Loads MP3 bytes directly via FileAccess so it plays 100% reliably!
 ## ============================================================================
 
-const VOICE_CUES := {
-	"parkour_barrel_hint": {
-		"path": "res://assets/audio/voice/subconscious_parkour_hint.mp3",
-		"subtitle": "Nếu thấy quá khó thì thử chạy bằng [Ctrl] xem! ...Sao? Không biết tui là ai hả? Tiềm thức của bạn đó! Jooo bạn đồng hành!",
-		"duration": 9.2,
-		"priority": 1,
-	},
-	"vent_inspect": {
-		"path": "res://assets/audio/voice/subconscious_vent_inspect.mp3",
-		"subtitle": "Nó trông có vẻ yếu, sẽ bị bung ra nếu bị vật nặng rơi vào.",
-		"duration": 5.0,
-		"priority": 2,
-	},
-	"hide_alley_now": {
-		"path": "res://assets/audio/voice/subconscious_hide_alley.mp3",
-		"subtitle": "Này! Ổng đang bước ra kìa! Mau chạy vào chỗ sáng cạnh cầu thang TRỐN NGAY!!",
-		"duration": 4.8,
-		"priority": 3,
-	},
-	"hide_janitor_now": {
-		"path": "res://assets/audio/voice/subconscious_hide_janitor.mp3",
-		"subtitle": "Suỵt! Tiếng bước chân kìa! Chui ngay xuống gầm tủ góc tường trốn mau!!",
-		"duration": 4.5,
-		"priority": 3,
-	},
-}
+const DIALOGUES_JSON_PATH := "res://data/dialogues.json"
 
+var _cues: Dictionary = {}
+var _stream_cache: Dictionary = {}
 var _player: AudioStreamPlayer = null
+
 var _ui_layer: CanvasLayer = null
-var _panel: PanelContainer = null
 var _speaker_lbl: Label = null
 var _sub_lbl: Label = null
-var _hide_timer: float = 0.0
+
+var _active_lines: Array = []
+var _active_line_idx: int = -1
+var _line_timer: float = 0.0
 var _active_priority: int = 0
 var _played_once: Dictionary = {}
-var _streams: Dictionary = {}
+var _identity_unlocked: bool = false
 
 
 func _ready() -> void:
 	_player = AudioStreamPlayer.new()
 	_player.name = "SubconsciousVoicePlayer"
-	_player.volume_db = 2.0
+	_player.bus = &"Master"
+	_player.volume_db = 4.0
+	_player.finished.connect(_on_audio_finished)
 	add_child(_player)
 
-	for cue_id in VOICE_CUES.keys():
-		var p: String = str(VOICE_CUES[cue_id]["path"])
-		if ResourceLoader.exists(p):
-			var stream := load(p) as AudioStream
-			if stream != null:
-				_streams[cue_id] = stream
-
-	_build_subtitle_ui()
+	load_dialogues_json()
+	_build_minimalist_subtitle_ui()
 
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_cues):
 		gm.run_reset.connect(reset_cues)
 
 
+func load_dialogues_json() -> void:
+	_cues.clear()
+	if not FileAccess.file_exists(DIALOGUES_JSON_PATH):
+		push_warning("SubconsciousVoiceSystem: missing %s" % DIALOGUES_JSON_PATH)
+		return
+	var raw := FileAccess.get_file_as_string(DIALOGUES_JSON_PATH)
+	var parsed: Variant = JSON.parse_string(raw)
+	if typeof(parsed) == TYPE_DICTIONARY:
+		var root_dict := parsed as Dictionary
+		if root_dict.has("cues") and typeof(root_dict["cues"]) == TYPE_DICTIONARY:
+			_cues = root_dict["cues"] as Dictionary
+
+
 func reset_cues() -> void:
 	_played_once.clear()
+	_identity_unlocked = false
+	_active_lines.clear()
+	_active_line_idx = -1
 	_active_priority = 0
-	_hide_timer = 0.0
+	_line_timer = 0.0
 	if _player:
 		_player.stop()
 	if _ui_layer:
 		_ui_layer.visible = false
 
 
-func play_cue(cue_id: String, one_shot_per_run: bool = false) -> void:
-	if not VOICE_CUES.has(cue_id):
+func play_cue(cue_id: String, force_one_shot: bool = false) -> void:
+	if not _cues.has(cue_id):
 		return
-	if one_shot_per_run and bool(_played_once.get(cue_id, false)):
-		return
-	var spec: Dictionary = VOICE_CUES[cue_id]
-	var prio: int = int(spec.get("priority", 1))
-	if _player and _player.playing and prio < _active_priority:
+	var cue: Dictionary = _cues[cue_id] as Dictionary
+	var is_one_shot: bool = force_one_shot or bool(cue.get("one_shot", false))
+	if is_one_shot and bool(_played_once.get(cue_id, false)):
 		return
 
-	if one_shot_per_run:
+	var prio: int = int(cue.get("priority", 1))
+	var is_busy := (_active_line_idx >= 0) or (_player != null and _player.playing)
+	if is_busy and prio < _active_priority:
+		return
+
+	if is_one_shot:
 		_played_once[cue_id] = true
 	_active_priority = prio
+	_active_lines = cue.get("lines", []) as Array
+	if _active_lines.is_empty():
+		return
+	_active_line_idx = 0
+	_play_current_line()
 
-	var stream: AudioStream = _streams.get(cue_id, null) as AudioStream
-	if stream == null:
-		var p: String = str(spec["path"])
-		if ResourceLoader.exists(p):
-			stream = load(p) as AudioStream
-			if stream != null:
-				_streams[cue_id] = stream
-	if _player and stream != null:
-		_player.stream = stream
-		_player.play()
+
+func _play_current_line() -> void:
+	if _active_line_idx < 0 or _active_line_idx >= _active_lines.size():
+		_finish_sequence()
+		return
+
+	var line: Dictionary = _active_lines[_active_line_idx] as Dictionary
+	if bool(line.get("unlocks_identity", false)):
+		_identity_unlocked = true
+
+	var raw_speaker: String = str(line.get("speaker", "auto"))
+	var display_speaker: String = raw_speaker
+	if raw_speaker == "auto":
+		display_speaker = "You" if _identity_unlocked else "???"
 
 	if _speaker_lbl:
-		_speaker_lbl.text = "TIỀM THỨC (Subconscious)"
+		_speaker_lbl.text = display_speaker
 	if _sub_lbl:
-		_sub_lbl.text = "“%s”" % str(spec["subtitle"])
+		_sub_lbl.text = str(line.get("text", ""))
 	if _ui_layer:
 		_ui_layer.visible = true
-	_hide_timer = float(spec.get("duration", 5.0))
+
+	var audio_path: String = str(line.get("audio", ""))
+	var stream: AudioStream = _load_mp3_direct(audio_path)
+	if _player:
+		_player.stop()
+		if stream != null:
+			_player.stream = stream
+			_player.play()
+			# Wait for audio finished + small grace cushion (fallback timer in case audio is muted/headless)
+			var stream_len := stream.get_length()
+			_line_timer = maxf(stream_len + 0.55, float(line.get("duration", 4.0)))
+		else:
+			_line_timer = float(line.get("duration", 4.0))
+
+
+func _on_audio_finished() -> void:
+	if _active_line_idx < 0:
+		return
+	# Short natural pause after voice finishes, then advance to next beat!
+	_line_timer = minf(_line_timer, 0.35)
 
 
 func _process(delta: float) -> void:
-	if _hide_timer > 0.0:
-		_hide_timer -= delta
-		if _hide_timer <= 0.0:
-			_active_priority = 0
-			if _ui_layer:
-				_ui_layer.visible = false
+	if _active_line_idx < 0:
+		return
+	_line_timer -= delta
+	if _line_timer <= 0.0:
+		_active_line_idx += 1
+		_play_current_line()
 
 
-func _build_subtitle_ui() -> void:
+func _finish_sequence() -> void:
+	_active_lines.clear()
+	_active_line_idx = -1
+	_active_priority = 0
+	_line_timer = 0.0
+	if _ui_layer:
+		_ui_layer.visible = false
+
+
+func _load_mp3_direct(res_path: String) -> AudioStream:
+	if res_path.is_empty():
+		return null
+	if _stream_cache.has(res_path):
+		return _stream_cache[res_path] as AudioStream
+
+	# 1) Direct byte load via FileAccess works 100% even before Godot creates .import!
+	if FileAccess.file_exists(res_path) and res_path.to_lower().ends_with(".mp3"):
+		var bytes := FileAccess.get_file_as_bytes(res_path)
+		if bytes.size() > 64:
+			var mp3 := AudioStreamMP3.new()
+			mp3.data = bytes
+			mp3.loop = false
+			_stream_cache[res_path] = mp3
+			return mp3
+
+	# 2) Standard ResourceLoader fallback (for exported PCK builds)
+	if ResourceLoader.exists(res_path):
+		var loaded := load(res_path) as AudioStream
+		if loaded != null:
+			_stream_cache[res_path] = loaded
+			return loaded
+	return null
+
+
+func _build_minimalist_subtitle_ui() -> void:
 	_ui_layer = CanvasLayer.new()
 	_ui_layer.layer = 19
 	_ui_layer.visible = false
 	add_child(_ui_layer)
 
-	_panel = PanelContainer.new()
-	_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_panel.offset_top = -196.0
-	_panel.offset_bottom = -112.0
-	_panel.offset_left = 150.0
-	_panel.offset_right = -150.0
-	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.07, 0.11, 0.86)
-	sb.border_color = Color(0.62, 0.82, 1.0, 0.85)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.set_content_margin_all(12)
-	_panel.add_theme_stylebox_override("panel", sb)
-	_ui_layer.add_child(_panel)
-
-	var vb := VBoxContainer.new()
-	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_panel.add_child(vb)
+	# Transparent bottom container — NO fill, NO border, crisp white text + straight horizontal divider!
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	box.offset_top = -155.0
+	box.offset_bottom = -28.0
+	box.offset_left = 140.0
+	box.offset_right = -140.0
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 6)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_layer.add_child(box)
 
 	_speaker_lbl = Label.new()
 	_speaker_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_speaker_lbl.add_theme_font_size_override("font_size", 14)
-	_speaker_lbl.add_theme_color_override("font_color", Color(0.68, 0.88, 1.0))
-	vb.add_child(_speaker_lbl)
+	_speaker_lbl.add_theme_font_size_override("font_size", 18)
+	_speaker_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	_speaker_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	_speaker_lbl.add_theme_constant_override("shadow_offset_x", 1)
+	_speaker_lbl.add_theme_constant_override("shadow_offset_y", 2)
+	_speaker_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(_speaker_lbl)
+
+	# Crisp straight horizontal white line ("------")
+	var line_holder := CenterContainer.new()
+	line_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(line_holder)
+
+	var divider := ColorRect.new()
+	divider.custom_minimum_size = Vector2(240.0, 2.0)
+	divider.color = Color(1.0, 1.0, 1.0, 0.92)
+	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line_holder.add_child(divider)
 
 	_sub_lbl = Label.new()
 	_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_sub_lbl.add_theme_font_size_override("font_size", 18)
-	_sub_lbl.add_theme_color_override("font_color", Color(0.94, 0.96, 1.0))
-	vb.add_child(_sub_lbl)
+	_sub_lbl.add_theme_font_size_override("font_size", 20)
+	_sub_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	_sub_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	_sub_lbl.add_theme_constant_override("shadow_offset_x", 1)
+	_sub_lbl.add_theme_constant_override("shadow_offset_y", 2)
+	_sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(_sub_lbl)
