@@ -220,6 +220,21 @@
         }
       ]
     },
+    "hide_alley_first": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Có người đang ra!! Trốn đi!!",
+          "voice_en": "Someone's coming!! Hide!!",
+          "audio": "res://assets/audio/voice/subconscious_hide_alley_first.mp3",
+          "rate": "+14%",
+          "pitch": "+4Hz",
+          "duration": 2.2
+        }
+      ]
+    },
     "hide_alley_now": {
       "one_shot": false,
       "priority": 3,
