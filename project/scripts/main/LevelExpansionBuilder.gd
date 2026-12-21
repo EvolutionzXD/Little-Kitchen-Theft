@@ -97,24 +97,46 @@ func _build_restaurant_gameplay_props() -> void:
 	add_child(stash)
 	_stash_zone = stash
 
-	# 4. World Notes guiding the player through the new Restaurant layout
+	# 4. Diegetic 3D World Notes (pinned on walls / placed on tables — read directly by looking!)
 	var notes_root := Node3D.new()
 	notes_root.name = "WorldNotes"
 	add_child(notes_root)
 	for ns in [
 		{
-			"name": "Note_FoyerGuide",
+			"name": "Note_JanitorParkour",
+			"id": "note_janitor_parkour",
+			"title": "Kho Đồ Lau Nhà",
+			"pos": Vector3(-2.1, 0.92, -9.63),
+			"mode": NoteItem.PlacementMode.ON_WALL,
+			"yaw": 180.0,
+			"body": "Cửa kho khóa chặt!\nLeo xô -> thùng -> kệ cao\n(2.3m) chui khe sang\nKho Chính!",
+		},
+		{
+			"name": "Note_KitchenSafeHint",
 			"id": "note_foyer_guide",
-			"title": "Bản Đồ Nhà Hàng & Lồng Phô Mai",
-			"pos": Vector3(-7.4, 0.04, -1.5),
-			"body": "SƠ ĐỒ NHÀ HÀNG:\n- Phía Đông Bắc: KHO (Storage) có Cầu Dao Tổng trên tường Bắc.\n- Phía Đông Giữa: BẾP CHÍNH (Kitchen) có Lồng Phô Mai Hoàng Gia trên Đảo Bếp và ỐNG THÔNG GIÓ trên nóc Tủ Lạnh (Good Ending — nhảy qua bậc kệ quầy Đông hoặc leo dây [F] cạnh Tủ Lạnh).\n- Phía Đông Nam: 2 Nhà vệ sinh, Văn phòng Sếp (MNG OFFICE - giữ Chìa Khóa Đồng) và Khu nghỉ nhân viên.\n- Phía Tây: Sảnh Ăn Nhanh, Quầy Order Thu Ngân & Quầy Nước Ngọt Tự Phục Vụ.",
+			"title": "Phô Mai Hoàng Gia",
+			"pos": Vector3(8.95, 1.01, -0.78),
+			"mode": NoteItem.PlacementMode.ON_TABLE,
+			"yaw": -12.0,
+			"body": "Đã cất Phô Mai Hoàng Gia\nvào KÉT SẮT trong\nVăn Phòng Quản Lý\n(MNG Office)!",
+		},
+		{
+			"name": "Note_StorageBreaker",
+			"id": "note_storage_breaker",
+			"title": "Cầu Dao Két Sắt",
+			"pos": Vector3(12.35, 1.05, -12.42),
+			"mode": NoteItem.PlacementMode.ON_WALL,
+			"yaw": 0.0,
+			"body": "Cầu dao này cấp điện\nkhóa Két Sắt Văn Phòng.\nGạt để ngắt điện!",
 		},
 		{
 			"name": "Note_OfficeKeyHint",
 			"id": "note_office_key",
-			"title": "Chìa Khóa Văn Phòng Sếp",
-			"pos": Vector3(11.0, 0.04, 4.1),
-			"body": "MẸO LẤY CHÌA KHÓA:\n- Chìa Khóa Đồng nằm trên bàn chữ L trong MNG OFFICE.\n- Gạt Cầu Dao ở Kho (Storage) để cúp điện toàn nhà hàng -> Đầu bếp sẽ mò mẫm đi lên Kho bật điện lại, tranh thủ lẻn vào MNG OFFICE!",
+			"title": "Mở Két Sắt Sếp",
+			"pos": Vector3(13.65, 1.01, 10.75),
+			"mode": NoteItem.PlacementMode.ON_TABLE,
+			"yaw": 18.0,
+			"body": "1) Ngắt Cầu Dao ở Kho\n2) Tìm Chìa Đồng\n3) Mở Két Sắt lấy\nPhô Mai Hoàng Gia!",
 		},
 	]:
 		var note := NoteItem.new()
@@ -122,6 +144,8 @@ func _build_restaurant_gameplay_props() -> void:
 		note.note_id = ns["id"]
 		note.note_title = ns["title"]
 		note.note_body = ns["body"]
+		note.placement_mode = int(ns["mode"]) as NoteItem.PlacementMode
+		note.wall_yaw_deg = float(ns["yaw"])
 		note.position = ns["pos"]
 		notes_root.add_child(note)
 

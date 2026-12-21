@@ -31,6 +31,11 @@ var _mat_flame_glow: StandardMaterial3D
 var _mat_blade: StandardMaterial3D
 var _mat_glass_amber: StandardMaterial3D
 var _mat_carpet_red: StandardMaterial3D
+var _mat_storage_wall: StandardMaterial3D
+var _mat_storage_floor: StandardMaterial3D
+var _mat_storage_shelf: StandardMaterial3D
+var _mat_bulb_cool: StandardMaterial3D
+var _mat_alley_brick: StandardMaterial3D
 var _mat_outline: ShaderMaterial
 
 
@@ -91,6 +96,18 @@ func _init_materials() -> void:
 	_mat_flame_glow.emission_enabled = true
 	_mat_flame_glow.emission = Color(1.0, 0.48, 0.08)
 	_mat_flame_glow.emission_energy_multiplier = 2.6
+
+	# Zone 2: Cool Industrial White-Grey materials for Storage & Janitor Closet
+	_mat_storage_wall = _make_mat(Color(0.78, 0.80, 0.83), 0.80, 0.0)
+	_mat_storage_floor = _make_mat(Color(0.54, 0.57, 0.61), 0.65, 0.0, false)
+	_mat_storage_shelf = _make_mat(Color(0.64, 0.67, 0.72), 0.55, 0.25)
+	_mat_bulb_cool = _make_mat(Color(0.90, 0.95, 1.0), 0.2, 0.0, false)
+	_mat_bulb_cool.emission_enabled = true
+	_mat_bulb_cool.emission = Color(0.84, 0.92, 1.0)
+	_mat_bulb_cool.emission_energy_multiplier = 2.6
+
+	# Zone 1: Noir Charcoal exterior cladding for North Alley
+	_mat_alley_brick = _make_mat(Color(0.20, 0.21, 0.24), 0.88, 0.0, true)
 
 
 func _make_mat(col: Color, rough: float, metal: float, with_outline: bool = true) -> StandardMaterial3D:
@@ -278,11 +295,12 @@ func _build_floors_and_outer_shell() -> void:
 	# Unified solid floor slab (32.6m x 25.6m)
 	_add_solid_box(root, Vector3(0.0, -0.15, 0.0), Vector3(32.6, 0.30, 25.6), _mat_floor_tile_a)
 
-	# Zone floor inlays
-	_add_visual_box(root, Vector3(9.0, 0.005, -9.5), Vector3(13.8, 0.01, 5.8), _mat_wood_honey)       # Storage
-	_add_visual_box(root, Vector3(9.0, 0.005, -1.5), Vector3(13.8, 0.01, 9.8), _mat_floor_kitchen)    # Fast-Food Kitchen
+	# Zone floor inlays (3 distinct zone palettes: Storage/Janitor = Cool White-Grey, Kitchen/Dining = Warm Amber)
+	_add_visual_box(root, Vector3(9.0, 0.005, -9.5), Vector3(13.8, 0.01, 5.8), _mat_storage_floor)    # Storage (Trắng Xám)
+	_add_visual_box(root, Vector3(-1.4, 0.005, -11.0), Vector3(6.6, 0.01, 2.8), _mat_storage_floor)   # Janitor Closet (Trắng Xám)
+	_add_visual_box(root, Vector3(9.0, 0.005, -1.5), Vector3(13.8, 0.01, 9.8), _mat_floor_kitchen)    # Fast-Food Kitchen (Ấm cúng)
 	_add_visual_box(root, Vector3(9.0, 0.005, 4.75), Vector3(13.8, 0.01, 2.4), _mat_floor_foyer)      # Service Hallway
-	_add_visual_box(root, Vector3(5.25, 0.005, 9.25), Vector3(6.3, 0.01, 6.2), _mat_floor_tile_b)     # Restrooms
+	_add_visual_box(root, Vector3(5.25, 0.005, 9.25), Vector3(6.3, 0.01, 6.2), _mat_storage_floor)    # Restrooms
 	_add_visual_box(root, Vector3(12.25, 0.005, 9.25), Vector3(7.3, 0.01, 6.2), _mat_floor_foyer)     # Mng Office & Break
 
 	# Checkered vintage tiles in Fast-Food Kitchen
@@ -331,8 +349,22 @@ func _build_interior_walls_and_doors() -> void:
 	walls.name = "InteriorWalls"
 	add_child(walls)
 
-	# 1. Spine Wall (X = +2.0) separating West Dining Hall from East Storage/Kitchen/Service
-	_add_wall_with_door_gap(walls, false, 2.0, -12.5, -1.5, -4.2, 1.48, _mat_wood_warm)
+	# 1. Spine Wall (X = +2.0) separating West Dining/Janitor from East Storage/Kitchen/Service
+	#    - Janitor Closet <-> Storage section (Z: -12.5 .. -9.5):
+	#      * Door_Janitor_Storage at Z = -11.0 (gap 1.48m: Z -11.74 .. -10.26)
+	#      * High Parkour Vent Opening at Z = -9.88 (Z: -10.26 .. -9.50, Y: 2.25 .. 2.75)
+	_add_solid_box(walls, Vector3(2.0, 2.0, -12.12), Vector3(0.3, 4.0, 0.76), _mat_storage_wall, Vector3.ZERO, true)
+	_add_solid_box(walls, Vector3(2.0, 3.60, -11.0), Vector3(0.3, 0.80, 1.48), _mat_storage_wall, Vector3.ZERO, true)
+	_add_door(walls, Vector3(2.0, 0.0, -11.0), 90.0, "Door_Janitor_Storage")
+	_add_solid_box(walls, Vector3(2.0, 1.125, -9.88), Vector3(0.3, 2.25, 0.76), _mat_storage_wall, Vector3.ZERO, true)
+	_add_solid_box(walls, Vector3(2.0, 3.375, -9.88), Vector3(0.3, 1.25, 0.76), _mat_storage_wall, Vector3.ZERO, true)
+	_add_visual_box(walls, Vector3(2.0, 2.26, -9.88), Vector3(0.38, 0.05, 0.78), _mat_cast_iron)
+	_add_visual_box(walls, Vector3(2.0, 2.76, -9.88), Vector3(0.38, 0.05, 0.78), _mat_cast_iron)
+	#    - Janitor Closet West Wall (X = -4.8, Z: -12.5..-9.5) & South Wall (Z = -9.5, X: -4.8..+2.0)
+	_add_solid_box(walls, Vector3(-4.8, 2.0, -11.0), Vector3(0.28, 4.0, 3.0), _mat_storage_wall, Vector3.ZERO, true)
+	_add_solid_box(walls, Vector3(-1.4, 2.0, -9.5), Vector3(6.8, 4.0, 0.28), _mat_storage_wall, Vector3.ZERO, true)
+	#    - Dining <-> Kitchen section (Z: -9.5 .. -1.5) with Door_Kitchen_Dining at Z = -4.2
+	_add_wall_with_door_gap(walls, false, 2.0, -9.5, -1.5, -4.2, 1.48, _mat_wood_warm)
 	_add_door(walls, Vector3(2.0, 0.0, -4.2), 90.0, "Door_Kitchen_Dining")
 	#    - Pass-through Order Window above Order Counter (X = 2.0, Z: -1.5 .. +2.5):
 	#      Lower wall split around Tunnel_Foyer_Kitchen mouse hole at Z = 0.5 (width 0.44m, height 0.34m) + upper header
@@ -345,8 +377,9 @@ func _build_interior_walls_and_doors() -> void:
 	#    - Wide 2.5m open arch from Dining Hall into Service Hallway (X = 2.0, Z: +3.5 .. +6.0)
 	_add_solid_box(walls, Vector3(2.0, 3.60, 4.75), Vector3(0.3, 0.80, 2.5), _mat_wood_warm, Vector3.ZERO, true)
 
-	# 2. Storage <-> Kitchen Wall at Z = -6.5 (X: +2.0..+16.0), wide 2.6m service pass at X = 12.5
-	_add_wall_with_door_gap(walls, true, -6.5, 2.0, 16.0, 12.5, 2.6, _mat_wood_warm)
+	# 2. Storage <-> Kitchen Wall at Z = -6.5 (X: +2.0..+16.0), REAL RoomDoor at X = 12.0!
+	_add_wall_with_door_gap(walls, true, -6.5, 2.0, 16.0, 12.0, 1.48, _mat_storage_wall)
+	_add_door(walls, Vector3(12.0, 0.0, -6.5), 0.0, "Door_Storage_Kitchen")
 
 	# 3. Kitchen <-> Service Hallway Wall at Z = +3.5 (X: +2.0..+16.0)
 	_add_solid_box(walls, Vector3(3.13, 2.0, 3.5), Vector3(2.26, 4.0, 0.3), _mat_wood_warm, Vector3.ZERO, true)
@@ -380,30 +413,70 @@ func _build_storage_room() -> void:
 	root.name = "Room_Storage"
 	add_child(root)
 
-	_add_solid_box(root, Vector3(5.8, 1.8, -10.4), Vector3(0.24, 3.6, 4.0), _mat_wood_warm, Vector3.ZERO, true)
-	_add_solid_box(root, Vector3(10.5, 1.8, -10.8), Vector3(0.24, 3.6, 3.2), _mat_wood_warm, Vector3.ZERO, true)
+	# White-Grey industrial interior wall liners for Storage (X: +2..+16, Z: -12.5..-6.5)
+	_add_visual_box(root, Vector3(9.0, 2.0, -12.47), Vector3(13.8, 3.9, 0.05), _mat_storage_wall)
+	_add_visual_box(root, Vector3(15.97, 2.0, -9.5), Vector3(0.05, 3.9, 5.9), _mat_storage_wall)
 
+	# Shifted 2 North Storage Racks to the RIGHT so Door_Janitor_Storage (X=2.0, Z=-11.0) is wide open!
+	# (Fridge REMOVED from Storage per blueprint!)
 	var shelves := [
-		{ "pos": Vector3(3.8, 0.72, -11.95), "sz": Vector3(3.0, 0.76, 0.85) },
-		{ "pos": Vector3(8.1, 0.72, -11.95), "sz": Vector3(3.8, 0.76, 0.85) },
+		{ "pos": Vector3(5.6, 0.72, -11.95), "sz": Vector3(2.8, 0.76, 0.85) },
+		{ "pos": Vector3(9.8, 0.72, -11.95), "sz": Vector3(3.4, 0.76, 0.85) },
 		{ "pos": Vector3(15.45, 0.72, -9.2), "sz": Vector3(0.9, 0.76, 3.6) },
 	]
 	for sp in shelves:
 		var p: Vector3 = sp["pos"]
 		var sz: Vector3 = sp["sz"]
-		_add_solid_box(root, p, sz, _mat_wood_warm, Vector3.ZERO, true)
+		_add_solid_box(root, p, sz, _mat_storage_shelf, Vector3.ZERO, true)
 		_add_hide_zone(root, Vector3(p.x, 0.14, p.z), "Gầm kệ Kho nguyên liệu")
-		_add_solid_box(root, Vector3(p.x, 2.0, p.z), Vector3(sz.x, 0.08, sz.z * 0.85), _mat_wood_honey)
+		_add_solid_box(root, Vector3(p.x, 2.0, p.z), Vector3(sz.x, 0.08, sz.z * 0.85), _mat_storage_shelf)
 
-	_add_solid_box(root, Vector3(3.2, 1.35, -11.95), Vector3(0.6, 0.5, 0.6), _mat_wood_honey)
-	_add_solid_box(root, Vector3(4.1, 1.32, -11.95), Vector3(0.55, 0.44, 0.55), _mat_wood_dark)
-	_add_solid_box(root, Vector3(8.0, 1.38, -11.95), Vector3(0.7, 0.56, 0.6), _mat_wood_honey)
-	_add_solid_cyl(root, Vector3(9.2, 1.32, -11.95), 0.25, 0.45, _mat_ceramic)
-	_add_solid_cyl(root, Vector3(15.25, 0.42, -11.90), 0.34, 0.84, _mat_wood_dark)
-	_add_solid_cyl(root, Vector3(14.55, 0.42, -11.95), 0.34, 0.84, _mat_wood_warm)
-	# Extra low-poly KayKit Fridge & Crates in Storage with automatic solid hitboxes
-	_spawn_kaykit_model(root, "fridge_A.gltf", Vector3(11.45, 0.0, -11.75), 0.0, 0.92, true)
-	_spawn_kaykit_model(root, "crate.gltf", Vector3(3.1, 0.0, -7.8), 14.0, 0.65, true)
+	_add_solid_box(root, Vector3(5.0, 1.35, -11.95), Vector3(0.6, 0.5, 0.6), _mat_storage_wall)
+	_add_solid_box(root, Vector3(6.0, 1.32, -11.95), Vector3(0.55, 0.44, 0.55), _mat_storage_floor)
+	_add_solid_box(root, Vector3(9.4, 1.38, -11.95), Vector3(0.7, 0.56, 0.6), _mat_storage_wall)
+	_add_solid_cyl(root, Vector3(10.6, 1.32, -11.95), 0.25, 0.45, _mat_ceramic)
+	_add_solid_cyl(root, Vector3(15.25, 0.42, -11.90), 0.34, 0.84, _mat_storage_floor)
+	_add_solid_cyl(root, Vector3(14.55, 0.42, -11.95), 0.34, 0.84, _mat_storage_shelf)
+	# Landing shelf on Storage side below the High Parkour Vent (X=2.0, Z=-9.88, Y=2.25) so Mouse steps down safely!
+	_add_solid_box(root, Vector3(2.60, 2.08, -9.88), Vector3(0.92, 0.08, 0.72), _mat_storage_shelf)
+	_spawn_kaykit_model(root, "crate.gltf", Vector3(2.85, 0.0, -8.70), 14.0, 0.72, true)
+	_add_solid_box(root, Vector3(2.85, 1.02, -8.70), Vector3(0.72, 0.08, 0.72), _mat_storage_shelf)
+
+	# =========================================================================
+	# NEW ROOM: JANITOR CLOSET ("Kho chứa đồ lau nhà", X: -4.8..+2.0, Z: -12.5..-9.5, White-Grey!)
+	# =========================================================================
+	var janitor := Node3D.new()
+	janitor.name = "Room_JanitorCloset"
+	add_child(janitor)
+	# White-grey North interior liner split around North Vent (X = -2.0, width 0.72m, Y = 0..0.52)
+	_add_visual_box(janitor, Vector3(-3.58, 2.0, -12.47), Vector3(2.40, 3.9, 0.05), _mat_storage_wall)
+	_add_visual_box(janitor, Vector3(0.18, 2.0, -12.47), Vector3(3.60, 3.9, 0.05), _mat_storage_wall)
+	_add_visual_box(janitor, Vector3(-2.0, 2.28, -12.47), Vector3(0.76, 3.44, 0.05), _mat_storage_wall)
+
+	# NW Hide Spot ("Chỗ trốn" — raised Janitor Supply Cabinet at X = -4.05, Z = -11.75)
+	_add_solid_box(janitor, Vector3(-4.05, 0.96, -11.75), Vector3(1.12, 1.18, 0.92), _mat_storage_shelf, Vector3.ZERO, true)
+	for lx in [-4.52, -3.58]:
+		for lz in [-12.14, -11.36]:
+			_add_solid_box(janitor, Vector3(lx, 0.18, lz), Vector3(0.10, 0.36, 0.10), _mat_cast_iron)
+	_add_hide_zone(janitor, Vector3(-4.05, 0.14, -11.75), "Gầm tủ đồ lau nhà")
+	# Decorative mop & broom leaning beside the cabinet
+	_add_visual_cyl(janitor, Vector3(-3.20, 0.78, -12.25), 0.025, 0.025, 1.55, _mat_wood_honey, Vector3(6.0, 0.0, 8.0))
+	_add_visual_box(janitor, Vector3(-3.08, 0.10, -12.20), Vector3(0.28, 0.18, 0.12), _mat_storage_wall)
+
+	# Skillful 2.2m-2.6m Parkour Route inside Janitor Closet -> High Vent Opening at (X=2.0, Z=-9.88, Y=2.25..2.75)!
+	# Step 1: Mop Bucket (top Y = 0.42m)
+	_add_solid_cyl(janitor, Vector3(-2.40, 0.21, -10.05), 0.24, 0.42, _mat_storage_shelf)
+	# Step 2: Detergent Crate / Chemical Drum (top Y = 0.84m)
+	_add_solid_box(janitor, Vector3(-1.62, 0.42, -10.00), Vector3(0.66, 0.84, 0.62), _mat_storage_floor, Vector3.ZERO, true)
+	# Step 3: Low Wall Supply Shelf (top Y = 1.26m)
+	_add_solid_box(janitor, Vector3(-0.78, 1.22, -9.96), Vector3(0.92, 0.08, 0.56), _mat_storage_shelf)
+	_add_visual_cyl(janitor, Vector3(-1.05, 1.40, -9.85), 0.07, 0.08, 0.28, _mat_ceramic) # Detergent bottle prop
+	# Step 4: Mid Wall Utility Shelf (top Y = 1.68m)
+	_add_solid_box(janitor, Vector3(0.24, 1.64, -9.96), Vector3(0.92, 0.08, 0.56), _mat_storage_shelf)
+	_add_visual_box(janitor, Vector3(0.05, 1.80, -9.84), Vector3(0.24, 0.22, 0.18), _mat_storage_wall) # Towels stack
+	# Step 5: High Pipe / Metal Utility Ledge (top Y = 2.12m) directly feeding the High Vent at Y = 2.25!
+	_add_solid_box(janitor, Vector3(1.28, 2.08, -9.92), Vector3(1.06, 0.08, 0.64), _mat_storage_shelf)
+	_add_visual_cyl(janitor, Vector3(0.55, 2.00, -9.72), 0.045, 0.045, 2.6, _mat_cast_iron, Vector3(0.0, 0.0, 90.0))
 
 
 func _build_kitchen_room() -> void:
@@ -437,8 +510,8 @@ func _build_kitchen_room() -> void:
 	for i in 5:
 		_add_visual_cyl(root, Vector3(7.85, 1.02 + float(i) * 0.032, -5.82), 0.19, 0.14, 0.026, _mat_ceramic)
 
-	_add_solid_box(root, Vector3(15.1, 1.10, -4.2), Vector3(1.2, 2.20, 1.3), _mat_wall_cream, Vector3.ZERO, true)
-	_add_visual_box(root, Vector3(14.48, 1.35, -3.85), Vector3(0.06, 0.65, 0.06), _mat_brass)
+	# Decorative Low-Poly Fridge on Kitchen East Wall (below Storage Door) with automatic solid hitbox!
+	_spawn_kaykit_model(root, "fridge_A.gltf", Vector3(14.95, 0.0, -4.2), -90.0, 1.05, true)
 
 	_add_solid_box(root, Vector3(15.35, 0.65, -0.6), Vector3(1.0, 0.70, 4.2), _mat_wood_honey, Vector3.ZERO, true)
 	_add_solid_box(root, Vector3(15.35, 0.15, -2.5), Vector3(1.0, 0.30, 0.2), _mat_cast_iron)
@@ -448,32 +521,33 @@ func _build_kitchen_room() -> void:
 	for j in 7:
 		_add_visual_cyl(root, Vector3(15.74, 1.90, -1.9 + float(j) * 0.42), 0.065, 0.075, 0.22, _mat_glass_amber)
 
-	_add_solid_box(root, Vector3(8.8, 0.65, 0.5), Vector3(3.2, 0.70, 1.45), _mat_wood_warm, Vector3.ZERO, true)
-	_add_solid_box(root, Vector3(7.7, 1.03, 0.5), Vector3(0.90, 0.06, 0.72), _mat_wood_honey)
-	_add_solid_box(root, Vector3(7.3, 0.15, 0.5), Vector3(0.2, 0.3, 1.45), _mat_brass)
-	_add_solid_box(root, Vector3(10.3, 0.15, 0.5), Vector3(0.2, 0.3, 1.45), _mat_brass)
-	_add_hide_zone(root, Vector3(8.8, 0.14, 0.5), "Gầm đảo bếp trung tâm")
+	# Centered Prep Island ("Đảo Bếp" at X = 8.5, Z = -0.8 — wide balanced walkways on all 4 sides!)
+	_add_solid_box(root, Vector3(8.5, 0.65, -0.8), Vector3(3.4, 0.70, 1.45), _mat_wood_warm, Vector3.ZERO, true)
+	_add_solid_box(root, Vector3(7.4, 1.03, -0.8), Vector3(0.90, 0.06, 0.72), _mat_wood_honey)
+	_add_solid_box(root, Vector3(7.0, 0.15, -0.8), Vector3(0.2, 0.3, 1.45), _mat_brass)
+	_add_solid_box(root, Vector3(10.0, 0.15, -0.8), Vector3(0.2, 0.3, 1.45), _mat_brass)
+	_add_hide_zone(root, Vector3(8.5, 0.14, -0.8), "Gầm đảo bếp trung tâm")
 
 	# Giant Cleaver embedded in Cutting Board + KayKit Low-Poly Knife, Cutting Board & Dishrack!
-	_add_visual_box(root, Vector3(7.15, 1.19, 0.48), Vector3(0.015, 0.24, 0.36), _mat_blade, Vector3(0, 14, -10))
-	_add_visual_cyl(root, Vector3(7.11, 1.30, 0.72), 0.026, 0.026, 0.22, _mat_wood_dark, Vector3(82, 14, 0))
-	_spawn_kaykit_model(root, "cuttingboard.gltf", Vector3(7.55, 1.01, 0.45), 15.0, 0.90, false)
-	_spawn_kaykit_model(root, "knife.gltf", Vector3(7.65, 1.07, 0.55), -35.0, 0.95, false)
+	_add_visual_box(root, Vector3(7.05, 1.19, -0.82), Vector3(0.015, 0.24, 0.36), _mat_blade, Vector3(0, 14, -10))
+	_add_visual_cyl(root, Vector3(7.01, 1.30, -0.58), 0.026, 0.026, 0.22, _mat_wood_dark, Vector3(82, 14, 0))
+	_spawn_kaykit_model(root, "cuttingboard.gltf", Vector3(7.45, 1.01, -0.85), 15.0, 0.90, false)
+	_spawn_kaykit_model(root, "knife.gltf", Vector3(7.55, 1.07, -0.75), -35.0, 0.95, false)
 	_spawn_kaykit_model(root, "dishrack_plates.gltf", Vector3(9.65, 1.00, -6.10), 0.0, 0.72, true)
 	_spawn_kaykit_model(root, "crate.gltf", Vector3(3.6, 0.0, -4.8), 12.0, 0.65, true)
-	_spawn_kaykit_model(root, "chair_stool.gltf", Vector3(6.2, 0.0, 1.45), 0.0, 0.80, true)
+	_spawn_kaykit_model(root, "chair_stool.gltf", Vector3(6.0, 0.0, 0.25), 0.0, 0.80, true)
 
-	_add_visual_box(root, Vector3(8.8, 2.55, 0.5), Vector3(2.5, 0.06, 0.90), _mat_cast_iron)
-	for cx in [7.6, 10.0]:
-		for cz in [0.1, 0.9]:
+	_add_visual_box(root, Vector3(8.5, 2.55, -0.8), Vector3(2.5, 0.06, 0.90), _mat_cast_iron)
+	for cx in [7.3, 9.7]:
+		for cz in [-1.2, -0.4]:
 			_add_visual_cyl(root, Vector3(cx, 3.28, cz), 0.015, 0.015, 1.45, _mat_brass)
 	for idx in 4:
-		var px := 7.9 + float(idx) * 0.60
-		var pz := 0.18 if idx % 2 == 0 else 0.82
+		var px := 7.6 + float(idx) * 0.60
+		var pz := -1.12 if idx % 2 == 0 else -0.48
 		_add_visual_cyl(root, Vector3(px, 2.38, pz), 0.014, 0.014, 0.30, _mat_brass)
 		_add_visual_cyl(root, Vector3(px, 2.15, pz), 0.18, 0.18, 0.05, _mat_copper if idx % 2 == 0 else _mat_cast_iron, Vector3(90, 0, 0))
 
-	_add_solid_box(root, Vector3(6.6, 0.24, 0.5), Vector3(0.58, 0.48, 0.58), _mat_wood_dark)
+	_add_solid_box(root, Vector3(6.2, 0.24, -0.8), Vector3(0.58, 0.48, 0.58), _mat_wood_dark)
 
 
 func _build_restrooms_and_office() -> void:
@@ -596,19 +670,28 @@ func _build_outdoor_trash_alley() -> void:
 	alley.name = "Outdoor_TrashAlley"
 	add_child(alley)
 
-	var mat_asphalt := _make_mat(Color(0.14, 0.12, 0.10), 0.92, 0.0, false)
-	var mat_neighbor := _make_mat(Color(0.28, 0.21, 0.15), 0.85, 0.0, true)
-	var mat_dumpster := _make_mat(Color(0.22, 0.27, 0.17), 0.68, 0.35, true)
-	var mat_trash_can := _make_mat(Color(0.36, 0.34, 0.30), 0.45, 0.68, true)
-	var mat_trash_bag := _make_mat(Color(0.10, 0.09, 0.08), 0.55, 0.05, true)
-	var mat_road := _make_mat(Color(0.08, 0.08, 0.10), 0.90, 0.0, false)
-	var mat_sidewalk := _make_mat(Color(0.34, 0.29, 0.22), 0.88, 0.0, false)
-	var mat_stripe := _make_mat(Color(0.90, 0.70, 0.24), 0.70, 0.0, false)
-	var mat_win_glow := _make_mat(Color(0.92, 0.68, 0.28), 0.25, 0.0, false)
+	# Zone 1: Noir Charcoal / Black-Grey palette for North Alley & Night Street!
+	var mat_asphalt := _make_mat(Color(0.10, 0.11, 0.13), 0.92, 0.0, false)
+	var mat_neighbor := _make_mat(Color(0.19, 0.20, 0.23), 0.88, 0.0, true)
+	var mat_dumpster := _make_mat(Color(0.18, 0.21, 0.20), 0.68, 0.38, true)
+	var mat_trash_can := _make_mat(Color(0.32, 0.34, 0.37), 0.45, 0.72, true)
+	var mat_trash_bag := _make_mat(Color(0.08, 0.08, 0.10), 0.55, 0.05, true)
+	var mat_road := _make_mat(Color(0.07, 0.08, 0.10), 0.90, 0.0, false)
+	var mat_sidewalk := _make_mat(Color(0.28, 0.29, 0.32), 0.88, 0.0, false)
+	var mat_stripe := _make_mat(Color(0.76, 0.74, 0.62), 0.70, 0.0, false)
+	var mat_win_glow := _make_mat(Color(0.90, 0.78, 0.52), 0.25, 0.0, false)
 	mat_win_glow.emission_enabled = true
-	mat_win_glow.emission = Color(0.92, 0.62, 0.20)
-	mat_win_glow.emission_energy_multiplier = 0.85
-	var mat_win_dark := _make_mat(Color(0.10, 0.09, 0.12), 0.20, 0.15, false)
+	mat_win_glow.emission = Color(0.88, 0.74, 0.44)
+	mat_win_glow.emission_energy_multiplier = 0.72
+	var mat_win_dark := _make_mat(Color(0.08, 0.09, 0.12), 0.20, 0.15, false)
+
+	# Dark Noir exterior cladding on Restaurant North wall facing the Alley (leaves Vent & Back Door open!)
+	_add_visual_box(alley, Vector3(-13.05, 2.0, -12.81), Vector3(6.52, 4.0, 0.04), _mat_alley_brick)
+	_add_visual_box(alley, Vector3(-9.20, 0.55, -12.81), Vector3(1.18, 1.10, 0.04), _mat_alley_brick)
+	_add_visual_box(alley, Vector3(-9.20, 3.61, -12.81), Vector3(1.18, 0.78, 0.04), _mat_alley_brick)
+	_add_visual_box(alley, Vector3(-5.48, 2.0, -12.81), Vector3(6.26, 4.0, 0.04), _mat_alley_brick)
+	_add_visual_box(alley, Vector3(7.33, 2.0, -12.81), Vector3(17.94, 4.0, 0.04), _mat_alley_brick)
+	_add_visual_box(alley, Vector3(-2.0, 2.25, -12.81), Vector3(0.72, 3.50, 0.04), _mat_alley_brick)
 
 	# Alley floor (X: -10.5..+16.2, Z: -17.0..-12.65) — OPEN TO STARRY NIGHT SKY ABOVE!
 	_add_solid_box(alley, Vector3(2.85, -0.15, -14.85), Vector3(26.8, 0.30, 4.5), mat_asphalt)
@@ -707,19 +790,19 @@ func _build_outdoor_trash_alley() -> void:
 	for sz in range(-36, 22, 4):
 		_add_visual_box(alley, Vector3(22.8, -0.11, float(sz)), Vector3(0.22, 0.02, 2.0), mat_stripe)
 
-	# Overhanging pitched roof eaves ("mái nhà") on BOTH sides of the alley (leaving starry sky strip down the center!)
-	var mat_roof_tile := _make_mat(Color(0.20, 0.12, 0.08), 0.82, 0.05, true)
+	# Overhanging pitched roof eaves ("mái nhà") on BOTH sides of the alley (Noir slate grey!)
+	var mat_roof_tile := _make_mat(Color(0.12, 0.13, 0.16), 0.84, 0.05, true)
 	# Restaurant North overhanging roof eave (Z: -13.45 .. -12.40)
 	_add_visual_box(alley, Vector3(2.8, 4.35, -12.90), Vector3(27.2, 0.18, 1.45), mat_roof_tile, Vector3(-18.0, 0.0, 0.0))
 	# Opposite Neighbor Building overhanging roof eave (Z: -17.30 .. -16.15)
 	_add_visual_box(alley, Vector3(2.8, 5.75, -16.70), Vector3(27.2, 0.20, 1.55), mat_roof_tile, Vector3(18.0, 0.0, 0.0))
 
-	# Row of vintage buildings across the Night Street ("dãy nhà phía sau khu xe cộ") at X = +28.5
+	# Row of noir charcoal buildings across the Night Street ("dãy nhà phía sau khu xe cộ") at X = +28.5
 	var across_specs := [
-		{ "z": -28.0, "len": 11.0, "h": 7.4, "col": Color(0.26, 0.19, 0.14) },
-		{ "z": -16.0, "len": 12.0, "h": 8.2, "col": Color(0.30, 0.22, 0.15) },
-		{ "z": -3.5,  "len": 11.5, "h": 7.0, "col": Color(0.24, 0.18, 0.13) },
-		{ "z": 9.0,   "len": 12.0, "h": 7.8, "col": Color(0.28, 0.21, 0.15) },
+		{ "z": -28.0, "len": 11.0, "h": 7.4, "col": Color(0.16, 0.17, 0.20) },
+		{ "z": -16.0, "len": 12.0, "h": 8.2, "col": Color(0.20, 0.21, 0.24) },
+		{ "z": -3.5,  "len": 11.5, "h": 7.0, "col": Color(0.15, 0.16, 0.19) },
+		{ "z": 9.0,   "len": 12.0, "h": 7.8, "col": Color(0.18, 0.19, 0.22) },
 	]
 	for b_idx in across_specs.size():
 		var bs: Dictionary = across_specs[b_idx]
@@ -863,19 +946,22 @@ func _build_lighting_and_beams() -> void:
 		_add_visual_box(root, Vector3(0.0, 3.88, bz), Vector3(31.8, 0.22, 0.26), _mat_wood_dark)
 
 	var lamps := [
-		{ "pos": Vector3(8.8, 2.75, 0.5),   "energy": 3.0, "range": 7.5 },
-		{ "pos": Vector3(6.8, 2.75, -5.2),  "energy": 2.4, "range": 6.5 },
-		{ "pos": Vector3(9.5, 2.85, -9.5),  "energy": 2.2, "range": 7.0 },
-		{ "pos": Vector3(12.2, 2.85, 9.2),  "energy": 2.4, "range": 6.5 },
-		{ "pos": Vector3(5.2, 2.85, 9.2),   "energy": 2.0, "range": 6.0 },
-		{ "pos": Vector3(0.8, 2.85, 0.5),   "energy": 2.8, "range": 8.0 },
-		{ "pos": Vector3(-5.8, 2.85, 0.5),  "energy": 2.6, "range": 8.0 },
-		{ "pos": Vector3(-9.5, 2.85, -7.5), "energy": 2.5, "range": 8.5 },
-		{ "pos": Vector3(-9.5, 2.85, 7.8),  "energy": 2.5, "range": 8.5 },
+		{ "pos": Vector3(8.5, 2.75, -0.8),  "energy": 3.2, "range": 8.0, "zone": "warm" },
+		{ "pos": Vector3(6.8, 2.75, -5.0),  "energy": 2.6, "range": 7.0, "zone": "warm" },
+		{ "pos": Vector3(9.5, 2.85, -9.5),  "energy": 2.5, "range": 8.0, "zone": "cool_storage" },
+		{ "pos": Vector3(-1.4, 2.95, -11.0), "energy": 2.2, "range": 5.5, "zone": "cool_janitor" },
+		{ "pos": Vector3(12.2, 2.85, 9.2),  "energy": 2.6, "range": 6.8, "zone": "warm" },
+		{ "pos": Vector3(5.2, 2.85, 9.2),   "energy": 2.2, "range": 6.0, "zone": "cool_storage" },
+		{ "pos": Vector3(0.8, 2.85, 0.5),   "energy": 2.8, "range": 8.0, "zone": "dining" },
+		{ "pos": Vector3(-5.8, 2.85, 0.5),  "energy": 2.6, "range": 8.0, "zone": "dining" },
+		{ "pos": Vector3(-9.5, 2.85, -7.5), "energy": 2.5, "range": 8.5, "zone": "dining" },
+		{ "pos": Vector3(-9.5, 2.85, 7.8),  "energy": 2.5, "range": 8.5, "zone": "dining" },
 	]
 	for i in lamps.size():
 		var spec: Dictionary = lamps[i]
 		var p: Vector3 = spec["pos"]
+		var zone: String = str(spec["zone"])
+		var is_cool := zone.begins_with("cool")
 		var h := Node3D.new()
 		h.name = "Pendant_%d" % i
 		h.position = p
@@ -883,41 +969,49 @@ func _build_lighting_and_beams() -> void:
 
 		var cord_len := maxf(4.0 - p.y, 0.4)
 		_add_visual_cyl(h, Vector3(0.0, cord_len * 0.5, 0.0), 0.015, 0.015, cord_len, _mat_cast_iron)
-		_add_visual_cyl(h, Vector3(0.0, 0.04, 0.0), 0.08, 0.30, 0.20, _mat_brass)
-		var bulb := _add_visual_cyl(h, Vector3(0.0, -0.05, 0.0), 0.06, 0.06, 0.10, _mat_bulb_glow)
-		if p.x < 2.0:
+		_add_visual_cyl(h, Vector3(0.0, 0.04, 0.0), 0.08, 0.30, 0.20, _mat_storage_shelf if is_cool else _mat_brass)
+		var bulb := _add_visual_cyl(h, Vector3(0.0, -0.05, 0.0), 0.06, 0.06, 0.10, _mat_bulb_cool if is_cool else _mat_bulb_glow)
+		if zone == "dining":
 			bulb.add_to_group("dining_hall_lights")
+			bulb.visible = false
+		elif zone == "cool_janitor":
+			bulb.add_to_group("janitor_closet_lights")
 			bulb.visible = false
 
 		var spot := SpotLight3D.new()
 		spot.position = Vector3(0.0, -0.08, 0.0)
 		spot.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-		spot.light_color = Color(1.0, 0.72, 0.22)
+		spot.light_color = Color(0.86, 0.92, 1.0) if is_cool else Color(1.0, 0.72, 0.24)
 		spot.light_energy = float(spec["energy"]) * 1.25
 		spot.spot_range = float(spec["range"]) + 1.5
-		spot.spot_angle = 62.0
-		spot.spot_attenuation = 1.25
-		# Dining Hall (customer area, X < 2.0) starts with lights OFF by default ("tắt đèn cho đỡ tốn điện")!
-		if p.x < 2.0:
+		spot.spot_angle = 65.0
+		spot.spot_attenuation = 1.20
+		if zone == "dining":
 			spot.add_to_group("dining_hall_lights")
+			spot.visible = false
+		elif zone == "cool_janitor":
+			spot.add_to_group("janitor_closet_lights")
 			spot.visible = false
 		h.add_child(spot)
 
 	var fill_lights := [
-		Vector3(-9.0, 3.2, -7.5),
-		Vector3(-9.0, 3.2, 7.5),
-		Vector3(9.0, 3.2, -4.0),
-		Vector3(11.5, 3.2, 9.0),
+		{ "pos": Vector3(-9.0, 3.2, -7.5), "zone": "dining" },
+		{ "pos": Vector3(-9.0, 3.2, 7.5),  "zone": "dining" },
+		{ "pos": Vector3(8.8, 3.2, -1.5),  "zone": "warm" },
+		{ "pos": Vector3(9.0, 3.2, -9.5),  "zone": "cool_storage" },
+		{ "pos": Vector3(11.8, 3.2, 9.0),  "zone": "warm" },
 	]
-	for fp in fill_lights:
+	for fl in fill_lights:
+		var fp: Vector3 = fl["pos"]
+		var fz: String = str(fl["zone"])
 		var omni := OmniLight3D.new()
 		omni.position = fp
-		omni.light_color = Color(1.0, 0.78, 0.36)
-		omni.light_energy = 1.15
+		omni.light_color = Color(0.86, 0.91, 0.98) if fz == "cool_storage" else Color(1.0, 0.76, 0.34)
+		omni.light_energy = 1.25 if fz == "warm" else 1.05
 		omni.omni_range = 10.5
 		omni.omni_attenuation = 1.35
 		omni.shadow_enabled = false
-		if fp.x < 2.0:
+		if fz == "dining":
 			omni.add_to_group("dining_hall_lights")
 			omni.visible = false
 		root.add_child(omni)

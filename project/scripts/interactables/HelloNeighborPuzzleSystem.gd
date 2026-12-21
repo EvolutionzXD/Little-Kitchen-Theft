@@ -31,7 +31,7 @@ const KEY_SPAWN_POOL: Array[Dictionary] = [
 	{ "label": "Quầy Cà phê Nhân viên", "pos": Vector3(15.2, 1.08, 6.95) },
 	{ "label": "Quầy Order Thu ngân", "pos": Vector3(0.8, 1.06, -1.2) },
 	{ "label": "Quầy Nước ngọt tự phục vụ", "pos": Vector3(-5.8, 1.06, 1.2) },
-	{ "label": "Kệ Kho nguyên liệu Tây", "pos": Vector3(6.8, 1.14, -11.95) },
+	{ "label": "Kệ Kho nguyên liệu Tây", "pos": Vector3(5.8, 1.14, -11.95) },
 	{ "label": "Bàn Ăn nhanh Bắc", "pos": Vector3(-12.2, 0.92, -9.6) },
 	{ "label": "Bàn Ăn nhanh Nam", "pos": Vector3(-7.0, 0.92, 9.8) },
 	{ "label": "Bồn rửa Nhà vệ sinh", "pos": Vector3(8.02, 1.10, 8.4) },
@@ -41,7 +41,7 @@ var _breaker_pos: Vector3 = Vector3(13.4, 1.05, -12.35)
 var _breaker_stand_pos: Vector3 = Vector3(13.4, 0.0, -10.75)
 var _key_pos: Vector3 = Vector3(14.2, 1.08, 11.0)
 var _key_location_label: String = "Bàn Quản lý (MNG Office)"
-var _vault_pos: Vector3 = Vector3(8.8, 1.02, 0.5)
+var _vault_pos: Vector3 = Vector3(14.85, 0.0, 10.85)
 
 # Visual refs updated dynamically
 var _breaker_lever: Node3D = null
@@ -641,25 +641,40 @@ func _build_brass_key() -> void:
 
 
 func _build_royal_cheese_vault() -> void:
+	# Heavy Metal Manager Safe ("Két Sắt Quản Lý") in MNG Office (X=14.85, Z=10.85)
 	var vault := Node3D.new()
 	vault.name = "RoyalCheeseVault"
 	vault.position = _vault_pos
+	vault.rotation_degrees.y = -90.0 # Safe front door faces West toward MNG Office room!
 	add_child(vault)
 
-	# Heavy brass pedestal base
-	var base := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.58, 0.06, 0.58)
-	base.mesh = bm
-	base.position = Vector3(0.0, 0.03, 0.0)
-	var bmat := StandardMaterial3D.new()
-	bmat.albedo_color = Color(0.42, 0.25, 0.10)
-	bmat.metallic = 0.55
-	bmat.roughness = 0.4
-	base.material_override = bmat
-	vault.add_child(base)
+	var safe_mat := StandardMaterial3D.new()
+	safe_mat.albedo_color = Color(0.20, 0.22, 0.25)
+	safe_mat.metallic = 0.72
+	safe_mat.roughness = 0.38
 
-	# Two lock indicator LEDs on front face: Power Lock (Left) & Key Lock (Right)
+	var trim_mat := StandardMaterial3D.new()
+	trim_mat.albedo_color = Color(0.86, 0.64, 0.20)
+	trim_mat.metallic = 0.88
+	trim_mat.roughness = 0.26
+
+	# Safe outer shell (floor, ceiling, back, left, right walls — open front for cheese!)
+	for part in [
+		{ "p": Vector3(0.0, 0.05, 0.0),   "s": Vector3(0.84, 0.10, 0.76) }, # Bottom
+		{ "p": Vector3(0.0, 0.85, 0.0),   "s": Vector3(0.84, 0.10, 0.76) }, # Top
+		{ "p": Vector3(0.0, 0.45, -0.34), "s": Vector3(0.84, 0.72, 0.08) }, # Back
+		{ "p": Vector3(-0.38, 0.45, 0.0), "s": Vector3(0.08, 0.72, 0.76) }, # Left
+		{ "p": Vector3(0.38, 0.45, 0.0),  "s": Vector3(0.08, 0.72, 0.76) }, # Right
+	]:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = part["s"]
+		mi.mesh = bm
+		mi.position = part["p"]
+		mi.material_override = safe_mat
+		vault.add_child(mi)
+
+	# Two lock indicator LEDs on top front trim: Power Lock (Left) & Key Lock (Right)
 	_vault_power_led_mat = StandardMaterial3D.new()
 	_vault_power_led_mat.albedo_color = Color(1.0, 0.22, 0.12)
 	_vault_power_led_mat.emission_enabled = true
@@ -673,49 +688,53 @@ func _build_royal_cheese_vault() -> void:
 	_vault_key_led_mat.emission_energy_multiplier = 2.0
 
 	for spec in [
-		{ "x": -0.14, "mat": _vault_power_led_mat },
-		{ "x":  0.14, "mat": _vault_key_led_mat },
+		{ "x": -0.18, "mat": _vault_power_led_mat },
+		{ "x":  0.18, "mat": _vault_key_led_mat },
 	]:
 		var led := MeshInstance3D.new()
 		var lm := SphereMesh.new()
-		lm.radius = 0.04
-		lm.height = 0.08
+		lm.radius = 0.045
+		lm.height = 0.09
 		led.mesh = lm
-		led.position = Vector3(float(spec["x"]), 0.07, 0.29)
+		led.position = Vector3(float(spec["x"]), 0.86, 0.39)
 		led.material_override = spec["mat"]
 		vault.add_child(led)
 
-	# Brass Cage Bars surrounding the Royal Cheese
+	# Heavy Safe Door + Brass Combination Dial (hides when unlocked!)
 	_vault_cage_bars = Node3D.new()
 	vault.add_child(_vault_cage_bars)
-	var bar_mat := StandardMaterial3D.new()
-	bar_mat.albedo_color = Color(0.88, 0.64, 0.20)
-	bar_mat.metallic = 0.88
-	bar_mat.roughness = 0.24
+	var door_mi := MeshInstance3D.new()
+	var dm := BoxMesh.new()
+	dm.size = Vector3(0.68, 0.68, 0.07)
+	door_mi.mesh = dm
+	door_mi.position = Vector3(0.0, 0.45, 0.35)
+	door_mi.material_override = safe_mat
+	_vault_cage_bars.add_child(door_mi)
 
-	for bx in [-0.25, 0.0, 0.25]:
-		for bz in [-0.25, 0.25]:
-			var bar := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.014
-			cm.bottom_radius = 0.014
-			cm.height = 0.46
-			bar.mesh = cm
-			bar.position = Vector3(bx, 0.28, bz)
-			bar.material_override = bar_mat
-			_vault_cage_bars.add_child(bar)
+	var dial := MeshInstance3D.new()
+	var dcm := CylinderMesh.new()
+	dcm.top_radius = 0.13
+	dcm.bottom_radius = 0.13
+	dcm.height = 0.05
+	dial.mesh = dcm
+	dial.position = Vector3(0.0, 0.45, 0.40)
+	dial.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	dial.material_override = trim_mat
+	_vault_cage_bars.add_child(dial)
 
-	var top_cap := MeshInstance3D.new()
-	var tcm := BoxMesh.new()
-	tcm.size = Vector3(0.56, 0.04, 0.56)
-	top_cap.mesh = tcm
-	top_cap.position = Vector3(0.0, 0.52, 0.0)
-	top_cap.material_override = bar_mat
-	_vault_cage_bars.add_child(top_cap)
+	for spoke_ang in [0.0, 60.0, 120.0]:
+		var spoke := MeshInstance3D.new()
+		var spm := BoxMesh.new()
+		spm.size = Vector3(0.24, 0.025, 0.025)
+		spoke.mesh = spm
+		spoke.position = Vector3(0.0, 0.45, 0.43)
+		spoke.rotation_degrees = Vector3(0.0, 0.0, spoke_ang)
+		spoke.material_override = trim_mat
+		_vault_cage_bars.add_child(spoke)
 
-	# Glowing Royal Cheese Wedge inside the cage!
+	# Glowing Royal Cheese Wedge inside the Safe!
 	_vault_cheese = Node3D.new()
-	_vault_cheese.position = Vector3(0.0, 0.20, 0.0)
+	_vault_cheese.position = Vector3(0.0, 0.34, 0.0)
 	vault.add_child(_vault_cheese)
 
 	var cheese_gltf_path := "res://assets/models/cheese_wedge/scene.gltf"

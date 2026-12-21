@@ -41,7 +41,7 @@ var _chef: ChefController = null
 
 var _vent_pos: Vector3 = Vector3(-2.0, 0.25, -12.65)
 var _paint_can_start_pos: Vector3 = Vector3(-2.0, 1.18, -15.92)
-var _hide_cue_pos: Vector3 = Vector3(-7.0, 0.85, -9.6)
+var _hide_cue_pos: Vector3 = Vector3(-4.05, 0.85, -11.75)
 
 var _loose_vent_root: Node3D = null
 var _loose_vent_blocker: StaticBody3D = null
@@ -219,11 +219,11 @@ func _process(delta: float) -> void:
 	if _mouse == null or not is_instance_valid(_mouse):
 		return
 
-	# Fail-safe: if mouse is clearly INSIDE the restaurant while intro is still locked, wake ChefAI immediately!
+	# Fail-safe: if mouse leaves the Janitor Closet into the main restaurant, wake ChefAI immediately!
 	if phase != IntroPhase.SEALED_DONE and phase != IntroPhase.CHEF_CUTSCENE:
-		var deep_inside := _mouse.global_position.z > -11.5 and (_mouse.global_position.z > -6.0 or _mouse.global_position.x > 2.2)
-		var bypassed_locked := phase == IntroPhase.OUTSIDE_LOCKED and _mouse.global_position.z > -11.2
-		if deep_inside or bypassed_locked:
+		var left_janitor_into_restaurant := _mouse.global_position.z > -11.5 and (_mouse.global_position.z > -9.1 or _mouse.global_position.x > 2.2)
+		var bypassed_locked := phase == IntroPhase.OUTSIDE_LOCKED and _mouse.global_position.z > -11.2 and (_mouse.global_position.z > -9.1 or _mouse.global_position.x > 2.2)
+		if left_janitor_into_restaurant or bypassed_locked:
 			_seal_vent_physically()
 			_finish_cutscene_and_start_game()
 			return
@@ -533,7 +533,7 @@ func _enter_hide_now_phase() -> void:
 	_hide_countdown = 0.0
 	if _hide_beacon_root:
 		_hide_beacon_root.visible = true
-	prompt_requested.emit("⚠️ ĐẦU BẾP ĐANG ĐI RA! Trốn ngay vào gầm bàn có mũi tên chỉ!", 5.0)
+	prompt_requested.emit("⚠️ ĐẦU BẾP ĐANG ĐI VÀO KHO LAU NHÀ! Trốn ngay vào gầm tủ góc Tây-Bắc!", 5.0)
 
 
 func _start_chef_vent_cutscene() -> void:
@@ -545,25 +545,28 @@ func _start_chef_vent_cutscene() -> void:
 		_hide_beacon_root.visible = false
 	if _cutscene_ui:
 		_cutscene_ui.visible = true
-	_set_dining_hall_lights(true)
+	_set_janitor_closet_lights(true)
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_2d"):
 		am.play_sfx_2d("breaker_clack", -2.0, 1.1)
 	if _chef and is_instance_valid(_chef):
 		_chef.cutscene_anim_override = true
-		_chef.global_position = Vector3(1.2, 0.05, -4.5)
+		_chef.global_position = Vector3(4.2, 0.05, -10.9)
 		if _chef.billboard:
 			_chef.billboard.set_anim_state(ChefBillboard.AnimState.WALK)
 			_chef.billboard.set_posture_pose("NORMAL")
-	_set_cutscene_subtitle("ĐẦU BẾP", "Hả?! Ai vừa gây ra tiếng động ngoài sảnh khách vậy?!")
+	_set_cutscene_subtitle("ĐẦU BẾP", "Hả?! Tiếng gì vỡ trong Kho Đồ Lau Nhà thế này?!")
 
 
 func _step_chef_vent_cutscene(delta: float) -> void:
 	_cutscene_t += delta
-	var inspect_pos := Vector3(-2.0, 0.05, -11.35)
-	var exit_pos := Vector3(5.5, 0.05, -4.2)
+	var start_pos := Vector3(4.2, 0.05, -10.9)
+	var door_pos := Vector3(1.8, 0.05, -11.0)
+	var inspect_pos := Vector3(-1.85, 0.05, -11.45)
+	var exit_storage_pos := Vector3(6.8, 0.05, -9.2)
+	var exit_kitchen_pos := Vector3(12.0, 0.05, -4.8)
 
-	if _cutscene_t >= 0.8 and _cutscene_t < 4.5 and not _indoor_caught_triggered and _is_mouse_exposed_in_dining_cutscene():
+	if _cutscene_t >= 1.0 and _cutscene_t < 4.5 and not _indoor_caught_triggered and _is_mouse_exposed_in_dining_cutscene():
 		_indoor_caught_triggered = true
 		if _cutscene_ui:
 			_cutscene_ui.visible = false
@@ -571,18 +574,19 @@ func _step_chef_vent_cutscene(delta: float) -> void:
 			_chef.cutscene_anim_override = false
 		var gm := get_node_or_null("/root/GameManager")
 		if gm and gm.has_method("trigger_player_death"):
-			gm.trigger_player_death("💀 Bạn không kịp trốn vào gầm bàn khi Đầu Bếp ra kiểm tra ống thông gió!")
+			gm.trigger_player_death("💀 Bạn không kịp trốn vào gầm tủ Kho Đồ Lau Nhà khi Đầu Bếp vào kiểm tra ống thông gió!")
 		return
 
-	if _cutscene_t < 1.6:
-		var u := _cutscene_t / 1.6
+	if _cutscene_t < 1.8:
+		var u := _cutscene_t / 1.8
+		var pos := start_pos.lerp(door_pos, u * 2.0) if u < 0.5 else door_pos.lerp(inspect_pos, (u - 0.5) * 2.0)
 		if _chef and is_instance_valid(_chef):
-			_chef.global_position = Vector3(1.2, 0.05, -4.5).lerp(inspect_pos, u)
+			_chef.global_position = pos
 			if _chef.billboard:
 				_chef.billboard.facing_angle_rad = _chef.get_facing_to_position(_vent_pos)
 				_chef.billboard.set_anim_state(ChefBillboard.AnimState.WALK)
-		_step_footstep_rumble(delta, 0.14)
-	elif _cutscene_t < 4.0:
+		_step_footstep_rumble(delta, 0.16, pos)
+	elif _cutscene_t < 4.4:
 		if _cutscene_step < 1:
 			_cutscene_step = 1
 			_seal_vent_physically()
@@ -591,30 +595,28 @@ func _step_chef_vent_cutscene(delta: float) -> void:
 				am.play_sfx_3d("breaker_clack", _vent_pos, 12.0, 1.5, 0.05, 0.82)
 			if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 				_mouse.camera_rig.add_trauma(0.32)
-			_set_cutscene_subtitle("ĐẦU BẾP", "Xem ra có kẻ nào đột nhập vào đây... Không thể để Sếp biết chuyện này được!")
+			_set_cutscene_subtitle("ĐẦU BẾP", "Xem ra có kẻ đột nhập qua ống thông gió... Không thể để Sếp biết được!")
 		if _chef and is_instance_valid(_chef):
 			_chef.global_position = inspect_pos
 			if _chef.billboard:
 				_chef.billboard.facing_angle_rad = _chef.get_facing_to_position(_vent_pos)
 				_chef.billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
 				_chef.billboard.set_posture_pose("HIDE_TELEGRAPH")
-	elif _cutscene_t < 5.8:
+	elif _cutscene_t < 6.4:
 		if _cutscene_step < 2:
 			_cutscene_step = 2
-			_set_cutscene_subtitle("ĐẦU BẾP", "Hừ... đóng kín lại rồi. Tắt đèn sảnh cho đỡ tốn điện, quay lại bếp làm việc thôi.")
-		var u := (_cutscene_t - 4.0) / 1.8
+			_set_cutscene_subtitle("ĐẦU BẾP", "Đóng kín lỗ rồi... Tắt đèn khóa chặt cửa kho lau nhà lại, quay về bếp thôi!")
+		var u := (_cutscene_t - 4.4) / 2.0
+		var pos := inspect_pos.lerp(exit_storage_pos, u * 1.4) if u < 0.7 else exit_storage_pos.lerp(exit_kitchen_pos, (u - 0.7) / 0.3)
 		if _chef and is_instance_valid(_chef):
-			_chef.global_position = inspect_pos.lerp(exit_pos, u)
+			_chef.global_position = pos
 			if _chef.billboard:
-				_chef.billboard.facing_angle_rad = _chef.get_facing_to_position(exit_pos)
+				_chef.billboard.facing_angle_rad = _chef.get_facing_to_position(exit_kitchen_pos)
 				_chef.billboard.set_posture_pose("NORMAL")
 				_chef.billboard.set_anim_state(ChefBillboard.AnimState.WALK)
-		if _chef and _chef.global_position.x >= 2.0 and _dining_lights_on:
-			_set_dining_hall_lights(false)
-			var am := get_node_or_null("/root/AudioManager")
-			if am and am.has_method("play_sfx_2d"):
-				am.play_sfx_2d("breaker_clack", -4.0, 0.92)
-		_step_footstep_rumble(delta, 0.12)
+		if _chef and _chef.global_position.x >= 2.3:
+			_set_janitor_closet_lights(false)
+		_step_footstep_rumble(delta, 0.14, pos)
 	else:
 		_finish_cutscene_and_start_game()
 
@@ -625,7 +627,8 @@ func _is_mouse_exposed_in_dining_cutscene() -> bool:
 	if _mouse.is_hidden_in_hide_zone():
 		return false
 	var mp := _mouse.global_position
-	return mp.x < 1.8 and mp.z > -12.4 and mp.z < -2.0 and mp.y < 0.75
+	# Inside Janitor Closet (X: -4.8..+2.0, Z: -12.5..-9.5) and NOT hidden in NW cabinet!
+	return mp.x >= -4.85 and mp.x <= 2.05 and mp.z >= -12.55 and mp.z <= -9.45 and mp.y < 1.15
 
 
 func _seal_vent_physically() -> void:
@@ -643,17 +646,18 @@ func _finish_cutscene_and_start_game() -> void:
 	if _street_cars_root:
 		_street_cars_root.visible = false
 	_set_dining_hall_lights(false)
+	_set_janitor_closet_lights(false)
 	if _chef and is_instance_valid(_chef):
 		_chef.cutscene_anim_override = false
 		if _chef.billboard:
 			_chef.billboard.set_posture_pose("NORMAL")
 		_chef.set_ai_active(true)
-		# Advance past Stove waypoint (where Chef already stands at exit_pos) so he immediately walks his schedule!
+		# Advance past Stove waypoint so Chef immediately walks his updated schedule!
 		if _chef.patrol_points.size() > 1:
 			_chef._current_wp_idx = 1
 		_chef.reset_patrol_pause()
 		_chef.transition_to(ChefController.AIState.PATROL)
-	prompt_requested.emit("🔒 Ống thông gió đã bị bịt kín! Cuộc đột nhập chính thức bắt đầu!", 4.5)
+	prompt_requested.emit("🔒 Cửa kho đã bị đóng! Hãy parkour lên kệ cao (2.3m) chui qua khe thông gió sang Kho Chính!", 5.5)
 
 
 func _update_alley_cutscene_chef_8dir(facing_rad: float, is_walking: bool, is_bending: bool) -> void:
@@ -713,6 +717,14 @@ func _set_dining_hall_lights(enabled: bool) -> void:
 	if not is_inside_tree() or get_tree() == null:
 		return
 	for node in get_tree().get_nodes_in_group("dining_hall_lights"):
+		if is_instance_valid(node) and node is Node3D:
+			(node as Node3D).visible = enabled
+
+
+func _set_janitor_closet_lights(enabled: bool) -> void:
+	if not is_inside_tree() or get_tree() == null:
+		return
+	for node in get_tree().get_nodes_in_group("janitor_closet_lights"):
 		if is_instance_valid(node) and node is Node3D:
 			(node as Node3D).visible = enabled
 

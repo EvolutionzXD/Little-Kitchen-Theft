@@ -153,7 +153,16 @@ func _process(delta: float) -> void:
 	# When Mouse is inside the unlit Dining Hall (X < 2.0, Z > -12.5) while dining lights are OFF, dim the room visibly!
 	if not _is_blackout and _mouse != null and is_instance_valid(_mouse):
 		var mp := _mouse.global_position
-		if mp.x < 2.0 and mp.z > -12.5 and is_inside_tree() and get_tree() != null:
+		var in_janitor := mp.x >= -4.85 and mp.x < 2.0 and mp.z > -12.5 and mp.z <= -9.45
+		if in_janitor and is_inside_tree() and get_tree() != null:
+			var janitor_lit := false
+			for jl in get_tree().get_nodes_in_group("janitor_closet_lights"):
+				if is_instance_valid(jl) and jl is Node3D and (jl as Node3D).visible:
+					janitor_lit = true
+					break
+			if not janitor_lit:
+				target_blackout = 0.22
+		elif mp.x < 2.0 and mp.z > -12.5 and is_inside_tree() and get_tree() != null:
 			var dining_lit := false
 			for dl in get_tree().get_nodes_in_group("dining_hall_lights"):
 				if is_instance_valid(dl) and dl is Node3D and (dl as Node3D).visible:
