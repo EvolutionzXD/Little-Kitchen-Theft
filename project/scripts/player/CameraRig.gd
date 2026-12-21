@@ -7,6 +7,7 @@ enum CameraMode {
 	SMOOTH_TURN,
 	FIXED_45_DELAY,
 	AUTO_FIX,
+	MOUSE_LOCK,
 }
 
 signal camera_mode_changed(mode_name: String)
@@ -73,6 +74,15 @@ var _auto_fix_timer: float = 0.0
 var _trauma: float = 0.0
 var _shake_time: float = 0.0
 
+# Smooth non-locking Auto-Focus toward a world target (e.g., hide spots!)
+var _focus_active: bool = false
+var _focus_target_yaw: float = 0.0
+var _focus_target_pitch: float = deg_to_rad(-16.0)
+var _focus_timer: float = 0.0
+
+# Mouse Lock free-cursor toggle (Alt)
+var _alt_cursor_free: bool = false
+
 
 func _ready() -> void:
 	top_level = true
@@ -109,12 +119,56 @@ func trigger_shake(intensity: float = 0.08, _duration: float = 0.2) -> void:
 
 
 func apply_mouse_look_delta(relative: Vector2) -> void:
+	if _focus_active and relative.length_squared() > 9.0:
+		_focus_active = false
 	_yaw = wrapf(_yaw - relative.x * mouse_sensitivity, -PI, PI)
 	_pitch = clampf(
 		_pitch - relative.y * mouse_sensitivity,
 		deg_to_rad(min_pitch_deg),
 		deg_to_rad(max_pitch_deg)
 	)
+
+
+func focus_toward_world_pos(world_target: Vector3, duration: float = 1.35, target_pitch_deg: float = -16.0) -> void:
+	var origin := global_position
+	var parent_node := get_parent() as Node3D
+	if parent_node != null:
+		origin = parent_node.global_position + Vector3(0.0, _target_height, 0.0)
+	var dir := world_target - origin
+	if Vector2(dir.x, dir.z).length_squared() < 0.01:
+		return
+	# Camera looks along local -Z, so world direction (dx, dz) maps to yaw = atan2(-dx, -dz)
+	_focus_target_yaw = wrapf(atan2(-dir.x, -dir.z), -PI, PI)
+	_focus_target_pitch = deg_to_rad(clampf(target_pitch_deg, min_pitch_deg, max_pitch_deg))
+	_focus_timer = maxf(duration, 0.25)
+	_focus_active = true
+
+
+func _can_capture_mouse() -> bool:
+	if DisplayServer.get_name() == "headless":
+		return false
+	if get_tree() == null or get_tree().paused or _alt_cursor_free:
+		return false
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and int(gm.get("current_state")) != gm.GameState.PLAYING:
+		return false
+	if get_tree().current_scene != null:
+		for ui_name in ["MainMenu", "PauseMenu", "NoteViewerUI", "DeathMenu", "EndingScreen"]:
+			var ui := get_tree().current_scene.find_child(ui_name, true, false)
+			if ui != null and ui is CanvasItem and (ui as CanvasItem).visible:
+				return false
+	return true
+
+
+func sync_mouse_capture_state() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if current_mode == CameraMode.MOUSE_LOCK and _can_capture_mouse():
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif not _is_right_dragging:
+		if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -124,8 +178,22 @@ func _unhandled_input(event: InputEvent) -> void:
 	if gm and int(gm.get("current_state")) == gm.GameState.DEAD:
 		return
 
-	# Allow Right-Click Drag to orbit the camera in EVERY camera mode (Roblox-style)!
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+	# Mouse Lock mode: rotate directly on mouse move (NO holding left/right button!), Alt frees cursor
+	if current_mode == CameraMode.MOUSE_LOCK:
+		if event is InputEventKey and event.physical_keycode == KEY_ALT and not event.echo:
+			_alt_cursor_free = event.pressed
+			sync_mouse_capture_state()
+			return
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			if not _alt_cursor_free and _can_capture_mouse() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+				return
+		if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			apply_mouse_look_delta(event.relative)
+			return
+
+	# Allow Right-Click Drag to orbit the camera in non-locked camera modes (Roblox-style)!
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and current_mode != CameraMode.MOUSE_LOCK:
 		if event.pressed:
 			_is_right_dragging = true
 			_drag_start_mouse_pos = get_viewport().get_mouse_position()
@@ -148,8 +216,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_camera_mode(CameraMode.FIXED_45_DELAY)
 			KEY_4:
 				set_camera_mode(CameraMode.AUTO_FIX)
+			KEY_5:
+				set_camera_mode(CameraMode.MOUSE_LOCK)
 			KEY_V:
-				set_camera_mode(((current_mode + 1) % 4) as CameraMode)
+				set_camera_mode(((current_mode + 1) % 5) as CameraMode)
 
 
 func _stop_right_drag() -> void:
@@ -164,9 +234,9 @@ func _stop_right_drag() -> void:
 func set_camera_mode(mode: CameraMode) -> void:
 	current_mode = mode
 	_stop_right_drag()
-	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	if mode != CameraMode.MOUSE_ORBIT:
+	_alt_cursor_free = false
+	sync_mouse_capture_state()
+	if mode != CameraMode.MOUSE_ORBIT and mode != CameraMode.MOUSE_LOCK:
 		_pitch = deg_to_rad(fixed_pitch_deg)
 		if mode == CameraMode.FIXED_45_DELAY:
 			_locked_45_yaw = _snap_to_45(_yaw)
@@ -187,6 +257,8 @@ func get_mode_name() -> String:
 			return "[3] Fixed 45° Angle Delay (Khóa góc 45° trễ)"
 		CameraMode.AUTO_FIX:
 			return "[4] Auto-Fix Mode (Tự căn sau lưng)"
+		CameraMode.MOUSE_LOCK:
+			return "[5] Mouse Lock (Khóa chuột xoay tự do)"
 	return "Unknown"
 
 
@@ -219,14 +291,27 @@ func _process(delta: float) -> void:
 	if parent_node == null:
 		return
 
-	if current_mode != CameraMode.MOUSE_ORBIT and not _is_right_dragging:
+	if current_mode == CameraMode.MOUSE_LOCK:
+		sync_mouse_capture_state()
+
+	if _focus_active and not _is_right_dragging:
+		var ft := 1.0 - exp(-5.2 * delta)
+		_yaw = lerp_angle(_yaw, _focus_target_yaw, ft)
+		_pitch = lerpf(_pitch, _focus_target_pitch, ft)
+		_locked_45_yaw = _snap_to_45(_yaw)
+		_pending_45_yaw = _locked_45_yaw
+		_focus_timer -= delta
+		if _focus_timer <= 0.0:
+			_focus_active = false
+	elif current_mode != CameraMode.MOUSE_ORBIT and current_mode != CameraMode.MOUSE_LOCK and not _is_right_dragging:
 		_update_camera_yaw(delta)
 
 	var parent_origin := parent_node.get_global_transform_interpolated().origin
 	var target_pos := parent_origin + Vector3(0.0, _target_height, 0.0)
 	var follow_t := 1.0 - exp(-follow_rate * delta)
 	global_position = global_position.lerp(target_pos, follow_t)
-	var active_pitch := _pitch if (current_mode == CameraMode.MOUSE_ORBIT or _is_right_dragging) else deg_to_rad(fixed_pitch_deg)
+	var use_free_pitch := (current_mode == CameraMode.MOUSE_ORBIT or current_mode == CameraMode.MOUSE_LOCK or _is_right_dragging or _focus_active)
+	var active_pitch := _pitch if use_free_pitch else deg_to_rad(fixed_pitch_deg)
 
 	# Decay trauma in real time so screen shake stays smooth even during Hit-Stop
 	var real_dt := delta / maxf(Engine.time_scale, 0.01)

@@ -60,6 +60,11 @@ var _spin_time: float = 0.0
 
 func bind_mouse(mouse: MouseController) -> void:
 	_mouse = mouse
+	var props_root := get_node_or_null("PushableProps")
+	if props_root:
+		for child in props_root.get_children():
+			if child.has_method("bind_mouse"):
+				child.call("bind_mouse", _mouse)
 
 
 func bind_chef(chef: ChefController) -> void:
@@ -429,6 +434,8 @@ func _create_box_prop(parent: Node3D, label: String, pos: Vector3, sz: Vector3, 
 		prop.add_child(strap)
 
 	prop.prop_crashed.connect(_on_prop_crashed)
+	if _mouse != null:
+		prop.bind_mouse(_mouse)
 	parent.add_child(prop)
 	return prop
 
@@ -474,6 +481,8 @@ func _create_cyl_prop(parent: Node3D, label: String, pos: Vector3, radius: float
 	prop.add_child(mi)
 
 	prop.prop_crashed.connect(_on_prop_crashed)
+	if _mouse != null:
+		prop.bind_mouse(_mouse)
 	parent.add_child(prop)
 	return prop
 

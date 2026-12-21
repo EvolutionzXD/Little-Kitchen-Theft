@@ -196,8 +196,8 @@
       "lines": [
         {
           "speaker": "auto",
-          "text": "Thông minh đấy!",
-          "voice_en": "Smart!",
+          "text": "Khôn đấy!",
+          "voice_en": "Clever!",
           "audio": "res://assets/audio/voice/subconscious_pebble_smart.mp3",
           "rate": "+10%",
           "pitch": "+4Hz",
@@ -407,6 +407,496 @@
         {
           "speaker": "ĐẦU BẾP",
           "text": "ỐI GIỜI ƠI!! Vỏ chuối ở đâu ra thế này?!"
+        }
+      ]
+    },
+    "bucket_fail_first_empty": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Suýt nữa thì toang...",
+          "voice_en": "That was close...",
+          "audio": "res://assets/audio/voice/subconscious_bucket_close.mp3",
+          "rate": "+8%",
+          "pitch": "+1Hz",
+          "duration": 2.2
+        },
+        {
+          "speaker": "auto",
+          "text": "Cái thùng cần nặng hơn nữa!",
+          "voice_en": "The bucket needs more weight!",
+          "audio": "res://assets/audio/voice/subconscious_bucket_weight.mp3",
+          "rate": "+10%",
+          "pitch": "+2Hz",
+          "duration": 2.4
+        },
+        {
+          "speaker": "auto",
+          "text": "Thử suy nghĩ vượt ra ngoài cái 'thùng' xem!",
+          "voice_en": "Try thinking outside the bucket.",
+          "audio": "res://assets/audio/voice/subconscious_bucket_pun1.mp3",
+          "rate": "+8%",
+          "pitch": "+2Hz",
+          "duration": 2.6
+        },
+        {
+          "speaker": "auto",
+          "text": "...",
+          "voice_en": "",
+          "audio": "",
+          "duration": 1.3
+        },
+        {
+          "speaker": "auto",
+          "text": "Thấy tui chơi chữ ghê chưa?",
+          "voice_en": "See what I did there?",
+          "audio": "res://assets/audio/voice/subconscious_bucket_pun2.mp3",
+          "rate": "+10%",
+          "pitch": "+4Hz",
+          "duration": 2.2
+        }
+      ]
+    },
+    "bucket_fail_first_partial": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Suýt nữa thì toang...",
+          "voice_en": "That was close...",
+          "audio": "res://assets/audio/voice/subconscious_bucket_close.mp3",
+          "rate": "+8%",
+          "pitch": "+1Hz",
+          "duration": 2.2
+        },
+        {
+          "speaker": "auto",
+          "text": "Ý tui là... khôn cái nỗi gì!",
+          "voice_en": "I mean... clever, NOT!",
+          "audio": "res://assets/audio/voice/subconscious_bucket_clever_not.mp3",
+          "rate": "+10%",
+          "pitch": "+3Hz",
+          "duration": 2.3
+        },
+        {
+          "speaker": "auto",
+          "text": "Mình cần một thùng ĐẦY sỏi cơ!",
+          "voice_en": "We need a bucket full of pebbles.",
+          "audio": "res://assets/audio/voice/subconscious_bucket_partial1.mp3",
+          "rate": "+10%",
+          "pitch": "+1Hz",
+          "duration": 2.6
+        }
+      ]
+    },
+    "bucket_fail_partial_1": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Ý tui là... khôn cái nỗi gì!",
+          "voice_en": "I mean... clever, NOT!",
+          "audio": "res://assets/audio/voice/subconscious_bucket_clever_not.mp3",
+          "rate": "+10%",
+          "pitch": "+3Hz",
+          "duration": 2.3
+        },
+        {
+          "speaker": "auto",
+          "text": "Mình cần một thùng ĐẦY sỏi cơ!",
+          "voice_en": "We need a bucket full of pebbles.",
+          "audio": "res://assets/audio/voice/subconscious_bucket_partial1.mp3",
+          "rate": "+10%",
+          "pitch": "+1Hz",
+          "duration": 2.6
+        }
+      ]
+    },
+    "bucket_fail_partial_2": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Tui biết thừa là nó chưa đầy mà!",
+          "voice_en": "I knew it wasn't full.",
+          "audio": "res://assets/audio/voice/subconscious_bucket_partial2.mp3",
+          "rate": "+10%",
+          "pitch": "+2Hz",
+          "duration": 2.3
+        }
+      ]
+    },
+    "banana_first_pickup": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Bạn là khỉ hả?",
+          "voice_en": "Are you a monkey?",
+          "audio": "res://assets/audio/voice/subconscious_banana_pickup_1.mp3",
+          "rate": "+10%",
+          "pitch": "+3Hz",
+          "duration": 2.0
+        },
+        {
+          "speaker": "auto",
+          "text": "Vì ngay cả khỉ cũng chẳng thèm ăn thứ rác này đâu.",
+          "voice_en": "Because monkeys don't even eat this trash.",
+          "audio": "res://assets/audio/voice/subconscious_banana_pickup_2.mp3",
+          "rate": "+10%",
+          "pitch": "+1Hz",
+          "duration": 3.0
+        }
+      ]
+    },
+    "kitchen_banter_01": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Bạn có biết bạn với ông đầu bếp kia chung tới 90% DNA giống hệt nhau không?",
+          "voice_en": "Did you know you and that man have ninety percent identical DNA?",
+          "audio": "res://assets/audio/voice/subconscious_banter_01.mp3",
+          "rate": "+8%",
+          "pitch": "+1Hz",
+          "duration": 4.2
+        }
+      ]
+    },
+    "kitchen_banter_02": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Sao người ta lại ghét mấy con chuột lười nhỉ?",
+          "voice_en": "Why do we hate lazy mice?",
+          "audio": "res://assets/audio/voice/subconscious_banter_02a.mp3",
+          "rate": "+8%",
+          "pitch": "+2Hz",
+          "duration": 2.4
+        },
+        {
+          "speaker": "auto",
+          "text": "Tụi nó có làm gì đâu cơ chứ...",
+          "voice_en": "They literally did nothing.",
+          "audio": "res://assets/audio/voice/subconscious_banter_02b.mp3",
+          "rate": "+8%",
+          "pitch": "-1Hz",
+          "duration": 2.4
+        }
+      ]
+    },
+    "kitchen_banter_03": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Biết gì không... tụi mình đều đã thắng cuộc đua với cả triệu đối thủ khác để có mặt ở đây đó.",
+          "voice_en": "You know... we all won a race against a million other racers just to be here.",
+          "audio": "res://assets/audio/voice/subconscious_banter_03.mp3",
+          "rate": "+8%",
+          "pitch": "+1Hz",
+          "duration": 4.8
+        }
+      ]
+    },
+    "kitchen_banter_04": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Bạn biết đấy...",
+          "voice_en": "You know...",
+          "audio": "res://assets/audio/voice/subconscious_banter_04a.mp3",
+          "rate": "+6%",
+          "pitch": "+1Hz",
+          "duration": 1.6
+        },
+        {
+          "speaker": "auto",
+          "text": "Lời 'xin lỗi' chẳng có nghĩa lý gì, cho đến khi bạn nghe nó từ bác sĩ.",
+          "voice_en": "Sorry means nothing, until you hear it from a doctor.",
+          "audio": "res://assets/audio/voice/subconscious_banter_04b.mp3",
+          "rate": "+8%",
+          "pitch": "-1Hz",
+          "duration": 3.8
+        }
+      ]
+    },
+    "kitchen_banter_05": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Cái gì màu đỏ mà có vị giống sơn xanh dương?",
+          "voice_en": "What's red and tastes like blue paint?",
+          "audio": "res://assets/audio/voice/subconscious_banter_05a.mp3",
+          "rate": "+8%",
+          "pitch": "+2Hz",
+          "duration": 2.8
+        },
+        {
+          "speaker": "auto",
+          "text": "Sơn màu đỏ.",
+          "voice_en": "Red paint.",
+          "audio": "res://assets/audio/voice/subconscious_banter_05b.mp3",
+          "rate": "+8%",
+          "pitch": "-1Hz",
+          "duration": 1.8
+        }
+      ]
+    },
+    "kitchen_banter_06": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Khi bạn vỗ tay, thực ra bạn chỉ đang tự tát chính mình liên tục để thể hiện sự tán thành thôi.",
+          "voice_en": "When you clap, you're just aggressively hitting yourself to show approval.",
+          "audio": "res://assets/audio/voice/subconscious_banter_06.mp3",
+          "rate": "+8%",
+          "pitch": "+1Hz",
+          "duration": 4.4
+        }
+      ]
+    },
+    "kitchen_banter_07": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Giấc ngủ thực ra chỉ là bản dùng thử miễn phí của cái chết... kèm hình nền ngẫu nhiên.",
+          "voice_en": "Sleep is just a free trial of death... with random desktop wallpapers.",
+          "audio": "res://assets/audio/voice/subconscious_banter_07.mp3",
+          "rate": "+8%",
+          "pitch": "+0Hz",
+          "duration": 4.4
+        }
+      ]
+    },
+    "kitchen_banter_08": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Đừng bao giờ tin cầu thang, bạn hiền. Tụi nó lúc nào cũng 'lên' kế hoạch gì đó.",
+          "voice_en": "Never trust stairs, mate. They're always up to something.",
+          "audio": "res://assets/audio/voice/subconscious_banter_08.mp3",
+          "rate": "+8%",
+          "pitch": "+2Hz",
+          "duration": 3.8
+        }
+      ]
+    },
+    "kitchen_banter_09": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Cũng đừng tin nguyên tử luôn. Tụi nó bịa ra mọi thứ đấy.",
+          "voice_en": "You shouldn't trust atoms either. They literally make up everything.",
+          "audio": "res://assets/audio/voice/subconscious_banter_09.mp3",
+          "rate": "+8%",
+          "pitch": "+1Hz",
+          "duration": 4.0
+        }
+      ]
+    },
+    "kitchen_banter_10": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Nghĩ mà xem... bộ não thực sự đã tự đặt tên cho chính nó.",
+          "voice_en": "Think about it... the brain literally named itself.",
+          "audio": "res://assets/audio/voice/subconscious_banter_10.mp3",
+          "rate": "+8%",
+          "pitch": "+0Hz",
+          "duration": 3.5
+        }
+      ]
+    },
+    "kitchen_banter_11": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Sao chân thì lại 'ngửi' (bốc mùi) còn mũi thì lại 'chạy' (chảy nước mũi) nhỉ?",
+          "voice_en": "Why do feet smell, and noses run?",
+          "audio": "res://assets/audio/voice/subconscious_banter_11.mp3",
+          "rate": "+8%",
+          "pitch": "+2Hz",
+          "duration": 3.0
+        }
+      ]
+    },
+    "kitchen_banter_12": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Sao mấy bộ xương không bao giờ đánh nhau?",
+          "voice_en": "Why don't skeletons fight each other?",
+          "audio": "res://assets/audio/voice/subconscious_banter_12a.mp3",
+          "rate": "+8%",
+          "pitch": "+2Hz",
+          "duration": 2.6
+        },
+        {
+          "speaker": "auto",
+          "text": "Tại tụi nó làm gì có ruột gan.",
+          "voice_en": "They don't have the guts.",
+          "audio": "res://assets/audio/voice/subconscious_banter_12b.mp3",
+          "rate": "+8%",
+          "pitch": "-1Hz",
+          "duration": 2.2
+        }
+      ]
+    },
+    "kitchen_banter_13": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Nếu cà chua là trái cây... vậy tương cà chẳng phải là sinh tố sao?",
+          "voice_en": "If a tomato is a fruit... doesn't that make ketchup a smoothie?",
+          "audio": "res://assets/audio/voice/subconscious_banter_13.mp3",
+          "rate": "+8%",
+          "pitch": "+2Hz",
+          "duration": 3.8
+        }
+      ]
+    },
+    "kitchen_banter_14": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Về mặt toán học, cái ống hút chỉ có đúng một lỗ thôi. Đừng cãi với tui.",
+          "voice_en": "Technically, a straw only has one hole. Don't argue with me.",
+          "audio": "res://assets/audio/voice/subconscious_banter_14.mp3",
+          "rate": "+8%",
+          "pitch": "+1Hz",
+          "duration": 3.8
+        }
+      ]
+    },
+    "kitchen_banter_15": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Ông chú tui có trái tim của một con sư tử...",
+          "voice_en": "My uncle has the heart of a lion...",
+          "audio": "res://assets/audio/voice/subconscious_banter_15a.mp3",
+          "rate": "+8%",
+          "pitch": "+1Hz",
+          "duration": 2.6
+        },
+        {
+          "speaker": "auto",
+          "text": "Và một lệnh cấm vào sở thú trọn đời.",
+          "voice_en": "And a lifetime ban from the local zoo.",
+          "audio": "res://assets/audio/voice/subconscious_banter_15b.mp3",
+          "rate": "+8%",
+          "pitch": "-1Hz",
+          "duration": 2.8
+        }
+      ]
+    },
+    "kitchen_banter_16": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Hai đường thẳng song song có quá trời điểm chung. Tiếc là tụi nó chẳng bao giờ gặp nhau.",
+          "voice_en": "Parallel lines have so much in common. Shame they'll never meet.",
+          "audio": "res://assets/audio/voice/subconscious_banter_16.mp3",
+          "rate": "+8%",
+          "pitch": "+0Hz",
+          "duration": 4.0
+        }
+      ]
+    },
+    "kitchen_banter_17": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Khi bạn lau dọn cái máy hút bụi... bạn chính là người hút bụi của máy hút bụi.",
+          "voice_en": "When you clean a vacuum cleaner... you become the vacuum cleaner.",
+          "audio": "res://assets/audio/voice/subconscious_banter_17.mp3",
+          "rate": "+8%",
+          "pitch": "+1Hz",
+          "duration": 4.0
+        }
+      ]
+    },
+    "kitchen_banter_18": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Sự thật thú vị: dạ dày của bạn nghĩ rằng tất cả khoai tây trên đời đều là khoai tây nghiền.",
+          "voice_en": "Fun fact: your stomach thinks all potatoes are mashed.",
+          "audio": "res://assets/audio/voice/subconscious_banter_18.mp3",
+          "rate": "+8%",
+          "pitch": "+2Hz",
+          "duration": 3.6
+        }
+      ]
+    },
+    "kitchen_banter_19": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Nếu bạn làm rơi cục xà phòng xuống sàn... thì cái sàn sạch hơn, hay cục xà phòng bị bẩn?",
+          "voice_en": "If you drop soap on the floor... is the floor clean, or is the soap dirty?",
+          "audio": "res://assets/audio/voice/subconscious_banter_19.mp3",
+          "rate": "+8%",
+          "pitch": "+1Hz",
+          "duration": 4.2
+        }
+      ]
+    },
+    "kitchen_banter_20": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Bạn có bao giờ nghĩ thực ra phô mai chỉ là... một ổ bánh mì làm từ sữa không?",
+          "voice_en": "Do you ever think about how cheese is basically just a loaf of milk?",
+          "audio": "res://assets/audio/voice/subconscious_banter_20.mp3",
+          "rate": "+8%",
+          "pitch": "+2Hz",
+          "duration": 4.0
         }
       ]
     }

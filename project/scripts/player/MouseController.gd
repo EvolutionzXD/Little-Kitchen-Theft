@@ -174,6 +174,8 @@ var _death_seq_timer: float = 0.0
 
 
 func _ready() -> void:
+	if not is_in_group("player"):
+		add_to_group("player")
 	collision_mask |= 1
 	floor_snap_length = 0.12
 	floor_max_angle = deg_to_rad(46.0)

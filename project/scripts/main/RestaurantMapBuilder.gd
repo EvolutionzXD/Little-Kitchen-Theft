@@ -216,18 +216,54 @@ func _spawn_kaykit_model(parent: Node3D, gltf_name: String, pos: Vector3, rot_y_
 	if add_collision:
 		var local_aabb := _compute_local_mesh_aabb(inst, Transform3D.IDENTITY)
 		if local_aabb.size.x > 0.02 and local_aabb.size.y > 0.02 and local_aabb.size.z > 0.02:
-			var sb := StaticBody3D.new()
-			sb.name = "ModelCollider"
-			sb.collision_layer = 1
-			sb.collision_mask = 0
-			var col := CollisionShape3D.new()
-			var box := BoxShape3D.new()
-			box.size = local_aabb.size
-			col.shape = box
-			col.position = local_aabb.get_center()
-			sb.add_child(col)
-			inst.add_child(sb)
+			if file_name == "crate.gltf":
+				_build_hollow_crate_collider(inst, local_aabb)
+			else:
+				var sb := StaticBody3D.new()
+				sb.name = "ModelCollider"
+				sb.collision_layer = 1
+				sb.collision_mask = 0
+				var col := CollisionShape3D.new()
+				var box := BoxShape3D.new()
+				box.size = local_aabb.size
+				col.shape = box
+				col.position = local_aabb.get_center()
+				sb.add_child(col)
+				inst.add_child(sb)
 	parent.add_child(inst)
+
+
+func _build_hollow_crate_collider(inst: Node3D, local_aabb: AABB) -> void:
+	# 5-sided hollow open-top collider matching KayKit crate.gltf (Bottom + 4 thin side walls, NO top lid!)
+	var sb := StaticBody3D.new()
+	sb.name = "HollowCrateCollider"
+	sb.collision_layer = 1
+	sb.collision_mask = 0
+	var sz := local_aabb.size
+	var ctr := local_aabb.get_center()
+	var min_p := local_aabb.position
+	var wall_t := clampf(minf(sz.x, sz.z) * 0.12, 0.04, 0.14)
+	var floor_t := clampf(sz.y * 0.14, 0.04, 0.14)
+	var specs := [
+		# Bottom slab
+		{ "pos": Vector3(ctr.x, min_p.y + floor_t * 0.5, ctr.z), "size": Vector3(sz.x, floor_t, sz.z) },
+		# North wall (-Z)
+		{ "pos": Vector3(ctr.x, ctr.y, min_p.z + wall_t * 0.5), "size": Vector3(sz.x, sz.y, wall_t) },
+		# South wall (+Z)
+		{ "pos": Vector3(ctr.x, ctr.y, min_p.z + sz.z - wall_t * 0.5), "size": Vector3(sz.x, sz.y, wall_t) },
+		# West wall (-X)
+		{ "pos": Vector3(min_p.x + wall_t * 0.5, ctr.y, ctr.z), "size": Vector3(wall_t, sz.y, sz.z) },
+		# East wall (+X)
+		{ "pos": Vector3(min_p.x + sz.x - wall_t * 0.5, ctr.y, ctr.z), "size": Vector3(wall_t, sz.y, sz.z) },
+	]
+	for sp in specs:
+		var col := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = sp["size"] as Vector3
+		col.shape = box
+		col.position = sp["pos"] as Vector3
+		sb.add_child(col)
+	inst.add_child(sb)
 
 
 func _compute_local_mesh_aabb(node: Node, parent_xform: Transform3D) -> AABB:
@@ -1129,8 +1165,8 @@ func _build_outdoor_trash_alley() -> void:
 	_add_solid_cyl(alley, Vector3(10.8, 0.24, -16.25), 0.34, 0.48, mat_trash_can)
 	_add_solid_cyl(alley, Vector3(9.8, 0.24, -16.35), 0.32, 0.48, mat_trash_bag)
 	_add_solid_cyl(alley, Vector3(13.2, 0.26, -13.25), 0.34, 0.52, mat_trash_bag)
-	_spawn_kaykit_model(alley, "crate.gltf", Vector3(7.4, 0.0, -16.35), 8.0, 0.65)
-	_spawn_kaykit_model(alley, "crate.gltf", Vector3(-4.6, 0.0, -16.35), -10.0, 0.60)
+	_spawn_kaykit_model(alley, "crate.gltf", Vector3(7.4, 0.0, -16.35), 8.0, 0.65, true)
+	_spawn_kaykit_model(alley, "crate.gltf", Vector3(-4.6, 0.0, -16.35), -10.0, 0.60, true)
 
 	# Subtle warm spill light from the Loose Vent at X = -2.0, Z = -12.65
 	var hole_glow := OmniLight3D.new()

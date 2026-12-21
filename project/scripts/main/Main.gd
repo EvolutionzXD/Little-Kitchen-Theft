@@ -634,13 +634,15 @@ func _setup_alley_intro() -> void:
 
 
 func _setup_alley_pebbles() -> void:
-	# Pebbles hidden along alley walls & corners for exploration!
+	# 7 Pebbles hidden along alley walls & corners (need 5 to fill the Paint Can!)
 	var pebble_spots := [
 		Vector3(14.8, 0.055, -16.72),  # Deep NE alley corner by mouth
 		Vector3(8.9, 0.055, -16.70),   # Tucked against opposite building wall
 		Vector3(12.2, 0.055, -13.05),  # Against kitchen wall near crate
 		Vector3(-5.55, 0.055, -16.65), # Tucked against North wall near stairs (clear of crate)
 		Vector3(0.4, 0.055, -13.08),   # Against kitchen wall baseboard
+		Vector3(4.1, 0.055, -16.68),   # Tucked near North wall beside dumpster/trash
+		Vector3(-9.6, 0.055, -15.85),  # Tucked in West alley corner near barrel/stairs
 	]
 	for i in pebble_spots.size():
 		var pebble: Node3D = PEBBLE_ITEM_SCRIPT.new()
@@ -659,11 +661,10 @@ func _setup_alley_pebbles() -> void:
 
 
 func _setup_banana_peels() -> void:
+	# Banana peels spawn ONLY in the outdoor trash alley (never inside the Chef's kitchen/storage!)
 	var peel_spots := [
 		Vector3(5.2, 0.02, -15.4),   # Near Round Trash Can in North Alley
 		Vector3(10.2, 0.02, -15.5),  # Near Alley Trash Bags
-		Vector3(14.5, 0.02, -10.2),  # Storage trash barrels corner
-		Vector3(4.2, 0.02, 2.2),     # Kitchen service corner
 	]
 	for i in peel_spots.size():
 		var peel: Node3D = BANANA_PEEL_SCRIPT.new()
@@ -671,6 +672,8 @@ func _setup_banana_peels() -> void:
 		peel.position = peel_spots[i]
 		add_child(peel)
 		peel.bind_targets(mouse_player, chef_ai)
+		if peel.has_method("bind_paint_can_receiver") and _alley_intro:
+			peel.call("bind_paint_can_receiver", _alley_intro)
 		if peel.has_method("bind_voice_system") and _subconscious_voice:
 			peel.call("bind_voice_system", _subconscious_voice)
 		if prototype_hud:

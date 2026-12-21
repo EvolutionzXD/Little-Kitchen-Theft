@@ -48,6 +48,10 @@ func is_subtitle_visible() -> bool:
 	return _ui_layer != null and _ui_layer.visible
 
 
+func is_playing_voice() -> bool:
+	return (_active_line_idx >= 0) or (_player != null and _player.playing)
+
+
 func _ensure_voice_bus() -> void:
 	# Dedicated clear "Voice" bus (crisp clarity, subtle room air — less reverb, clearer highs!)
 	if AudioServer.get_bus_index("Voice") >= 0:

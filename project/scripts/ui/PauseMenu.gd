@@ -63,13 +63,17 @@ func set_external_guards(note_viewer: NoteViewerUI, main_menu: MainMenu) -> void
 	_main_menu = main_menu
 
 
+var _camera_rig_ref: CameraRig = null
+
+
 func apply_saved_settings(camera_rig: CameraRig) -> void:
+	_camera_rig_ref = camera_rig
 	var am := get_node_or_null("/root/AudioManager")
 	if am == null or not am.has_method("get_cached_settings"):
 		return
 	var cfg: Dictionary = am.get_cached_settings()
 	var sens := clampf(float(cfg.get("mouse_sensitivity", 0.0025)), 0.001, 0.006)
-	var cam_mode := clampi(int(cfg.get("camera_mode", 1)), 0, 3)
+	var cam_mode := clampi(int(cfg.get("camera_mode", 1)), 0, 4)
 	if camera_rig:
 		camera_rig.mouse_sensitivity = sens
 		camera_rig.set_camera_mode(cam_mode as CameraRig.CameraMode)
@@ -152,6 +156,8 @@ func close_pause() -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_method("set_state") and int(gm.get("current_state")) == gm.GameState.PAUSED:
 		gm.set_state(gm.GameState.PLAYING)
+	if _camera_rig_ref and is_instance_valid(_camera_rig_ref) and _camera_rig_ref.has_method("sync_mouse_capture_state"):
+		_camera_rig_ref.call_deferred("sync_mouse_capture_state")
 	resumed.emit()
 
 
@@ -183,6 +189,7 @@ func _populate_camera_options() -> void:
 	camera_option.add_item("[2] Smooth Turn (Lái xe mượt)", 1)
 	camera_option.add_item("[3] Fixed 45° Delay", 2)
 	camera_option.add_item("[4] Auto-Fix Behind", 3)
+	camera_option.add_item("[5] Mouse Lock (Khóa chuột xoay tự do)", 4)
 	camera_option.selected = 1
 
 

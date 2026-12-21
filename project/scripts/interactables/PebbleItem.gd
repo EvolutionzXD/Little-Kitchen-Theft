@@ -13,6 +13,7 @@ var _alley_intro: Node = null
 
 func bind_alley_intro(intro_node: Node) -> void:
 	_alley_intro = intro_node
+	bind_paint_can_receiver(intro_node)
 
 
 func _ready() -> void:
@@ -39,23 +40,11 @@ func _build_item_visual() -> void:
 	add_child(mi)
 
 
-func _on_falling_tick(_delta: float) -> bool:
-	if _alley_intro != null and is_instance_valid(_alley_intro) and _alley_intro.has_method("try_receive_pebble"):
-		if bool(_alley_intro.call("try_receive_pebble", self)):
-			return true
-	return false
-
-
 func _on_landed_on_surface(pos: Vector3) -> void:
 	if _alley_intro != null and is_instance_valid(_alley_intro):
-		if _alley_intro.has_method("try_receive_pebble") and bool(_alley_intro.call("try_receive_pebble", self)):
-			return
 		if _alley_intro.has_method("on_pebble_dropped_on_ground"):
 			_alley_intro.call("on_pebble_dropped_on_ground", pos)
 
 
 func scatter_to_alley_floor(start_pos: Vector3, launch_vel: Vector3) -> void:
-	visible = true
-	global_position = start_pos
-	carry_state = CarryState.FALLING
-	_fall_vel = launch_vel
+	eject_from_container(start_pos, launch_vel)

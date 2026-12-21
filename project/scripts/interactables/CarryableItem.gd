@@ -18,6 +18,7 @@ enum CarryState {
 	ON_GROUND,
 	CARRIED,
 	FALLING,
+	IN_CONTAINER,
 	CONSUMED,
 }
 
@@ -33,11 +34,18 @@ var carry_state: CarryState = CarryState.ON_GROUND
 var _spawn_pos: Vector3 = Vector3.ZERO
 var _fall_vel: Vector3 = Vector3.ZERO
 var _respawn_timer: float = 0.0
+var _original_parent: Node = null
+var _paint_can_receiver: Node = null
+
+
+func bind_paint_can_receiver(receiver: Node) -> void:
+	_paint_can_receiver = receiver
 
 
 func _ready() -> void:
 	tiny_prompt_text = "[E] Grab"
 	super._ready()
+	_original_parent = get_parent()
 	_spawn_pos = global_position
 	_build_item_visual()
 
@@ -65,6 +73,8 @@ func _process(delta: float) -> void:
 		CarryState.FALLING:
 			set_tiny_prompt_visible(false)
 			_step_falling(delta)
+		CarryState.IN_CONTAINER:
+			set_tiny_prompt_visible(false)
 		CarryState.CONSUMED:
 			set_tiny_prompt_visible(false)
 			if respawn_delay > 0.0:
@@ -137,6 +147,8 @@ func _step_falling(delta: float) -> void:
 			_fall_vel.z = 0.0
 			horiz_step = Vector3.ZERO
 	global_position += Vector3(horiz_step.x, _fall_vel.y * delta, horiz_step.z)
+	if _try_enter_paint_can_receiver():
+		return
 	if _on_falling_tick(delta):
 		return
 	# Raycast down to land cleanly on any solid surface or floor
@@ -144,8 +156,40 @@ func _step_falling(delta: float) -> void:
 	if global_position.y <= land_y:
 		global_position.y = land_y
 		_fall_vel = Vector3.ZERO
+		if _try_enter_paint_can_receiver():
+			return
 		carry_state = CarryState.ON_GROUND
 		_on_landed_on_surface(global_position)
+
+
+func _try_enter_paint_can_receiver() -> bool:
+	if _paint_can_receiver != null and is_instance_valid(_paint_can_receiver) and _paint_can_receiver.has_method("try_receive_item"):
+		return bool(_paint_can_receiver.call("try_receive_item", self))
+	return false
+
+
+func place_in_container(container_root: Node3D, local_pos: Vector3, local_rot: Vector3) -> void:
+	if _currently_carried == self:
+		_currently_carried = null
+	carry_state = CarryState.IN_CONTAINER
+	_is_mouse_near = false
+	_fall_vel = Vector3.ZERO
+	set_tiny_prompt_visible(false)
+	visible = true
+	if container_root != null and is_instance_valid(container_root) and get_parent() != container_root:
+		reparent(container_root, false)
+	position = local_pos
+	rotation = local_rot
+
+
+func eject_from_container(world_start_pos: Vector3, launch_vel: Vector3) -> void:
+	if _original_parent != null and is_instance_valid(_original_parent) and get_parent() != _original_parent:
+		reparent(_original_parent, false)
+	visible = true
+	rotation = Vector3.ZERO
+	global_position = world_start_pos
+	carry_state = CarryState.FALLING
+	_fall_vel = launch_vel
 
 
 func _find_surface_y_below(pos: Vector3) -> float:
@@ -172,6 +216,8 @@ func consume_item() -> void:
 func respawn_at_origin() -> void:
 	if _currently_carried == self:
 		_currently_carried = null
+	if _original_parent != null and is_instance_valid(_original_parent) and get_parent() != _original_parent:
+		reparent(_original_parent, false)
 	carry_state = CarryState.ON_GROUND
 	global_position = _spawn_pos
 	rotation = Vector3.ZERO

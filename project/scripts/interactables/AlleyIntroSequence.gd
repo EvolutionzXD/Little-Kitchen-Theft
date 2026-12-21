@@ -25,7 +25,18 @@ const CHEF_WALK_TEX := preload("res://assets/sprites/chef_walk_5dir.png")
 const CHEF_BEND_TEX := preload("res://assets/sprites/chef_bend_8dir.png")
 var _chef_angry_tex: Texture2D = null
 var _chef_angry_5dir_tex: Texture2D = null
-const REQUIRED_PEBBLES: int = 3
+const REQUIRED_WEIGHT: float = 5.0
+const MAX_CAN_ITEMS: int = 8
+const CAN_SLOT_OFFSETS: Array[Vector3] = [
+	Vector3(-0.048, -0.075,  0.032),
+	Vector3( 0.052, -0.070, -0.028),
+	Vector3(-0.012, -0.025, -0.045),
+	Vector3( 0.044, -0.010,  0.040),
+	Vector3(-0.038,  0.045,  0.008),
+	Vector3( 0.032,  0.060, -0.026),
+	Vector3(-0.010,  0.095,  0.028),
+	Vector3( 0.018,  0.115, -0.012),
+]
 
 enum IntroPhase {
 	OUTSIDE_LOCKED,        # ChefAI inactive; mouse fills Paint Can with Pebbles & presses [E] Push
@@ -73,9 +84,16 @@ var _sealed_plate_root: Node3D = null
 var _paint_can_root: Node3D = null
 var _paint_can_collider: StaticBody3D = null
 var _paint_can_prompt_lbl: Label3D = null
-var _paint_can_weight_lbl: Label3D = null
-var _can_pebble_visuals: Array[MeshInstance3D] = []
-var _stored_pebbles: Array[Node] = []
+var _stored_items: Array[Node] = []
+var _stored_weight: float = 0.0
+
+var _alley_reset_count: int = 0
+var _empty_fail_count: int = 0
+var _non_empty_fail_count: int = 0
+var _last_fail_was_empty: bool = true
+
+var _kitchen_banter_timer: float = 420.0
+var _kitchen_banter_bag: Array[String] = []
 
 var _alley_cutscene_chef: Sprite3D = null
 var _alley_hide_zone_beacon: Node3D = null
@@ -89,7 +107,6 @@ var _panic_shader_mat: ShaderMaterial = null
 var _panic_intensity: float = 0.0
 var _door_slammed_in_cutscene: bool = false
 
-var _pebble_count: int = 0
 var _can_anim_t: float = 0.0
 var _can_in_range: bool = false
 var _debris_items: Array[Dictionary] = []
@@ -146,12 +163,18 @@ func _get_dialogue_text(cue_id: String, fallback: String) -> String:
 
 func reset_intro() -> void:
 	phase = IntroPhase.OUTSIDE_LOCKED
-	_pebble_count = 0
+	_stored_weight = 0.0
 	_can_anim_t = 0.0
 	_can_in_range = false
 	_rumble_timer = 0.0
 	_alley_reset_t = 0.0
 	_alley_reset_step = 0
+	_alley_reset_count = 0
+	_empty_fail_count = 0
+	_non_empty_fail_count = 0
+	_last_fail_was_empty = true
+	_kitchen_banter_timer = randf_range(360.0, 600.0)
+	_kitchen_banter_bag.clear()
 	_tutorial_lost_triggered = false
 	_indoor_caught_triggered = false
 	_door_slammed_in_cutscene = false
@@ -170,11 +193,10 @@ func reset_intro() -> void:
 	if _vent_inspect_prop:
 		_vent_inspect_prop.set("active_enabled", true)
 	_set_alley_crickets_active(true)
-	for p in _stored_pebbles:
-		if is_instance_valid(p) and p.has_method("respawn_at_origin"):
-			p.call("respawn_at_origin")
-	_stored_pebbles.clear()
-	_refresh_paint_can_pebbles_visual()
+	for item in _stored_items:
+		if is_instance_valid(item) and item.has_method("respawn_at_origin"):
+			item.call("respawn_at_origin")
+	_stored_items.clear()
 	for item in _debris_items:
 		var node: Node3D = item.get("node") as Node3D
 		if node != null and is_instance_valid(node) and node != _paint_can_root:
@@ -243,22 +265,33 @@ func _ready() -> void:
 
 
 func try_receive_pebble(pebble: Node3D) -> bool:
-	if phase != IntroPhase.OUTSIDE_LOCKED or _paint_can_root == null or pebble == null:
+	return try_receive_item(pebble)
+
+
+func try_receive_item(item: Node3D) -> bool:
+	if phase != IntroPhase.OUTSIDE_LOCKED or _paint_can_root == null or item == null:
 		return false
-	# Check if pebble dropped/fell into the open top of the Paint Can!
+	if _stored_items.size() >= MAX_CAN_ITEMS or _stored_items.has(item):
+		return false
+	# Check if ANY CarryableItem (Pebble OR Banana Peel!) dropped/fell into the open top of the Paint Can!
 	var can_top := _paint_can_root.global_position + Vector3(0.0, 0.16, 0.0)
-	var dist_xz := Vector2(pebble.global_position.x - can_top.x, pebble.global_position.z - can_top.z).length()
-	var dy := pebble.global_position.y - can_top.y
-	if dist_xz <= 0.56 and dy >= -0.04 and dy <= 0.70:
-		if pebble.has_method("consume_item"):
-			pebble.call("consume_item")
-		_stored_pebbles.append(pebble)
-		_pebble_count = _stored_pebbles.size()
-		_refresh_paint_can_pebbles_visual()
+	var dist_xz := Vector2(item.global_position.x - can_top.x, item.global_position.z - can_top.z).length()
+	var dy := item.global_position.y - can_top.y
+	if dist_xz <= 0.56 and dy >= -0.06 and dy <= 0.72:
+		var slot_idx := mini(_stored_items.size(), CAN_SLOT_OFFSETS.size() - 1)
+		var slot_pos := CAN_SLOT_OFFSETS[slot_idx]
+		var slot_rot := Vector3(randf_range(-0.22, 0.22), randf_range(0.0, TAU), randf_range(-0.22, 0.22))
+		if item.has_method("place_in_container"):
+			item.call("place_in_container", _paint_can_root, slot_pos, slot_rot)
+		elif item.has_method("consume_item"):
+			item.call("consume_item")
+		_stored_items.append(item)
+		var w := float(item.get("item_weight")) if item.get("item_weight") != null else 1.0
+		_stored_weight += maxf(w, 0.05)
 		var am := get_node_or_null("/root/AudioManager")
 		if am and am.has_method("play_sfx_3d"):
-			am.play_sfx_3d("breaker_clack", can_top, 10.0, -2.0, 0.04, 1.25 + float(_pebble_count) * 0.08)
-		if not _first_pebble_praised and _pebble_count == 1:
+			am.play_sfx_3d("breaker_clack", can_top, 10.0, -2.0, 0.04, 1.18 + float(_stored_items.size()) * 0.06)
+		if not _first_pebble_praised and w >= 0.9:
 			_first_pebble_praised = true
 			_play_voice("pebble_first_in_can", true)
 		return true
@@ -274,13 +307,23 @@ func on_pebble_dropped_on_ground(pos: Vector3) -> void:
 		_play_voice("pebble_near_vent", true)
 
 
-func _refresh_paint_can_pebbles_visual() -> void:
-	for i in _can_pebble_visuals.size():
-		if is_instance_valid(_can_pebble_visuals[i]):
-			_can_pebble_visuals[i].visible = (i < _pebble_count)
-	if _paint_can_weight_lbl:
-		_paint_can_weight_lbl.text = "%d/%d" % [_pebble_count, REQUIRED_PEBBLES]
-		_paint_can_weight_lbl.modulate = Color(0.45, 1.0, 0.55) if _pebble_count >= REQUIRED_PEBBLES else Color(1.0, 0.85, 0.42)
+func _eject_all_stored_items(origin_pos: Vector3, is_shatter: bool) -> void:
+	for item in _stored_items:
+		if not is_instance_valid(item):
+			continue
+		var launch_vel: Vector3
+		if is_shatter:
+			# Burst forward/outward when the Paint Can smashes the Vent!
+			launch_vel = Vector3(randf_range(-2.6, 2.6), randf_range(2.2, 3.8), randf_range(-1.8, 2.6))
+		else:
+			# Bounce back onto the alley floor when Paint Can is too light!
+			launch_vel = Vector3(randf_range(-2.4, 2.4), randf_range(2.4, 3.6), randf_range(-2.8, -1.2))
+		if item.has_method("eject_from_container"):
+			item.call("eject_from_container", origin_pos, launch_vel)
+		elif item.has_method("scatter_to_alley_floor"):
+			item.call("scatter_to_alley_floor", origin_pos, launch_vel)
+	_stored_items.clear()
+	_stored_weight = 0.0
 
 
 func _process(delta: float) -> void:
@@ -323,6 +366,38 @@ func _process(delta: float) -> void:
 			_step_chef_vent_cutscene(delta)
 		IntroPhase.SEALED_DONE:
 			_update_dynamic_dining_lights()
+			_step_kitchen_banter(delta)
+
+
+func _step_kitchen_banter(delta: float) -> void:
+	if _mouse == null or not is_instance_valid(_mouse) or _subconscious_voice == null or not is_instance_valid(_subconscious_voice):
+		return
+	# Strictly inside the restaurant interior (NOT outside in the alley)
+	if _mouse.global_position.z <= -12.2:
+		return
+	# Never interrupt active chase/grab/struggle or paused/dead state
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and int(gm.get("current_state")) != 0:
+		return
+	if _chef and is_instance_valid(_chef):
+		if _chef.current_state in [ChefController.AIState.CHASE, ChefController.AIState.GRAB_ATTEMPT, ChefController.AIState.HIGH_GRAB_ATTEMPT, ChefController.AIState.HOLDING_PLAYER]:
+			return
+	_kitchen_banter_timer -= delta
+	if _kitchen_banter_timer > 0.0:
+		return
+	# If Subconscious is currently speaking another line, wait briefly and try again
+	if _subconscious_voice.has_method("is_playing_voice") and bool(_subconscious_voice.call("is_playing_voice")):
+		_kitchen_banter_timer = 15.0
+		return
+	# Refill & shuffle 20-line bag so lines NEVER repeat until all 20 have been heard!
+	if _kitchen_banter_bag.is_empty():
+		for i in range(1, 21):
+			_kitchen_banter_bag.append("kitchen_banter_%02d" % i)
+		_kitchen_banter_bag.shuffle()
+	var cue_id: String = _kitchen_banter_bag.pop_back()
+	_play_voice(cue_id, false)
+	# Rare cadence: 6 to 10 minutes between philosophical nonsense lines!
+	_kitchen_banter_timer = randf_range(360.0, 600.0)
 
 
 func _step_footstep_rumble(delta: float, _base_trauma: float, source_pos: Vector3 = Vector3(2.0, 0.0, -4.2)) -> void:
@@ -465,28 +540,23 @@ func _step_paint_can_fall(delta: float) -> void:
 		_paint_can_root.position = Vector3(-2.0, 0.18 + sin(u * PI) * 0.09, lerpf(-15.22, -12.78, u))
 		_paint_can_root.rotation_degrees = Vector3(275.0 + u * 340.0, 0.0, 0.0)
 	else:
-		if _pebble_count >= REQUIRED_PEBBLES:
+		if _stored_weight >= REQUIRED_WEIGHT:
 			_shatter_loose_vent()
 		else:
 			_fail_paint_can_too_light()
 
 
 func _fail_paint_can_too_light() -> void:
-	# Paint Can was NOT heavy enough! Clangs off vent, pebbles scatter out, Cutscene Chef walks out of stairs!
+	# Paint Can was NOT heavy enough! Clangs off vent, ALL items scatter out, Cutscene Chef walks out of stairs!
 	phase = IntroPhase.ALLEY_CHEF_RESET
 	_alley_reset_t = 0.0
 	_alley_reset_step = 0
 	_tutorial_lost_triggered = false
 	_indoor_caught_triggered = false
+	_last_fail_was_empty = _stored_items.is_empty()
 
-	# Scatter any pebbles inside the can back onto the alley floor!
-	for p in _stored_pebbles:
-		if is_instance_valid(p) and p.has_method("scatter_to_alley_floor"):
-			var v := Vector3(randf_range(-2.4, 2.4), randf_range(2.4, 3.6), randf_range(-2.8, -1.2))
-			p.call("scatter_to_alley_floor", _vent_pos + Vector3(0.0, 0.25, -0.35), v)
-	_stored_pebbles.clear()
-	_pebble_count = 0
-	_refresh_paint_can_pebbles_visual()
+	# Eject & scatter ALL real 3D items inside the Paint Can back onto the alley floor!
+	_eject_all_stored_items(_vent_pos + Vector3(0.0, 0.25, -0.35), false)
 
 	# Bounce Paint Can back slightly onto the alley floor
 	if _paint_can_root:
@@ -499,8 +569,12 @@ func _fail_paint_can_too_light() -> void:
 		# SLAM the real Back Kitchen Door wide open!
 		am.play_sfx_3d("prop_crash", Vector3(-9.2, 2.0, -12.8), 18.0, 3.0, 0.05, 0.78)
 	_set_alley_back_door_angle(-108.0)
-	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
-		_mouse.camera_rig.add_trauma(0.38)
+	if _mouse and _mouse.camera_rig:
+		if _mouse.camera_rig.has_method("add_trauma"):
+			_mouse.camera_rig.add_trauma(0.38)
+		# Smoothly turn player camera toward the bright white safe hide spot beside the stairs!
+		if _mouse.camera_rig.has_method("focus_toward_world_pos"):
+			_mouse.camera_rig.call("focus_toward_world_pos", Vector3(-8.8, 0.35, -14.75), 1.4, -18.0)
 
 	if _cutscene_ui:
 		_cutscene_ui.visible = true
@@ -620,6 +694,20 @@ func _step_alley_chef_reset_cutscene(delta: float) -> void:
 			_cutscene_ui.visible = false
 		_set_panic_intensity(0.0)
 		phase = IntroPhase.OUTSIDE_LOCKED
+		# Trigger post-reset Subconscious companion voice reactions!
+		_alley_reset_count += 1
+		if _last_fail_was_empty:
+			_empty_fail_count += 1
+			if _alley_reset_count == 1 and _empty_fail_count == 1:
+				_play_voice("bucket_fail_first_empty", true)
+		else:
+			_non_empty_fail_count += 1
+			if _alley_reset_count == 1 and _non_empty_fail_count == 1:
+				_play_voice("bucket_fail_first_partial", true)
+			elif _non_empty_fail_count == 1:
+				_play_voice("bucket_fail_partial_1", true)
+			elif _non_empty_fail_count == 2:
+				_play_voice("bucket_fail_partial_2", true)
 
 
 func _is_mouse_exposed_in_alley() -> bool:
@@ -654,6 +742,8 @@ func _shatter_loose_vent() -> void:
 		_loose_vent_blocker.collision_layer = 0
 		_loose_vent_blocker.collision_mask = 0
 
+	# Eject & scatter ALL real 3D items (pebbles + any banana peels!) out of the Paint Can on impact!
+	_eject_all_stored_items(_vent_pos + Vector3(0.0, 0.28, -0.25), true)
 	_spawn_impact_particles(_vent_pos + Vector3(0.0, 0.05, -0.15))
 	_launch_vent_and_can_debris()
 
@@ -669,6 +759,8 @@ func _enter_hide_now_phase() -> void:
 	_hide_countdown = 0.0
 	if _hide_beacon_root:
 		_hide_beacon_root.visible = true
+	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("focus_toward_world_pos"):
+		_mouse.camera_rig.call("focus_toward_world_pos", _hide_cue_pos, 1.3, -16.0)
 	_play_voice("hide_janitor_now", false)
 
 
@@ -1273,25 +1365,6 @@ func _build_compact_steep_ramp_and_paint_can() -> void:
 	band_mi.mesh = band_m
 	band_mi.material_override = label_mat
 	_paint_can_root.add_child(band_mi)
-
-	# Pebbles clearly visible inside the real hollow Paint Can cavity (0..3) with ink outlines!
-	var p_mat := StandardMaterial3D.new()
-	p_mat.albedo_color = Color(0.66, 0.62, 0.54)
-	p_mat.roughness = 0.85
-	p_mat.next_pass = _outline_mat
-	var p_offsets := [Vector3(-0.045, -0.01, 0.025), Vector3(0.048, 0.04, -0.025), Vector3(0.0, 0.095, 0.01)]
-	_can_pebble_visuals.clear()
-	for po in p_offsets:
-		var pmi := MeshInstance3D.new()
-		var psm := SphereMesh.new()
-		psm.radius = 0.068
-		psm.height = 0.105
-		pmi.mesh = psm
-		pmi.position = po
-		pmi.material_override = p_mat
-		pmi.visible = false
-		_paint_can_root.add_child(pmi)
-		_can_pebble_visuals.append(pmi)
 
 	# Minimalist tiny "[E] Push" prompt
 	_paint_can_prompt_lbl = Label3D.new()

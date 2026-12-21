@@ -31,12 +31,21 @@ func bind_voice_system(voice_sys: Node) -> void:
 func _ready() -> void:
 	hud_icon = "🍌"
 	display_name = "Vỏ Chuối"
+	item_weight = 0.15
 	floor_rest_y = 0.02
 	interact_radius = 1.0
 	respawn_delay = 35.0
 	super._ready()
 	item_picked_up.connect(func(ic: String, lbl: String): peel_picked_up.emit(ic, lbl))
 	item_dropped.connect(func(lbl: String): peel_dropped.emit(lbl))
+
+
+func pickup_by_mouse() -> void:
+	var prev_state := carry_state
+	super.pickup_by_mouse()
+	if prev_state == CarryState.ON_GROUND and carry_state == CarryState.CARRIED:
+		if _voice_system and is_instance_valid(_voice_system) and _voice_system.has_method("play_cue"):
+			_voice_system.call("play_cue", "banana_first_pickup", true)
 
 
 func _build_item_visual() -> void:
@@ -64,7 +73,7 @@ func _build_item_visual() -> void:
 
 
 func _on_landed_on_surface(_pos: Vector3) -> void:
-	_armed_trap = true
+	_armed_trap = (carry_state == CarryState.ON_GROUND)
 
 
 func _on_ground_tick(_delta: float) -> void:
