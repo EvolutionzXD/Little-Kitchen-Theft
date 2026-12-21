@@ -2,7 +2,7 @@
 extends Node3D
 class_name RestaurantMapBuilder
 ## Clean 32m x 25m Fast-Food Restaurant Map + Outdoor Trash Alley Tutorial (vintage amber-wood + black ink outlines):
-## - W-OUT: OUTDOOR TRASH ALLEY (X: -22.5..-16.0, Z: -9.5..+4.5) entering via Alley Mouse Hole at Z = -1.5
+## - N-OUT: OUTDOOR TRASH ALLEY (X: -10.5..+16.2, Z: -17.0..-12.65) entering via North Loose Vent at X = -2.0
 ## - NE: STORAGE (X: +2..+16, Z: -12.5..-6.5) with Pantry Racks, Crates & Power Breaker
 ## - E:  FAST-FOOD KITCHEN (X: +2..+16, Z: -6.5..+3.5) with Burger Grill, Fryers, Prep Island, Fridge
 ## - S-HALL: SERVICE CORRIDOR (X: +2..+16, Z: +3.5..+6.0) connecting Dining, Kitchen, Restrooms & Office
@@ -394,10 +394,10 @@ func _build_storage_room() -> void:
 	_add_solid_box(root, Vector3(4.1, 1.32, -11.95), Vector3(0.55, 0.44, 0.55), _mat_wood_dark)
 	_add_solid_box(root, Vector3(8.0, 1.38, -11.95), Vector3(0.7, 0.56, 0.6), _mat_wood_honey)
 	_add_solid_cyl(root, Vector3(9.2, 1.32, -11.95), 0.25, 0.45, _mat_ceramic)
-	_add_solid_cyl(root, Vector3(14.95, 0.42, -11.45), 0.34, 0.84, _mat_wood_dark)
-	_add_solid_cyl(root, Vector3(14.15, 0.42, -11.45), 0.34, 0.84, _mat_wood_warm)
+	_add_solid_cyl(root, Vector3(15.25, 0.42, -11.90), 0.34, 0.84, _mat_wood_dark)
+	_add_solid_cyl(root, Vector3(14.55, 0.42, -11.95), 0.34, 0.84, _mat_wood_warm)
 	# Extra low-poly KayKit Fridge & Crates in Storage with automatic solid hitboxes
-	_spawn_kaykit_model(root, "fridge_A.gltf", Vector3(12.4, 0.0, -11.75), 0.0, 0.92, true)
+	_spawn_kaykit_model(root, "fridge_A.gltf", Vector3(11.45, 0.0, -11.75), 0.0, 0.92, true)
 	_spawn_kaykit_model(root, "crate.gltf", Vector3(3.1, 0.0, -7.8), 14.0, 0.65, true)
 
 

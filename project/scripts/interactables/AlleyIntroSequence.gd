@@ -63,13 +63,13 @@ var _cutscene_sub_lbl: Label = null
 var _pebble_count: int = 0
 var _can_anim_t: float = 0.0
 var _can_in_range: bool = false
-var _e_key_was_down: bool = false
 var _debris_items: Array[Dictionary] = []
 
 # Cutscene state
 var _alley_reset_t: float = 0.0
 var _alley_reset_step: int = 0
 var _tutorial_lost_triggered: bool = false
+var _indoor_caught_triggered: bool = false
 var _hide_countdown: float = 0.0
 var _cutscene_t: float = 0.0
 var _cutscene_step: int = 0
@@ -105,6 +105,7 @@ func reset_intro() -> void:
 	_alley_reset_t = 0.0
 	_alley_reset_step = 0
 	_tutorial_lost_triggered = false
+	_indoor_caught_triggered = false
 	_hide_countdown = 0.0
 	_cutscene_t = 0.0
 	_cutscene_step = 0
@@ -148,6 +149,7 @@ func reset_intro() -> void:
 		_street_cars_root.visible = true
 	_set_dining_hall_lights(false)
 	if _chef and is_instance_valid(_chef):
+		_chef.cutscene_anim_override = false
 		_chef.set_ai_active(false)
 		_chef.global_position = Vector3(5.5, 0.05, -4.2)
 
@@ -186,7 +188,7 @@ func try_receive_pebble(pebble: Node3D) -> bool:
 	var can_top := _paint_can_root.global_position + Vector3(0.0, 0.16, 0.0)
 	var dist_xz := Vector2(pebble.global_position.x - can_top.x, pebble.global_position.z - can_top.z).length()
 	var dy := pebble.global_position.y - can_top.y
-	if dist_xz <= 0.50 and dy >= -0.35 and dy <= 0.65:
+	if dist_xz <= 0.50 and dy >= 0.02 and dy <= 0.65:
 		if pebble.has_method("consume_item"):
 			pebble.call("consume_item")
 		_stored_pebbles.append(pebble)
@@ -283,12 +285,13 @@ func _update_paint_can_prompt() -> void:
 		_paint_can_prompt_lbl.visible = now_in_range
 	_can_in_range = now_in_range
 
-	# Deliberate [E] Push ONLY (NO auto-push on approach!)
-	var e_down := Input.is_action_pressed("interact") or Input.is_physical_key_pressed(KEY_E)
-	var e_just_pressed := e_down and not _e_key_was_down
-	_e_key_was_down = e_down
-	if now_in_range and e_just_pressed:
+
+func _unhandled_input(event: InputEvent) -> void:
+	if phase != IntroPhase.OUTSIDE_LOCKED or not _can_in_range:
+		return
+	if event.is_action_pressed("interact"):
 		_trigger_paint_can_push()
+		get_viewport().set_input_as_handled()
 
 
 func _trigger_paint_can_push() -> void:
@@ -336,6 +339,7 @@ func _fail_paint_can_too_light() -> void:
 	_alley_reset_t = 0.0
 	_alley_reset_step = 0
 	_tutorial_lost_triggered = false
+	_indoor_caught_triggered = false
 
 	# Scatter any pebbles inside the can back onto the alley floor!
 	for p in _stored_pebbles:
@@ -498,8 +502,8 @@ func _trigger_tutorial_lost_ending() -> void:
 	if _cutscene_ui:
 		_cutscene_ui.visible = false
 	var gm := get_node_or_null("/root/GameManager")
-	if gm and gm.has_method("trigger_death"):
-		gm.trigger_death("💀 TUTORIAL LOST ENDING: Bạn không kịp trốn khi Đầu Bếp ra kiểm tra thùng sơn ngoài hẻm!")
+	if gm and gm.has_method("trigger_player_death"):
+		gm.trigger_player_death("💀 TUTORIAL LOST ENDING: Bạn không kịp trốn khi Đầu Bếp ra kiểm tra thùng sơn ngoài hẻm!")
 
 
 func _shatter_loose_vent() -> void:
@@ -534,6 +538,7 @@ func _start_chef_vent_cutscene() -> void:
 	phase = IntroPhase.CHEF_CUTSCENE
 	_cutscene_t = 0.0
 	_cutscene_step = 0
+	_indoor_caught_triggered = false
 	if _hide_beacon_root:
 		_hide_beacon_root.visible = false
 	if _cutscene_ui:
@@ -543,6 +548,7 @@ func _start_chef_vent_cutscene() -> void:
 	if am and am.has_method("play_sfx_2d"):
 		am.play_sfx_2d("breaker_clack", -2.0, 1.1)
 	if _chef and is_instance_valid(_chef):
+		_chef.cutscene_anim_override = true
 		_chef.global_position = Vector3(1.2, 0.05, -4.5)
 		if _chef.billboard:
 			_chef.billboard.set_anim_state(ChefBillboard.AnimState.WALK)
@@ -554,6 +560,17 @@ func _step_chef_vent_cutscene(delta: float) -> void:
 	_cutscene_t += delta
 	var inspect_pos := Vector3(-2.0, 0.05, -11.35)
 	var exit_pos := Vector3(5.5, 0.05, -4.2)
+
+	if _cutscene_t >= 0.8 and _cutscene_t < 4.5 and not _indoor_caught_triggered and _is_mouse_exposed_in_dining_cutscene():
+		_indoor_caught_triggered = true
+		if _cutscene_ui:
+			_cutscene_ui.visible = false
+		if _chef and is_instance_valid(_chef):
+			_chef.cutscene_anim_override = false
+		var gm := get_node_or_null("/root/GameManager")
+		if gm and gm.has_method("trigger_player_death"):
+			gm.trigger_player_death("💀 Bạn không kịp trốn vào gầm bàn khi Đầu Bếp ra kiểm tra ống thông gió!")
+		return
 
 	if _cutscene_t < 1.6:
 		var u := _cutscene_t / 1.6
@@ -600,6 +617,15 @@ func _step_chef_vent_cutscene(delta: float) -> void:
 		_finish_cutscene_and_start_game()
 
 
+func _is_mouse_exposed_in_dining_cutscene() -> bool:
+	if _mouse == null or not is_instance_valid(_mouse):
+		return false
+	if _mouse.is_hidden_in_hide_zone():
+		return false
+	var mp := _mouse.global_position
+	return mp.x < 1.8 and mp.z > -12.4 and mp.z < -2.0 and mp.y < 0.75
+
+
 func _seal_vent_physically() -> void:
 	if _sealed_plate_root:
 		_sealed_plate_root.visible = true
@@ -616,6 +642,7 @@ func _finish_cutscene_and_start_game() -> void:
 		_street_cars_root.visible = false
 	_set_dining_hall_lights(false)
 	if _chef and is_instance_valid(_chef):
+		_chef.cutscene_anim_override = false
 		if _chef.billboard:
 			_chef.billboard.set_posture_pose("NORMAL")
 		_chef.set_ai_active(true)

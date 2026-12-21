@@ -113,9 +113,26 @@ func drop_from_mouse() -> void:
 		am.play_sfx_3d("prop_push", global_position, 6.0, -8.0, 0.05, 1.35)
 
 
+static func clear_carried_reference() -> void:
+	_currently_carried = null
+
+
 func _step_falling(delta: float) -> void:
 	_fall_vel.y -= 11.5 * delta
-	global_position += _fall_vel * delta
+	var horiz_step := Vector3(_fall_vel.x * delta, 0.0, _fall_vel.z * delta)
+	if horiz_step.length_squared() > 0.000001 and is_inside_tree() and get_world_3d() != null and get_world_3d().direct_space_state != null:
+		var hq := PhysicsRayQueryParameters3D.create(global_position, global_position + horiz_step)
+		hq.collision_mask = 1
+		var hhit := get_world_3d().direct_space_state.intersect_ray(hq)
+		if not hhit.is_empty():
+			var hpos: Vector3 = hhit["position"] as Vector3
+			var hnorm: Vector3 = hhit["normal"] as Vector3
+			global_position.x = hpos.x + hnorm.x * 0.08
+			global_position.z = hpos.z + hnorm.z * 0.08
+			_fall_vel.x = 0.0
+			_fall_vel.z = 0.0
+			horiz_step = Vector3.ZERO
+	global_position += Vector3(horiz_step.x, _fall_vel.y * delta, horiz_step.z)
 	if _on_falling_tick(delta):
 		return
 	# Raycast down to land cleanly on any solid surface or floor

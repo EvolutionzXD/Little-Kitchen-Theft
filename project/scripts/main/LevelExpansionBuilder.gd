@@ -107,7 +107,7 @@ func _build_restaurant_gameplay_props() -> void:
 			"id": "note_foyer_guide",
 			"title": "Bản Đồ Nhà Hàng & Lồng Phô Mai",
 			"pos": Vector3(-7.4, 0.04, -1.5),
-			"body": "SƠ ĐỒ NHÀ HÀNG:\n- Phía Đông Bắc: KHO (Storage) có Cầu Dao Tổng trên tường Bắc.\n- Phía Đông Giữa: BẾP CHÍNH (Kitchen) có Lồng Phô Mai Hoàng Gia trên Đảo Bếp và ỐNG THÔNG GIÓ trên nóc Tủ Lạnh (Good Ending — nhảy qua bậc kệ quầy Đông hoặc leo dây [F] cạnh Tủ Lạnh).\n- Phía Đông Nam: 2 Nhà vệ sinh, Văn phòng Sếp (MNG OFFICE - giữ Chìa Khóa Đồng) và Khu nghỉ nhân viên.\n- Phía Tây Nam: Sảnh chính & Quầy Bar chữ U + Đài phun nước tròn.",
+			"body": "SƠ ĐỒ NHÀ HÀNG:\n- Phía Đông Bắc: KHO (Storage) có Cầu Dao Tổng trên tường Bắc.\n- Phía Đông Giữa: BẾP CHÍNH (Kitchen) có Lồng Phô Mai Hoàng Gia trên Đảo Bếp và ỐNG THÔNG GIÓ trên nóc Tủ Lạnh (Good Ending — nhảy qua bậc kệ quầy Đông hoặc leo dây [F] cạnh Tủ Lạnh).\n- Phía Đông Nam: 2 Nhà vệ sinh, Văn phòng Sếp (MNG OFFICE - giữ Chìa Khóa Đồng) và Khu nghỉ nhân viên.\n- Phía Tây: Sảnh Ăn Nhanh, Quầy Order Thu Ngân & Quầy Nước Ngọt Tự Phục Vụ.",
 		},
 		{
 			"name": "Note_OfficeKeyHint",
@@ -176,8 +176,8 @@ func _build_restaurant_gameplay_props() -> void:
 	t_ko.tunnel_id = "restroom_office"
 	t_ko.display_name = "Hầm chuột (Nhà vệ sinh <-> Văn phòng Sếp)"
 	t_ko.waypoints = PackedVector3Array([
-		Vector3(10.1, 0.0, 8.2),
-		Vector3(12.3, 0.0, 8.2),
+		Vector3(7.75, 0.0, 7.0),
+		Vector3(9.25, 0.0, 7.0),
 	])
 	t_ko.build_physical_enclosure = true
 	tunnels_root.add_child(t_ko)

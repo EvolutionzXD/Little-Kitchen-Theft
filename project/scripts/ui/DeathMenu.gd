@@ -45,8 +45,8 @@ const CLUE_DIALOGUES: Array = [
 	[
 		{
 			"speaker": "ĐẦU BẾP / CHEF",
-			"vi": "Quái lạ thật! Cứ nghe tiếng chai lọ rơi vỡ ngoài Quầy Bar chữ U là tôi chạy ra chẳng thấy ai!",
-			"en": "So weird! Every time a bottle crashes at the U-Bar, I rush out and nobody's there!",
+			"vi": "Quái lạ thật! Cứ nghe tiếng chai lọ rơi vỡ ngoài Sảnh Ăn Nhanh là tôi chạy ra chẳng thấy ai!",
+			"en": "So weird! Every time a bottle crashes in the Dining Hall, I rush out and nobody's there!",
 		},
 		{
 			"speaker": "SẾP / MANAGER",

@@ -414,6 +414,10 @@ func _on_run_reset() -> void:
 		mouse_player.global_position = _initial_mouse_spawn
 	if _alley_intro and is_instance_valid(_alley_intro):
 		_alley_intro.reset_intro()
+	CarryableItem.clear_carried_reference()
+	for child in get_children():
+		if (child.name.begins_with("AlleyPebble_") or child.name.begins_with("BananaPeel_")) and child.has_method("respawn_at_origin"):
+			child.call("respawn_at_origin")
 	if struggle_overlay:
 		struggle_overlay.hide_overlay()
 	if death_menu:

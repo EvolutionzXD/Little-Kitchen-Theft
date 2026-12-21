@@ -38,7 +38,7 @@ const KEY_SPAWN_POOL: Array[Dictionary] = [
 ]
 
 var _breaker_pos: Vector3 = Vector3(13.4, 1.05, -12.35)
-var _breaker_stand_pos: Vector3 = Vector3(13.4, 0.0, -11.2)
+var _breaker_stand_pos: Vector3 = Vector3(13.4, 0.0, -10.75)
 var _key_pos: Vector3 = Vector3(14.2, 1.08, 11.0)
 var _key_location_label: String = "Bàn Quản lý (MNG Office)"
 var _vault_pos: Vector3 = Vector3(8.8, 1.02, 0.5)
@@ -208,11 +208,11 @@ func _evaluate_interactions() -> void:
 	# 3. 2-Layer Locked Royal Cheese Vault on Kitchen Prep Island
 	elif not vault_opened and mpos.distance_to(_vault_pos) <= 1.15:
 		if not power_cut and not has_brass_key:
-			new_prompt = "Lồng Phô Mai khóa 2 lớp: (1) Lần dây vàng gạt Cầu Dao  |  (2) Tìm Chìa Khóa Đồng ở Phòng Khách"
+			new_prompt = "Lồng Phô Mai khóa 2 lớp: (1) Lần dây vàng gạt Cầu Dao  |  (2) Tìm Chìa Khóa Đồng trong nhà hàng"
 		elif not power_cut:
-			new_prompt = "Vẫn còn Khóa Điện (Đèn đỏ)! Lần theo dây điện vàng tới Cầu Dao trên tường Bắc Bếp"
+			new_prompt = "Vẫn còn Khóa Điện (Đèn đỏ)! Lần theo dây điện vàng tới Cầu Dao trên tường Bắc Kho"
 		elif not has_brass_key:
-			new_prompt = "Đã ngắt điện! Cần tìm Chìa Khóa Đồng ở Phòng Khách (dụ Đầu bếp bằng cách đẩy rơi đồ!)"
+			new_prompt = "Đã ngắt điện! Cần tìm Chìa Khóa Đồng trong nhà hàng (dụ Đầu bếp bằng cách đẩy rơi đồ!)"
 		else:
 			new_prompt = "[E] Mở Lồng Đồng & Trộm Bánh Phô Mai Hoàng Gia (+3 Thức ăn)!"
 			if Input.is_action_just_pressed("interact"):
@@ -353,8 +353,8 @@ func _spawn_pushable_props() -> void:
 
 	# 1) Pushable Wooden Step Crates (mouse pushes them to walls/counters & jumps on top!)
 	var crates := [
-		{ "name": "Thùng gỗ tập đẩy (Bãi Rác)",     "pos": Vector3(-20.9, 0.24, -3.1), "size": Vector3(0.46, 0.44, 0.46) },
-		{ "name": "Thùng gỗ kê chân (Kho Cầu Dao)", "pos": Vector3(13.2, 0.24, -10.8), "size": Vector3(0.46, 0.44, 0.46) },
+		{ "name": "Thùng gỗ tập đẩy (Bãi Rác)",     "pos": Vector3(6.2, 0.24, -14.8),  "size": Vector3(0.46, 0.44, 0.46) },
+		{ "name": "Thùng gỗ kê chân (Kho Cầu Dao)", "pos": Vector3(12.35, 0.24, -10.15), "size": Vector3(0.46, 0.44, 0.46) },
 		{ "name": "Thùng gỗ kê chân (Đảo Bếp)",     "pos": Vector3(10.8, 0.24, 0.5),   "size": Vector3(0.46, 0.44, 0.46) },
 		{ "name": "Hộp gỗ nhỏ (Quầy Order)",        "pos": Vector3(-3.2, 0.22, -0.5),  "size": Vector3(0.42, 0.40, 0.42) },
 	]
@@ -378,8 +378,8 @@ func _spawn_pushable_props() -> void:
 		{ "name": "Chai dầu ô-liu",      "pos": Vector3(15.1, 1.18, -1.2),  "r": 0.07, "h": 0.30, "col": Color(0.72, 0.52, 0.16), "mass": 0.50 },
 		# On Dining Table near spawn so player can immediately push & test physics!
 		{ "name": "Chai rượu Bàn Ăn",    "pos": Vector3(-7.0, 1.02, 5.8),   "r": 0.07, "h": 0.28, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
-		# In Outdoor Trash Alley Tutorial + Foyer so player can test pushing right away!
-		{ "name": "Lon thiếc Bãi Rác",   "pos": Vector3(-18.8, 0.12, -2.3), "r": 0.09, "h": 0.22, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
+		# In North Trash Alley Tutorial + Foyer so player can test pushing right away!
+		{ "name": "Lon thiếc Bãi Rác",   "pos": Vector3(3.8, 0.12, -14.2),  "r": 0.09, "h": 0.22, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
 		{ "name": "Lon thiếc cũ",        "pos": Vector3(-4.6, 0.12, -1.4),  "r": 0.09, "h": 0.22, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
 		{ "name": "Hũ mật ong gỗ",       "pos": Vector3(-4.4, 0.13, -0.9),  "r": 0.10, "h": 0.24, "col": Color(0.90, 0.64, 0.18), "mass": 0.50 },
 	]
@@ -546,6 +546,12 @@ func _build_power_breaker() -> void:
 	beacon.light_energy = 0.7
 	beacon.omni_range = 2.2
 	root.add_child(beacon)
+
+	var stand_marker := Marker3D.new()
+	stand_marker.name = "BreakerStandPoint"
+	stand_marker.position = _breaker_stand_pos
+	stand_marker.add_to_group("breaker_stand_points")
+	add_child(stand_marker)
 
 
 func _build_visual_power_wire() -> void:

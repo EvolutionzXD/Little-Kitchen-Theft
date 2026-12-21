@@ -1,9 +1,9 @@
 [gd_scene format=3 uid="uid://dhqrcgptufgov"]
 
 [ext_resource type="Script" uid="uid://cehydk6kdis20" path="res://scripts/interactables/RoomZone.gd" id="1_rzone"]
-[ext_resource type="Script" path="res://scripts/main/RestaurantMapBuilder.gd" id="2_restaurant"]
+[ext_resource type="Script" uid="uid://bw4grne48gtgt" path="res://scripts/main/RestaurantMapBuilder.gd" id="2_restaurant"]
 [ext_resource type="Script" uid="uid://ct7l4wep13fbc" path="res://scripts/main/LevelExpansionBuilder.gd" id="3_expansion"]
-[ext_resource type="NavigationMesh" path="res://resources/nav/Kitchen_2x_NavMesh.tres" id="4_navmesh2x"]
+[ext_resource type="NavigationMesh" uid="uid://2ch5gmtkfmrh" path="res://resources/nav/Kitchen_2x_NavMesh.tres" id="4_navmesh2x"]
 [ext_resource type="Shader" path="res://shaders/night_sky_vintage.gdshader" id="5_nightsky"]
 
 [sub_resource type="ShaderMaterial" id="SkyMat_HouseOfMouse"]
@@ -67,36 +67,35 @@ shadow_enabled = true
 shadow_bias = 0.06
 directional_shadow_max_distance = 55.0
 
-[node name="RestaurantMapBuilder" type="Node3D" parent="."]
+[node name="RestaurantMapBuilder" type="Node3D" parent="." unique_id=781370635]
 script = ExtResource("2_restaurant")
 
 [node name="RoomZones" type="Node3D" parent="." unique_id=1275022851]
 
-[node name="Zone_Kitchen" type="Area3D" parent="RoomZones"]
+[node name="Zone_Kitchen" type="Area3D" parent="RoomZones" unique_id=70343705]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 2, -1.9)
 collision_layer = 0
 collision_mask = 2
 script = ExtResource("1_rzone")
-room_id = "Room_Kitchen"
 display_name = "Bếp chính (Kitchen)"
 room_bounds_size = Vector3(14, 4, 9.8)
 adjacent_rooms = Array[String](["Room_Storage", "Room_DiningNorth", "Room_Restrooms", "Room_OfficeBreak", "Room_MainDiningBar"])
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_Kitchen"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_Kitchen" unique_id=334933583]
 shape = SubResource("BoxShape3D_Zone_Kitchen")
 
-[node name="SearchPoints" type="Node3D" parent="RoomZones/Zone_Kitchen"]
+[node name="SearchPoints" type="Node3D" parent="RoomZones/Zone_Kitchen" unique_id=1137178420]
 
-[node name="Search_Kitchen_Stove" type="Marker3D" parent="RoomZones/Zone_Kitchen/SearchPoints"]
+[node name="Search_Kitchen_Stove" type="Marker3D" parent="RoomZones/Zone_Kitchen/SearchPoints" unique_id=922924969]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, -2, -2.5)
 
-[node name="Search_Kitchen_Island" type="Marker3D" parent="RoomZones/Zone_Kitchen/SearchPoints"]
+[node name="Search_Kitchen_Island" type="Marker3D" parent="RoomZones/Zone_Kitchen/SearchPoints" unique_id=2063404033]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, -2, 3.8)
 
-[node name="Search_Kitchen_East" type="Marker3D" parent="RoomZones/Zone_Kitchen/SearchPoints"]
+[node name="Search_Kitchen_East" type="Marker3D" parent="RoomZones/Zone_Kitchen/SearchPoints" unique_id=515282351]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, -2, 0.5)
 
-[node name="Zone_Storage" type="Area3D" parent="RoomZones"]
+[node name="Zone_Storage" type="Area3D" parent="RoomZones" unique_id=1163740977]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 2, -9.65)
 collision_layer = 0
 collision_mask = 2
@@ -106,18 +105,18 @@ display_name = "Kho nguyên liệu (Storage)"
 room_bounds_size = Vector3(14, 4, 5.7)
 adjacent_rooms = Array[String](["Room_Kitchen"])
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_Storage"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_Storage" unique_id=1409890689]
 shape = SubResource("BoxShape3D_Zone_Storage")
 
-[node name="SearchPoints" type="Node3D" parent="RoomZones/Zone_Storage"]
+[node name="SearchPoints" type="Node3D" parent="RoomZones/Zone_Storage" unique_id=696921139]
 
-[node name="Search_Storage_Center" type="Marker3D" parent="RoomZones/Zone_Storage/SearchPoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2, 1.0)
+[node name="Search_Storage_Center" type="Marker3D" parent="RoomZones/Zone_Storage/SearchPoints" unique_id=25473415]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2, 1)
 
-[node name="Search_Storage_Breaker" type="Marker3D" parent="RoomZones/Zone_Storage/SearchPoints"]
+[node name="Search_Storage_Breaker" type="Marker3D" parent="RoomZones/Zone_Storage/SearchPoints" unique_id=1148573710]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, -2, -1.2)
 
-[node name="Zone_DiningNorth" type="Area3D" parent="RoomZones"]
+[node name="Zone_DiningNorth" type="Area3D" parent="RoomZones" unique_id=61642191]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 2, -8.25)
 collision_layer = 0
 collision_mask = 2
@@ -127,18 +126,18 @@ display_name = "Sảnh ăn Bắc (Patio)"
 room_bounds_size = Vector3(18, 4, 8.5)
 adjacent_rooms = Array[String](["Room_Kitchen", "Room_MainDiningBar"])
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_DiningNorth"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_DiningNorth" unique_id=409954143]
 shape = SubResource("BoxShape3D_Zone_DiningNorth")
 
-[node name="SearchPoints" type="Node3D" parent="RoomZones/Zone_DiningNorth"]
+[node name="SearchPoints" type="Node3D" parent="RoomZones/Zone_DiningNorth" unique_id=1529743025]
 
-[node name="Search_DN_East" type="Marker3D" parent="RoomZones/Zone_DiningNorth/SearchPoints"]
+[node name="Search_DN_East" type="Marker3D" parent="RoomZones/Zone_DiningNorth/SearchPoints" unique_id=1052240653]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, -2, 1.5)
 
-[node name="Search_DN_West" type="Marker3D" parent="RoomZones/Zone_DiningNorth/SearchPoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, -2, 1.0)
+[node name="Search_DN_West" type="Marker3D" parent="RoomZones/Zone_DiningNorth/SearchPoints" unique_id=63281367]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, -2, 1)
 
-[node name="Zone_MainDiningBar" type="Area3D" parent="RoomZones"]
+[node name="Zone_MainDiningBar" type="Area3D" parent="RoomZones" unique_id=2136163178]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 2, 4.25)
 collision_layer = 0
 collision_mask = 2
@@ -148,21 +147,21 @@ display_name = "Sảnh Chính & Quầy Bar"
 room_bounds_size = Vector3(20, 4, 16.5)
 adjacent_rooms = Array[String](["Room_DiningNorth", "Room_Kitchen", "Room_Restrooms"])
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_MainDiningBar"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_MainDiningBar" unique_id=598059466]
 shape = SubResource("BoxShape3D_Zone_MainDiningBar")
 
-[node name="SearchPoints" type="Node3D" parent="RoomZones/Zone_MainDiningBar"]
+[node name="SearchPoints" type="Node3D" parent="RoomZones/Zone_MainDiningBar" unique_id=904400515]
 
-[node name="Search_Foyer" type="Marker3D" parent="RoomZones/Zone_MainDiningBar/SearchPoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, -2, -5.8)
+[node name="Search_Foyer" type="Marker3D" parent="RoomZones/Zone_MainDiningBar/SearchPoints" unique_id=2085704881]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2, -5.8)
 
-[node name="Search_BarEast" type="Marker3D" parent="RoomZones/Zone_MainDiningBar/SearchPoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, -2, 2.0)
+[node name="Search_BarEast" type="Marker3D" parent="RoomZones/Zone_MainDiningBar/SearchPoints" unique_id=746838209]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, -2, 2)
 
-[node name="Search_Fountain" type="Marker3D" parent="RoomZones/Zone_MainDiningBar/SearchPoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, -2, 3.0)
+[node name="Search_Fountain" type="Marker3D" parent="RoomZones/Zone_MainDiningBar/SearchPoints" unique_id=1341839697]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, -2, 3)
 
-[node name="Zone_Restrooms" type="Area3D" parent="RoomZones"]
+[node name="Zone_Restrooms" type="Area3D" parent="RoomZones" unique_id=1835964236]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.25, 2, 9.25)
 collision_layer = 0
 collision_mask = 2
@@ -172,18 +171,18 @@ display_name = "Nhà vệ sinh (Restrooms)"
 room_bounds_size = Vector3(6.5, 4, 6.5)
 adjacent_rooms = Array[String](["Room_Kitchen", "Room_OfficeBreak", "Room_MainDiningBar"])
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_Restrooms"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_Restrooms" unique_id=537334317]
 shape = SubResource("BoxShape3D_Zone_Restrooms")
 
-[node name="SearchPoints" type="Node3D" parent="RoomZones/Zone_Restrooms"]
+[node name="SearchPoints" type="Node3D" parent="RoomZones/Zone_Restrooms" unique_id=759227485]
 
-[node name="Search_WC_Left" type="Marker3D" parent="RoomZones/Zone_Restrooms/SearchPoints"]
+[node name="Search_WC_Left" type="Marker3D" parent="RoomZones/Zone_Restrooms/SearchPoints" unique_id=1681614755]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.65, -2, -0.4)
 
-[node name="Search_WC_Right" type="Marker3D" parent="RoomZones/Zone_Restrooms/SearchPoints"]
+[node name="Search_WC_Right" type="Marker3D" parent="RoomZones/Zone_Restrooms/SearchPoints" unique_id=1141666852]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, -2, -0.4)
 
-[node name="Zone_OfficeBreak" type="Area3D" parent="RoomZones"]
+[node name="Zone_OfficeBreak" type="Area3D" parent="RoomZones" unique_id=1278345520]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.25, 2, 9.25)
 collision_layer = 0
 collision_mask = 2
@@ -193,50 +192,50 @@ display_name = "Văn phòng Sếp & Khu nhân viên"
 room_bounds_size = Vector3(7.5, 4, 6.5)
 adjacent_rooms = Array[String](["Room_Kitchen", "Room_Restrooms"])
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_OfficeBreak"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RoomZones/Zone_OfficeBreak" unique_id=528050697]
 shape = SubResource("BoxShape3D_Zone_OfficeBreak")
 
-[node name="SearchPoints" type="Node3D" parent="RoomZones/Zone_OfficeBreak"]
+[node name="SearchPoints" type="Node3D" parent="RoomZones/Zone_OfficeBreak" unique_id=1441448091]
 
-[node name="Search_Office" type="Marker3D" parent="RoomZones/Zone_OfficeBreak/SearchPoints"]
+[node name="Search_Office" type="Marker3D" parent="RoomZones/Zone_OfficeBreak/SearchPoints" unique_id=1921880002]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, -2, 0.2)
 
-[node name="Search_BreakArea" type="Marker3D" parent="RoomZones/Zone_OfficeBreak/SearchPoints"]
+[node name="Search_BreakArea" type="Marker3D" parent="RoomZones/Zone_OfficeBreak/SearchPoints" unique_id=1054227485]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, -2, -1.5)
 
 [node name="ChefSchedulePoints" type="Node3D" parent="." unique_id=111751106]
 
-[node name="ChefPoint_KitchenStove" type="Marker3D" parent="ChefSchedulePoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0, -4.0)
+[node name="ChefPoint_KitchenStove" type="Marker3D" parent="ChefSchedulePoints" unique_id=1956025307]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0, -4)
 
-[node name="ChefPoint_KitchenIsland" type="Marker3D" parent="ChefSchedulePoints"]
+[node name="ChefPoint_KitchenIsland" type="Marker3D" parent="ChefSchedulePoints" unique_id=1223639438]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.8, 0, 2.1)
 
-[node name="ChefPoint_Storage" type="Marker3D" parent="ChefSchedulePoints"]
+[node name="ChefPoint_Storage" type="Marker3D" parent="ChefSchedulePoints" unique_id=740312753]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.6, 0, -8.8)
 
-[node name="ChefPoint_KitchenEast" type="Marker3D" parent="ChefSchedulePoints"]
+[node name="ChefPoint_KitchenEast" type="Marker3D" parent="ChefSchedulePoints" unique_id=174148740]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.6, 0, -0.6)
 
-[node name="ChefPoint_Corridor" type="Marker3D" parent="ChefSchedulePoints"]
+[node name="ChefPoint_Corridor" type="Marker3D" parent="ChefSchedulePoints" unique_id=674160570]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.2, 0, 4.75)
 
-[node name="ChefPoint_MngOffice" type="Marker3D" parent="ChefSchedulePoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.2, 0, 9.0)
+[node name="ChefPoint_MngOffice" type="Marker3D" parent="ChefSchedulePoints" unique_id=1995160754]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.2, 0, 9)
 
-[node name="ChefPoint_OrderCounter" type="Marker3D" parent="ChefSchedulePoints"]
+[node name="ChefPoint_OrderCounter" type="Marker3D" parent="ChefSchedulePoints" unique_id=210448464]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 0, 0.5)
 
-[node name="ChefPoint_DrinkStation" type="Marker3D" parent="ChefSchedulePoints"]
+[node name="ChefPoint_DrinkStation" type="Marker3D" parent="ChefSchedulePoints" unique_id=1758112666]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0, 4.75)
 
-[node name="ChefPoint_DiningNorth" type="Marker3D" parent="ChefSchedulePoints"]
+[node name="ChefPoint_DiningNorth" type="Marker3D" parent="ChefSchedulePoints" unique_id=917313073]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.6, 0, -7.4)
 
-[node name="ChefPoint_DiningSouth" type="Marker3D" parent="ChefSchedulePoints"]
+[node name="ChefPoint_DiningSouth" type="Marker3D" parent="ChefSchedulePoints" unique_id=696334972]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.6, 0, 7.8)
 
-[node name="ChefPoint_RestroomHall" type="Marker3D" parent="ChefSchedulePoints"]
+[node name="ChefPoint_RestroomHall" type="Marker3D" parent="ChefSchedulePoints" unique_id=1612905388]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.25, 0, 4.75)
 
 [node name="KitchenNavRegion" type="NavigationRegion3D" parent="." unique_id=827917166]
