@@ -431,12 +431,14 @@ func _build_storage_room() -> void:
 		_add_hide_zone(root, Vector3(p.x, 0.14, p.z), "Gầm kệ Kho nguyên liệu")
 		_add_solid_box(root, Vector3(p.x, 2.0, p.z), Vector3(sz.x, 0.08, sz.z * 0.85), _mat_storage_shelf)
 
-	_add_solid_box(root, Vector3(5.0, 1.35, -11.95), Vector3(0.6, 0.5, 0.6), _mat_storage_wall)
-	_add_solid_box(root, Vector3(6.0, 1.32, -11.95), Vector3(0.55, 0.44, 0.55), _mat_storage_floor)
-	_add_solid_box(root, Vector3(9.4, 1.38, -11.95), Vector3(0.7, 0.56, 0.6), _mat_storage_wall)
-	_add_solid_cyl(root, Vector3(10.6, 1.32, -11.95), 0.25, 0.45, _mat_ceramic)
-	_add_solid_cyl(root, Vector3(15.25, 0.42, -11.90), 0.34, 0.84, _mat_storage_floor)
-	_add_solid_cyl(root, Vector3(14.55, 0.42, -11.95), 0.34, 0.84, _mat_storage_shelf)
+	# Stylized low-poly storage cardboard boxes & barrels on Storage shelves (100% solid collision — ZERO noclip!)
+	_build_lowpoly_cardboard_box(root, Vector3(4.9, 1.35, -11.95), Vector3(0.62, 0.50, 0.58), 6.0)
+	_build_lowpoly_cardboard_box(root, Vector3(6.1, 1.32, -11.95), Vector3(0.56, 0.44, 0.54), -8.0)
+	_build_lowpoly_cardboard_box(root, Vector3(9.3, 1.38, -11.95), Vector3(0.70, 0.56, 0.58), 4.0)
+	_build_lowpoly_detergent_bottle(root, Vector3(10.55, 1.10, -11.95), Color(0.28, 0.56, 0.78))
+	_build_lowpoly_chemical_drum(root, Vector3(15.25, 0.0, -11.90), 0.34, 0.84)
+	_build_lowpoly_chemical_drum(root, Vector3(14.50, 0.0, -11.95), 0.32, 0.76)
+	_build_lowpoly_broom(root, Vector3(13.95, 0.0, -12.18), Vector3(6.0, 12.0, -7.0))
 	# Landing shelf on Storage side below the High Parkour Vent (X=2.0, Z=-9.88, Y=2.25) so Mouse steps down safely!
 	_add_solid_box(root, Vector3(2.60, 2.08, -9.88), Vector3(0.92, 0.08, 0.72), _mat_storage_shelf)
 	_spawn_kaykit_model(root, "crate.gltf", Vector3(2.85, 0.0, -8.70), 14.0, 0.72, true)
@@ -459,24 +461,208 @@ func _build_storage_room() -> void:
 		for lz in [-12.14, -11.36]:
 			_add_solid_box(janitor, Vector3(lx, 0.18, lz), Vector3(0.10, 0.36, 0.10), _mat_cast_iron)
 	_add_hide_zone(janitor, Vector3(-4.05, 0.14, -11.75), "Gầm tủ đồ lau nhà")
-	# Decorative mop & broom leaning beside the cabinet
-	_add_visual_cyl(janitor, Vector3(-3.20, 0.78, -12.25), 0.025, 0.025, 1.55, _mat_wood_honey, Vector3(6.0, 0.0, 8.0))
-	_add_visual_box(janitor, Vector3(-3.08, 0.10, -12.20), Vector3(0.28, 0.18, 0.12), _mat_storage_wall)
+	# Stylized Low-Poly Broom & Mop leaning beside the cabinet (100% SOLID COLLISION — ZERO NOCLIP!)
+	_build_lowpoly_broom(janitor, Vector3(-3.18, 0.0, -12.22), Vector3(6.0, 0.0, 9.0))
+	_build_lowpoly_mop(janitor, Vector3(-2.82, 0.0, -12.22), Vector3(7.0, 15.0, -6.0))
+	_build_lowpoly_cardboard_box(janitor, Vector3(-4.20, 0.24, -10.10), Vector3(0.54, 0.48, 0.52), 10.0)
 
 	# Skillful 2.2m-2.6m Parkour Route inside Janitor Closet -> High Vent Opening at (X=2.0, Z=-9.88, Y=2.25..2.75)!
-	# Step 1: Mop Bucket (top Y = 0.42m)
-	_add_solid_cyl(janitor, Vector3(-2.40, 0.21, -10.05), 0.24, 0.42, _mat_storage_shelf)
-	# Step 2: Detergent Crate / Chemical Drum (top Y = 0.84m)
-	_add_solid_box(janitor, Vector3(-1.62, 0.42, -10.00), Vector3(0.66, 0.84, 0.62), _mat_storage_floor, Vector3.ZERO, true)
-	# Step 3: Low Wall Supply Shelf (top Y = 1.26m)
+	# Step 1: Stylized Low-Poly Mop Bucket with rim, wire handle & soapy water (top Y = 0.42m, SOLID!)
+	_build_lowpoly_mop_bucket(janitor, Vector3(-2.40, 0.0, -10.05), 0.42)
+	# Step 2: Stylized Low-Poly Chemical Cleaning Drum with warning band & cap (top Y = 0.84m, SOLID!)
+	_build_lowpoly_chemical_drum(janitor, Vector3(-1.62, 0.0, -10.00), 0.32, 0.84)
+	# Step 3: Low Wall Supply Shelf (top Y = 1.26m) + Solid Low-Poly Detergent Bottle!
 	_add_solid_box(janitor, Vector3(-0.78, 1.22, -9.96), Vector3(0.92, 0.08, 0.56), _mat_storage_shelf)
-	_add_visual_cyl(janitor, Vector3(-1.05, 1.40, -9.85), 0.07, 0.08, 0.28, _mat_ceramic) # Detergent bottle prop
-	# Step 4: Mid Wall Utility Shelf (top Y = 1.68m)
+	_build_lowpoly_detergent_bottle(janitor, Vector3(-1.08, 1.26, -9.82), Color(0.24, 0.58, 0.84))
+	# Step 4: Mid Wall Utility Shelf (top Y = 1.68m) + Solid Low-Poly Folded Towel Stack!
 	_add_solid_box(janitor, Vector3(0.24, 1.64, -9.96), Vector3(0.92, 0.08, 0.56), _mat_storage_shelf)
-	_add_visual_box(janitor, Vector3(0.05, 1.80, -9.84), Vector3(0.24, 0.22, 0.18), _mat_storage_wall) # Towels stack
+	_build_lowpoly_towel_stack(janitor, Vector3(0.02, 1.68, -9.82))
 	# Step 5: High Pipe / Metal Utility Ledge (top Y = 2.12m) directly feeding the High Vent at Y = 2.25!
 	_add_solid_box(janitor, Vector3(1.28, 2.08, -9.92), Vector3(1.06, 0.08, 0.64), _mat_storage_shelf)
-	_add_visual_cyl(janitor, Vector3(0.55, 2.00, -9.72), 0.045, 0.045, 2.6, _mat_cast_iron, Vector3(0.0, 0.0, 90.0))
+	_add_solid_box(janitor, Vector3(0.55, 2.00, -9.70), Vector3(2.6, 0.09, 0.09), _mat_cast_iron)
+
+
+func _build_lowpoly_mop_bucket(parent: Node3D, base_pos: Vector3, height: float = 0.42) -> void:
+	var root := Node3D.new()
+	root.position = base_pos
+	parent.add_child(root)
+	var mat_bucket := _make_mat(Color(0.32, 0.46, 0.62), 0.42, 0.35, true)
+	var mat_rim := _make_mat(Color(0.68, 0.72, 0.76), 0.32, 0.78, true)
+	var mat_soap := _make_mat(Color(0.66, 0.84, 0.92, 0.85), 0.15, 0.05, false)
+	_add_visual_cyl(root, Vector3(0.0, height * 0.5, 0.0), 0.25, 0.19, height, mat_bucket)
+	_add_visual_cyl(root, Vector3(0.0, height - 0.02, 0.0), 0.265, 0.255, 0.045, mat_rim)
+	_add_visual_cyl(root, Vector3(0.0, height - 0.045, 0.0), 0.23, 0.23, 0.02, mat_soap)
+	# Curved bail handle resting on rim
+	var handle := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.23
+	tm.outer_radius = 0.255
+	tm.rings = 14
+	tm.ring_segments = 8
+	handle.mesh = tm
+	handle.position = Vector3(0.0, height - 0.02, 0.0)
+	handle.rotation_degrees = Vector3(28.0, 0.0, 0.0)
+	handle.material_override = mat_rim
+	root.add_child(handle)
+	# Solid cylinder hitbox (ZERO noclip + clean parkour top at base_pos.y + height!)
+	var sb := StaticBody3D.new()
+	sb.collision_layer = 1
+	sb.collision_mask = 0
+	var col := CollisionShape3D.new()
+	var cs := CylinderShape3D.new()
+	cs.radius = 0.25
+	cs.height = height
+	col.shape = cs
+	col.position = Vector3(0.0, height * 0.5, 0.0)
+	sb.add_child(col)
+	root.add_child(sb)
+
+
+func _build_lowpoly_broom(parent: Node3D, base_pos: Vector3, rot_deg: Vector3) -> void:
+	var root := Node3D.new()
+	root.position = base_pos
+	root.rotation_degrees = rot_deg
+	parent.add_child(root)
+	var mat_straw := _make_mat(Color(0.76, 0.64, 0.36), 0.88, 0.0, true)
+	var mat_clamp := _make_mat(Color(0.28, 0.30, 0.34), 0.45, 0.72, true)
+	# Flared broom bristle head + metal collar + wooden handle
+	_add_visual_box(root, Vector3(0.0, 0.13, 0.0), Vector3(0.30, 0.26, 0.09), mat_straw)
+	_add_visual_box(root, Vector3(0.0, 0.28, 0.0), Vector3(0.22, 0.07, 0.08), mat_clamp)
+	_add_visual_cyl(root, Vector3(0.0, 0.92, 0.0), 0.022, 0.025, 1.32, _mat_wood_honey)
+	# Solid collider so Mouse NEVER clips through the broom!
+	var sb := StaticBody3D.new()
+	sb.collision_layer = 1
+	sb.collision_mask = 0
+	var col_head := CollisionShape3D.new()
+	var bs_h := BoxShape3D.new()
+	bs_h.size = Vector3(0.30, 0.32, 0.11)
+	col_head.shape = bs_h
+	col_head.position = Vector3(0.0, 0.16, 0.0)
+	sb.add_child(col_head)
+	var col_stick := CollisionShape3D.new()
+	var cs_s := CylinderShape3D.new()
+	cs_s.radius = 0.035
+	cs_s.height = 1.32
+	col_stick.shape = cs_s
+	col_stick.position = Vector3(0.0, 0.92, 0.0)
+	sb.add_child(col_stick)
+	root.add_child(sb)
+
+
+func _build_lowpoly_mop(parent: Node3D, base_pos: Vector3, rot_deg: Vector3) -> void:
+	var root := Node3D.new()
+	root.position = base_pos
+	root.rotation_degrees = rot_deg
+	parent.add_child(root)
+	var mat_cotton := _make_mat(Color(0.84, 0.85, 0.84), 0.92, 0.0, true)
+	var mat_clip := _make_mat(Color(0.24, 0.50, 0.72), 0.45, 0.30, true)
+	# Fluffy low-poly cotton mop head + plastic clip + wooden pole
+	_add_visual_cyl(root, Vector3(0.0, 0.10, 0.0), 0.08, 0.18, 0.20, mat_cotton)
+	_add_visual_cyl(root, Vector3(0.0, 0.23, 0.0), 0.055, 0.065, 0.08, mat_clip)
+	_add_visual_cyl(root, Vector3(0.0, 0.88, 0.0), 0.022, 0.024, 1.30, _mat_wood_warm)
+	var sb := StaticBody3D.new()
+	sb.collision_layer = 1
+	sb.collision_mask = 0
+	var col := CollisionShape3D.new()
+	var cs := CylinderShape3D.new()
+	cs.radius = 0.16
+	cs.height = 0.26
+	col.shape = cs
+	col.position = Vector3(0.0, 0.13, 0.0)
+	sb.add_child(col)
+	var col_pole := CollisionShape3D.new()
+	var cp := CylinderShape3D.new()
+	cp.radius = 0.035
+	cp.height = 1.28
+	col_pole.shape = cp
+	col_pole.position = Vector3(0.0, 0.88, 0.0)
+	sb.add_child(col_pole)
+	root.add_child(sb)
+
+
+func _build_lowpoly_chemical_drum(parent: Node3D, base_pos: Vector3, radius: float = 0.32, height: float = 0.84) -> void:
+	var root := Node3D.new()
+	root.position = base_pos
+	parent.add_child(root)
+	var mat_drum := _make_mat(Color(0.26, 0.36, 0.48), 0.52, 0.35, true)
+	var mat_band := _make_mat(Color(0.88, 0.72, 0.18), 0.55, 0.10, true)
+	var mat_cap := _make_mat(Color(0.76, 0.22, 0.16), 0.45, 0.15, true)
+	_add_visual_cyl(root, Vector3(0.0, height * 0.5, 0.0), radius, radius, height, mat_drum)
+	_add_visual_cyl(root, Vector3(0.0, height * 0.5, 0.0), radius + 0.012, radius + 0.012, height * 0.22, mat_band)
+	_add_visual_cyl(root, Vector3(0.0, height - 0.02, 0.0), radius + 0.015, radius + 0.015, 0.04, _mat_cast_iron)
+	_add_visual_cyl(root, Vector3(radius * 0.45, height + 0.03, 0.0), 0.045, 0.045, 0.06, mat_cap)
+	var sb := StaticBody3D.new()
+	sb.collision_layer = 1
+	sb.collision_mask = 0
+	var col := CollisionShape3D.new()
+	var cs := CylinderShape3D.new()
+	cs.radius = radius + 0.01
+	cs.height = height
+	col.shape = cs
+	col.position = Vector3(0.0, height * 0.5, 0.0)
+	sb.add_child(col)
+	root.add_child(sb)
+
+
+func _build_lowpoly_detergent_bottle(parent: Node3D, base_pos: Vector3, tint: Color) -> void:
+	var root := Node3D.new()
+	root.position = base_pos
+	parent.add_child(root)
+	var mat_jug := _make_mat(tint, 0.42, 0.05, true)
+	var mat_cap := _make_mat(Color(0.92, 0.88, 0.78), 0.45, 0.05, true)
+	_add_visual_box(root, Vector3(0.0, 0.13, 0.0), Vector3(0.16, 0.26, 0.11), mat_jug)
+	_add_visual_cyl(root, Vector3(0.03, 0.28, 0.0), 0.032, 0.038, 0.06, mat_cap)
+	_add_visual_box(root, Vector3(-0.085, 0.17, 0.0), Vector3(0.035, 0.12, 0.04), mat_jug) # Jug handle
+	var sb := StaticBody3D.new()
+	sb.collision_layer = 1
+	sb.collision_mask = 0
+	var col := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(0.20, 0.30, 0.12)
+	col.shape = bs
+	col.position = Vector3(0.0, 0.15, 0.0)
+	sb.add_child(col)
+	root.add_child(sb)
+
+
+func _build_lowpoly_towel_stack(parent: Node3D, base_pos: Vector3) -> void:
+	var root := Node3D.new()
+	root.position = base_pos
+	parent.add_child(root)
+	var cols := [Color(0.84, 0.86, 0.88), Color(0.70, 0.74, 0.78), Color(0.88, 0.88, 0.84)]
+	for i in 3:
+		var tmat := _make_mat(cols[i], 0.90, 0.0, true)
+		_add_visual_box(root, Vector3(0.0, 0.035 + float(i) * 0.068, 0.0), Vector3(0.26, 0.062, 0.20), tmat, Vector3(0.0, float(i - 1) * 5.0, 0.0))
+	var sb := StaticBody3D.new()
+	sb.collision_layer = 1
+	sb.collision_mask = 0
+	var col := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(0.27, 0.21, 0.21)
+	col.shape = bs
+	col.position = Vector3(0.0, 0.105, 0.0)
+	sb.add_child(col)
+	root.add_child(sb)
+
+
+func _build_lowpoly_cardboard_box(parent: Node3D, center_pos: Vector3, sz: Vector3, rot_y_deg: float = 0.0) -> void:
+	var root := Node3D.new()
+	root.position = center_pos
+	root.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
+	parent.add_child(root)
+	var mat_card := _make_mat(Color(0.62, 0.50, 0.34), 0.86, 0.0, true)
+	var mat_tape := _make_mat(Color(0.78, 0.68, 0.46), 0.60, 0.0, false)
+	_add_visual_box(root, Vector3.ZERO, sz, mat_card)
+	_add_visual_box(root, Vector3(0.0, sz.y * 0.5 + 0.004, 0.0), Vector3(sz.x * 0.96, 0.008, 0.08), mat_tape)
+	var sb := StaticBody3D.new()
+	sb.collision_layer = 1
+	sb.collision_mask = 0
+	var col := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = sz
+	col.shape = bs
+	sb.add_child(col)
+	root.add_child(sb)
 
 
 func _build_kitchen_room() -> void:
@@ -717,6 +903,28 @@ func _build_outdoor_trash_alley() -> void:
 				_add_solid_box(alley, Vector3(wx, wy - 0.68, -16.64), Vector3(1.36, 0.11, 0.68), _mat_wood_warm)
 			else:
 				_add_visual_box(alley, Vector3(wx, wy - 0.68, -16.88), Vector3(1.30, 0.09, 0.18), _mat_wood_warm)
+		# Real warm window spill lights illuminating the North Alley parkour route (Barrel, Sills, Shelves, Paint Can)!
+		if idx % 2 == 0 and wx <= 1.0:
+			var win_spot := SpotLight3D.new()
+			win_spot.position = Vector3(wx, lower_y + 0.12, -16.62)
+			win_spot.rotation_degrees = Vector3(-42.0, 180.0, 0.0)
+			win_spot.light_color = Color(1.0, 0.82, 0.48)
+			win_spot.light_energy = 3.2
+			win_spot.spot_range = 7.8
+			win_spot.spot_angle = 68.0
+			win_spot.spot_attenuation = 1.25
+			win_spot.shadow_enabled = false
+			alley.add_child(win_spot)
+	# Extra soft warm window spill right above the Barrel & Paint Can parkour ledges so every jump is crystal clear!
+	for spill_pos in [Vector3(-8.8, 2.15, -15.85), Vector3(-5.5, 2.25, -15.95), Vector3(-2.0, 2.35, -15.65)]:
+		var sp_light := OmniLight3D.new()
+		sp_light.position = spill_pos
+		sp_light.light_color = Color(1.0, 0.84, 0.52)
+		sp_light.light_energy = 1.35
+		sp_light.omni_range = 4.6
+		sp_light.omni_attenuation = 1.4
+		sp_light.shadow_enabled = false
+		alley.add_child(sp_light)
 
 	# West Dead-End Wall (X = -10.5) + Back Kitchen Service Stairs ("Cầu thang vào bếp")
 	_add_solid_box(alley, Vector3(-10.55, 2.5, -14.85), Vector3(0.35, 5.0, 4.7), mat_neighbor, Vector3.ZERO, true)
@@ -731,14 +939,13 @@ func _build_outdoor_trash_alley() -> void:
 	_add_visual_box(alley, Vector3(-8.72, 1.92, -14.14), Vector3(2.85, 0.06, 0.07), _mat_wood_warm)
 	_add_solid_cyl(alley, Vector3(-6.15, 0.56, -14.14), 0.035, 0.96, _mat_cast_iron)
 	_add_visual_box(alley, Vector3(-6.75, 1.44, -14.14), Vector3(1.52, 0.06, 0.07), _mat_wood_warm, Vector3(0.0, 0.0, -34.0))
-	# Real Hinged Back Kitchen Service Door opening into a deep shadowed interior doorway recess (NOT a flat wall!)
+	# Real Hinged Back Kitchen Service Door — recess kept strictly INSIDE the North wall thickness (Z: -12.75..-12.52, ZERO protrusion into Dining Hall!)
 	var mat_recess := _make_mat(Color(0.05, 0.03, 0.02), 0.95, 0.0, false)
-	# Side jambs + deep dark vestibule alcove behind the open door (Z = -12.5 .. -11.3)
-	_add_visual_box(alley, Vector3(-9.82, 2.16, -12.15), Vector3(0.12, 2.14, 1.2), mat_recess)
-	_add_visual_box(alley, Vector3(-8.58, 2.16, -12.15), Vector3(0.12, 2.14, 1.2), mat_recess)
-	_add_visual_box(alley, Vector3(-9.20, 3.22, -12.15), Vector3(1.30, 0.10, 1.2), mat_recess)
-	_add_visual_box(alley, Vector3(-9.20, 1.10, -12.15), Vector3(1.30, 0.10, 1.2), _mat_wood_dark)
-	_add_solid_box(alley, Vector3(-9.20, 2.16, -11.60), Vector3(1.26, 2.14, 0.12), mat_recess) # Back of dark alcove so mouse stays in alley
+	_add_visual_box(alley, Vector3(-9.80, 2.16, -12.64), Vector3(0.08, 2.14, 0.24), mat_recess)
+	_add_visual_box(alley, Vector3(-8.60, 2.16, -12.64), Vector3(0.08, 2.14, 0.24), mat_recess)
+	_add_visual_box(alley, Vector3(-9.20, 3.22, -12.64), Vector3(1.24, 0.08, 0.24), mat_recess)
+	_add_visual_box(alley, Vector3(-9.20, 1.10, -12.64), Vector3(1.24, 0.08, 0.24), _mat_wood_dark)
+	_add_solid_box(alley, Vector3(-9.20, 2.16, -12.56), Vector3(1.20, 2.14, 0.08), mat_recess)
 	var door_pivot := Node3D.new()
 	door_pivot.name = "BackStairsDoorPivot"
 	door_pivot.position = Vector3(-9.78, 1.10, -12.74)

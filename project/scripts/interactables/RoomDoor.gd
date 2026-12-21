@@ -324,6 +324,23 @@ func _emit_door_audio_and_bus() -> void:
 		sound_bus.emit_sound(global_position, door_sound_radius, door_sound_loudness, "chef_door")
 
 
+func force_open_door(from_front: bool = true) -> void:
+	_open_door_away_from(from_front)
+	_close_timer = 15.0
+
+
+func force_close_door(slam: bool = false) -> void:
+	is_open = false
+	_clear_all_pass_exceptions()
+	var prev_dur := tween_duration
+	if slam:
+		tween_duration = 0.12
+	_animate_hinges(0.0, 0.0)
+	tween_duration = prev_dur
+	_emit_door_audio_and_bus()
+	door_state_changed.emit(false)
+
+
 func _prune_invalid(list: Array[Node3D]) -> void:
 	for i in range(list.size() - 1, -1, -1):
 		if not is_instance_valid(list[i]):

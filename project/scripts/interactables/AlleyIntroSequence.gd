@@ -45,6 +45,8 @@ var _hide_cue_pos: Vector3 = Vector3(-4.05, 0.85, -11.75)
 
 var _loose_vent_root: Node3D = null
 var _loose_vent_blocker: StaticBody3D = null
+var _vent_prompt_lbl: Label3D = null
+var _vent_in_range: bool = false
 var _sealed_plate_root: Node3D = null
 var _paint_can_root: Node3D = null
 var _paint_can_collider: StaticBody3D = null
@@ -59,6 +61,10 @@ var _hide_beacon_root: Node3D = null
 var _cutscene_ui: CanvasLayer = null
 var _cutscene_speaker_lbl: Label = null
 var _cutscene_sub_lbl: Label = null
+var _panic_overlay_rect: ColorRect = null
+var _panic_shader_mat: ShaderMaterial = null
+var _panic_intensity: float = 0.0
+var _door_slammed_in_cutscene: bool = false
 
 var _pebble_count: int = 0
 var _can_anim_t: float = 0.0
@@ -101,14 +107,19 @@ func reset_intro() -> void:
 	_pebble_count = 0
 	_can_anim_t = 0.0
 	_can_in_range = false
+	_vent_in_range = false
 	_rumble_timer = 0.0
 	_alley_reset_t = 0.0
 	_alley_reset_step = 0
 	_tutorial_lost_triggered = false
 	_indoor_caught_triggered = false
+	_door_slammed_in_cutscene = false
+	_set_panic_intensity(0.0)
 	_hide_countdown = 0.0
 	_cutscene_t = 0.0
 	_cutscene_step = 0
+	if _vent_prompt_lbl:
+		_vent_prompt_lbl.visible = false
 	for p in _stored_pebbles:
 		if is_instance_valid(p) and p.has_method("respawn_at_origin"):
 			p.call("respawn_at_origin")
@@ -174,11 +185,7 @@ func _ready() -> void:
 	if _chef:
 		_chef.set_ai_active(false)
 	call_deferred("_set_dining_hall_lights", false)
-	call_deferred("_emit_opening_hint")
-
-
-func _emit_opening_hint() -> void:
-	prompt_requested.emit("Thùng sơn trên kệ đang RỖNG! Nhặt Sỏi, leo lên kệ trên thả vào thùng rồi đẩy phá cửa thông gió!", 6.0)
+	call_deferred("_set_janitor_closet_lights", false)
 
 
 func try_receive_pebble(pebble: Node3D) -> bool:
@@ -231,6 +238,7 @@ func _process(delta: float) -> void:
 	match phase:
 		IntroPhase.OUTSIDE_LOCKED:
 			_update_paint_can_prompt()
+			_update_vent_inspect_prompt()
 		IntroPhase.PAINT_CAN_FALLING:
 			_step_paint_can_fall(delta)
 		IntroPhase.ALLEY_CHEF_RESET:
@@ -288,12 +296,26 @@ func _update_paint_can_prompt() -> void:
 	_can_in_range = now_in_range
 
 
+func _update_vent_inspect_prompt() -> void:
+	if _loose_vent_root == null or _mouse == null:
+		return
+	var dist_xz := Vector2(_mouse.global_position.x - _vent_pos.x, _mouse.global_position.z - _vent_pos.z).length()
+	var now_near := dist_xz <= 1.45 and _mouse.global_position.z < -12.60 and _mouse.global_position.y <= 0.75
+	if _vent_prompt_lbl:
+		_vent_prompt_lbl.visible = now_near
+	_vent_in_range = now_near
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if phase != IntroPhase.OUTSIDE_LOCKED or not _can_in_range:
+	if phase != IntroPhase.OUTSIDE_LOCKED:
 		return
 	if event.is_action_pressed("interact"):
-		_trigger_paint_can_push()
-		get_viewport().set_input_as_handled()
+		if _can_in_range:
+			_trigger_paint_can_push()
+			get_viewport().set_input_as_handled()
+		elif _vent_in_range:
+			prompt_requested.emit("Nó trông có vẻ yếu, sẽ bị bung ra nếu bị vật nặng rơi vào.", 4.2)
+			get_viewport().set_input_as_handled()
 
 
 func _trigger_paint_can_push() -> void:
@@ -536,38 +558,63 @@ func _enter_hide_now_phase() -> void:
 	prompt_requested.emit("⚠️ ĐẦU BẾP ĐANG ĐI VÀO KHO LAU NHÀ! Trốn ngay vào gầm tủ góc Tây-Bắc!", 5.0)
 
 
+func _get_janitor_door() -> Node:
+	if not is_inside_tree() or get_tree() == null or get_tree().current_scene == null:
+		return null
+	return get_tree().current_scene.find_child("Door_Janitor_Storage", true, false)
+
+
+func _set_panic_intensity(val: float) -> void:
+	_panic_intensity = clampf(val, 0.0, 1.0)
+	if _panic_shader_mat:
+		_panic_shader_mat.set_shader_parameter("panic_amount", _panic_intensity)
+	if _panic_overlay_rect:
+		_panic_overlay_rect.visible = _panic_intensity > 0.01
+
+
 func _start_chef_vent_cutscene() -> void:
 	phase = IntroPhase.CHEF_CUTSCENE
 	_cutscene_t = 0.0
 	_cutscene_step = 0
 	_indoor_caught_triggered = false
+	_door_slammed_in_cutscene = false
 	if _hide_beacon_root:
 		_hide_beacon_root.visible = false
 	if _cutscene_ui:
 		_cutscene_ui.visible = true
+
+	# 0.0s: OPEN real Door_Janitor_Storage, turn ON Janitor lights, trigger Dark Panic Vignette GUI!
+	var jdoor := _get_janitor_door()
+	if jdoor and jdoor.has_method("force_open_door"):
+		jdoor.call("force_open_door", true)
 	_set_janitor_closet_lights(true)
+	_set_panic_intensity(0.55)
 	var am := get_node_or_null("/root/AudioManager")
-	if am and am.has_method("play_sfx_2d"):
-		am.play_sfx_2d("breaker_clack", -2.0, 1.1)
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("breaker_clack", Vector3(2.0, 1.4, -11.0), 14.0, 1.0, 0.05, 0.88)
+	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+		_mouse.camera_rig.add_trauma(0.24)
 	if _chef and is_instance_valid(_chef):
 		_chef.cutscene_anim_override = true
-		_chef.global_position = Vector3(4.2, 0.05, -10.9)
+		_chef.global_position = Vector3(2.75, 0.05, -11.0)
 		if _chef.billboard:
-			_chef.billboard.set_anim_state(ChefBillboard.AnimState.WALK)
+			_chef.billboard.facing_angle_rad = _chef.get_facing_to_position(_vent_pos)
+			_chef.billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
 			_chef.billboard.set_posture_pose("NORMAL")
-	_set_cutscene_subtitle("ĐẦU BẾP", "Hả?! Tiếng gì vỡ trong Kho Đồ Lau Nhà thế này?!")
+	_set_cutscene_subtitle("ĐẦU BẾP", "...Hả? Tiếng gì vừa vang lên trong Kho Đồ Lau Nhà?!")
 
 
 func _step_chef_vent_cutscene(delta: float) -> void:
 	_cutscene_t += delta
-	var start_pos := Vector3(4.2, 0.05, -10.9)
-	var door_pos := Vector3(1.8, 0.05, -11.0)
+	var threshold_pos := Vector3(2.75, 0.05, -11.0)
 	var inspect_pos := Vector3(-1.85, 0.05, -11.45)
-	var exit_storage_pos := Vector3(6.8, 0.05, -9.2)
-	var exit_kitchen_pos := Vector3(12.0, 0.05, -4.8)
+	var exit_pos := Vector3(3.85, 0.05, -10.85)
+	var final_kitchen_pos := Vector3(11.6, 0.05, -5.2)
 
-	if _cutscene_t >= 1.0 and _cutscene_t < 4.5 and not _indoor_caught_triggered and _is_mouse_exposed_in_dining_cutscene():
+	# Check if Mouse is exposed in Janitor Closet while Chef is inside (1.8s .. 7.4s)
+	if _cutscene_t >= 1.8 and _cutscene_t < 7.4 and not _indoor_caught_triggered and _is_mouse_exposed_in_dining_cutscene():
 		_indoor_caught_triggered = true
+		_set_panic_intensity(0.0)
 		if _cutscene_ui:
 			_cutscene_ui.visible = false
 		if _chef and is_instance_valid(_chef):
@@ -577,47 +624,91 @@ func _step_chef_vent_cutscene(delta: float) -> void:
 			gm.trigger_player_death("💀 Bạn không kịp trốn vào gầm tủ Kho Đồ Lau Nhà khi Đầu Bếp vào kiểm tra ống thông gió!")
 		return
 
-	if _cutscene_t < 1.8:
-		var u := _cutscene_t / 1.8
-		var pos := start_pos.lerp(door_pos, u * 2.0) if u < 0.5 else door_pos.lerp(inspect_pos, (u - 0.5) * 2.0)
+	# 0.0s -> 1.4s: Door opened — Chef pauses ominously at doorway threshold (Panic GUI builds!)
+	if _cutscene_t < 1.4:
+		var u := _cutscene_t / 1.4
+		_set_panic_intensity(lerpf(0.45, 0.72, u))
+		if _chef and is_instance_valid(_chef):
+			_chef.global_position = threshold_pos
+			if _chef.billboard:
+				_chef.billboard.facing_angle_rad = _chef.get_facing_to_position(_vent_pos)
+				_chef.billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
+	# 1.4s -> 3.4s: Chef walks heavily INTO Janitor Closet — booming footsteps ("rầm rầm")!
+	elif _cutscene_t < 3.4:
+		var u := (_cutscene_t - 1.4) / 2.0
+		var pos := threshold_pos.lerp(inspect_pos, u)
+		_set_panic_intensity(lerpf(0.72, 0.88, u))
 		if _chef and is_instance_valid(_chef):
 			_chef.global_position = pos
 			if _chef.billboard:
 				_chef.billboard.facing_angle_rad = _chef.get_facing_to_position(_vent_pos)
 				_chef.billboard.set_anim_state(ChefBillboard.AnimState.WALK)
-		_step_footstep_rumble(delta, 0.16, pos)
-	elif _cutscene_t < 4.4:
+		_step_footstep_rumble(delta, 0.36, pos)
+	# 3.4s -> 4.8s: Chef pauses & scans around inside the closet (peak panic!)
+	elif _cutscene_t < 4.8:
+		_set_panic_intensity(0.92)
 		if _cutscene_step < 1:
 			_cutscene_step = 1
+			_set_cutscene_subtitle("ĐẦU BẾP", "Quái lạ... Cái lưới thông gió ngoài hẻm bung ra từ lúc nào thế này?!")
+		if _chef and is_instance_valid(_chef):
+			_chef.global_position = inspect_pos
+			if _chef.billboard:
+				var look_ang := _chef.get_facing_to_position(_vent_pos) + sin((_cutscene_t - 3.4) * 3.0) * 0.55
+				_chef.billboard.facing_angle_rad = look_ang
+				_chef.billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
+	# 4.8s -> 7.4s: Chef bends down, repairs & seals the Vent + grumbles dialogue!
+	elif _cutscene_t < 7.4:
+		_set_panic_intensity(0.76)
+		if _cutscene_step < 2:
+			_cutscene_step = 2
 			_seal_vent_physically()
 			var am := get_node_or_null("/root/AudioManager")
 			if am and am.has_method("play_sfx_3d"):
-				am.play_sfx_3d("breaker_clack", _vent_pos, 12.0, 1.5, 0.05, 0.82)
+				am.play_sfx_3d("breaker_clack", _vent_pos, 14.0, 2.5, 0.05, 0.76)
 			if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
-				_mouse.camera_rig.add_trauma(0.32)
-			_set_cutscene_subtitle("ĐẦU BẾP", "Xem ra có kẻ đột nhập qua ống thông gió... Không thể để Sếp biết được!")
+				_mouse.camera_rig.add_trauma(0.36)
+			_set_cutscene_subtitle("ĐẦU BẾP", "Xem ra có kẻ nào đột nhập vào đây... Không thể để Sếp biết chuyện này được!")
 		if _chef and is_instance_valid(_chef):
 			_chef.global_position = inspect_pos
 			if _chef.billboard:
 				_chef.billboard.facing_angle_rad = _chef.get_facing_to_position(_vent_pos)
 				_chef.billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
 				_chef.billboard.set_posture_pose("HIDE_TELEGRAPH")
-	elif _cutscene_t < 6.4:
-		if _cutscene_step < 2:
-			_cutscene_step = 2
+	# 7.4s -> 9.4s: Chef speaks closing line & walks OUT with heavy footsteps!
+	elif _cutscene_t < 9.4:
+		if _cutscene_step < 3:
+			_cutscene_step = 3
 			_set_cutscene_subtitle("ĐẦU BẾP", "Đóng kín lỗ rồi... Tắt đèn khóa chặt cửa kho lau nhà lại, quay về bếp thôi!")
-		var u := (_cutscene_t - 4.4) / 2.0
-		var pos := inspect_pos.lerp(exit_storage_pos, u * 1.4) if u < 0.7 else exit_storage_pos.lerp(exit_kitchen_pos, (u - 0.7) / 0.3)
+		var u := (_cutscene_t - 7.4) / 2.0
+		var pos := inspect_pos.lerp(exit_pos, u)
+		_set_panic_intensity(lerpf(0.72, 0.35, u))
 		if _chef and is_instance_valid(_chef):
 			_chef.global_position = pos
 			if _chef.billboard:
-				_chef.billboard.facing_angle_rad = _chef.get_facing_to_position(exit_kitchen_pos)
+				_chef.billboard.facing_angle_rad = _chef.get_facing_to_position(exit_pos)
 				_chef.billboard.set_posture_pose("NORMAL")
 				_chef.billboard.set_anim_state(ChefBillboard.AnimState.WALK)
-		if _chef and _chef.global_position.x >= 2.3:
+		_step_footstep_rumble(delta, 0.30, pos)
+	# 9.4s -> 10.2s: DOOR SLAMS SHUT ("RẦM!!") -> Big screen jolt + lights OFF + Panic fades out!
+	elif _cutscene_t < 10.2:
+		if not _door_slammed_in_cutscene:
+			_door_slammed_in_cutscene = true
+			var jdoor := _get_janitor_door()
+			if jdoor and jdoor.has_method("force_close_door"):
+				jdoor.call("force_close_door", true)
 			_set_janitor_closet_lights(false)
-		_step_footstep_rumble(delta, 0.14, pos)
+			var am := get_node_or_null("/root/AudioManager")
+			if am and am.has_method("play_sfx_3d"):
+				am.play_sfx_3d("prop_crash", Vector3(2.0, 1.4, -11.0), 18.0, 4.0, 0.04, 0.70)
+			if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+				_mouse.camera_rig.add_trauma(0.72)
+			if _chef and is_instance_valid(_chef):
+				_chef.global_position = final_kitchen_pos
+			_set_cutscene_subtitle("CỬA KHO", "💥 RẦM!!")
+		var u := (_cutscene_t - 9.4) / 0.8
+		_set_panic_intensity(lerpf(0.35, 0.0, u))
 	else:
+		_set_panic_intensity(0.0)
 		_finish_cutscene_and_start_game()
 
 
@@ -890,6 +981,18 @@ func _build_loose_vent() -> void:
 	_loose_vent_blocker.add_child(col)
 	_loose_vent_root.add_child(_loose_vent_blocker)
 
+	# Minimalist "[E] Interact" inspect prompt on Loose Alley Vent
+	_vent_prompt_lbl = Label3D.new()
+	_vent_prompt_lbl.text = "[E] Interact"
+	_vent_prompt_lbl.position = Vector3(0.0, 0.56, -0.22)
+	_vent_prompt_lbl.pixel_size = 0.0028
+	_vent_prompt_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_vent_prompt_lbl.no_depth_test = true
+	_vent_prompt_lbl.modulate = Color(1.0, 0.92, 0.56)
+	_vent_prompt_lbl.outline_size = 6
+	_vent_prompt_lbl.visible = false
+	_loose_vent_root.add_child(_vent_prompt_lbl)
+
 
 func _build_compact_steep_ramp_and_paint_can() -> void:
 	# Subtle, compact 65° steep ramp ("dốc đứng") tucked tightly against the crate ledge
@@ -1124,6 +1227,31 @@ func _build_cutscene_subtitle_ui() -> void:
 	_cutscene_ui.layer = 18
 	_cutscene_ui.visible = false
 	add_child(_cutscene_ui)
+
+	# Dark pulsing Panic Vignette GUI (closing black edges + heartbeat throb during Chef cutscene!)
+	_panic_overlay_rect = ColorRect.new()
+	_panic_overlay_rect.name = "CutscenePanicDarkVignette"
+	_panic_overlay_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_panic_overlay_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panic_overlay_rect.visible = false
+	var psh := Shader.new()
+	psh.code = """
+shader_type canvas_item;
+uniform float panic_amount : hint_range(0.0, 1.0) = 0.0;
+void fragment() {
+	vec2 uv = UV - vec2(0.5);
+	float dist = length(uv) * 1.45;
+	float pulse = 0.88 + 0.12 * sin(TIME * 5.8);
+	float edge = smoothstep(0.22, 0.92, dist);
+	float alpha = clamp(panic_amount * pulse * (0.20 + edge * 0.85), 0.0, 0.94);
+	COLOR = vec4(0.015, 0.012, 0.018, alpha);
+}
+"""
+	_panic_shader_mat = ShaderMaterial.new()
+	_panic_shader_mat.shader = psh
+	_panic_shader_mat.set_shader_parameter("panic_amount", 0.0)
+	_panic_overlay_rect.material = _panic_shader_mat
+	_cutscene_ui.add_child(_panic_overlay_rect)
 
 	var bar := PanelContainer.new()
 	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
