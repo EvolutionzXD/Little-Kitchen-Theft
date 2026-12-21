@@ -58,20 +58,12 @@ func _ensure_voice_bus() -> void:
 	AudioServer.set_bus_send(idx, "Master")
 
 	var hp := AudioEffectHighPassFilter.new()
-	hp.cutoff_hz = 130.0
+	hp.cutoff_hz = 120.0
 	AudioServer.add_bus_effect(idx, hp)
 
 	var lp := AudioEffectLowPassFilter.new()
-	lp.cutoff_hz = 7500.0
+	lp.cutoff_hz = 8000.0
 	AudioServer.add_bus_effect(idx, lp)
-
-	var rev := AudioEffectReverb.new()
-	rev.room_size = 0.24
-	rev.damping = 0.78
-	rev.spread = 0.55
-	rev.wet = 0.10
-	rev.dry = 0.94
-	AudioServer.add_bus_effect(idx, rev)
 
 	var comp := AudioEffectCompressor.new()
 	comp.threshold = -14.0
