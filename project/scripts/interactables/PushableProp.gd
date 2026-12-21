@@ -45,10 +45,10 @@ func _ready() -> void:
 	contact_monitor = true
 	max_contacts_reported = 4
 	var pmat := PhysicsMaterial.new()
-	pmat.friction = 0.16 if is_step_crate else 0.24
-	pmat.bounce = 0.05
+	pmat.friction = 0.0 if is_step_crate else 0.24
+	pmat.bounce = 0.02
 	physics_material_override = pmat
-	linear_damp = 1.45 if is_step_crate else 1.2
+	linear_damp = 0.95 if is_step_crate else 1.2
 	angular_damp = 5.5 if is_step_crate else 2.0
 	if is_step_crate:
 		axis_lock_angular_x = true
@@ -133,6 +133,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 
 
 func _on_body_entered(body: Node) -> void:
+	if is_step_crate:
+		return
 	if _spawn_grace > 0.0 or _noise_cooldown > 0.0:
 		return
 	if body is MouseController:
