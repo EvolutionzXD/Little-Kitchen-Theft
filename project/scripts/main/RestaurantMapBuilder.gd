@@ -613,17 +613,22 @@ func _build_outdoor_trash_alley() -> void:
 	# Timber pilasters along opposite building
 	for px in [-9.5, -5.5, -1.5, 2.5, 6.5, 10.5, 14.5]:
 		_add_visual_box(alley, Vector3(float(px), 2.8, -16.95), Vector3(0.24, 5.6, 0.12), _mat_wood_dark)
-	# Vintage framed windows on "Nhà đối diện" (both upper & mid story)
+	# Vintage framed windows on "Nhà đối diện" (all 6 columns kept! Parkour uses the real decorative window sills at X = -7.5 & -3.5!)
 	var win_xs := [-7.5, -3.5, 0.5, 4.5, 8.5, 12.5]
 	for idx in win_xs.size():
 		var wx: float = win_xs[idx]
 		var wmat := mat_win_glow if idx % 2 == 0 else mat_win_dark
-		for wy in [2.35, 4.25]:
+		var lower_y := 2.54 if wx == -3.5 else 2.35
+		for wy in [lower_y, 4.25]:
 			_add_visual_box(alley, Vector3(wx, wy, -16.96), Vector3(1.18, 1.32, 0.08), _mat_wood_dark)
 			_add_visual_box(alley, Vector3(wx, wy, -16.93), Vector3(0.98, 1.12, 0.06), wmat)
 			_add_visual_box(alley, Vector3(wx, wy, -16.89), Vector3(0.06, 1.14, 0.04), _mat_wood_dark)
 			_add_visual_box(alley, Vector3(wx, wy, -16.89), Vector3(1.00, 0.06, 0.04), _mat_wood_dark)
-			_add_visual_box(alley, Vector3(wx, wy - 0.68, -16.88), Vector3(1.30, 0.09, 0.18), _mat_wood_warm)
+			# Decorative sills at X = -7.5 & -3.5 (lower row) are built as wider SOLID parkour sills below!
+			if wy == lower_y and (wx == -7.5 or wx == -3.5):
+				_add_solid_box(alley, Vector3(wx, wy - 0.68, -16.64), Vector3(1.36, 0.11, 0.68), _mat_wood_warm)
+			else:
+				_add_visual_box(alley, Vector3(wx, wy - 0.68, -16.88), Vector3(1.30, 0.09, 0.18), _mat_wood_warm)
 
 	# West Dead-End Wall (X = -10.5) + Back Kitchen Service Stairs ("Cầu thang vào bếp")
 	_add_solid_box(alley, Vector3(-10.55, 2.5, -14.85), Vector3(0.35, 5.0, 4.7), mat_neighbor, Vector3.ZERO, true)
@@ -729,15 +734,12 @@ func _build_outdoor_trash_alley() -> void:
 				_add_visual_box(alley, Vector3(26.96, wy, bz + wz_off), Vector3(0.10, 1.35, 1.15), _mat_wood_dark)
 				_add_visual_box(alley, Vector3(26.92, wy, bz + wz_off), Vector3(0.06, 1.12, 0.94), mat_win_glow if w_lit else mat_win_dark)
 
-	# === PARKOUR CHAIN ALONG "NHÀ ĐỐI DIỆN" WALL (Right -> Left, tuned for nerfed mouse jump ~0.41m) ===
-	# Step 1: Round Metal Trash Can ("Thùng rác tròn") at X = +4.6, Z = -16.18, top Y = 0.34m
+	# === PARKOUR & PROPS ALONG "NHÀ ĐỐI DIỆN" WALL ===
+	# Round Metal Trash Can ("Thùng rác tròn") at X = +4.6, Z = -16.18
 	_add_solid_cyl(alley, Vector3(4.6, 0.16, -16.18), 0.36, 0.32, mat_trash_can)
 	_add_solid_cyl(alley, Vector3(4.6, 0.33, -16.18), 0.39, 0.03, _mat_cast_iron)
 
-	# Step 2: Alley Electrical Box + Wall Lamp ("Đèn") at X = +3.1, Z = -16.32, top Y = 0.66m (+0.32m step)
-	_add_solid_box(alley, Vector3(3.1, 0.33, -16.32), Vector3(0.95, 0.66, 0.86), _mat_wood_dark, Vector3.ZERO, true)
-	_add_visual_box(alley, Vector3(3.1, 0.67, -16.32), Vector3(0.98, 0.04, 0.89), _mat_cast_iron)
-	# Warm Alley Lamp mounted above Step 2
+	# Warm Alley Wall Lamp mounted high on wall (Electrical Box REMOVED per map sketch!)
 	_add_visual_box(alley, Vector3(3.1, 2.85, -16.72), Vector3(0.08, 0.08, 0.50), _mat_cast_iron)
 	_add_visual_cyl(alley, Vector3(3.1, 2.74, -16.48), 0.07, 0.22, 0.16, _mat_brass)
 	_add_visual_cyl(alley, Vector3(3.1, 2.64, -16.48), 0.055, 0.055, 0.09, _mat_bulb_glow)
@@ -750,41 +752,47 @@ func _build_outdoor_trash_alley() -> void:
 	mid_lamp.spot_angle = 70.0
 	alley.add_child(mid_lamp)
 
-	# Step 3: Big Green Dumpster ("Thùng rác") at X = +0.55, Z = -16.18, top Y = 1.00m (+0.34m step)
+	# Big Green Dumpster ("Thùng rác lớn") at X = +0.55, Z = -16.18
 	_add_solid_box(alley, Vector3(0.55, 0.47, -16.18), Vector3(2.35, 0.94, 1.24), mat_dumpster, Vector3.ZERO, true)
 	_add_solid_box(alley, Vector3(0.55, 0.97, -16.18), Vector3(2.44, 0.06, 1.32), _mat_cast_iron)
 
-	# Step 4: Paint Can Wooden Crate Ledge at X = -2.0, Z = -16.28, top Y = 1.00m (directly opposite Loose Vent at X = -2.0, Z = -12.65!)
+	# Paint Can Wooden Crate Ledge at X = -2.0, Z = -16.28, top Y = 1.00m (directly opposite Loose Vent at X = -2.0, Z = -12.65!)
 	_add_solid_box(alley, Vector3(-2.0, 0.50, -16.28), Vector3(1.18, 1.00, 1.05), _mat_wood_warm, Vector3.ZERO, true)
 	_add_visual_box(alley, Vector3(-2.0, 1.01, -16.28), Vector3(1.22, 0.04, 1.09), _mat_wood_honey)
 
-	# Step 5: Natural Architectural Parkour Route (Protruding Bricks & Real Window Sills!)
+	# === NW PARKOUR ROUTE PER SKETCH: Barrel + 60° Climb Ramp -> Window Sill -> Shelf + Flowerpots -> Drop Ledge ===
+	var mat_terracotta := _make_mat(Color(0.72, 0.34, 0.18), 0.78, 0.0, true)
+	var mat_leaf := _make_mat(Color(0.22, 0.44, 0.18), 0.72, 0.0, true)
 	var mat_brick := _make_mat(Color(0.46, 0.25, 0.16), 0.88, 0.0, true)
-	# Plat 1 (West Wall Y=1.42): Protruding rustic brick corbel ("miếng gạch lòi ra")
-	_add_solid_box(alley, Vector3(-10.02, 1.42, -15.35), Vector3(0.76, 0.14, 0.94), mat_brick)
-	_add_visual_box(alley, Vector3(-10.16, 1.28, -15.35), Vector3(0.48, 0.14, 0.72), mat_brick)
-	# Plat 2 (North Wall Y=1.64): Wooden Window Sill ("thành cửa sổ") beneath a real framed alley window!
-	_add_solid_box(alley, Vector3(-8.20, 1.64, -16.62), Vector3(1.16, 0.10, 0.68), _mat_wood_warm)
-	_add_visual_box(alley, Vector3(-8.20, 2.26, -16.96), Vector3(1.08, 1.14, 0.08), _mat_wood_dark)
-	_add_visual_box(alley, Vector3(-8.20, 2.26, -16.93), Vector3(0.90, 0.96, 0.06), mat_win_dark)
-	# Plat 3 (North Wall Y=1.82): Protruding weathered bricks + iron pipe ("miếng gạch lòi ra")
-	_add_solid_box(alley, Vector3(-6.00, 1.82, -16.62), Vector3(1.18, 0.14, 0.66), mat_brick)
-	_add_visual_box(alley, Vector3(-6.00, 1.69, -16.74), Vector3(0.86, 0.12, 0.42), mat_brick)
-	# Plat 4 (North Wall Y=1.96): Vintage Window Sill ("thành cửa sổ") beneath a warm glowing window!
-	_add_solid_box(alley, Vector3(-3.80, 1.96, -16.60), Vector3(1.24, 0.10, 0.68), _mat_wood_warm)
-	_add_visual_box(alley, Vector3(-3.80, 2.58, -16.96), Vector3(1.14, 1.14, 0.08), _mat_wood_dark)
-	_add_visual_box(alley, Vector3(-3.80, 2.58, -16.93), Vector3(0.96, 0.96, 0.06), mat_win_glow)
-	# Plat 5 (Y=2.08): Wooden Window Flowerbox Ledge directly ABOVE the open Paint Can!
-	_add_solid_box(alley, Vector3(-2.00, 2.08, -16.48), Vector3(1.26, 0.12, 0.78), _mat_wood_honey)
-	_add_visual_box(alley, Vector3(-2.00, 2.72, -16.96), Vector3(1.16, 1.16, 0.08), _mat_wood_dark)
-	_add_visual_box(alley, Vector3(-2.00, 2.72, -16.93), Vector3(0.98, 0.98, 0.06), mat_win_dark)
-	for bx in [-2.45, -1.55]:
-		_add_visual_box(alley, Vector3(bx, 1.92, -16.82), Vector3(0.10, 0.24, 0.18), _mat_wood_dark)
 
-	# Alley Hide Zones (so mouse can hide from Cutscene Chef if Paint Can was too light!)
-	_add_hide_zone(alley, Vector3(-3.3, 0.14, -16.35), "Khe sau Kệ Thùng Sơn")
-	_add_hide_zone(alley, Vector3(2.2, 0.14, -16.25), "Khe cạnh Thùng Rác Lớn")
-	_add_hide_zone(alley, Vector3(-4.6, 0.14, -15.75), "Sau Thùng Gỗ Hẻm")
+	# 1. Big Round Barrel ("Thùng") in NW corner (X = -9.85, Z = -16.28, top Y = 1.28m)
+	_add_solid_cyl(alley, Vector3(-9.85, 0.64, -16.28), 0.48, 1.28, _mat_wood_dark)
+	_add_visual_cyl(alley, Vector3(-9.85, 0.35, -16.28), 0.50, 0.50, 0.06, _mat_cast_iron)
+	_add_visual_cyl(alley, Vector3(-9.85, 0.96, -16.28), 0.50, 0.50, 0.06, _mat_cast_iron)
+
+	# 2. Steep climb ramp ("Một con dốc để chuột leo lên ~60°" with wooden climb rungs so mouse climbs easily!)
+	_add_solid_box(alley, Vector3(-9.85, 0.64, -15.48), Vector3(0.68, 0.08, 1.48), _mat_wood_warm, Vector3(-56.0, 0.0, 0.0))
+	for step_i in 5:
+		var u := float(step_i + 1) / 6.0
+		_add_solid_box(alley, Vector3(-9.85, lerpf(0.12, 1.22, u), lerpf(-15.10, -15.86, u)), Vector3(0.66, 0.08, 0.24), _mat_wood_honey)
+
+	# 3. Decorative window sill at X = -7.50, Y = 1.67 (built above in window loop!)
+	# 4. Long Shelf ("Cái kệ") + 2 Terracotta Flowerpots ("Chậu hoa trên cái kệ để nhảy qua") at X = -6.0 .. -4.8
+	_add_solid_box(alley, Vector3(-5.85, 1.68, -16.60), Vector3(2.25, 0.10, 0.70), _mat_wood_warm)
+	for sbx in [-6.75, -4.95]:
+		_add_visual_box(alley, Vector3(sbx, 1.54, -16.84), Vector3(0.08, 0.24, 0.14), _mat_cast_iron)
+	# Two terracotta flowerpots sitting on the shelf for jumping across!
+	for fpx in [-6.35, -5.20]:
+		_add_solid_cyl(alley, Vector3(fpx, 1.86, -16.58), 0.20, 0.26, mat_terracotta)
+		_add_visual_cyl(alley, Vector3(fpx, 2.02, -16.58), 0.22, 0.10, 0.16, mat_leaf)
+
+	# 5. Decorative window sill at X = -3.50, Y = 1.86 (built above in window loop!)
+	# 6. Drop Ledge directly ABOVE the open Paint Can (X = -2.00, Y = 2.02)
+	_add_solid_box(alley, Vector3(-2.00, 2.02, -16.50), Vector3(1.16, 0.12, 0.76), mat_brick)
+	_add_visual_box(alley, Vector3(-2.00, 1.88, -16.72), Vector3(0.84, 0.14, 0.36), _mat_wood_dark)
+
+	# Alley Hide Zone matching the glowing Yellow Safe Hide Box (beside Back Stairs!)
+	_add_hide_zone(alley, Vector3(-8.8, 0.14, -14.75), "Vùng Trốn Gần Cầu Thang")
 
 	# Extra natural alley clutter toward the street mouth (trash bags, round bin, crates)
 	_add_solid_cyl(alley, Vector3(10.8, 0.24, -16.25), 0.34, 0.48, mat_trash_can)

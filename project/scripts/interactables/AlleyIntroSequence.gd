@@ -22,7 +22,7 @@ signal prompt_requested(text: String, duration: float)
 const INK_OUTLINE_SHADER := preload("res://shaders/ink_outline.gdshader")
 const CHEF_WALK_TEX := preload("res://assets/sprites/chef_walk_5dir.png")
 const CHEF_BEND_TEX := preload("res://assets/sprites/chef_bend_8dir.png")
-const CHEF_ANGRY_TEX := preload("res://assets/sprites/chef_angry_scold.png")
+var _chef_angry_tex: Texture2D = null
 const REQUIRED_PEBBLES: int = 3
 
 enum IntroPhase {
@@ -54,6 +54,7 @@ var _can_pebble_visuals: Array[MeshInstance3D] = []
 var _stored_pebbles: Array[Node] = []
 
 var _alley_cutscene_chef: Sprite3D = null
+var _alley_hide_zone_beacon: Node3D = null
 var _hide_beacon_root: Node3D = null
 var _cutscene_ui: CanvasLayer = null
 var _cutscene_speaker_lbl: Label = null
@@ -126,6 +127,8 @@ func reset_intro() -> void:
 		_paint_can_prompt_lbl.visible = false
 	if _alley_cutscene_chef:
 		_alley_cutscene_chef.visible = false
+	if _alley_hide_zone_beacon:
+		_alley_hide_zone_beacon.visible = false
 	_set_alley_back_door_angle(0.0)
 	if _loose_vent_root:
 		_loose_vent_root.visible = true
@@ -150,6 +153,8 @@ func reset_intro() -> void:
 
 
 func _ready() -> void:
+	if ResourceLoader.exists("res://assets/sprites/chef_angry_scold.png"):
+		_chef_angry_tex = load("res://assets/sprites/chef_angry_scold.png") as Texture2D
 	_outline_mat = ShaderMaterial.new()
 	_outline_mat.shader = INK_OUTLINE_SHADER
 	_outline_mat.set_shader_parameter("outline_color", Color(0.05, 0.03, 0.015, 1.0))
@@ -158,6 +163,7 @@ func _ready() -> void:
 	_build_loose_vent()
 	_build_compact_steep_ramp_and_paint_can()
 	_build_alley_cutscene_chef()
+	_build_alley_hide_zone_beacon()
 	_build_sealed_plate()
 	_build_hide_beacon()
 	_build_cutscene_subtitle_ui()
@@ -360,7 +366,9 @@ func _fail_paint_can_too_light() -> void:
 
 	if _cutscene_ui:
 		_cutscene_ui.visible = true
-	_set_cutscene_subtitle("CẢNH BÁO", "💥 RẦM!! Cửa sau bếp vừa bị đá tung ra! TRỐN NGAY — 4 giây nữa Đầu Bếp bước ra!!")
+	if _alley_hide_zone_beacon:
+		_alley_hide_zone_beacon.visible = true
+	_set_cutscene_subtitle("CẢNH BÁO", "💥 RẦM!! Cửa sau bếp vừa bị đá tung ra! TRỐN NGAY VÀO VÙNG SÁNG GẦN CẦU THANG!!")
 
 
 func _step_alley_chef_reset_cutscene(delta: float) -> void:
@@ -409,11 +417,14 @@ func _step_alley_chef_reset_cutscene(delta: float) -> void:
 	elif _alley_reset_t < 14.0:
 		if _alley_cutscene_chef:
 			_alley_cutscene_chef.position = can_pickup_pos + Vector3(0.0, absf(sin(_alley_reset_t * 8.0)) * 0.04, 0.0)
-			_alley_cutscene_chef.texture = CHEF_ANGRY_TEX
-			_alley_cutscene_chef.hframes = 4
-			_alley_cutscene_chef.vframes = 1
-			_alley_cutscene_chef.frame = int(floor(_alley_reset_t * 5.0)) % 4
-			_alley_cutscene_chef.flip_h = false
+			if _chef_angry_tex != null:
+				_alley_cutscene_chef.texture = _chef_angry_tex
+				_alley_cutscene_chef.hframes = 4
+				_alley_cutscene_chef.vframes = 1
+				_alley_cutscene_chef.frame = int(floor(_alley_reset_t * 5.0)) % 4
+				_alley_cutscene_chef.flip_h = false
+			else:
+				_update_alley_cutscene_chef_8dir(PI * 0.5 + sin(_alley_reset_t * 1.4) * 1.15, false, false)
 		if _alley_reset_t < 9.4:
 			if _alley_reset_step < 2:
 				_alley_reset_step = 2
@@ -462,6 +473,8 @@ func _step_alley_chef_reset_cutscene(delta: float) -> void:
 	else:
 		if _alley_cutscene_chef:
 			_alley_cutscene_chef.visible = false
+		if _alley_hide_zone_beacon:
+			_alley_hide_zone_beacon.visible = false
 		_set_alley_back_door_angle(0.0)
 		var am := get_node_or_null("/root/AudioManager")
 		if am and am.has_method("play_sfx_3d"):
@@ -475,16 +488,17 @@ func _step_alley_chef_reset_cutscene(delta: float) -> void:
 func _is_mouse_exposed_in_alley() -> bool:
 	if _mouse == null or not is_instance_valid(_mouse):
 		return false
-	if _mouse.is_hidden_in_hide_zone():
-		return false
-	# Only safe if truly hidden in an alley hide zone OR far away near the street mouth (X > 9.5)
-	if _mouse.global_position.x > 9.5:
-		return false
-	return true
+	# Strictly safe ONLY inside the Yellow Safe Hide Zone (X: -10.4 .. -7.2, Z: -15.45 .. -14.05)!
+	# Anywhere outside the yellow zone -> Cutscene Chef catches Mouse (Tutorial Lost Ending)!
+	var p := _mouse.global_position
+	var in_yellow_zone := (p.x >= -10.4 and p.x <= -7.2 and p.z >= -15.45 and p.z <= -14.05)
+	return not in_yellow_zone
 
 
 func _trigger_tutorial_lost_ending() -> void:
 	_tutorial_lost_triggered = true
+	if _alley_hide_zone_beacon:
+		_alley_hide_zone_beacon.visible = false
 	if _cutscene_ui:
 		_cutscene_ui.visible = false
 	var gm := get_node_or_null("/root/GameManager")
@@ -893,43 +907,40 @@ func _build_compact_steep_ramp_and_paint_can() -> void:
 	hollow_mat.albedo_color = Color(0.08, 0.07, 0.06)
 	hollow_mat.roughness = 0.95
 
-	var body_mi := MeshInstance3D.new()
-	var bm := CylinderMesh.new()
-	bm.top_radius = 0.15
-	bm.bottom_radius = 0.135
-	bm.height = 0.32
-	bm.radial_segments = 16
-	body_mi.mesh = bm
-	body_mi.material_override = tin_mat
-	_paint_can_root.add_child(body_mi)
+	# REAL 3D HOLLOW Paint Can carved with CSGCombiner3D (outer tin bucket minus inner cylinder cavity!)
+	var can_csg := CSGCombiner3D.new()
+	can_csg.name = "HollowPaintCanCSG"
+	var outer_cyl := CSGCylinder3D.new()
+	outer_cyl.radius = 0.155
+	outer_cyl.height = 0.32
+	outer_cyl.sides = 20
+	outer_cyl.material = tin_mat
+	can_csg.add_child(outer_cyl)
+	var inner_cut := CSGCylinder3D.new()
+	inner_cut.operation = CSGShape3D.OPERATION_SUBTRACTION
+	inner_cut.radius = 0.128
+	inner_cut.height = 0.28
+	inner_cut.sides = 20
+	inner_cut.position = Vector3(0.0, 0.04, 0.0)
+	inner_cut.material = tin_mat
+	can_csg.add_child(inner_cut)
+	_paint_can_root.add_child(can_csg)
 
 	var band_mi := MeshInstance3D.new()
 	var band_m := CylinderMesh.new()
-	band_m.top_radius = 0.154
-	band_m.bottom_radius = 0.142
+	band_m.top_radius = 0.159
+	band_m.bottom_radius = 0.159
 	band_m.height = 0.17
-	band_m.radial_segments = 16
+	band_m.radial_segments = 20
 	band_mi.mesh = band_m
 	band_mi.material_override = label_mat
 	_paint_can_root.add_child(band_mi)
 
-	# Clean metallic lip rim around the top of the open Paint Can (NO flat black disc, NO 3/3 label!)
-	for r_i in 8:
-		var ang := float(r_i) * TAU / 8.0
-		var rim := MeshInstance3D.new()
-		var rm := BoxMesh.new()
-		rm.size = Vector3(0.11, 0.035, 0.025)
-		rim.mesh = rm
-		rim.material_override = tin_mat
-		rim.position = Vector3(sin(ang) * 0.142, 0.168, cos(ang) * 0.142)
-		rim.rotation.y = ang
-		_paint_can_root.add_child(rim)
-
-	# Pebbles stacking visibly inside the open Paint Can (0..3)
+	# Pebbles stacking visibly inside the real hollow Paint Can cavity (0..3)
 	var p_mat := StandardMaterial3D.new()
 	p_mat.albedo_color = Color(0.50, 0.47, 0.42)
 	p_mat.roughness = 0.85
-	var p_offsets := [Vector3(-0.04, 0.15, 0.02), Vector3(0.045, 0.16, -0.02), Vector3(0.0, 0.185, 0.0)]
+	var p_offsets := [Vector3(-0.04, -0.02, 0.02), Vector3(0.045, 0.03, -0.02), Vector3(0.0, 0.08, 0.0)]
 	_can_pebble_visuals.clear()
 	for po in p_offsets:
 		var pmi := MeshInstance3D.new()
@@ -968,6 +979,45 @@ func _build_alley_cutscene_chef() -> void:
 	_alley_cutscene_chef.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	_alley_cutscene_chef.visible = false
 	add_child(_alley_cutscene_chef)
+
+
+func _build_alley_hide_zone_beacon() -> void:
+	# Glowing yellow hide zone beside the Back Stairs ("Chỗ game bắt chuột trốn sẽ có vùng sáng ở đây!")
+	_alley_hide_zone_beacon = Node3D.new()
+	_alley_hide_zone_beacon.name = "AlleyYellowHideBeacon"
+	_alley_hide_zone_beacon.position = Vector3(-8.8, 0.02, -14.75)
+	_alley_hide_zone_beacon.visible = false
+	add_child(_alley_hide_zone_beacon)
+
+	var glow_mat := StandardMaterial3D.new()
+	glow_mat.albedo_color = Color(1.0, 0.88, 0.22, 0.42)
+	glow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow_mat.emission_enabled = true
+	glow_mat.emission = Color(1.0, 0.85, 0.18)
+	glow_mat.emission_energy_multiplier = 2.2
+	var floor_pad := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(2.9, 0.03, 1.25)
+	floor_pad.mesh = bm
+	floor_pad.material_override = glow_mat
+	_alley_hide_zone_beacon.add_child(floor_pad)
+
+	var light := OmniLight3D.new()
+	light.position = Vector3(0.0, 0.65, 0.0)
+	light.light_color = Color(1.0, 0.88, 0.28)
+	light.light_energy = 2.6
+	light.omni_range = 3.8
+	_alley_hide_zone_beacon.add_child(light)
+
+	var lbl := Label3D.new()
+	lbl.text = "▼ TRỐN VÀO ĐÂY! ▼"
+	lbl.position = Vector3(0.0, 0.85, 0.0)
+	lbl.pixel_size = 0.0042
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.no_depth_test = true
+	lbl.modulate = Color(1.0, 0.92, 0.30)
+	lbl.outline_size = 8
+	_alley_hide_zone_beacon.add_child(lbl)
 
 
 func _build_sealed_plate() -> void:
