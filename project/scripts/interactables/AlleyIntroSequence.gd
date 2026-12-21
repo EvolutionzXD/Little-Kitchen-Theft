@@ -68,7 +68,7 @@ var _alley_cutscene_chef: Sprite3D = null
 var _alley_hide_zone_beacon: Node3D = null
 var _hide_beacon_root: Node3D = null
 var _cutscene_ui: CanvasLayer = null
-var _cutscene_sub_bar: PanelContainer = null
+var _cutscene_sub_bar: Control = null
 var _cutscene_speaker_lbl: Label = null
 var _cutscene_sub_lbl: Label = null
 var _panic_overlay_rect: ColorRect = null
@@ -123,6 +123,12 @@ func bind_subconscious_voice(voice_sys: Node) -> void:
 func _play_voice(cue_id: String, one_shot: bool = false) -> void:
 	if _subconscious_voice and is_instance_valid(_subconscious_voice) and _subconscious_voice.has_method("play_cue"):
 		_subconscious_voice.call("play_cue", cue_id, one_shot)
+
+
+func _get_dialogue_text(cue_id: String, fallback: String) -> String:
+	if _subconscious_voice and is_instance_valid(_subconscious_voice) and _subconscious_voice.has_method("get_line_text"):
+		return str(_subconscious_voice.call("get_line_text", cue_id, fallback))
+	return fallback
 
 
 func reset_intro() -> void:
@@ -476,7 +482,7 @@ func _step_alley_chef_reset_cutscene(delta: float) -> void:
 	if _alley_reset_t < 7.0:
 		if _alley_reset_step < 1:
 			_alley_reset_step = 1
-			_set_cutscene_subtitle("ĐẦU BẾP", "Hừ!! Tiếng gì loảng xoảng ngoài hẻm thế?!")
+			_set_cutscene_subtitle("ĐẦU BẾP", _get_dialogue_text("chef_alley_hear", "Hừ!! Tiếng gì loảng xoảng ngoài hẻm thế?!"))
 		var t_seg := _alley_reset_t - 4.0
 		var pos := door_pos
 		if t_seg < 0.8:
@@ -502,15 +508,15 @@ func _step_alley_chef_reset_cutscene(delta: float) -> void:
 		if _alley_reset_t < 9.4:
 			if _alley_reset_step < 2:
 				_alley_reset_step = 2
-				_set_cutscene_subtitle("ĐẦU BẾP", "Lũ trẻ hư nào lại nghịch phá đá thùng sơn ngoài hẻm thế này?!")
+				_set_cutscene_subtitle("ĐẦU BẾP", _get_dialogue_text("chef_alley_scold_1", "Lũ trẻ hư nào lại nghịch phá đá thùng sơn ngoài hẻm thế này?!"))
 		elif _alley_reset_t < 11.8:
 			if _alley_reset_step < 3:
 				_alley_reset_step = 3
-				_set_cutscene_subtitle("ĐẦU BẾP", "Ngày nào cũng phá phách! Để tao tóm được đứa nào thì đừng hòng chạy thoát!")
+				_set_cutscene_subtitle("ĐẦU BẾP", _get_dialogue_text("chef_alley_scold_2", "Ngày nào cũng phá phách! Để tao tóm được đứa nào thì đừng hòng chạy thoát!"))
 		else:
 			if _alley_reset_step < 4:
 				_alley_reset_step = 4
-				_set_cutscene_subtitle("ĐẦU BẾP", "Bực cả mình... mất hết thời gian nấu món chính cho Sếp rồi!")
+				_set_cutscene_subtitle("ĐẦU BẾP", _get_dialogue_text("chef_alley_scold_3", "Bực cả mình... mất hết thời gian nấu món chính cho Sếp rồi!"))
 		if not _tutorial_lost_triggered and _is_mouse_exposed_in_alley():
 			_trigger_tutorial_lost_ending()
 			return
@@ -523,7 +529,7 @@ func _step_alley_chef_reset_cutscene(delta: float) -> void:
 				_paint_can_root.rotation = Vector3.ZERO
 			if _paint_can_collider:
 				_paint_can_collider.collision_layer = 1
-			_set_cutscene_subtitle("ĐẦU BẾP", "Dựng lại cái xô sơn lên kệ đã... Hừ!")
+			_set_cutscene_subtitle("ĐẦU BẾP", _get_dialogue_text("chef_alley_reset", "Dựng lại cái xô sơn lên kệ đã... Hừ!"))
 		if _alley_cutscene_chef:
 			_alley_cutscene_chef.position = can_pickup_pos
 			_update_alley_cutscene_chef_8dir(PI, false, true)
@@ -557,7 +563,6 @@ func _step_alley_chef_reset_cutscene(delta: float) -> void:
 			_cutscene_ui.visible = false
 		_set_panic_intensity(0.0)
 		phase = IntroPhase.OUTSIDE_LOCKED
-		prompt_requested.emit("Đầu Bếp đã đóng cửa vào bếp! Hãy bỏ đủ %d viên Sỏi vào thùng sơn trước khi đẩy!" % REQUIRED_PEBBLES, 4.5)
 
 
 func _is_mouse_exposed_in_alley() -> bool:
@@ -600,7 +605,6 @@ func _shatter_loose_vent() -> void:
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_3d"):
 		am.play_sfx_3d("prop_crash", _vent_pos, 16.0, 2.5, 0.05, 0.92)
-	prompt_requested.emit("💥 CỬA THÔNG GIÓ ĐÃ BỊ ĐẬP VĂNG! Chui vào bên trong ngay!", 5.0)
 
 
 func _enter_hide_now_phase() -> void:
@@ -654,7 +658,7 @@ func _start_chef_vent_cutscene() -> void:
 			_chef.billboard.facing_angle_rad = _chef.get_facing_to_position(_vent_pos)
 			_chef.billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
 			_chef.billboard.set_posture_pose("NORMAL")
-	_set_cutscene_subtitle("ĐẦU BẾP", "...Hả? Tiếng gì vừa vang lên trong Kho Đồ Lau Nhà?!")
+	_set_cutscene_subtitle("ĐẦU BẾP", _get_dialogue_text("chef_janitor_open", "...Hả? Tiếng gì vừa vang lên trong Kho Đồ Lau Nhà?!"))
 
 
 func _step_chef_vent_cutscene(delta: float) -> void:
@@ -702,7 +706,7 @@ func _step_chef_vent_cutscene(delta: float) -> void:
 		_set_panic_intensity(0.92)
 		if _cutscene_step < 1:
 			_cutscene_step = 1
-			_set_cutscene_subtitle("ĐẦU BẾP", "Quái lạ... Cái lưới thông gió ngoài hẻm bung ra từ lúc nào thế này?!")
+			_set_cutscene_subtitle("ĐẦU BẾP", _get_dialogue_text("chef_janitor_inspect", "Quái lạ... Cái lưới thông gió ngoài hẻm bung ra từ lúc nào thế này?!"))
 		if _chef and is_instance_valid(_chef):
 			_chef.global_position = inspect_pos
 			if _chef.billboard:
@@ -720,7 +724,7 @@ func _step_chef_vent_cutscene(delta: float) -> void:
 				am.play_sfx_3d("breaker_clack", _vent_pos, 14.0, 2.5, 0.05, 0.76)
 			if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 				_mouse.camera_rig.add_trauma(0.36)
-			_set_cutscene_subtitle("ĐẦU BẾP", "Xem ra có kẻ nào đột nhập vào đây... Không thể để Sếp biết chuyện này được!")
+			_set_cutscene_subtitle("ĐẦU BẾP", _get_dialogue_text("chef_janitor_repair", "Xem ra có kẻ nào đột nhập vào đây... Không thể để Sếp biết chuyện này được!"))
 		if _chef and is_instance_valid(_chef):
 			_chef.global_position = inspect_pos
 			if _chef.billboard:
@@ -731,7 +735,7 @@ func _step_chef_vent_cutscene(delta: float) -> void:
 	elif _cutscene_t < 9.4:
 		if _cutscene_step < 3:
 			_cutscene_step = 3
-			_set_cutscene_subtitle("ĐẦU BẾP", "Đóng kín lỗ rồi... Tắt đèn khóa chặt cửa kho lau nhà lại, quay về bếp thôi!")
+			_set_cutscene_subtitle("ĐẦU BẾP", _get_dialogue_text("chef_janitor_leave", "Đóng kín lỗ rồi... Tắt đèn khóa chặt cửa kho lau nhà lại, quay về bếp thôi!"))
 		var u := (_cutscene_t - 7.4) / 2.0
 		var pos := inspect_pos.lerp(exit_pos, u)
 		_set_panic_intensity(lerpf(0.72, 0.35, u))
@@ -742,7 +746,7 @@ func _step_chef_vent_cutscene(delta: float) -> void:
 				_chef.billboard.set_posture_pose("NORMAL")
 				_chef.billboard.set_anim_state(ChefBillboard.AnimState.WALK)
 		_step_footstep_rumble(delta, 0.30, pos)
-	# 9.4s -> 10.2s: DOOR SLAMS SHUT ("RẦM!!") -> Big screen jolt + lights OFF + Panic fades out!
+	# 9.4s -> 10.2s: DOOR SLAMS SHUT -> Big screen jolt + lights OFF + Panic fades out!
 	elif _cutscene_t < 10.2:
 		if not _door_slammed_in_cutscene:
 			_door_slammed_in_cutscene = true
@@ -757,7 +761,7 @@ func _step_chef_vent_cutscene(delta: float) -> void:
 				_mouse.camera_rig.add_trauma(0.72)
 			if _chef and is_instance_valid(_chef):
 				_chef.global_position = final_kitchen_pos
-			_set_cutscene_subtitle("CỬA KHO", "💥 RẦM!!")
+			_set_cutscene_subtitle("", "")
 		var u := (_cutscene_t - 9.4) / 0.8
 		_set_panic_intensity(lerpf(0.35, 0.0, u))
 	else:
@@ -802,7 +806,6 @@ func _finish_cutscene_and_start_game() -> void:
 			_chef._current_wp_idx = 1
 		_chef.reset_patrol_pause()
 		_chef.transition_to(ChefController.AIState.PATROL)
-	prompt_requested.emit("🔒 Cửa kho đã bị đóng! Hãy parkour lên kệ cao (2.3m) chui qua khe thông gió sang Kho Chính!", 5.5)
 
 
 func _update_alley_cutscene_chef_8dir(facing_rad: float, is_walking: bool, is_bending: bool) -> void:
@@ -921,27 +924,23 @@ func _set_cutscene_subtitle(speaker: String, line: String) -> void:
 
 func _setup_alley_crickets_ambience() -> void:
 	_crickets_player = AudioStreamPlayer.new()
-	_crickets_player.name = "AlleyNightCrickets"
+	_crickets_player.name = "AlleyNightAmbience"
 	_crickets_player.bus = &"Master"
-	_crickets_player.volume_db = -8.0
+	_crickets_player.volume_db = -10.0
 	add_child(_crickets_player)
 
-	var wav_path := "res://assets/audio/sfx/alley_crickets.wav"
+	var ogg_path := "res://assets/audio/sfx/alley_night_ambience.ogg"
 	var stream: AudioStream = null
-	if FileAccess.file_exists(wav_path):
-		var raw := FileAccess.get_file_as_bytes(wav_path)
-		if raw.size() > 44:
-			var wav := AudioStreamWAV.new()
-			wav.format = AudioStreamWAV.FORMAT_16_BITS
-			wav.mix_rate = 44100
-			wav.stereo = false
-			wav.data = raw.slice(44)
-			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			wav.loop_begin = 0
-			wav.loop_end = int((raw.size() - 44) / 2)
-			stream = wav
-	elif ResourceLoader.exists(wav_path):
-		stream = load(wav_path) as AudioStream
+	if FileAccess.file_exists(ogg_path):
+		var ogg := AudioStreamOggVorbis.load_from_file(ogg_path)
+		if ogg != null:
+			ogg.loop = true
+			stream = ogg
+	if stream == null and ResourceLoader.exists(ogg_path):
+		var loaded := load(ogg_path) as AudioStream
+		if loaded is AudioStreamOggVorbis:
+			(loaded as AudioStreamOggVorbis).loop = true
+		stream = loaded
 	if stream != null:
 		_crickets_player.stream = stream
 
@@ -1387,37 +1386,47 @@ void fragment() {
 	_panic_overlay_rect.material = _panic_shader_mat
 	_cutscene_ui.add_child(_panic_overlay_rect)
 
-	var bar := PanelContainer.new()
-	_cutscene_sub_bar = bar
-	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bar.offset_top = -126.0
-	bar.offset_bottom = -16.0
-	bar.offset_left = 120.0
-	bar.offset_right = -120.0
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.04, 0.03, 0.88)
-	sb.border_color = Color(0.88, 0.65, 0.24, 0.9)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.set_content_margin_all(14)
-	bar.add_theme_stylebox_override("panel", sb)
-	_cutscene_ui.add_child(bar)
-
+	# Minimalist transparent Chef cutscene subtitle (no fill, no border, white text + straight divider!)
 	var vb := VBoxContainer.new()
+	_cutscene_sub_bar = vb
+	vb.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	vb.offset_top = -155.0
+	vb.offset_bottom = -28.0
+	vb.offset_left = 140.0
+	vb.offset_right = -140.0
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	bar.add_child(vb)
+	vb.add_theme_constant_override("separation", 6)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cutscene_ui.add_child(vb)
 
 	_cutscene_speaker_lbl = Label.new()
 	_cutscene_speaker_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_cutscene_speaker_lbl.add_theme_font_size_override("font_size", 15)
-	_cutscene_speaker_lbl.add_theme_color_override("font_color", Color(1.0, 0.78, 0.28))
+	_cutscene_speaker_lbl.add_theme_font_size_override("font_size", 18)
+	_cutscene_speaker_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	_cutscene_speaker_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	_cutscene_speaker_lbl.add_theme_constant_override("shadow_offset_x", 1)
+	_cutscene_speaker_lbl.add_theme_constant_override("shadow_offset_y", 2)
+	_cutscene_speaker_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(_cutscene_speaker_lbl)
+
+	var line_holder := CenterContainer.new()
+	line_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(line_holder)
+	var divider := ColorRect.new()
+	divider.custom_minimum_size = Vector2(240.0, 2.0)
+	divider.color = Color(1.0, 1.0, 1.0, 0.92)
+	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line_holder.add_child(divider)
 
 	_cutscene_sub_lbl = Label.new()
 	_cutscene_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_cutscene_sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_cutscene_sub_lbl.add_theme_font_size_override("font_size", 20)
-	_cutscene_sub_lbl.add_theme_color_override("font_color", Color(0.98, 0.94, 0.84))
+	_cutscene_sub_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	_cutscene_sub_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	_cutscene_sub_lbl.add_theme_constant_override("shadow_offset_x", 1)
+	_cutscene_sub_lbl.add_theme_constant_override("shadow_offset_y", 2)
+	_cutscene_sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(_cutscene_sub_lbl)
 
 

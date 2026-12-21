@@ -564,6 +564,15 @@ func _setup_puzzle_system() -> void:
 		var am := get_node_or_null("/root/AudioManager")
 		if am and am.has_method("play_blackout_transition"):
 			am.play_blackout_transition(is_power_on)
+		if _subconscious_voice and is_instance_valid(_subconscious_voice) and _subconscious_voice.has_method("play_cue"):
+			if not is_power_on:
+				var bc := int(_puzzle_system.blackout_count)
+				if bc == 1:
+					_subconscious_voice.call("play_cue", "blackout_1", true)
+				elif bc == 2:
+					_subconscious_voice.call("play_cue", "blackout_2", true)
+			else:
+				_subconscious_voice.call("play_cue", "power_restored", false)
 	)
 	_puzzle_system.heavy_cheese_spawned.connect(func(item: HeavyFoodItem):
 		if item and prototype_hud and not item.prompt_requested.is_connected(prototype_hud.set_prompt_text):
@@ -662,6 +671,8 @@ func _setup_banana_peels() -> void:
 		peel.position = peel_spots[i]
 		add_child(peel)
 		peel.bind_targets(mouse_player, chef_ai)
+		if peel.has_method("bind_voice_system") and _subconscious_voice:
+			peel.call("bind_voice_system", _subconscious_voice)
 		if prototype_hud:
 			peel.prompt_requested.connect(func(msg: String, dur: float):
 				prototype_hud.set_prompt_text(msg, dur)

@@ -262,7 +262,7 @@ func _trigger_cut_power() -> void:
 		_mouse.camera_rig.add_trauma(0.32)
 
 	_active_prompt = ""
-	prompt_requested.emit("⚡ CỤP ĐIỆN TOÀN PHÒNG! Tầm nhìn Đầu bếp giảm mạnh, thính giác +30%!", 4.5)
+	prompt_requested.emit("", 0.0)
 
 
 func _trigger_restore_power_by_chef() -> void:
@@ -292,11 +292,6 @@ func _trigger_restore_power_by_chef() -> void:
 	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 		_mouse.camera_rig.add_trauma(0.18)
 
-	if blackout_count >= 2:
-		prompt_requested.emit("⚠ Lão Đầu Bếp bật lại Cầu Dao & ĐANG RÌNH ĐẶT BẪY quanh góc bếp!", 4.2)
-	else:
-		prompt_requested.emit("💡 Lão Đầu Bếp đã bật lại Cầu Dao Tổng! Điện sáng trở lại!", 3.8)
-
 
 func _trigger_pickup_key() -> void:
 	has_brass_key = true
@@ -309,8 +304,8 @@ func _trigger_pickup_key() -> void:
 		_mouse.camera_rig.add_trauma(0.18)
 
 	_active_prompt = ""
-	inventory_item_picked.emit("🔑", "Chìa Khóa Đồng (Mở Lồng Phô Mai)")
-	prompt_requested.emit("🔑 Đã nhặt Chìa Khóa Đồng! Quay lại Đảo Bếp mở Lồng Phô Mai!", 4.0)
+	inventory_item_picked.emit("🔑", "Chìa Khóa Đồng (Mở Két Sắt)")
+	prompt_requested.emit("", 0.0)
 
 
 func _trigger_open_vault() -> void:
@@ -343,7 +338,7 @@ func _trigger_open_vault() -> void:
 
 	_active_prompt = ""
 	inventory_item_consumed.emit("Chìa Khóa Đồng")
-	prompt_requested.emit("🧀 MỞ LỒNG THÀNH CÔNG! Nhấn [Q] để KÉO Phô Mai Hoàng Gia về Vùng Tập Kết!", 5.0)
+	prompt_requested.emit("", 0.0)
 
 
 func _spawn_pushable_props() -> void:
@@ -483,8 +478,7 @@ func _create_cyl_prop(parent: Node3D, label: String, pos: Vector3, radius: float
 	return prop
 
 
-func _on_prop_crashed(_world_pos: Vector3, prop_name: String) -> void:
-	prompt_requested.emit("💥 %s rơi va đập mạnh! Đầu bếp đã nghe thấy tiếng động!" % prop_name, 3.0)
+func _on_prop_crashed(_world_pos: Vector3, _prop_name: String) -> void:
 	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 		_mouse.camera_rig.add_trauma(0.16)
 

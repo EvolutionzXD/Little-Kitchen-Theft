@@ -1,5 +1,5 @@
 {
-  "_huong_dan": "Chinh sua truc tiep loi thoai Tieng Viet (text), cau doc Tieng Anh (voice_en), ten nguoi noi (speaker: '???', 'You', 'auto', 'DAU BEP'), toc do (rate), cao do (pitch). Sau khi sua voice_en, chay 'python tools/rebuild_voices.py' de xuat lai file .mp3 giong Anh-Anh (en-GB-RyanNeural)!",
+  "_huong_dan": "Chinh sua truc tiep loi thoai Tieng Viet (text), cau doc Tieng Anh (voice_en), ten nguoi noi (speaker: '???', 'You', 'auto', 'ĐẦU BẾP'), toc do (rate), cao do (pitch). Sau khi sua voice_en, chay 'python tools/rebuild_voices.py' de xuat lai file .mp3 giong Anh-Anh (en-GB-RyanNeural)!",
   "voice_model": "en-GB-RyanNeural",
   "cues": {
     "parkour_barrel_fail": {
@@ -8,22 +8,22 @@
       "lines": [
         {
           "speaker": "???",
-          "text": "Nếu thấy quá khó thì thử chạy bằng [Ctrl] xem! ...Sao? Không biết tui là ai hả?",
-          "voice_en": "If that jump feels a bit too tricky... try holding Control to sprint! Wait, what? You don't know who I am?",
+          "text": "Nếu thấy quá khó thì thử chạy [Ctrl] xem! ...Sao? Không biết tui hả?",
+          "voice_en": "If that jump feels a bit too tricky... try holding Control to sprint. Wait, what? You don't know who I am?",
           "audio": "res://assets/audio/voice/subconscious_parkour_fail_p1.mp3",
-          "rate": "+0%",
-          "pitch": "+4Hz",
-          "duration": 5.6
+          "rate": "-4%",
+          "pitch": "+2Hz",
+          "duration": 5.8
         },
         {
           "speaker": "You",
           "unlocks_identity": true,
-          "text": "Tiềm thức của bạn đó! Jooo bạn đồng hành!",
-          "voice_en": "I'm your subconscious, mate! Yooo, partner!",
+          "text": "Tiềm thức của bạn đó! Bạn yêu!",
+          "voice_en": "I'm your subconscious, mate... Yooo, partner!",
           "audio": "res://assets/audio/voice/subconscious_parkour_fail_p2.mp3",
-          "rate": "-4%",
-          "pitch": "+6Hz",
-          "duration": 3.2
+          "rate": "-6%",
+          "pitch": "+4Hz",
+          "duration": 3.4
         }
       ]
     },
@@ -33,22 +33,22 @@
       "lines": [
         {
           "speaker": "???",
-          "text": "Whoa nhìn kìa! Đúng chuẩn game thủ thứ thiệt! ...À ý tui là làm tốt lắm!",
-          "voice_en": "Whoa, look at that! A true gamer! Um... I mean, good job!",
+          "text": "Whoa! Đẳng cấp game thủ! ...À ý tui là làm tốt lắm!",
+          "voice_en": "Whoa, look at that! A true gamer... Um, I mean, good job!",
           "audio": "res://assets/audio/voice/subconscious_parkour_win_p1.mp3",
-          "rate": "+4%",
-          "pitch": "+6Hz",
-          "duration": 4.2
+          "rate": "-2%",
+          "pitch": "+3Hz",
+          "duration": 4.4
         },
         {
           "speaker": "You",
           "unlocks_identity": true,
-          "text": "Thân ái... Tiềm thức của bạn đó! Jooo bạn đồng hành!",
-          "voice_en": "Sincerely... your subconscious! Yooo, partner!",
+          "text": "Thân ái... Tiềm thức của bạn đó!",
+          "voice_en": "Sincerely... your subconscious!",
           "audio": "res://assets/audio/voice/subconscious_parkour_win_p2.mp3",
-          "rate": "-2%",
-          "pitch": "+5Hz",
-          "duration": 3.4
+          "rate": "-5%",
+          "pitch": "+3Hz",
+          "duration": 3.6
         }
       ]
     },
@@ -59,11 +59,11 @@
         {
           "speaker": "auto",
           "text": "Nó trông có vẻ yếu, sẽ bị bung ra nếu bị vật nặng rơi vào.",
-          "voice_en": "Hmm... looks rather loose, doesn't it? Drop something heavy on it, and it'll pop right open!",
+          "voice_en": "Hmm... looks rather loose, doesn't it? Drop something heavy on it, and it'll pop right open.",
           "audio": "res://assets/audio/voice/subconscious_vent_inspect.mp3",
-          "rate": "-4%",
-          "pitch": "+0Hz",
-          "duration": 5.0
+          "rate": "-6%",
+          "pitch": "-1Hz",
+          "duration": 5.2
         }
       ]
     },
@@ -76,8 +76,8 @@
           "text": "Này! Ổng đang bước ra kìa! Mau chạy vào chỗ sáng cạnh cầu thang TRỐN NGAY!!",
           "voice_en": "Oi! He's coming out! Quick, get into that bright spot by the stairs and hide!",
           "audio": "res://assets/audio/voice/subconscious_hide_alley.mp3",
-          "rate": "+12%",
-          "pitch": "+6Hz",
+          "rate": "+6%",
+          "pitch": "+3Hz",
           "duration": 4.6
         }
       ]
@@ -89,11 +89,171 @@
         {
           "speaker": "auto",
           "text": "Suỵt! Tiếng bước chân kìa! Chui ngay xuống gầm tủ góc tường trốn mau!!",
-          "voice_en": "Shhh! Heavy footsteps! Duck under that corner cabinet right now!",
+          "voice_en": "Shhh... heavy footsteps. Duck under that corner cabinet right now!",
           "audio": "res://assets/audio/voice/subconscious_hide_janitor.mp3",
-          "rate": "+8%",
-          "pitch": "-2Hz",
-          "duration": 4.2
+          "rate": "+2%",
+          "pitch": "-3Hz",
+          "duration": 4.4
+        }
+      ]
+    },
+    "blackout_1": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Có vẻ bạn vừa tắt đèn rồi nhỉ...",
+          "voice_en": "Seems like you turned off the lights...",
+          "audio": "res://assets/audio/voice/subconscious_blackout_1.mp3",
+          "rate": "-6%",
+          "pitch": "-1Hz",
+          "duration": 3.2
+        }
+      ]
+    },
+    "blackout_2": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Bạn lại tắt đèn... nữa rồi!",
+          "voice_en": "You turned off the lights... again!",
+          "audio": "res://assets/audio/voice/subconscious_blackout_2.mp3",
+          "rate": "-2%",
+          "pitch": "+2Hz",
+          "duration": 3.2
+        }
+      ]
+    },
+    "power_restored": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Đèn đang bật sáng lại kìa... ngon lành chưa?",
+          "voice_en": "Lights are getting back on... nice?",
+          "audio": "res://assets/audio/voice/subconscious_power_restored.mp3",
+          "rate": "-4%",
+          "pitch": "+2Hz",
+          "duration": 3.2
+        }
+      ]
+    },
+    "chef_slip_witnessed": {
+      "one_shot": false,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Ái chà! Tội nghiệp ông chú kia ghê...",
+          "voice_en": "Ouch! Sad to be that guy...",
+          "audio": "res://assets/audio/voice/subconscious_chef_slip.mp3",
+          "rate": "-4%",
+          "pitch": "+1Hz",
+          "duration": 3.0
+        }
+      ]
+    },
+    "chef_alley_hear": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "Hừ!! Tiếng gì loảng xoảng ngoài hẻm thế?!"
+        }
+      ]
+    },
+    "chef_alley_scold_1": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "Lũ trẻ hư nào lại nghịch phá đá thùng sơn ngoài hẻm thế này?!"
+        }
+      ]
+    },
+    "chef_alley_scold_2": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "Ngày nào cũng phá phách! Để tao tóm được đứa nào thì đừng hòng chạy thoát!"
+        }
+      ]
+    },
+    "chef_alley_scold_3": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "Bực cả mình... mất hết thời gian nấu món chính cho Sếp rồi!"
+        }
+      ]
+    },
+    "chef_alley_reset": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "Dựng lại cái xô sơn lên kệ đã... Hừ!"
+        }
+      ]
+    },
+    "chef_janitor_open": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "...Hả? Tiếng gì vừa vang lên trong Kho Đồ Lau Nhà?!"
+        }
+      ]
+    },
+    "chef_janitor_inspect": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "Quái lạ... Cái lưới thông gió ngoài hẻm bung ra từ lúc nào thế này?!"
+        }
+      ]
+    },
+    "chef_janitor_repair": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "Xem ra có kẻ nào đột nhập vào đây... Không thể để Sếp biết chuyện này được!"
+        }
+      ]
+    },
+    "chef_janitor_leave": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "Đóng kín lỗ rồi... Tắt đèn khóa chặt cửa kho lau nhà lại, quay về bếp thôi!"
+        }
+      ]
+    },
+    "chef_banana_slip": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "ỐI GIỜI ƠI!! Vỏ chuối ở đâu ra thế này?!"
         }
       ]
     }

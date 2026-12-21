@@ -15,12 +15,17 @@ signal peel_dropped(label_substring: String)
 @export var stun_duration: float = 3.6
 
 var _chef: ChefController = null
+var _voice_system: Node = null
 var _armed_trap: bool = false
 
 
 func bind_targets(mouse: MouseController, chef: ChefController) -> void:
 	bind_mouse(mouse)
 	_chef = chef
+
+
+func bind_voice_system(voice_sys: Node) -> void:
+	_voice_system = voice_sys
 
 
 func _ready() -> void:
@@ -74,7 +79,23 @@ func _on_ground_tick(_delta: float) -> void:
 		_armed_trap = false
 		consume_item()
 		_chef.trigger_banana_slip(stun_duration)
-		prompt_requested.emit("🍌💥 Đầu Bếp trượt vỏ chuối ngã chỏng vó!!", 3.0)
+		if _voice_system and is_instance_valid(_voice_system) and _voice_system.has_method("play_cue") and _is_chef_visible_to_mouse():
+			_voice_system.call("play_cue", "chef_slip_witnessed", false)
+
+
+func _is_chef_visible_to_mouse() -> bool:
+	if _mouse == null or not is_instance_valid(_mouse) or _chef == null or not is_instance_valid(_chef):
+		return false
+	if _mouse.global_position.distance_to(_chef.global_position) > 12.0:
+		return false
+	if not is_inside_tree() or get_world_3d() == null or get_world_3d().direct_space_state == null:
+		return false
+	var from_pos := _mouse.global_position + Vector3(0.0, 0.25, 0.0)
+	var to_pos := _chef.global_position + Vector3(0.0, 1.0, 0.0)
+	var q := PhysicsRayQueryParameters3D.create(from_pos, to_pos)
+	q.collision_mask = 1
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return hit.is_empty()
 
 
 func respawn_at_origin() -> void:

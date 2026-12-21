@@ -28,10 +28,11 @@ var _identity_unlocked: bool = false
 
 
 func _ready() -> void:
+	_ensure_voice_bus()
 	_player = AudioStreamPlayer.new()
 	_player.name = "SubconsciousVoicePlayer"
-	_player.bus = &"Master"
-	_player.volume_db = 4.0
+	_player.bus = &"Voice"
+	_player.volume_db = -2.5
 	_player.finished.connect(_on_audio_finished)
 	add_child(_player)
 
@@ -41,6 +42,48 @@ func _ready() -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_cues):
 		gm.run_reset.connect(reset_cues)
+
+
+func _ensure_voice_bus() -> void:
+	# Dedicated atmospheric "Voice" bus (Warm Vintage Band-Pass + Inner-Mind Reverb + Compressor)
+	if AudioServer.get_bus_index("Voice") >= 0:
+		return
+	var idx := AudioServer.bus_count
+	AudioServer.add_bus(idx)
+	AudioServer.set_bus_name(idx, "Voice")
+	AudioServer.set_bus_send(idx, "Master")
+
+	var hp := AudioEffectHighPassFilter.new()
+	hp.cutoff_hz = 160.0
+	AudioServer.add_bus_effect(idx, hp)
+
+	var lp := AudioEffectLowPassFilter.new()
+	lp.cutoff_hz = 4400.0
+	AudioServer.add_bus_effect(idx, lp)
+
+	var rev := AudioEffectReverb.new()
+	rev.room_size = 0.45
+	rev.damping = 0.70
+	rev.spread = 0.75
+	rev.wet = 0.28
+	rev.dry = 0.80
+	AudioServer.add_bus_effect(idx, rev)
+
+	var comp := AudioEffectCompressor.new()
+	comp.threshold = -14.0
+	comp.ratio = 3.0
+	AudioServer.add_bus_effect(idx, comp)
+
+
+func get_line_text(cue_id: String, fallback: String = "") -> String:
+	if _cues.has(cue_id):
+		var cue: Dictionary = _cues[cue_id] as Dictionary
+		var lines: Array = cue.get("lines", []) as Array
+		if not lines.is_empty():
+			var txt := str((lines[0] as Dictionary).get("text", ""))
+			if not txt.is_empty():
+				return txt
+	return fallback
 
 
 func load_dialogues_json() -> void:
