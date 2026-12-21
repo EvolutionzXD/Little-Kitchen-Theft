@@ -1,24 +1,37 @@
 extends Node3D
 class_name AlleyIntroSequence
-## North Alley Intro + Cinematic Vent-Repair Cutscene + Dynamic Dining Hall Lights:
-## 1) Dining Hall lights are OFF by default (Chef only flips them ON when he enters the Dining Hall!).
-## 2) Chef AI is INACTIVE while the mouse parkours in the North Alley and pushes the upright Paint Can down the 65° ramp.
-## 3) Paint Can smashes the Loose Vent (paint-splash + dust particles, flying vent slats + bouncing paint can).
-## 4) Mouse crawls into the darkened Dining Hall -> glowing hide cue points straight to the nearest dining table!
-## 5) Cutscene triggers: Chef enters, flips Dining Hall lights ON, inspects & fixes the broken vent with subtitle dialogue:
-##    "Xem ra có kẻ nào đột nhập vào đây... Không thể để Sếp biết được!", walks back to Kitchen, flips lights OFF -> GAMEPLAY BEGINS!
+## ============================================================================
+## AlleyIntroSequence — North Alley Empty Paint Can + Pebble Puzzle & Cutscenes
+## ============================================================================
+## 1) Dining Hall lights are OFF by default; ChefAI is INACTIVE while outside.
+## 2) Empty Paint Can sits on the crate ledge (0/3 pebbles). Mouse grabs Pebbles
+##    ("[E] Grab"), parkours to the Upper Shelf above the can, and drops them
+##    ("[Q] Drop") into the open top. Absorbed pebbles weigh down the can.
+## 3) Pushing the Paint Can ("[E] Push", single fixed forward direction, NO auto-push):
+##    - IF NOT HEAVY ENOUGH (< 3 pebbles): can bounces off the Loose Vent, pebbles
+##      scatter back onto the alley floor, and a SCRIPTED Cutscene Chef (NOT AI)
+##      walks out of the Back Kitchen Stairs cursing "Lũ trẻ hư!", resets the can,
+##      and returns inside. If Mouse did NOT hide -> Tutorial Lost Ending!
+##    - IF HEAVY ENOUGH (>= 3 pebbles): SMASHES the Loose Vent with paint/dust
+##      particles & flying slats! Mouse enters darkened Dining Hall -> Hide Cue ->
+##      Indoor Vent-Repair Cutscene -> ChefAI activates & main game begins!
+## ============================================================================
 
 signal prompt_requested(text: String, duration: float)
 
 const INK_OUTLINE_SHADER := preload("res://shaders/ink_outline.gdshader")
+const CHEF_WALK_TEX := preload("res://assets/sprites/chef_walk_5dir.png")
+const CHEF_BEND_TEX := preload("res://assets/sprites/chef_bend_8dir.png")
+const REQUIRED_PEBBLES: int = 3
 
 enum IntroPhase {
-	OUTSIDE_LOCKED,     # Chef inactive; mouse parkours up & presses E to push the Paint Can
-	PAINT_CAN_FALLING,  # Paint Can nudges, drops down 65° steep ramp, smashes into Vent!
-	VENT_BROKEN_RUSH,   # Vent shattered! Crawl into Dining Hall & hide at the glowing marker!
-	HIDE_NOW_COUNTDOWN, # Mouse entered Dining Hall; urgent pointer to hide under nearest table!
-	CHEF_CUTSCENE,      # Chef enters, turns Dining lights ON, inspects & repairs vent, speaks, leaves & turns lights OFF!
-	SEALED_DONE,        # Vent permanently sealed; street cars off; Chef AI ACTIVE; Dining lights react to Chef!
+	OUTSIDE_LOCKED,        # ChefAI inactive; mouse fills Paint Can with Pebbles & presses [E] Push
+	PAINT_CAN_FALLING,     # Paint Can drops down 65° steep ramp toward Vent!
+	ALLEY_CHEF_RESET,      # Too light! Scripted Cutscene Chef walks out of stairs, scolds & resets can!
+	VENT_BROKEN_RUSH,      # Heavy enough! Vent shattered — crawl into Dining Hall
+	HIDE_NOW_COUNTDOWN,    # Mouse entered darkened Dining Hall — hide under glowing table!
+	CHEF_CUTSCENE,         # Indoor cutscene: Chef turns lights ON, fixes vent, speaks, leaves & turns lights OFF
+	SEALED_DONE,           # Vent sealed; street cars off; ChefAI ACTIVE; dynamic dining lights!
 }
 
 var phase: IntroPhase = IntroPhase.OUTSIDE_LOCKED
@@ -34,18 +47,26 @@ var _loose_vent_blocker: StaticBody3D = null
 var _sealed_plate_root: Node3D = null
 var _paint_can_root: Node3D = null
 var _paint_can_prompt_lbl: Label3D = null
+var _paint_can_weight_lbl: Label3D = null
+var _can_pebble_visuals: Array[MeshInstance3D] = []
+var _stored_pebbles: Array[Node] = []
+
+var _alley_cutscene_chef: Sprite3D = null
 var _hide_beacon_root: Node3D = null
 var _cutscene_ui: CanvasLayer = null
 var _cutscene_speaker_lbl: Label = null
 var _cutscene_sub_lbl: Label = null
 
-# Paint can trajectory & flying debris physics
+var _pebble_count: int = 0
 var _can_anim_t: float = 0.0
 var _can_in_range: bool = false
 var _e_key_was_down: bool = false
 var _debris_items: Array[Dictionary] = []
 
 # Cutscene state
+var _alley_reset_t: float = 0.0
+var _alley_reset_step: int = 0
+var _tutorial_lost_triggered: bool = false
 var _hide_countdown: float = 0.0
 var _cutscene_t: float = 0.0
 var _cutscene_step: int = 0
@@ -74,12 +95,21 @@ func bind_chef(chef: ChefController) -> void:
 
 func reset_intro() -> void:
 	phase = IntroPhase.OUTSIDE_LOCKED
+	_pebble_count = 0
 	_can_anim_t = 0.0
 	_can_in_range = false
 	_rumble_timer = 0.0
+	_alley_reset_t = 0.0
+	_alley_reset_step = 0
+	_tutorial_lost_triggered = false
 	_hide_countdown = 0.0
 	_cutscene_t = 0.0
 	_cutscene_step = 0
+	for p in _stored_pebbles:
+		if is_instance_valid(p) and p.has_method("respawn_at_origin"):
+			p.call("respawn_at_origin")
+	_stored_pebbles.clear()
+	_refresh_paint_can_pebbles_visual()
 	for item in _debris_items:
 		var node: Node3D = item.get("node") as Node3D
 		if node != null and is_instance_valid(node) and node != _paint_can_root:
@@ -90,6 +120,8 @@ func reset_intro() -> void:
 		_paint_can_root.rotation = Vector3.ZERO
 	if _paint_can_prompt_lbl:
 		_paint_can_prompt_lbl.visible = false
+	if _alley_cutscene_chef:
+		_alley_cutscene_chef.visible = false
 	if _loose_vent_root:
 		_loose_vent_root.visible = true
 	if _loose_vent_blocker:
@@ -120,6 +152,7 @@ func _ready() -> void:
 
 	_build_loose_vent()
 	_build_compact_steep_ramp_and_paint_can()
+	_build_alley_cutscene_chef()
 	_build_sealed_plate()
 	_build_hide_beacon()
 	_build_cutscene_subtitle_ui()
@@ -132,7 +165,40 @@ func _ready() -> void:
 
 
 func _emit_opening_hint() -> void:
-	prompt_requested.emit("Leo parkour theo dãy Thùng Rác bên hẻm để tìm cách phá Cửa Thông Gió vào nhà hàng!", 6.0)
+	prompt_requested.emit("Thùng sơn trên kệ đang RỖNG! Nhặt Sỏi, leo lên kệ trên thả vào thùng rồi đẩy phá cửa thông gió!", 6.0)
+
+
+func try_receive_pebble(pebble: Node3D) -> bool:
+	if phase != IntroPhase.OUTSIDE_LOCKED or _paint_can_root == null or pebble == null:
+		return false
+	# Check if pebble dropped/fell into the open top of the Paint Can!
+	var can_top := _paint_can_root.global_position + Vector3(0.0, 0.16, 0.0)
+	var dist_xz := Vector2(pebble.global_position.x - can_top.x, pebble.global_position.z - can_top.z).length()
+	var dy := pebble.global_position.y - can_top.y
+	if dist_xz <= 0.48 and dy >= -0.25 and dy <= 0.42:
+		if pebble.has_method("consume_item"):
+			pebble.call("consume_item")
+		_stored_pebbles.append(pebble)
+		_pebble_count = _stored_pebbles.size()
+		_refresh_paint_can_pebbles_visual()
+		var am := get_node_or_null("/root/AudioManager")
+		if am and am.has_method("play_sfx_3d"):
+			am.play_sfx_3d("breaker_clack", can_top, 10.0, -2.0, 0.04, 1.25 + float(_pebble_count) * 0.08)
+		if _pebble_count >= REQUIRED_PEBBLES:
+			prompt_requested.emit("🪨 Thùng sơn đã ĐỦ NẶNG (%d/%d)! Xuống bệ nhấn [E] Push!" % [_pebble_count, REQUIRED_PEBBLES], 3.5)
+		else:
+			prompt_requested.emit("🪨 Đã bỏ sỏi vào thùng sơn (%d/%d)" % [_pebble_count, REQUIRED_PEBBLES], 2.2)
+		return true
+	return false
+
+
+func _refresh_paint_can_pebbles_visual() -> void:
+	for i in _can_pebble_visuals.size():
+		if is_instance_valid(_can_pebble_visuals[i]):
+			_can_pebble_visuals[i].visible = (i < _pebble_count)
+	if _paint_can_weight_lbl:
+		_paint_can_weight_lbl.text = "%d/%d" % [_pebble_count, REQUIRED_PEBBLES]
+		_paint_can_weight_lbl.modulate = Color(0.45, 1.0, 0.55) if _pebble_count >= REQUIRED_PEBBLES else Color(1.0, 0.85, 0.42)
 
 
 func _process(delta: float) -> void:
@@ -156,9 +222,10 @@ func _process(delta: float) -> void:
 			_update_paint_can_prompt()
 		IntroPhase.PAINT_CAN_FALLING:
 			_step_paint_can_fall(delta)
+		IntroPhase.ALLEY_CHEF_RESET:
+			_step_alley_chef_reset_cutscene(delta)
 		IntroPhase.VENT_BROKEN_RUSH:
 			_step_footstep_rumble(delta, 0.22)
-			# Mouse crawls through North Vent into the darkened Dining Hall
 			if _mouse.global_position.z > -11.9 and absf(_mouse.global_position.x) < 15.6:
 				_enter_hide_now_phase()
 		IntroPhase.HIDE_NOW_COUNTDOWN:
@@ -180,34 +247,25 @@ func _step_footstep_rumble(delta: float, trauma: float) -> void:
 			_mouse.camera_rig.add_trauma(trauma)
 		var am := get_node_or_null("/root/AudioManager")
 		if am and am.has_method("play_sfx_3d"):
-			am.play_sfx_3d("chef_footstep", Vector3(2.0, 0.0, -4.2), -3.0, randf_range(0.78, 0.92))
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if phase != IntroPhase.OUTSIDE_LOCKED or not _can_in_range:
-		return
-	if event.is_action_pressed("interact"):
-		_trigger_paint_can_push()
-		get_viewport().set_input_as_handled()
+			am.play_sfx_3d("chef_footstep", Vector3(2.0, 0.0, -4.2), 14.0, -3.0, 0.1, randf_range(0.78, 0.92))
 
 
 func _update_paint_can_prompt() -> void:
 	if _paint_can_root == null or _mouse == null:
 		return
 	var dist_xz := Vector2(_mouse.global_position.x - _paint_can_root.global_position.x, _mouse.global_position.z - _paint_can_root.global_position.z).length()
-	var height_ok := _mouse.global_position.y >= 0.55
-	var now_in_range := dist_xz <= 1.75 and height_ok
+	var dy := _mouse.global_position.y - _paint_can_root.global_position.y
+	# Must stand on the Paint Can ledge (NOT on the upper shelf above it!)
+	var now_in_range := dist_xz <= 1.35 and dy >= -0.35 and dy <= 0.24
 	if _paint_can_prompt_lbl:
 		_paint_can_prompt_lbl.visible = now_in_range
-	if now_in_range and not _can_in_range:
-		prompt_requested.emit("[E] Đẩy hộp sơn", 3.0)
 	_can_in_range = now_in_range
 
-	# Direct reliable trigger: press E while in range OR physically bump right into the paint can!
+	# Deliberate [E] Push ONLY (NO auto-push on approach!)
 	var e_down := Input.is_action_pressed("interact") or Input.is_physical_key_pressed(KEY_E)
 	var e_just_pressed := e_down and not _e_key_was_down
 	_e_key_was_down = e_down
-	if now_in_range and (e_just_pressed or dist_xz <= 0.36):
+	if now_in_range and e_just_pressed:
 		_trigger_paint_can_push()
 
 
@@ -219,32 +277,154 @@ func _trigger_paint_can_push() -> void:
 		_paint_can_prompt_lbl.visible = false
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_3d"):
-		am.play_sfx_3d("prop_push", _paint_can_start_pos, -1.0, 1.05)
+		am.play_sfx_3d("prop_push", _paint_can_start_pos, 10.0, -1.0, 0.05, 1.05)
 
 
 func _step_paint_can_fall(delta: float) -> void:
 	if _paint_can_root == null:
 		return
 	_can_anim_t += delta
-	# Phase A (0.00 -> 0.28s): Hộp sơn dịch nhẹ & nghiêng đổ qua mép kệ
+	# Single fixed forward push direction -> tips off ledge -> slides down 65° steep ramp -> hits Vent!
 	if _can_anim_t < 0.28:
 		var u := _can_anim_t / 0.28
 		var ease_u := u * u
 		_paint_can_root.position = _paint_can_start_pos.lerp(Vector3(-2.0, 1.14, -15.72), ease_u)
 		_paint_can_root.rotation_degrees = Vector3(ease_u * 65.0, 0.0, 0.0)
-	# Phase B (0.28 -> 0.58s): Rớt dọc dốc đứng 65° (Z: -15.72 -> -15.22, Y: 1.14 -> 0.18) & tăng tốc mạnh!
 	elif _can_anim_t < 0.58:
 		var u := (_can_anim_t - 0.28) / 0.30
 		var accel := u * u
 		_paint_can_root.position = Vector3(-2.0, lerpf(1.14, 0.18, accel), lerpf(-15.72, -15.22, accel))
 		_paint_can_root.rotation_degrees = Vector3(65.0 + u * 210.0, 0.0, 0.0)
-	# Phase C (0.58 -> 0.90s): Lao thẳng qua hẻm (Z: -15.22 -> -12.78) đập thẳng vào cửa thông gió!
 	elif _can_anim_t < 0.90:
 		var u := (_can_anim_t - 0.58) / 0.32
 		_paint_can_root.position = Vector3(-2.0, 0.18 + sin(u * PI) * 0.09, lerpf(-15.22, -12.78, u))
 		_paint_can_root.rotation_degrees = Vector3(275.0 + u * 340.0, 0.0, 0.0)
 	else:
-		_shatter_loose_vent()
+		if _pebble_count >= REQUIRED_PEBBLES:
+			_shatter_loose_vent()
+		else:
+			_fail_paint_can_too_light()
+
+
+func _fail_paint_can_too_light() -> void:
+	# Paint Can was NOT heavy enough! Clangs off vent, pebbles scatter out, Cutscene Chef walks out of stairs!
+	phase = IntroPhase.ALLEY_CHEF_RESET
+	_alley_reset_t = 0.0
+	_alley_reset_step = 0
+	_tutorial_lost_triggered = false
+
+	# Scatter any pebbles inside the can back onto the alley floor!
+	for p in _stored_pebbles:
+		if is_instance_valid(p) and p.has_method("scatter_to_alley_floor"):
+			var v := Vector3(randf_range(-2.4, 2.4), randf_range(2.4, 3.6), randf_range(-2.8, -1.2))
+			p.call("scatter_to_alley_floor", _vent_pos + Vector3(0.0, 0.25, -0.35), v)
+	_stored_pebbles.clear()
+	_pebble_count = 0
+	_refresh_paint_can_pebbles_visual()
+
+	# Bounce Paint Can back slightly onto the alley floor
+	if _paint_can_root:
+		_paint_can_root.position = Vector3(-2.0, 0.16, -13.65)
+		_paint_can_root.rotation_degrees = Vector3(88.0, 18.0, 0.0)
+
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("breaker_clack", _vent_pos, 14.0, 2.0, 0.05, 0.72)
+	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+		_mouse.camera_rig.add_trauma(0.32)
+
+	if _cutscene_ui:
+		_cutscene_ui.visible = true
+	_set_cutscene_subtitle("CẢNH BÁO", "Thùng sơn quá nhẹ, không vỡ cửa! TRỐN NGAY — Đầu Bếp đang bước ra từ cầu thang!!")
+
+
+func _step_alley_chef_reset_cutscene(delta: float) -> void:
+	# Pure scripted Cutscene Chef (NOT real ChefAI!): walks from Back Stairs -> Paint Can -> resets it -> leaves!
+	_alley_reset_t += delta
+	var stairs_pos := Vector3(-7.6, 0.05, -14.8)
+	var can_pickup_pos := Vector3(-2.4, 0.05, -14.4)
+
+	# 0.0 -> 1.6s: Grace period to hide while Back Stairs door slams open & footsteps approach!
+	if _alley_reset_t < 1.6:
+		_step_footstep_rumble(delta, 0.20)
+		return
+
+	if _alley_cutscene_chef:
+		_alley_cutscene_chef.visible = true
+
+	# 1.6 -> 3.6s: Cutscene Chef walks out from Back Stairs toward the fallen Paint Can cursing kids!
+	if _alley_reset_t < 3.6:
+		if _alley_reset_step < 1:
+			_alley_reset_step = 1
+			_set_cutscene_subtitle("ĐẦU BẾP (CẦU THANG SAU)", "Lũ trẻ hư nào lại nghịch phá ngoài hẻm thế này?!")
+		var u := (_alley_reset_t - 1.6) / 2.0
+		if _alley_cutscene_chef:
+			_alley_cutscene_chef.texture = CHEF_WALK_TEX
+			_alley_cutscene_chef.hframes = 4
+			_alley_cutscene_chef.vframes = 5
+			_alley_cutscene_chef.frame = 8 + (int(floor(_alley_reset_t * 6.0)) % 4)
+			_alley_cutscene_chef.flip_h = false
+			_alley_cutscene_chef.position = stairs_pos.lerp(can_pickup_pos, u)
+		_step_footstep_rumble(delta, 0.16)
+		# Check Tutorial Lost Ending: if mouse is out in the open alley (not hidden & below Y < 0.75)
+		if _alley_reset_t > 2.3 and not _tutorial_lost_triggered and _is_mouse_exposed_in_alley():
+			_trigger_tutorial_lost_ending()
+			return
+	# 3.6 -> 5.4s: Cutscene Chef bends down, picks up Paint Can & puts it back upright on the ledge!
+	elif _alley_reset_t < 5.4:
+		if _alley_reset_step < 2:
+			_alley_reset_step = 2
+			if _paint_can_root:
+				_paint_can_root.position = _paint_can_start_pos
+				_paint_can_root.rotation = Vector3.ZERO
+			_set_cutscene_subtitle("ĐẦU BẾP (CẦU THANG SAU)", "Đặt lại thùng sơn lên kệ đã... Đừng để tao bắt gặp đứa nào nữa!")
+		if _alley_cutscene_chef:
+			_alley_cutscene_chef.texture = CHEF_BEND_TEX
+			_alley_cutscene_chef.hframes = 4
+			_alley_cutscene_chef.vframes = 2
+			_alley_cutscene_chef.frame = 2
+			_alley_cutscene_chef.position = can_pickup_pos
+		if not _tutorial_lost_triggered and _is_mouse_exposed_in_alley():
+			_trigger_tutorial_lost_ending()
+			return
+	# 5.4 -> 7.2s: Cutscene Chef walks back to the Back Kitchen Stairs and disappears inside!
+	elif _alley_reset_t < 7.2:
+		var u := (_alley_reset_t - 5.4) / 1.8
+		if _alley_cutscene_chef:
+			_alley_cutscene_chef.texture = CHEF_WALK_TEX
+			_alley_cutscene_chef.hframes = 4
+			_alley_cutscene_chef.vframes = 5
+			_alley_cutscene_chef.frame = 8 + (int(floor(_alley_reset_t * 6.0)) % 4)
+			_alley_cutscene_chef.flip_h = true
+			_alley_cutscene_chef.position = can_pickup_pos.lerp(stairs_pos, u)
+		_step_footstep_rumble(delta, 0.12)
+	else:
+		if _alley_cutscene_chef:
+			_alley_cutscene_chef.visible = false
+		if _cutscene_ui:
+			_cutscene_ui.visible = false
+		phase = IntroPhase.OUTSIDE_LOCKED
+		prompt_requested.emit("Đầu Bếp đã vào bếp! Hãy bỏ đủ %d viên Sỏi vào thùng sơn trước khi đẩy!" % REQUIRED_PEBBLES, 4.5)
+
+
+func _is_mouse_exposed_in_alley() -> bool:
+	if _mouse == null or not is_instance_valid(_mouse):
+		return false
+	if _mouse.is_hidden_in_hide_zone():
+		return false
+	# Safe if perched high up on Dumpster / Upper Shelf (Y >= 0.85) or far right past X > 6.5
+	if _mouse.global_position.y >= 0.85 or _mouse.global_position.x > 6.5:
+		return false
+	return true
+
+
+func _trigger_tutorial_lost_ending() -> void:
+	_tutorial_lost_triggered = true
+	if _cutscene_ui:
+		_cutscene_ui.visible = false
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_method("trigger_death"):
+		gm.trigger_death("💀 TUTORIAL LOST ENDING: Bạn không kịp trốn khi Đầu Bếp ra kiểm tra thùng sơn ngoài hẻm!")
 
 
 func _shatter_loose_vent() -> void:
@@ -263,7 +443,7 @@ func _shatter_loose_vent() -> void:
 		_mouse.camera_rig.add_trauma(0.58)
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_3d"):
-		am.play_sfx_3d("prop_crash", _vent_pos, 2.5, 0.92)
+		am.play_sfx_3d("prop_crash", _vent_pos, 16.0, 2.5, 0.05, 0.92)
 	prompt_requested.emit("💥 CỬA THÔNG GIÓ ĐÃ BỊ ĐẬP VĂNG! Chui vào bên trong ngay!", 5.0)
 
 
@@ -272,7 +452,7 @@ func _enter_hide_now_phase() -> void:
 	_hide_countdown = 0.0
 	if _hide_beacon_root:
 		_hide_beacon_root.visible = true
-	prompt_requested.emit("⚠️ ĐẦU BẾP ĐANG ĐI RA! Chạy TRỐN NGAY vào gầm bàn có mũi tên chỉ!", 5.5)
+	prompt_requested.emit("⚠️ ĐẦU BẾP ĐANG ĐI RA! Trốn ngay vào gầm bàn có mũi tên chỉ!", 5.0)
 
 
 func _start_chef_vent_cutscene() -> void:
@@ -283,7 +463,6 @@ func _start_chef_vent_cutscene() -> void:
 		_hide_beacon_root.visible = false
 	if _cutscene_ui:
 		_cutscene_ui.visible = true
-	# Chef enters Dining Hall & flips the Dining Hall lights ON!
 	_set_dining_hall_lights(true)
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_2d"):
@@ -301,7 +480,6 @@ func _step_chef_vent_cutscene(delta: float) -> void:
 	var inspect_pos := Vector3(-2.0, 0.05, -11.35)
 	var exit_pos := Vector3(5.5, 0.05, -4.2)
 
-	# Step 0 (0.0s -> 1.6s): Chef walks from Dining door across to the broken vent
 	if _cutscene_t < 1.6:
 		var u := _cutscene_t / 1.6
 		if _chef and is_instance_valid(_chef):
@@ -310,7 +488,6 @@ func _step_chef_vent_cutscene(delta: float) -> void:
 				_chef.billboard.facing_angle_rad = _chef.get_facing_to_position(_vent_pos)
 				_chef.billboard.set_anim_state(ChefBillboard.AnimState.WALK)
 		_step_footstep_rumble(delta, 0.14)
-	# Step 1 (1.6s -> 4.0s): Chef bends down to inspect & hammer/seal the broken vent + dramatic line!
 	elif _cutscene_t < 4.0:
 		if _cutscene_step < 1:
 			_cutscene_step = 1
@@ -327,7 +504,6 @@ func _step_chef_vent_cutscene(delta: float) -> void:
 				_chef.billboard.facing_angle_rad = _chef.get_facing_to_position(_vent_pos)
 				_chef.billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
 				_chef.billboard.set_posture_pose("HIDE_TELEGRAPH")
-	# Step 2 (4.0s -> 5.8s): Chef stands up & walks back into the Kitchen!
 	elif _cutscene_t < 5.8:
 		if _cutscene_step < 2:
 			_cutscene_step = 2
@@ -339,7 +515,6 @@ func _step_chef_vent_cutscene(delta: float) -> void:
 				_chef.billboard.facing_angle_rad = _chef.get_facing_to_position(exit_pos)
 				_chef.billboard.set_posture_pose("NORMAL")
 				_chef.billboard.set_anim_state(ChefBillboard.AnimState.WALK)
-		# Once Chef steps back through the Kitchen door (X >= 2.0), flip Dining Hall lights OFF!
 		if _chef and _chef.global_position.x >= 2.0 and _dining_lights_on:
 			_set_dining_hall_lights(false)
 			var am := get_node_or_null("/root/AudioManager")
@@ -369,13 +544,12 @@ func _finish_cutscene_and_start_game() -> void:
 		if _chef.billboard:
 			_chef.billboard.set_posture_pose("NORMAL")
 		_chef.set_ai_active(true)
-	prompt_requested.emit("🔒 Ống thông gió đã bị bịt kín! Cuộc đột nhập trộm Phô Mai Hoàng Gia chính thức bắt đầu!", 5.0)
+	prompt_requested.emit("🔒 Ống thông gió đã bị bịt kín! Cuộc đột nhập chính thức bắt đầu!", 4.5)
 
 
 func _update_dynamic_dining_lights() -> void:
 	if _chef == null or not is_instance_valid(_chef):
 		return
-	# Dining Hall lights stay OFF when empty; Chef flips them ON when he walks into Dining Hall (unless blackout!)
 	var blackout := _chef.is_blackout_active
 	var chef_in_dining := _chef.global_position.x < 1.85
 	var want_on := chef_in_dining and not blackout
@@ -555,7 +729,7 @@ func _build_loose_vent() -> void:
 
 
 func _build_compact_steep_ramp_and_paint_can() -> void:
-	# Subtle, compact 65° steep ramp ("dốc đứng") tucked tightly against the crate ledge (~0.45m Z footprint!)
+	# Subtle, compact 65° steep ramp ("dốc đứng") tucked tightly against the crate ledge
 	var ramp := StaticBody3D.new()
 	ramp.name = "AlleySteepRamp"
 	ramp.collision_layer = 1
@@ -578,6 +752,7 @@ func _build_compact_steep_ramp_and_paint_can() -> void:
 	ramp.add_child(rmi)
 	add_child(ramp)
 
+	# Empty open-top Paint Can ("Thùng Sơn Rỗng") on top of the crate ledge
 	_paint_can_root = Node3D.new()
 	_paint_can_root.name = "AlleyPaintCan"
 	_paint_can_root.position = _paint_can_start_pos
@@ -594,10 +769,14 @@ func _build_compact_steep_ramp_and_paint_can() -> void:
 	label_mat.roughness = 0.52
 	label_mat.next_pass = _outline_mat
 
+	var hollow_mat := StandardMaterial3D.new()
+	hollow_mat.albedo_color = Color(0.08, 0.07, 0.06)
+	hollow_mat.roughness = 0.95
+
 	var body_mi := MeshInstance3D.new()
 	var bm := CylinderMesh.new()
-	bm.top_radius = 0.14
-	bm.bottom_radius = 0.13
+	bm.top_radius = 0.15
+	bm.bottom_radius = 0.135
 	bm.height = 0.32
 	bm.radial_segments = 16
 	body_mi.mesh = bm
@@ -606,34 +785,78 @@ func _build_compact_steep_ramp_and_paint_can() -> void:
 
 	var band_mi := MeshInstance3D.new()
 	var band_m := CylinderMesh.new()
-	band_m.top_radius = 0.144
-	band_m.bottom_radius = 0.137
+	band_m.top_radius = 0.154
+	band_m.bottom_radius = 0.142
 	band_m.height = 0.17
 	band_m.radial_segments = 16
 	band_mi.mesh = band_m
 	band_mi.material_override = label_mat
 	_paint_can_root.add_child(band_mi)
 
-	var lid_mi := MeshInstance3D.new()
-	var lid_m := CylinderMesh.new()
-	lid_m.top_radius = 0.148
-	lid_m.bottom_radius = 0.148
-	lid_m.height = 0.03
-	lid_m.radial_segments = 16
-	lid_mi.mesh = lid_m
-	lid_mi.position = Vector3(0.0, 0.16, 0.0)
-	lid_mi.material_override = tin_mat
-	_paint_can_root.add_child(lid_mi)
+	# Dark hollow open top so player clearly sees the Paint Can is EMPTY!
+	var open_top := MeshInstance3D.new()
+	var otm := CylinderMesh.new()
+	otm.top_radius = 0.132
+	otm.bottom_radius = 0.132
+	otm.height = 0.02
+	open_top.mesh = otm
+	open_top.position = Vector3(0.0, 0.155, 0.0)
+	open_top.material_override = hollow_mat
+	_paint_can_root.add_child(open_top)
 
+	# Pebbles stacking visibly inside the open Paint Can (0..3)
+	var p_mat := StandardMaterial3D.new()
+	p_mat.albedo_color = Color(0.50, 0.47, 0.42)
+	p_mat.roughness = 0.85
+	var p_offsets := [Vector3(-0.04, 0.14, 0.02), Vector3(0.045, 0.15, -0.02), Vector3(0.0, 0.175, 0.0)]
+	_can_pebble_visuals.clear()
+	for po in p_offsets:
+		var pmi := MeshInstance3D.new()
+		var psm := SphereMesh.new()
+		psm.radius = 0.055
+		psm.height = 0.08
+		pmi.mesh = psm
+		pmi.position = po
+		pmi.material_override = p_mat
+		pmi.visible = false
+		_paint_can_root.add_child(pmi)
+		_can_pebble_visuals.append(pmi)
+
+	# Tiny weight indicator (0/3)
+	_paint_can_weight_lbl = Label3D.new()
+	_paint_can_weight_lbl.text = "0/3"
+	_paint_can_weight_lbl.position = Vector3(0.0, 0.30, 0.0)
+	_paint_can_weight_lbl.pixel_size = 0.0024
+	_paint_can_weight_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_paint_can_weight_lbl.modulate = Color(1.0, 0.85, 0.42)
+	_paint_can_weight_lbl.outline_size = 5
+	_paint_can_root.add_child(_paint_can_weight_lbl)
+
+	# Minimalist tiny "[E] Push" prompt
 	_paint_can_prompt_lbl = Label3D.new()
-	_paint_can_prompt_lbl.text = "[E] Đẩy"
-	_paint_can_prompt_lbl.position = Vector3(0.0, 0.42, 0.0)
-	_paint_can_prompt_lbl.pixel_size = 0.0045
+	_paint_can_prompt_lbl.text = "[E] Push"
+	_paint_can_prompt_lbl.position = Vector3(0.0, 0.44, 0.0)
+	_paint_can_prompt_lbl.pixel_size = 0.0028
 	_paint_can_prompt_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_paint_can_prompt_lbl.modulate = Color(1.0, 0.90, 0.48)
-	_paint_can_prompt_lbl.outline_size = 8
+	_paint_can_prompt_lbl.no_depth_test = true
+	_paint_can_prompt_lbl.modulate = Color(1.0, 0.92, 0.56)
+	_paint_can_prompt_lbl.outline_size = 6
 	_paint_can_prompt_lbl.visible = false
 	_paint_can_root.add_child(_paint_can_prompt_lbl)
+
+
+func _build_alley_cutscene_chef() -> void:
+	_alley_cutscene_chef = Sprite3D.new()
+	_alley_cutscene_chef.name = "ChefAlleyCutsceneSprite"
+	_alley_cutscene_chef.texture = CHEF_WALK_TEX
+	_alley_cutscene_chef.hframes = 4
+	_alley_cutscene_chef.vframes = 5
+	_alley_cutscene_chef.pixel_size = 0.0062
+	_alley_cutscene_chef.offset = Vector2(0, 240)
+	_alley_cutscene_chef.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	_alley_cutscene_chef.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	_alley_cutscene_chef.visible = false
+	add_child(_alley_cutscene_chef)
 
 
 func _build_sealed_plate() -> void:
@@ -673,12 +896,12 @@ func _build_hide_beacon() -> void:
 	add_child(_hide_beacon_root)
 
 	var lbl := Label3D.new()
-	lbl.text = "▼ TRỐN NGAY VÀO GẦM BÀN NÀY! ▼"
-	lbl.pixel_size = 0.0055
+	lbl.text = "▼ TRỐN NGAY! ▼"
+	lbl.pixel_size = 0.0045
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lbl.no_depth_test = true
 	lbl.modulate = Color(1.0, 0.88, 0.28)
-	lbl.outline_size = 10
+	lbl.outline_size = 9
 	_hide_beacon_root.add_child(lbl)
 
 	var glow := OmniLight3D.new()

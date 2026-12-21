@@ -622,10 +622,11 @@ func _build_outdoor_trash_alley() -> void:
 
 	# West Dead-End Wall (X = -10.5) + Back Kitchen Service Stairs ("Cầu thang vào bếp")
 	_add_solid_box(alley, Vector3(-10.55, 2.5, -14.85), Vector3(0.35, 5.0, 4.7), mat_neighbor, Vector3.ZERO, true)
-	# Concrete/wood stairs rising along South-West corner of alley up to a full-height locked back kitchen door (NO iron gate!)
+	# Concrete/wood stairs rising along South-West corner of alley — SOLID ALL THE WAY TO FLOOR (ZERO gap underneath!)
 	_add_solid_box(alley, Vector3(-8.8, 0.55, -13.45), Vector3(3.1, 1.10, 1.45), _mat_wood_dark, Vector3.ZERO, true)
 	for s_i in 4:
-		_add_solid_box(alley, Vector3(-7.0 + float(s_i) * 0.28, 0.90 - float(s_i) * 0.22, -13.45), Vector3(0.30, 0.22, 1.38), _mat_wood_warm)
+		var step_top := 0.90 - float(s_i) * 0.22
+		_add_solid_box(alley, Vector3(-7.0 + float(s_i) * 0.28, step_top * 0.5, -13.45), Vector3(0.30, step_top, 1.42), _mat_wood_warm)
 	# Wooden/iron handrail ("lan can") along the stairs and upper landing
 	for rx in [-10.1, -8.8, -7.35]:
 		_add_solid_cyl(alley, Vector3(rx, 1.52, -14.14), 0.035, 0.84, _mat_cast_iron)
@@ -739,6 +740,19 @@ func _build_outdoor_trash_alley() -> void:
 	# Step 4: Paint Can Wooden Crate Ledge at X = -2.0, Z = -16.28, top Y = 1.00m (directly opposite Loose Vent at X = -2.0, Z = -12.65!)
 	_add_solid_box(alley, Vector3(-2.0, 0.50, -16.28), Vector3(1.18, 1.00, 1.05), _mat_wood_warm, Vector3.ZERO, true)
 	_add_visual_box(alley, Vector3(-2.0, 1.01, -16.28), Vector3(1.22, 0.04, 1.09), _mat_wood_honey)
+
+	# Step 5: Upper Parkour Shelf ABOVE the Paint Can so mouse can drop Pebbles straight into its open top!
+	# Mid stepping bracket from Dumpster (Y=1.00) -> Mid Shelf (Y=1.24) -> Upper Shelf (Y=1.50)
+	_add_solid_box(alley, Vector3(-0.88, 1.22, -16.62), Vector3(0.66, 0.08, 0.56), _mat_wood_warm)
+	_add_visual_box(alley, Vector3(-0.88, 1.12, -16.86), Vector3(0.08, 0.20, 0.10), _mat_cast_iron)
+	_add_solid_box(alley, Vector3(-2.0, 1.50, -16.52), Vector3(1.26, 0.08, 0.68), _mat_wood_honey)
+	for bx in [-2.45, -1.55]:
+		_add_visual_box(alley, Vector3(bx, 1.38, -16.82), Vector3(0.07, 0.22, 0.14), _mat_cast_iron)
+
+	# Alley Hide Zones (so mouse can hide from Cutscene Chef if Paint Can was too light!)
+	_add_hide_zone(alley, Vector3(-3.3, 0.14, -16.35), "Khe sau Kệ Thùng Sơn")
+	_add_hide_zone(alley, Vector3(2.2, 0.14, -16.25), "Khe cạnh Thùng Rác Lớn")
+	_add_hide_zone(alley, Vector3(-4.6, 0.14, -15.75), "Sau Thùng Gỗ Hẻm")
 
 	# Extra natural alley clutter toward the street mouth (trash bags, round bin, crates)
 	_add_solid_cyl(alley, Vector3(10.8, 0.24, -16.25), 0.34, 0.48, mat_trash_can)

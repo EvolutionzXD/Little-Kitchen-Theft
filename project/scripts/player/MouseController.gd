@@ -1,6 +1,16 @@
 extends CharacterBody3D
 class_name MouseController
-## Third-person 3D controller for the tiny mouse with stamina, wire climb, 3-pt loudness, and WASD struggle.
+## ============================================================================
+## MouseController — Third-Person 3D Mouse Player Controller
+## ============================================================================
+## Responsibilities:
+##   - Movement: Walk, Ctrl Sprint (stamina), Shift/C Silent Crouch, Jump, PushableProp pushing.
+##   - Stealth: 3-point loudness emission via SoundEventBus, HideZone under-cover detection,
+##     surface creak/water detection, high-fall impact noise.
+##   - Interactions: Wire climbing & mantling, HeavyFoodItem dragging (Royal Cheese),
+##     and WASD alternating Struggle escape mini-game when grabbed by ChefAI.
+## Dependencies: CameraRig, Billboard8Dir, GameManager, SoundEventBus, AudioManager.
+## ============================================================================
 
 const SAFE_INNER_MIN_X: float = -15.55
 const SAFE_INNER_MAX_X: float = 15.55
@@ -20,7 +30,7 @@ signal death_sequence_started(duration: float)
 @export var sprint_speed: float = 4.2
 @export var crouch_speed: float = 0.72
 @export var acceleration: float = 16.0
-@export var jump_velocity: float = 3.2
+@export var jump_velocity: float = 3.55
 @export var gravity: float = 12.5
 @export var push_prop_force: float = 1.45
 
@@ -678,37 +688,9 @@ func _handle_movement(delta: float) -> void:
 		_creak_timer = 0.0
 
 
-func _push_rigid_bodies(move_dir: Vector3 = Vector3.ZERO, target_speed: float = 0.0, jumped_this_frame: bool = false) -> void:
-	var horiz_speed := Vector2(velocity.x, velocity.z).length()
-	var input_active := move_dir.length_squared() > 0.01
-	if horiz_speed < 0.12 and not input_active:
-		return
-	var effective_speed := maxf(horiz_speed, target_speed * 0.65) if input_active else horiz_speed
-	var pushed_ids: Dictionary = {}
-	var dt := get_physics_process_delta_time()
-	for i in get_slide_collision_count():
-		var col := get_slide_collision(i)
-		var collider := col.get_collider()
-		if collider is RigidBody3D:
-			var rb := collider as RigidBody3D
-			var rid_id := rb.get_instance_id()
-			if pushed_ids.has(rid_id):
-				continue
-			var normal := col.get_normal()
-			# Don't push props when standing on top of them (so crates work as jump steps)
-			if absf(normal.y) > 0.65:
-				continue
-			# Prevent curved sphere props from popping the mouse upward off the floor
-			if not jumped_this_frame and velocity.y > 0.0:
-				velocity.y = 0.0
-			var push_dir := Vector3(-normal.x, 0.0, -normal.z)
-			if push_dir.length_squared() < 0.001:
-				continue
-			push_dir = push_dir.normalized()
-			pushed_ids[rid_id] = true
-			if Vector2(rb.linear_velocity.x, rb.linear_velocity.z).length() < 1.8:
-				var speed_factor := clampf(effective_speed / maxf(walk_speed, 0.1), 0.5, 1.5)
-				rb.apply_central_impulse(push_dir * push_prop_force * speed_factor * minf(rb.mass, 1.4) * dt * 8.0)
+func _push_rigid_bodies(_move_dir: Vector3 = Vector3.ZERO, _target_speed: float = 0.0, _jumped_this_frame: bool = false) -> void:
+	# Disabled automatic body-bump pushing: PushableProp boxes now use deliberate [E] Push (mouse->prop vector)!
+	return
 
 
 func start_climbing(wire: ClimbableWire) -> bool:

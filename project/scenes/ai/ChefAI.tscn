@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scripts/ai/ChefController.gd" id="1_ctrl"]
 [ext_resource type="Script" path="res://scripts/ai/ChefBillboard.gd" id="2_bb"]
@@ -11,6 +11,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/chef_armless_8dir.png" id="9_armless"]
 [ext_resource type="Texture2D" path="res://assets/sprites/chef_prone_4dir.png" id="10_prone"]
 [ext_resource type="Texture2D" path="res://assets/sprites/chef_reach_hand_4dir.png" id="11_hand"]
+[ext_resource type="Texture2D" path="res://assets/sprites/chef_slip_5dir.png" id="12_slip"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_chef"]
 radius = 0.34
@@ -69,6 +70,7 @@ bend_texture = ExtResource("8_bend")
 armless_texture = ExtResource("9_armless")
 prone_texture = ExtResource("10_prone")
 reach_hand_texture = ExtResource("11_hand")
+slip_sheet_texture = ExtResource("12_slip")
 
 [node name="ReachingHandSprite" type="Sprite3D" parent="."]
 visible = false

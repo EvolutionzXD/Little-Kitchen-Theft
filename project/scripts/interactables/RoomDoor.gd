@@ -5,9 +5,9 @@ class_name RoomDoor
 
 signal door_state_changed(is_open: bool)
 
-@export_range(0.18, 0.50, 0.01) var bottom_gap_height: float = 0.26:
+@export_range(0.0, 0.50, 0.01) var bottom_gap_height: float = 0.0:
 	set(value):
-		bottom_gap_height = clampf(value, 0.18, 0.50)
+		bottom_gap_height = clampf(value, 0.0, 0.50)
 		if is_node_ready():
 			_apply_door_style()
 

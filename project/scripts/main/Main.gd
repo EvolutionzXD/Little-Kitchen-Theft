@@ -1,7 +1,18 @@
 extends Node3D
-## Root scene wiring the greybox level, mouse player, chef villain, suspicion, HUD, struggle overlay, and death menu.
+## ============================================================================
+## Main — Root Game Scene Coordinator (Composition Root)
+## ============================================================================
+## Responsibilities:
+##   - Wires all runtime subsystems: MousePlayer, ChefAI, ChefSuspicion, Kitchen_Greybox,
+##     AlleyIntroSequence, HelloNeighborPuzzleSystem, AtmosphereDarknessController,
+##     BananaPeelProp items, OutOfBoundsDeadzone, and all UI overlays (MainMenu, PauseMenu,
+##     PrototypeHUD, StruggleOverlay, DeathMenu, EndingScreen, NoteViewerUI, MouseSenseUI).
+##   - Bridges global signals from GameManager & AudioManager to gameplay and HUD layers.
+##   - Manages debug hotkeys (F2 Overview Cam, F4 Vision Drawer, M Minimap).
+## ============================================================================
 
 const BANANA_PEEL_SCRIPT := preload("res://scripts/interactables/BananaPeelProp.gd")
+const PEBBLE_ITEM_SCRIPT := preload("res://scripts/interactables/PebbleItem.gd")
 
 @onready var mouse_player: MouseController = $MousePlayer
 @onready var chef_ai: ChefController = $ChefAI
@@ -34,6 +45,7 @@ func _ready() -> void:
 	_setup_darkness_controller()
 	_setup_puzzle_system()
 	_setup_alley_intro()
+	_setup_alley_pebbles()
 	_setup_banana_peels()
 	_setup_out_of_bounds_deadzone()
 	_setup_debug_tools()
@@ -598,6 +610,30 @@ func _setup_alley_intro() -> void:
 		_alley_intro.prompt_requested.connect(func(msg: String, dur: float):
 			prototype_hud.set_prompt_text(msg, dur)
 		)
+
+
+func _setup_alley_pebbles() -> void:
+	var pebble_spots := [
+		Vector3(3.8, 0.055, -15.1),
+		Vector3(6.6, 0.055, -15.3),
+		Vector3(1.8, 0.055, -14.3),
+		Vector3(-0.6, 0.055, -14.7),
+		Vector3(-4.1, 0.055, -14.9),
+	]
+	for i in pebble_spots.size():
+		var pebble: Node3D = PEBBLE_ITEM_SCRIPT.new()
+		pebble.name = "AlleyPebble_%d" % i
+		pebble.position = pebble_spots[i]
+		add_child(pebble)
+		if pebble.has_method("bind_mouse"):
+			pebble.call("bind_mouse", mouse_player)
+		if pebble.has_method("bind_alley_intro"):
+			pebble.call("bind_alley_intro", _alley_intro)
+		if prototype_hud:
+			if pebble.has_signal("item_picked_up"):
+				pebble.connect("item_picked_up", prototype_hud.add_inventory_item)
+			if pebble.has_signal("item_dropped"):
+				pebble.connect("item_dropped", prototype_hud.remove_inventory_item)
 
 
 func _setup_banana_peels() -> void:

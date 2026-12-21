@@ -2,7 +2,7 @@
 
 Game **Stealth / Explore / Puzzle** góc nhìn thứ ba kết hợp **Môi trường 3D viền mực đen (Ink Outline)** và **Nhân vật 2D Paper-3D Billboard (512px)**, phát triển trên **Godot 4.6 (GDScript — Forward Plus)**.
 
-Người chơi vào vai một chú chuột nhỏ bắt đầu từ **Hẻm Bãi Rác ngoài trời** bên hông nhà hàng gỗ hổ phách cổ điển (*Ratatouille × Bendy*), phá cửa thông gió lẻn vào trong, tận dụng bóng tối, đồ vật vật lý, cầu dao cúp điện và các manh mối để đánh lạc hướng Lão Đầu Bếp (`ChefAI`), trộm **Phô Mai Hoàng Gia** và thoát thân.
+Người chơi vào vai chú chuột nhỏ bắt đầu từ **Hẻm Bãi Rác phía Bắc** bên hông nhà hàng gỗ hổ phách cổ điển (*Ratatouille × Bendy*), giải câu đố **Thùng Sơn Rỗng + Nhặt Sỏi** để phá cửa thông gió lẻn vào trong, tận dụng bóng tối, bẫy vỏ chuối, cầu dao cúp điện và các manh mối để đánh lạc hướng Lão Đầu Bếp (`ChefAI`), trộm **Phô Mai Hoàng Gia** và thoát thân.
 
 ---
 
@@ -11,91 +11,92 @@ Người chơi vào vai một chú chuột nhỏ bắt đầu từ **Hẻm Bãi 
 | Phím / Thao tác | Chức năng |
 | :--- | :--- |
 | **`W / A / S / D`** | Di chuyển (nhấn luân phiên để giãy thoát khi bị tóm) |
-| **`Shift`** (hoặc **`C`**) | **Sneak / Cúi người siêu chậm & im lặng** — chui gầm tủ, hầm chuột, khe dưới cửa |
+| **`Shift`** (hoặc **`C`**) | **Sneak / Cúi người siêu chậm & im lặng** — chui gầm tủ, hầm chuột |
 | **`Ctrl`** | Chạy nước rút (`Sprint` — tốn thể lực, tạo tiếng ồn) |
-| **`Space`** | Nhảy / Chuyển nhanh thoại ở Cutscene |
-| **`[E]` (`interact`)** | Tương tác chính: gạt Cầu dao tổng, nhặt Chìa khóa đồng, mở Lồng Phô Mai, nhặt đồ kệ cao |
-| **`[Q]` (`env_interact`)** | Tương tác môi trường: kích hoạt Đồng hồ hẹn giờ, Kéo/Buông Phô Mai Hoàng Gia, Đọc Note, Thoát ở lối thoát |
-| **`Cuộn chuột`** | Đổi ô đang chọn trong **3 Vòng Tròn cầm đồ** |
-| **`Chuột phải`** | Giữ để xoay camera (*Roblox Drag*) hoặc buông nhanh đồ nặng |
-| **`1 - 4` / `V`** | Chuyển nhanh 4 chế độ Camera (Roblox Drag, Smooth Turn, Fixed 45°, Auto-Fix) |
-| **`⚙ Cài đặt`** / **`Esc`** | Mở bảng Cài đặt & toàn bộ nút Debug / Tạm dừng |
-| **`F2` / `F3` / `F4` / `M`** | Phím tắt Debug: Camera toàn cảnh (`F2`), Bảng thông số (`F3`), Tầm nhìn & Âm thanh 3D (`F4`), Minimap lưới A\* 2D (`M`) |
+| **`Space`** | Nhảy (`jump_velocity = 3.55`, ~`0.50m`) / Chuyển thoại Cutscene |
+| **`[E]` (`interact`)** | **`[E] Grab`** nhặt Sỏi / Vỏ Chuối; **`[E] Push`** đẩy hộp gỗ (`PushableProp`) hoặc Thùng Sơn; gạt Cầu dao, nhặt Chìa đồng, mở Lồng Phô Mai |
+| **`[Q]` (`drag_action`)** | **`[Q] Drop`** thả Sỏi / nhả Vỏ Chuối làm bẫy; Kéo/Buông Phô Mai Hoàng Gia; Đọc Note; Hẹn giờ; Thoát |
+| **`Chuột phải`** | Giữ xoay camera (*Roblox Drag* — hoạt động ở **mọi chế độ camera**) |
+| **`1 - 4` / `V`** | Đổi 4 chế độ Camera (Roblox Drag, Smooth Turn, Fixed 45°, Auto-Fix) |
+| **`⚙ Cài đặt`** / **`Esc`** | Mở màn hình **`PauseMenu`** duy nhất (Âm thanh, Camera, Độ nhạy, toàn bộ nút Debug) |
+| **`F2` / `F3` / `F4` / `M`** | Phím tắt Debug: Camera toàn cảnh (`F2`), Bảng thông số (`F3`), Tầm nhìn 3D (`F4`), Minimap A\* 2D (`M`) |
 
 ---
 
-## 2. Các tính năng đã có trong game
+## 2. Kiến trúc Code & Hệ thống Kế thừa OOP (Đọc trước khi sửa code!)
 
-### 2.1. Màn Giới Thiệu Hẻm Bãi Rác Ngoài Trời (`AlleyIntroSequence.gd`)
-- **Không gian ngoài trời có bầu trời đêm trăng sao (`night_sky_vintage.gdshader`):** Con hẻm hẹp nằm ngang kẹp giữa 2 bức tường nhà, mở thẳng ra **Con Đường Phố Đêm** có vạch kẻ vàng và **xe hơi cổ đèn pha sáng chạy qua** (tự tắt khi chuột vào trong nhà để nhẹ máy).
-- **Câu đố vật lý quán tính:** Chuột đẩy thùng gỗ kê chân leo lên nóc **Thùng Rác Lớn** (đặt đối diện trực diện cửa thông gió), đẩy **Quả Cầu Sắt Nặng** trượt thẳng theo **Tấm Ván Dốc** để tích quán tính đập vỡ bung **Cửa Thông Gió Lỏng**.
-- **Chuyển cảnh vào nhà hàng:** Sau khi lưới sắt vỡ, **mặt đất rung chuyển liên tục** theo nhịp bước chân khổng lồ cho tới khi chuột chui vào trong nhà trốn; lúc này Đầu Bếp cúi xuống ngoài hẻm (`chef_bend_8dir.png`) sửa và **bịt kín cửa thông gió**, khóa lối quay ra bãi rác.
+> **Quy tắc kiến trúc:** Mọi script trong `project/scripts/` đều có docstring `##` ở đầu file. Khi thêm vật phẩm mới, **luôn kế thừa** từ lớp cha thay vì viết lặp lại từ đầu, và dùng `preload("res://...")` trong `Main.gd` khi tạo class mới để tránh lỗi cache `class_name`.
 
-### 2.2. Bản đồ Nhà Hàng `32m × 25m` & Mỹ thuật Viền Mực Đen (`RestaurantMapBuilder.gd`)
-- **Phong cách đồng nhất 2D–3D:** Toàn bộ tường, cửa, nội thất và model 3D gắn shader viền mực đen (`ink_outline.gdshader`) trên nền bảng màu **vàng gỗ cổ – hổ phách – đồng thau – nâu mực tối**, kết hợp **8 model 3D low-poly CC0 (KayKit Restaurant Bits)** (dao, thớt, giá úp đĩa, ghế bar, thùng gỗ, bếp, tủ lạnh...) và hạt bụi vàng (`GoldenDustMotes.gd`).
-- **Bố cục đầy đủ theo sơ đồ nhà hàng:**
-  - **Đông Bắc — `STORAGE` (Kho nguyên liệu):** 3 ngăn kệ kho có gầm trốn + **Cầu Dao Tổng** trên tường Bắc.
-  - **Đông Giữa — `KITCHEN` (Bếp chính):** Vách ngăn chữ L, bếp gas 4 lò + nồi súp đồng đang sôi (`AmbientNoiseZone`), chảo gang, bồn rửa + chồng đĩa, tủ lạnh, **Đảo Bếp trung tâm** có dao phay cắm thớt, giá treo chảo đồng và **Lồng Phô Mai Hoàng Gia khóa 2 lớp**.
-  - **Đông Nam — `RESTROOMS`, `MNG OFFICE`, `EMPLOYEE BREAK AREA`:** 2 nhà vệ sinh đối xứng, **Văn phòng Quản lý** (bàn chữ L giữ **Chìa Khóa Đồng**), khu nghỉ nhân viên, **Vùng Tập Kết (`StashZone`)** và **Khe Cửa Hậu thoát hiểm**.
-  - **Tây Bắc — `PATIO / DINING NORTH`:** 2 đài phun nước bán nguyệt và các cụm bàn ăn 4 ghế xoay chéo 45°.
-  - **Giữa Tây — `FOYER / ENTRY LOBBY`:** Tiền sảnh cửa đôi, quầy lễ tân gỗ và ghế chờ.
-  - **Tây Nam — `MAIN DINING & U-BAR HALL`:** **Quầy Bar hình chữ U** có đảo pha chế, hàng chai rượu & ghế bar, các bàn ăn có đĩa/nến và **Đài Phun Nước tròn trung tâm**.
-- **Cửa tự động (`RoomDoor.tscn`):** Có viền mực đen và **khe hở chân cửa `0.42m`** để chuột chui qua dễ dàng.
+### 2.1 Chuỗi Kế thừa OOP cho Vật phẩm Tương tác (`scripts/interactables/`)
+```text
+Node3D
+ └── InteractableBase.gd       # Base OOP: bind_mouse(), is_mouse_in_range(), tiny Label3D prompt, make_ink_material()
+      └── CarryableItem.gd     # Vật nhặt/thả: [E] Grab -> ngậm trước miệng + HUD 3 vòng -> [Q] Drop rơi có trọng lực
+           ├── PebbleItem.gd   # Sỏi ngoài hẻm: rơi trúng miệng Thùng Sơn -> bị hấp thụ tăng trọng lượng
+           └── BananaPeelProp.gd # Vỏ Chuối: nhả ra sàn làm bẫy -> Đầu Bếp dẫm lên trượt ngã 8 hướng (choáng 3.6s)
 
-### 2.3. Nhân vật Chuột, Vật lý Đẩy Đồ & UI 3 Vòng Tròn
-- **Di chuyển & Vật lý (`MouseController.gd`, `PushableProp.gd`):** Đi bộ, `Shift` sneak cực chậm không gây tiếng, `Ctrl` chạy nhanh, nhảy, đẩy đồ vật vật lý có giới hạn vận tốc (không bị văng), đẩy rơi chai/hũ/lon phát tiếng nổ (`prop_crash`) dụ Đầu bếp.
-- **UI tối giản 3 Vòng Tròn (`MouseInventoryRingsUI.gd`, `PrototypeHUD.gd`):** Ẩn bảng thông số chữ cũ, chỉ hiển thị **3 vòng tròn viền mực đen** ở cạnh dưới cho 3 món chuột đang cầm (tự cập nhật khi nhặt Chìa Khóa Đồng, Phô Mai...).
-- **Camera & Game Feel (`CameraRig.gd`, `GameManager.gd`):** Làm mượt hàm mũ độc lập FPS, rung chấn **Trauma²** theo bước chân Đầu bếp khổng lồ & va chạm, cùng hiệu ứng **Hit-stop**.
+RigidBody3D
+ └── PushableProp.gd           # Đẩy chủ động [E] Push theo vector (Tâm Chuột -> Tâm Vật), tắt tự đẩy khi đụng thân chuột
+```
 
-### 2.4. AI Ông Đầu Bếp OOP (`ChefController.gd` & `scripts/ai/`)
-- **Tìm đường A\* 2D (`ChefGridPathfinder.gd`):** Quét ô `0.5m` tự động tránh tường/bàn và đi xuyên cửa mở.
-- **Chuột Ảo (`VirtualMouse.gd`) & Thính giác thực tế (`ChefSuspicion.gd`):** Không nghe tiếng bước chân chuột xuyên phòng khác; nghe âm thanh lớn chỉ biết **hướng ước lượng** chứ không biết tọa độ GPS chính xác.
-- **Blackout & Schedule bật cầu dao (`AtmosphereDarknessController.gd`):**
-  - Chui gầm tủ phủ vignette tối màu nâu mực.
-  - Khi gạt cầu dao cúp điện toàn nhà: đèn phòng tắt tối thui, chuột chỉ thấy lờ mờ xung quanh (`MouseNightVisionLight`), Đầu Bếp bị giảm mạnh tầm nhìn, đi chậm mò mẫm và **ưu tiên quay lại Kho bật Cầu Dao** trong lịch trình (`PATROL`).
-- **Hệ thống nâng cao:** State Pattern OOP (`scripts/ai/states/`), `ChefAnnoyanceSystem.gd`, `ChefChaseSkillTree.gd`, `ChefPredictionSkillTree.gd`, bẫy chuột (`MouseTrapProp.gd`), đồng hồ hẹn giờ (`KitchenTimer.gd`) và phô mai 3D (`CheeseCollectible.gd`).
-
-### 2.5. Cutscene Bị Bắt (Song ngữ VI/EN) & Tranh Ending Cinematic
-- **Khi bị bắt (`DeathMenu.gd`):** Bỏ màn hình "Bạn đã thua" khô khan → chuyển sang **Cutscene 3 pha**: tranh Đầu bếp sải bước cầm chặt chuột (`bad_ending_carry.jpg`) → tranh chuột nằm bẹp trong thùng rác (`ending_bad.jpg`) → màn hình tối đen kèm **hội thoại manh mối giữa Đầu Bếp & Sếp (phụ đề Tiếng Việt + Tiếng Anh)** xoay vòng theo số lần bị tóm, rồi tỉnh dậy ở Bãi Rác!
-- **Màn hình Kết thúc (`EndingScreen.gd`):** Hiển thị tranh vẽ tay toàn màn hình cho cả **Good Ending** (`ending_good.jpg` — góc rộng nhìn nhà hàng ấm áp từ xa dưới trời đêm trăng sao) và **Bad Ending** (`ending_bad.jpg`).
-
-### 2.6. Âm thanh (`AudioManager.gd` & `assets/audio/sfx/`)
-- Tích hợp **21 hiệu ứng âm thanh `.ogg` miễn phí CC0 (Kenney Audio)** tự động nạp bởi `AudioManager` (bước chân chuột/đầu bếp, cửa gỗ, cọt kẹt, rơi nồi/kim loại, công tắc cầu dao, bẫy chuột, lật giấy Note, cúp điện, cảnh báo...).
+### 2.2 Bản đồ Các Module Chính
+- **Autoloads (`scripts/autoload/`):** `GameManager` (GameState, food quota, reset), `AudioManager` (SFX 2D/3D, Adaptive BGM, âm chân chuột lách tách tổng hợp), `SoundEventBus`, `TimeManager`.
+- **Composition Root (`scripts/main/Main.gd`):** Nối toàn bộ scene, `AlleyIntroSequence`, `HelloNeighborPuzzleSystem`, `AtmosphereDarknessController`, `OutOfBoundsDeadzone`, `PebbleItem`, `BananaPeelProp` và các UI.
+- **Map & Ánh sáng (`scripts/main/`):**
+  - `RestaurantMapBuilder.gd` (`@tool`): Nhà hàng `32m × 25m` + Hẻm phía Bắc (Nhà đối diện có cửa sổ, Cầu thang vào bếp không khe dưới + lan can, Mái nhà 2 bên hẻm, Vỉa hè + Đèn đường, Đường xe cộ + Dãy nhà bên kia đường, model KayKit có hitbox tự động).
+  - `AtmosphereDarknessController.gd`: Tối gầm tủ, Cúp điện tổng, và **Phòng Khách mặc định TẮT ĐÈN** (chỉ bật khi Đầu Bếp đi vào).
+- **AI Đầu Bếp OOP (`scripts/ai/` + `scripts/ai/states/`):**
+  - `ChefController.gd` + `ChefSuspicion.gd` + `ChefGridPathfinder.gd` (A\* 2D) + `VirtualMouse.gd` + `ChefBillboard.gd` (8 hướng gồm cả `chef_slip_5dir.png` 5×5 frame).
+  - 7 State OOP kế thừa `ChefStateBase`: Patrol, Chase, PredictConfused, CooldownCurse, TrapAmbush, Catch.
+  - Hệ thống mở rộng: `ChefAnnoyanceSystem` (Lv1–11 + Phô mai độc Lv5), `ChefChaseSkillTree`, `ChefPredictionSkillTree`.
+- **UI (`scripts/ui/`):** `MainMenu` (Layer 20), `PauseMenu` (Layer 15 — màn hình cài đặt duy nhất), `PrototypeHUD` + `MouseInventoryRingsUI` (3 vòng tròn tối giản), `DeathMenu` (Cutscene song ngữ VI/EN), `EndingScreen` (Good/Bad Ending).
 
 ---
 
-## 3. Cấu trúc thư mục chính
+## 3. Các Tính năng & Câu đố Chính
+
+### 3.1 Màn Mở Đầu Hẻm Phía Bắc (`AlleyIntroSequence.gd`)
+- **Đầu Bếp AI (`ChefAI`) ở trạng thái `unactive`** trong lúc chuột ở ngoài hẻm.
+- **Câu đố Thùng Sơn Rỗng & Nhặt Sỏi:**
+  1. Thùng Sơn trên bệ gỗ ban đầu **rỗng (`0/3`)** và hở miệng.
+  2. Chuột nhặt **Sỏi (`[E] Grab`)** dưới sàn hẻm, parkour theo dãy **Thùng rác tròn → Hộp đèn → Thùng rác lớn → Kệ Trên Thùng Sơn**, rồi thả sỏi (**`[Q] Drop`**) rơi thẳng vào miệng Thùng Sơn.
+  3. Xuống bệ Thùng Sơn nhấn **`[E] Push`** (1 hướng đẩy cố định thẳng xuống dốc đứng `65°`, **không tự đẩy khi lại gần**):
+     - **Nếu chưa đủ nặng (`< 3` sỏi):** Thùng bật nảy khỏi cửa thông gió, sỏi văng ra sàn → **Cutscene Đầu Bếp** (script thuần, không dùng AI) bước từ cầu thang ra chửi *"Lũ trẻ hư!"*, đặt lại Thùng Sơn lên kệ rồi quay vào bếp. **Nếu chuột không kịp trốn → Tutorial Lost Ending 💀!**
+     - **Nếu đủ nặng (`>= 3` sỏi):** Đập vỡ bung Cửa Thông Gió (particle sơn văng + thanh sắt bay) → Chuột chui vào **Phòng Khách đang tắt đèn** (mũi tên chỉ gầm bàn trốn) → Cutscene Đầu Bếp bật đèn sảnh, sửa bịt lỗ thông gió, tắt đèn rồi quay lại bếp → **Gameplay chính bắt đầu!**
+
+### 3.2 Gameplay Chính trong Nhà Hàng
+- **Phòng Khách tắt đèn mặc định**, cửa nội thất (`RoomDoor.tscn`, `bottom_gap_height = 0.0`) kín sát sàn.
+- **Cơ chế Vỏ Chuối (`BananaPeelProp.gd`):** Nhặt gần thùng rác (`[E] Grab`), nhả ra sàn (`[Q] Drop`) dụ Đầu Bếp trượt ngã 8 hướng (`chef_slip_5dir.png`) choáng `3.6s`.
+- **Câu đố Chính (`HelloNeighborPuzzleSystem.gd` + `LevelExpansionBuilder.gd`):** Cúp điện Cầu Dao tổng, tìm Chìa Khóa Đồng, né Phô Mai Độc Lv5, mở Lồng Phô Mai Hoàng Gia và thoát hiểm (Cửa hậu / High Kitchen Vent Good Ending).
+
+---
+
+## 4. Cấu trúc Thư mục
 
 ```text
 project/
 ├── project.godot                 # Input Map (Shift sneak, Ctrl sprint, [E]/[Q]), Autoloads & Physics Layers
 ├── assets/
 │   ├── audio/sfx/                # 21 file SFX .ogg CC0 (Kenney Audio) + AUDIO_LIST.md
-│   ├── models/                   # cheese_wedge/ + kaykit_restaurant/ (8 model low-poly CC0)
-│   ├── sprites/                  # Bộ sprite 2D 512px của Chuột & Đầu bếp
+│   ├── models/                   # cheese_wedge/ + kaykit_restaurant/ (8 model low-poly CC0 có hitbox)
+│   ├── sprites/                  # Sprite 2D 512px Chuột & Đầu bếp (gồm chef_slip_5dir.png 2560x2560)
 │   └── ui/                       # ending_good.jpg, ending_bad.jpg, bad_ending_carry.jpg
 ├── shaders/                      # ink_outline.gdshader, night_sky_vintage.gdshader
-├── scenes/
-│   ├── main/Main.tscn
-│   ├── levels/Kitchen_Greybox.tscn
-│   ├── props/RoomDoor.tscn, HideZone.tscn, ElectricalWire.tscn
-│   ├── player/MousePlayer.tscn
-│   ├── ai/ChefAI.tscn
-│   └── ui/                       # PrototypeHUD, StruggleOverlay, DeathMenu, EndingScreen, MainMenu, PauseMenu...
+├── scenes/                       # main/, levels/, props/, player/, ai/, ui/
 ├── scripts/
-│   ├── autoload/                 # GameManager.gd, SoundEventBus.gd, TimeManager.gd, AudioManager.gd
-│   ├── player/                   # MouseController.gd, CameraRig.gd, Billboard8Dir.gd
-│   ├── ai/                       # ChefController.gd, VirtualMouse.gd, ChefSuspicion.gd, ChefGridPathfinder.gd, states/*.gd
-│   ├── interactables/            # AlleyIntroSequence, HelloNeighborPuzzleSystem, PushableProp, HeavyFoodItem, StashZone, KitchenTimer, MouseTrapProp, CheeseCollectible...
-│   ├── main/                     # Main.gd, RestaurantMapBuilder.gd, LevelExpansionBuilder.gd, AtmosphereDarknessController.gd, OutOfBoundsDeadzone.gd, GoldenDustMotes.gd
-│   └── ui/                       # PrototypeHUD, MouseInventoryRingsUI, DebugGridMinimap, DebugVisionDrawer, DeathMenu, EndingScreen...
+│   ├── autoload/                 # GameManager, AudioManager, SoundEventBus, TimeManager
+│   ├── player/                   # MouseController, CameraRig, Billboard8Dir
+│   ├── ai/                       # ChefController, ChefBillboard, ChefSuspicion, ChefGridPathfinder, VirtualMouse, states/*.gd
+│   ├── interactables/            # InteractableBase, CarryableItem, PebbleItem, BananaPeelProp, PushableProp, AlleyIntroSequence, HelloNeighborPuzzleSystem...
+│   ├── main/                     # Main, RestaurantMapBuilder, LevelExpansionBuilder, AtmosphereDarknessController, OutOfBoundsDeadzone, GoldenDustMotes
+│   └── ui/                       # MainMenu, PauseMenu, PrototypeHUD, MouseInventoryRingsUI, DeathMenu, EndingScreen...
 └── tests/
     └── run_all_tests.gd          # Bộ kiểm thử hồi quy chạy headless
 ```
 
 ---
 
-## 4. Chạy game & Kiểm thử
+## 5. Chạy game & Kiểm thử
 
 1. **Chạy trong Godot Editor:** Mở `project/project.godot` bằng **Godot 4.6** và bấm **`F5`**.
 2. **Kiểm tra cấu trúc project:**

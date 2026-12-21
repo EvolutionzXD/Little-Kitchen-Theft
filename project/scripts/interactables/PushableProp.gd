@@ -1,23 +1,40 @@
 extends RigidBody3D
 class_name PushableProp
-## Physics-driven kitchen prop (wooden step crate, spice jar, tin can, ceramic plate).
-## Can be pushed by the mouse; falling/crashing emits loud noise on SoundEventBus to lure the Chef!
+## ============================================================================
+## PushableProp — Deliberate [E] Push Physics Prop (Boxes, Crates, Cans)
+## ============================================================================
+## - Mouse no longer nudges boxes accidentally on body bump.
+## - Standing beside a PushableProp shows a tiny "[E] Push" prompt.
+## - Pressing [E] computes the horizontal vector from Mouse Center -> Prop Center
+##   and slides the prop cleanly along that exact direction!
+## - Falling/crashing still emits loud noise on SoundEventBus to lure ChefAI.
+## ============================================================================
 
 signal prop_crashed(world_pos: Vector3, prop_name: String)
 
 @export var prop_display_name: String = "Đồ vật"
 @export var push_mass: float = 1.4
+@export var push_interact_radius: float = 0.95
+@export var push_impulse_strength: float = 3.2
 @export var impact_speed_threshold: float = 1.25
 @export var impact_noise_radius: float = 16.0
 @export var impact_loudness: float = 3.0
 @export var is_step_crate: bool = false
-@export var max_crate_horiz_speed: float = 2.0
+@export var max_crate_horiz_speed: float = 2.4
 @export var max_prop_horiz_speed: float = 3.4
 @export var max_upward_speed: float = 0.8
 
 var _noise_cooldown: float = 0.0
+var _push_cooldown: float = 0.0
 var _last_speed: float = 0.0
 var _spawn_grace: float = 0.6
+var _mouse: Node3D = null
+var _is_mouse_near: bool = false
+var _prompt_lbl: Label3D = null
+
+
+func bind_mouse(mouse_node: Node3D) -> void:
+	_mouse = mouse_node
 
 
 func _ready() -> void:
@@ -27,13 +44,65 @@ func _ready() -> void:
 	continuous_cd = true
 	contact_monitor = true
 	max_contacts_reported = 4
-	linear_damp = 4.5 if is_step_crate else 1.5
+	linear_damp = 4.2 if is_step_crate else 1.5
 	angular_damp = 6.0 if is_step_crate else 2.2
 	if is_step_crate:
-		# Keep step crates upright so the mouse can reliably push & jump on top of them
 		axis_lock_angular_x = true
 		axis_lock_angular_z = true
 	body_entered.connect(_on_body_entered)
+	_build_tiny_push_prompt()
+
+
+func _build_tiny_push_prompt() -> void:
+	_prompt_lbl = Label3D.new()
+	_prompt_lbl.name = "TinyPushPrompt"
+	_prompt_lbl.text = "[E] Push"
+	_prompt_lbl.position = Vector3(0.0, 0.36 if is_step_crate else 0.24, 0.0)
+	_prompt_lbl.pixel_size = 0.0028
+	_prompt_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_prompt_lbl.no_depth_test = true
+	_prompt_lbl.modulate = Color(1.0, 0.92, 0.56, 0.95)
+	_prompt_lbl.outline_size = 6
+	_prompt_lbl.visible = false
+	add_child(_prompt_lbl)
+
+
+func _process(delta: float) -> void:
+	if _push_cooldown > 0.0:
+		_push_cooldown = maxf(_push_cooldown - delta, 0.0)
+	if _mouse == null or not is_instance_valid(_mouse):
+		if is_inside_tree() and get_tree() != null:
+			_mouse = get_tree().get_first_node_in_group("player") as Node3D
+	if _mouse == null or not is_instance_valid(_mouse):
+		return
+	var dist_xz := Vector2(_mouse.global_position.x - global_position.x, _mouse.global_position.z - global_position.z).length()
+	var dy := _mouse.global_position.y - global_position.y
+	# Show prompt ONLY when standing beside the prop (not perched on top of it!)
+	var now_near := dist_xz <= push_interact_radius and dist_xz >= 0.14 and dy < 0.22 and dy > -0.45
+	_is_mouse_near = now_near
+	if _prompt_lbl:
+		_prompt_lbl.visible = now_near
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _is_mouse_near or _push_cooldown > 0.0 or _mouse == null or not is_instance_valid(_mouse):
+		return
+	if event.is_action_pressed("interact"):
+		push_from_mouse(_mouse.global_position)
+		get_viewport().set_input_as_handled()
+
+
+func push_from_mouse(mouse_world_pos: Vector3) -> void:
+	var push_vec := Vector3(global_position.x - mouse_world_pos.x, 0.0, global_position.z - mouse_world_pos.z)
+	if push_vec.length_squared() < 0.0004:
+		return
+	var push_dir := push_vec.normalized()
+	_push_cooldown = 0.25
+	sleeping = false
+	apply_central_impulse(push_dir * push_impulse_strength * mass)
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("prop_push", global_position, 8.0, -4.0, 0.08, randf_range(0.92, 1.08))
 
 
 func _physics_process(delta: float) -> void:

@@ -1,0 +1,179 @@
+extends InteractableBase
+class_name CarryableItem
+## ============================================================================
+## CarryableItem — Shared OOP Base Class for Grabbable/Droppable Mouse Items
+## ============================================================================
+## Inherited by PebbleItem (Sỏi) and BananaPeelProp (Vỏ Chuối).
+## Features:
+##   - Minimalist tiny prompts: "[E] Grab" on ground, "[Q] Drop" while carried.
+##   - Only 1 CarryableItem can be held in the mouse's mouth at a time.
+##   - Dropping releases the item with gravity so it can fall into receivers
+##     (e.g. dropping Pebbles from an upper shelf into the open Paint Can).
+## ============================================================================
+
+signal item_picked_up(icon: String, label: String)
+signal item_dropped(label_substring: String)
+
+enum CarryState {
+	ON_GROUND,
+	CARRIED,
+	FALLING,
+	CONSUMED,
+}
+
+static var _currently_carried: CarryableItem = null
+
+@export var hud_icon: String = "🪨"
+@export var display_name: String = "Item"
+@export var item_weight: float = 1.0
+@export var floor_rest_y: float = 0.04
+@export var respawn_delay: float = 0.0
+
+var carry_state: CarryState = CarryState.ON_GROUND
+var _spawn_pos: Vector3 = Vector3.ZERO
+var _fall_vel: Vector3 = Vector3.ZERO
+var _respawn_timer: float = 0.0
+
+
+func _ready() -> void:
+	tiny_prompt_text = "[E] Grab"
+	super._ready()
+	_spawn_pos = global_position
+	_build_item_visual()
+
+
+func _build_item_visual() -> void:
+	# Overridden by child classes (PebbleItem, BananaPeelProp)
+	pass
+
+
+func _process(delta: float) -> void:
+	match carry_state:
+		CarryState.ON_GROUND:
+			var can_grab := (_currently_carried == null or not is_instance_valid(_currently_carried))
+			var now_near := can_grab and is_mouse_in_range()
+			set_tiny_prompt_visible(now_near, "[E] Grab")
+			_is_mouse_near = now_near
+			_on_ground_tick(delta)
+		CarryState.CARRIED:
+			if _mouse and is_instance_valid(_mouse):
+				var fwd := _get_mouse_forward_xz()
+				global_position = _mouse.global_position + fwd * 0.24 + Vector3(0.0, 0.14, 0.0)
+				set_tiny_prompt_visible(true, "[Q] Drop")
+			else:
+				drop_from_mouse()
+		CarryState.FALLING:
+			set_tiny_prompt_visible(false)
+			_step_falling(delta)
+		CarryState.CONSUMED:
+			set_tiny_prompt_visible(false)
+			if respawn_delay > 0.0:
+				_respawn_timer -= delta
+				if _respawn_timer <= 0.0:
+					respawn_at_origin()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _mouse == null or not is_instance_valid(_mouse):
+		return
+	if carry_state == CarryState.CARRIED:
+		if event.is_action_pressed("drag_action") or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_Q):
+			drop_from_mouse()
+			get_viewport().set_input_as_handled()
+	elif carry_state == CarryState.ON_GROUND and _is_mouse_near:
+		if event.is_action_pressed("interact"):
+			pickup_by_mouse()
+			get_viewport().set_input_as_handled()
+
+
+func pickup_by_mouse() -> void:
+	if _currently_carried != null and is_instance_valid(_currently_carried) and _currently_carried != self:
+		return
+	_currently_carried = self
+	carry_state = CarryState.CARRIED
+	_is_mouse_near = false
+	item_picked_up.emit(hud_icon, display_name)
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_2d"):
+		am.play_sfx_2d("cheese_pickup", -8.0, randf_range(1.15, 1.32))
+
+
+func drop_from_mouse() -> void:
+	if _currently_carried == self:
+		_currently_carried = null
+	carry_state = CarryState.FALLING
+	set_tiny_prompt_visible(false)
+	var fwd := _get_mouse_forward_xz()
+	if _mouse and is_instance_valid(_mouse):
+		global_position = _mouse.global_position + fwd * 0.26 + Vector3(0.0, 0.12, 0.0)
+	_fall_vel = fwd * 0.85 + Vector3(0.0, 0.45, 0.0)
+	item_dropped.emit(display_name)
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("prop_push", global_position, 6.0, -8.0, 0.05, 1.35)
+
+
+func _step_falling(delta: float) -> void:
+	_fall_vel.y -= 11.5 * delta
+	global_position += _fall_vel * delta
+	if _on_falling_tick(delta):
+		return
+	# Raycast down to land cleanly on any solid surface or floor
+	var land_y := _find_surface_y_below(global_position)
+	if global_position.y <= land_y:
+		global_position.y = land_y
+		_fall_vel = Vector3.ZERO
+		carry_state = CarryState.ON_GROUND
+		_on_landed_on_surface(global_position)
+
+
+func _find_surface_y_below(pos: Vector3) -> float:
+	var w3d := get_world_3d()
+	if w3d == null or w3d.direct_space_state == null:
+		return floor_rest_y
+	var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0.0, 0.18, 0.0), pos + Vector3(0.0, -0.35, 0.0))
+	q.collision_mask = 1
+	var hit := w3d.direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		return float((hit["position"] as Vector3).y) + floor_rest_y
+	return floor_rest_y
+
+
+func consume_item() -> void:
+	if _currently_carried == self:
+		_currently_carried = null
+	carry_state = CarryState.CONSUMED
+	visible = false
+	set_tiny_prompt_visible(false)
+	_respawn_timer = respawn_delay
+
+
+func respawn_at_origin() -> void:
+	if _currently_carried == self:
+		_currently_carried = null
+	carry_state = CarryState.ON_GROUND
+	global_position = _spawn_pos
+	rotation = Vector3.ZERO
+	_fall_vel = Vector3.ZERO
+	visible = true
+
+
+func _get_mouse_forward_xz() -> Vector3:
+	if _mouse == null or not is_instance_valid(_mouse):
+		return Vector3.FORWARD
+	if _mouse.billboard_sprite:
+		var ang := _mouse.billboard_sprite.facing_angle_rad
+		return Vector3(sin(ang), 0.0, cos(ang))
+	return Vector3(sin(_mouse.rotation.y), 0.0, cos(_mouse.rotation.y))
+
+
+func _on_ground_tick(_delta: float) -> void:
+	pass
+
+
+func _on_falling_tick(_delta: float) -> bool:
+	return false
+
+
+func _on_landed_on_surface(_pos: Vector3) -> void:
+	pass

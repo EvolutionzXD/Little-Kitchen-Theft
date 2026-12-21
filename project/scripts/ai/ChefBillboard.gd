@@ -9,6 +9,8 @@ enum AnimState {
 	HOLD_UP,
 }
 
+const DEFAULT_SLIP_SHEET := preload("res://assets/sprites/chef_slip_5dir.png")
+
 @export var facing_angle_rad: float = 0.0
 
 @export_group("Sprite Sheets")
@@ -65,8 +67,8 @@ func _ready() -> void:
 		_reaching_hand.alpha_scissor_threshold = 0.45
 		_reaching_hand.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 		_reaching_hand.modulate = _env_tint
-	if slip_sheet_texture == null and ResourceLoader.exists("res://assets/sprites/chef_slip_5dir.png"):
-		slip_sheet_texture = load("res://assets/sprites/chef_slip_5dir.png") as Texture2D
+	if slip_sheet_texture == null:
+		slip_sheet_texture = DEFAULT_SLIP_SHEET
 	if idle_texture != null:
 		_set_sheet_frame(idle_texture, 4, 2, 0, false)
 

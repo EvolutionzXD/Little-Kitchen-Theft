@@ -1,5 +1,12 @@
 extends Node
-## Global game state, food quota tracking, struggle lifecycle, and run management.
+## ============================================================================
+## GameManager (Autoload) — Global Run State, Food Quota & Lifecycle Controller
+## ============================================================================
+## Responsibilities:
+##   - Owns authoritative GameState (PLAYING, PAUSED, STRUGGLING, DEAD, ESCAPED) and tree pause.
+##   - Tracks stolen food count, grams, carried weight, Royal Cheese stash, blackouts, and notes.
+##   - Broadcasts lifecycle signals (struggle_started/updated/escaped, player_died, game_escaped, run_reset).
+## ============================================================================
 
 enum GameState {
 	PLAYING,
