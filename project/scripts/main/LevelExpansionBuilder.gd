@@ -9,18 +9,18 @@ class_name LevelExpansionBuilder
 
 const RANDOM_CHEESE_SPAWN_POOL: Array[Dictionary] = [
 	{ "label": "Bếp Nướng Bắc", "pos": Vector3(4.2, 1.05, -5.85) },
-	{ "label": "Bồn Rửa Bếp", "pos": Vector3(9.6, 1.05, -5.85) },
+	{ "label": "Bồn Rửa Bếp", "pos": Vector3(7.35, 1.05, -5.85) },
 	{ "label": "Quầy Chuẩn Bị Đông", "pos": Vector3(15.2, 1.05, -0.6) },
 	{ "label": "Kệ Kho Tây", "pos": Vector3(6.8, 1.10, -11.95) },
 	{ "label": "Kệ Kho Đông", "pos": Vector3(15.35, 1.14, -9.2) },
 	{ "label": "Quầy Order Thu Ngân", "pos": Vector3(0.8, 1.05, 1.4) },
-	{ "label": "Quầy Nước Ngọt", "pos": Vector3(-5.8, 1.05, -0.4) },
+	{ "label": "Quầy Nước Ngọt", "pos": Vector3(-5.8, 1.05, -0.75) },
 	{ "label": "Bàn Ăn Bắc Tây", "pos": Vector3(-12.2, 0.88, -9.6) },
 	{ "label": "Bàn Ăn Bắc Đông", "pos": Vector3(-7.0, 0.88, -5.2) },
 	{ "label": "Bàn Ăn Nam Tây", "pos": Vector3(-12.2, 0.88, 9.8) },
 	{ "label": "Bàn Ăn Nam Đông", "pos": Vector3(-7.0, 0.88, 5.8) },
 	{ "label": "Bàn Quản Lý", "pos": Vector3(14.8, 1.05, 10.6) },
-	{ "label": "Quầy Cà Phê Nhân Viên", "pos": Vector3(15.2, 1.05, 7.4) },
+	{ "label": "Quầy Cà Phê Nhân Viên", "pos": Vector3(15.2, 1.05, 6.95) },
 	{ "label": "Bồn Rửa Nhà Vệ Sinh", "pos": Vector3(2.48, 1.06, 8.4) },
 ]
 
@@ -417,7 +417,7 @@ func _snap_to_physical_surface(candidate: Vector3, half_height: float = 0.0) -> 
 	if space == null:
 		return { "valid": false, "pos": candidate }
 	var ray := PhysicsRayQueryParameters3D.create(
-		Vector3(candidate.x, candidate.y + 0.85, candidate.z),
+		Vector3(candidate.x, candidate.y + 0.45, candidate.z),
 		Vector3(candidate.x, -0.5, candidate.z),
 		1
 	)

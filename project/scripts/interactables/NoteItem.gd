@@ -77,7 +77,7 @@ func _process(_delta: float) -> void:
 	if _mouse == null or not is_instance_valid(_mouse) or _mouse.is_caught or _mouse.is_struggling:
 		_clear_prompt()
 		return
-	if bool(_mouse.get("is_dragging_heavy")) or float(_mouse.get("_drag_toggle_lock_timer")) > 0.0:
+	if bool(_mouse.get("is_dragging_heavy")) or float(_mouse.get("_drag_toggle_lock_timer")) > 0.0 or CarryableItem.has_carried_item():
 		_clear_prompt()
 		return
 	var gm := get_node_or_null("/root/GameManager")
