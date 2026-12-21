@@ -188,7 +188,7 @@ func try_receive_pebble(pebble: Node3D) -> bool:
 	var can_top := _paint_can_root.global_position + Vector3(0.0, 0.16, 0.0)
 	var dist_xz := Vector2(pebble.global_position.x - can_top.x, pebble.global_position.z - can_top.z).length()
 	var dy := pebble.global_position.y - can_top.y
-	if dist_xz <= 0.50 and dy >= 0.02 and dy <= 0.65:
+	if dist_xz <= 0.56 and dy >= -0.04 and dy <= 0.70:
 		if pebble.has_method("consume_item"):
 			pebble.call("consume_item")
 		_stored_pebbles.append(pebble)
@@ -219,9 +219,11 @@ func _process(delta: float) -> void:
 	if _mouse == null or not is_instance_valid(_mouse):
 		return
 
-	# Fail-safe: ONLY if mouse is actually INSIDE the restaurant (z > -11.5) and deep inside!
+	# Fail-safe: if mouse is clearly INSIDE the restaurant while intro is still locked, wake ChefAI immediately!
 	if phase != IntroPhase.SEALED_DONE and phase != IntroPhase.CHEF_CUTSCENE:
-		if _mouse.global_position.z > -11.5 and (_mouse.global_position.z > -6.0 or _mouse.global_position.x > 2.2):
+		var deep_inside := _mouse.global_position.z > -11.5 and (_mouse.global_position.z > -6.0 or _mouse.global_position.x > 2.2)
+		var bypassed_locked := phase == IntroPhase.OUTSIDE_LOCKED and _mouse.global_position.z > -11.2
+		if deep_inside or bypassed_locked:
 			_seal_vent_physically()
 			_finish_cutscene_and_start_game()
 			return
@@ -488,10 +490,10 @@ func _step_alley_chef_reset_cutscene(delta: float) -> void:
 func _is_mouse_exposed_in_alley() -> bool:
 	if _mouse == null or not is_instance_valid(_mouse):
 		return false
-	# Strictly safe ONLY inside the Yellow Safe Hide Zone (X: -10.4 .. -7.2, Z: -15.45 .. -14.05)!
+	# Strictly safe ONLY on the floor inside the Yellow Safe Hide Zone (X: -10.4 .. -7.2, Z: -15.45 .. -14.05)!
 	# Anywhere outside the yellow zone -> Cutscene Chef catches Mouse (Tutorial Lost Ending)!
 	var p := _mouse.global_position
-	var in_yellow_zone := (p.x >= -10.4 and p.x <= -7.2 and p.z >= -15.45 and p.z <= -14.05)
+	var in_yellow_zone := (p.x >= -10.4 and p.x <= -7.2 and p.z >= -15.45 and p.z <= -14.05 and p.y <= 0.55)
 	return not in_yellow_zone
 
 
@@ -646,6 +648,10 @@ func _finish_cutscene_and_start_game() -> void:
 		if _chef.billboard:
 			_chef.billboard.set_posture_pose("NORMAL")
 		_chef.set_ai_active(true)
+		# Advance past Stove waypoint (where Chef already stands at exit_pos) so he immediately walks his schedule!
+		if _chef.patrol_points.size() > 1:
+			_chef._current_wp_idx = 1
+		_chef.reset_patrol_pause()
 		_chef.transition_to(ChefController.AIState.PATROL)
 	prompt_requested.emit("🔒 Ống thông gió đã bị bịt kín! Cuộc đột nhập chính thức bắt đầu!", 4.5)
 
@@ -926,51 +932,55 @@ func _build_compact_steep_ramp_and_paint_can() -> void:
 	label_mat.roughness = 0.52
 	label_mat.next_pass = _outline_mat
 
-	var hollow_mat := StandardMaterial3D.new()
-	hollow_mat.albedo_color = Color(0.08, 0.07, 0.06)
-	hollow_mat.roughness = 0.95
+	var inner_mat := StandardMaterial3D.new()
+	inner_mat.albedo_color = Color(0.22, 0.20, 0.17)
+	inner_mat.metallic = 0.45
+	inner_mat.roughness = 0.72
 
 	# REAL 3D HOLLOW Paint Can carved with CSGCombiner3D (outer tin bucket minus inner cylinder cavity!)
 	var can_csg := CSGCombiner3D.new()
 	can_csg.name = "HollowPaintCanCSG"
 	var outer_cyl := CSGCylinder3D.new()
-	outer_cyl.radius = 0.155
+	outer_cyl.radius = 0.165
 	outer_cyl.height = 0.32
-	outer_cyl.sides = 20
+	outer_cyl.sides = 24
 	outer_cyl.material = tin_mat
 	can_csg.add_child(outer_cyl)
 	var inner_cut := CSGCylinder3D.new()
 	inner_cut.operation = CSGShape3D.OPERATION_SUBTRACTION
-	inner_cut.radius = 0.128
-	inner_cut.height = 0.28
-	inner_cut.sides = 20
-	inner_cut.position = Vector3(0.0, 0.04, 0.0)
-	inner_cut.material = tin_mat
+	inner_cut.radius = 0.138
+	inner_cut.height = 0.30
+	inner_cut.sides = 24
+	inner_cut.position = Vector3(0.0, 0.045, 0.0)
+	inner_cut.material = inner_mat
 	can_csg.add_child(inner_cut)
 	_paint_can_root.add_child(can_csg)
 
+	# Open-ended orange label sleeve (cap_top/cap_bottom = false so it NEVER plugs the hollow cavity!)
 	var band_mi := MeshInstance3D.new()
 	var band_m := CylinderMesh.new()
-	band_m.top_radius = 0.159
-	band_m.bottom_radius = 0.159
+	band_m.top_radius = 0.169
+	band_m.bottom_radius = 0.169
 	band_m.height = 0.17
-	band_m.radial_segments = 20
+	band_m.radial_segments = 24
+	band_m.cap_top = false
+	band_m.cap_bottom = false
 	band_mi.mesh = band_m
 	band_mi.material_override = label_mat
 	_paint_can_root.add_child(band_mi)
 
-	# Pebbles stacking clearly inside the real hollow Paint Can cavity (0..3) with ink outlines!
+	# Pebbles clearly visible inside the real hollow Paint Can cavity (0..3) with ink outlines!
 	var p_mat := StandardMaterial3D.new()
-	p_mat.albedo_color = Color(0.56, 0.52, 0.46)
+	p_mat.albedo_color = Color(0.66, 0.62, 0.54)
 	p_mat.roughness = 0.85
 	p_mat.next_pass = _outline_mat
-	var p_offsets := [Vector3(-0.042, 0.03, 0.025), Vector3(0.044, 0.06, -0.02), Vector3(0.0, 0.10, 0.0)]
+	var p_offsets := [Vector3(-0.045, -0.01, 0.025), Vector3(0.048, 0.04, -0.025), Vector3(0.0, 0.095, 0.01)]
 	_can_pebble_visuals.clear()
 	for po in p_offsets:
 		var pmi := MeshInstance3D.new()
 		var psm := SphereMesh.new()
-		psm.radius = 0.062
-		psm.height = 0.095
+		psm.radius = 0.068
+		psm.height = 0.105
 		pmi.mesh = psm
 		pmi.position = po
 		pmi.material_override = p_mat

@@ -42,12 +42,12 @@ func get_waypoint_pause_duration(wp: Vector3, level: int, base_pause: float) -> 
 		return 0.30
 	var is_cook := is_cook_waypoint(wp)
 	if level <= 0:
-		return 8.5 if is_cook else base_pause
+		return 2.4 if is_cook else base_pause
 	if level <= 5:
-		# Level 1-5: 20% patrol / 80% cook
-		return 7.2 if is_cook else 0.55
-	# Level 6-9: 50% patrol / 50% cook
-	return 2.8 if is_cook else 0.45
+		# Level 1-5: brisk kitchen cooking pauses + active schedule patrol
+		return 2.0 if is_cook else 0.55
+	# Level 6-9: faster patrol
+	return 1.4 if is_cook else 0.45
 
 
 func physics_update(chef: ChefController, delta: float) -> void:
