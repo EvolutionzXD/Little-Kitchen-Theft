@@ -23,6 +23,7 @@ const INK_OUTLINE_SHADER := preload("res://shaders/ink_outline.gdshader")
 const CHEF_WALK_TEX := preload("res://assets/sprites/chef_walk_5dir.png")
 const CHEF_BEND_TEX := preload("res://assets/sprites/chef_bend_8dir.png")
 var _chef_angry_tex: Texture2D = null
+var _chef_angry_5dir_tex: Texture2D = null
 const REQUIRED_PEBBLES: int = 3
 
 enum IntroPhase {
@@ -38,6 +39,11 @@ enum IntroPhase {
 var phase: IntroPhase = IntroPhase.OUTSIDE_LOCKED
 var _mouse: MouseController = null
 var _chef: ChefController = null
+var _subconscious_voice: Node = null
+
+var _parkour_was_airborne: bool = false
+var _parkour_jump_peak_y: float = 0.0
+var _parkour_hint_triggered: bool = false
 
 var _vent_pos: Vector3 = Vector3(-2.0, 0.25, -12.65)
 var _paint_can_start_pos: Vector3 = Vector3(-2.0, 1.18, -15.92)
@@ -102,6 +108,15 @@ func bind_chef(chef: ChefController) -> void:
 		_chef.set_ai_active(false)
 
 
+func bind_subconscious_voice(voice_sys: Node) -> void:
+	_subconscious_voice = voice_sys
+
+
+func _play_voice(cue_id: String, one_shot: bool = false) -> void:
+	if _subconscious_voice and is_instance_valid(_subconscious_voice) and _subconscious_voice.has_method("play_cue"):
+		_subconscious_voice.call("play_cue", cue_id, one_shot)
+
+
 func reset_intro() -> void:
 	phase = IntroPhase.OUTSIDE_LOCKED
 	_pebble_count = 0
@@ -114,6 +129,9 @@ func reset_intro() -> void:
 	_tutorial_lost_triggered = false
 	_indoor_caught_triggered = false
 	_door_slammed_in_cutscene = false
+	_parkour_was_airborne = false
+	_parkour_jump_peak_y = 0.0
+	_parkour_hint_triggered = false
 	_set_panic_intensity(0.0)
 	_hide_countdown = 0.0
 	_cutscene_t = 0.0
@@ -166,6 +184,8 @@ func reset_intro() -> void:
 
 
 func _ready() -> void:
+	if ResourceLoader.exists("res://assets/sprites/chef_angry_scold_5dir.png"):
+		_chef_angry_5dir_tex = load("res://assets/sprites/chef_angry_scold_5dir.png") as Texture2D
 	if ResourceLoader.exists("res://assets/sprites/chef_angry_scold.png"):
 		_chef_angry_tex = load("res://assets/sprites/chef_angry_scold.png") as Texture2D
 	_outline_mat = ShaderMaterial.new()
@@ -239,6 +259,7 @@ func _process(delta: float) -> void:
 		IntroPhase.OUTSIDE_LOCKED:
 			_update_paint_can_prompt()
 			_update_vent_inspect_prompt()
+			_update_parkour_miss_hint()
 		IntroPhase.PAINT_CAN_FALLING:
 			_step_paint_can_fall(delta)
 		IntroPhase.ALLEY_CHEF_RESET:
@@ -306,6 +327,28 @@ func _update_vent_inspect_prompt() -> void:
 	_vent_in_range = now_near
 
 
+func _update_parkour_miss_hint() -> void:
+	if _parkour_hint_triggered or _mouse == null or not is_instance_valid(_mouse):
+		return
+	var p := _mouse.global_position
+	var in_barrel_zone := (p.x >= -10.5 and p.x <= -6.0 and p.z >= -17.1 and p.z <= -14.5)
+	if not in_barrel_zone:
+		_parkour_was_airborne = false
+		_parkour_jump_peak_y = 0.0
+		return
+	if not _mouse.is_on_floor():
+		if p.y > 0.35:
+			_parkour_was_airborne = true
+			_parkour_jump_peak_y = maxf(_parkour_jump_peak_y, p.y)
+	elif _parkour_was_airborne:
+		_parkour_was_airborne = false
+		# 1st missed jump: climbed/jumped up toward the window sill (peak 0.45..1.42) then fell back onto alley floor!
+		if p.y < 0.25 and _parkour_jump_peak_y >= 0.45 and _parkour_jump_peak_y < 1.42 and not Input.is_action_pressed("sprint"):
+			_parkour_hint_triggered = true
+			_play_voice("parkour_barrel_hint", true)
+		_parkour_jump_peak_y = 0.0
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if phase != IntroPhase.OUTSIDE_LOCKED:
 		return
@@ -314,7 +357,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_trigger_paint_can_push()
 			get_viewport().set_input_as_handled()
 		elif _vent_in_range:
-			prompt_requested.emit("Nó trông có vẻ yếu, sẽ bị bung ra nếu bị vật nặng rơi vào.", 4.2)
+			_play_voice("vent_inspect", false)
 			get_viewport().set_input_as_handled()
 
 
@@ -392,7 +435,10 @@ func _fail_paint_can_too_light() -> void:
 		_cutscene_ui.visible = true
 	if _alley_hide_zone_beacon:
 		_alley_hide_zone_beacon.visible = true
-	_set_cutscene_subtitle("CẢNH BÁO", "💥 RẦM!! Cửa sau bếp vừa bị đá tung ra! TRỐN NGAY VÀO VÙNG SÁNG GẦN CẦU THANG!!")
+	# Naturally darken the alley while the white spotlight marks the safe hide spot!
+	_set_panic_intensity(0.45)
+	_play_voice("hide_alley_now", false)
+	_set_cutscene_subtitle("CẢNH BÁO", "💥 RẦM!! Cửa sau bếp vừa bị đá tung ra! Chạy vào vùng sáng cạnh cầu thang TRỐN NGAY!!")
 
 
 func _step_alley_chef_reset_cutscene(delta: float) -> void:
@@ -437,18 +483,13 @@ func _step_alley_chef_reset_cutscene(delta: float) -> void:
 		if t_seg > 1.2 and not _tutorial_lost_triggered and _is_mouse_exposed_in_alley():
 			_trigger_tutorial_lost_ending()
 			return
-	# 7.0 -> 14.0s (7 FULL SECONDS of furious scolding with animated Angry Chef sprite!)
+	# 7.0 -> 14.0s (7 FULL SECONDS of furious scolding facing OUTWARD toward street so Mouse sees Chef's BACK!)
 	elif _alley_reset_t < 14.0:
+		_set_panic_intensity(0.55)
 		if _alley_cutscene_chef:
 			_alley_cutscene_chef.position = can_pickup_pos + Vector3(0.0, absf(sin(_alley_reset_t * 8.0)) * 0.04, 0.0)
-			if _chef_angry_tex != null:
-				_alley_cutscene_chef.texture = _chef_angry_tex
-				_alley_cutscene_chef.hframes = 4
-				_alley_cutscene_chef.vframes = 1
-				_alley_cutscene_chef.frame = int(floor(_alley_reset_t * 5.0)) % 4
-				_alley_cutscene_chef.flip_h = false
-			else:
-				_update_alley_cutscene_chef_8dir(PI * 0.5 + sin(_alley_reset_t * 1.4) * 1.15, false, false)
+			# Face outward toward the street (+X = PI * 0.5) so from the hide zone behind him you see his BACK!
+			_update_alley_cutscene_chef_scold_8dir(PI * 0.5 + sin(_alley_reset_t * 1.1) * 0.22)
 		if _alley_reset_t < 9.4:
 			if _alley_reset_step < 2:
 				_alley_reset_step = 2
@@ -505,6 +546,7 @@ func _step_alley_chef_reset_cutscene(delta: float) -> void:
 			am.play_sfx_3d("breaker_clack", door_pos, 16.0, 2.0, 0.05, 0.72)
 		if _cutscene_ui:
 			_cutscene_ui.visible = false
+		_set_panic_intensity(0.0)
 		phase = IntroPhase.OUTSIDE_LOCKED
 		prompt_requested.emit("Đầu Bếp đã đóng cửa vào bếp! Hãy bỏ đủ %d viên Sỏi vào thùng sơn trước khi đẩy!" % REQUIRED_PEBBLES, 4.5)
 
@@ -555,6 +597,7 @@ func _enter_hide_now_phase() -> void:
 	_hide_countdown = 0.0
 	if _hide_beacon_root:
 		_hide_beacon_root.visible = true
+	_play_voice("hide_janitor_now", false)
 	prompt_requested.emit("⚠️ ĐẦU BẾP ĐANG ĐI VÀO KHO LAU NHÀ! Trốn ngay vào gầm tủ góc Tây-Bắc!", 5.0)
 
 
@@ -789,6 +832,42 @@ func _update_alley_cutscene_chef_8dir(facing_rad: float, is_walking: bool, is_be
 	_alley_cutscene_chef.hframes = 4
 	_alley_cutscene_chef.vframes = 5
 	var col := (int(floor(_alley_reset_t * 6.5)) % 4) if is_walking else 0
+	_alley_cutscene_chef.frame = row * 4 + col
+	_alley_cutscene_chef.flip_h = flip
+
+
+func _update_alley_cutscene_chef_scold_8dir(facing_rad: float) -> void:
+	if _alley_cutscene_chef == null:
+		return
+	var cam := get_viewport().get_camera_3d()
+	var sector := 4 # Default to back view if camera unavailable
+	if cam != null:
+		var cam_fwd := -cam.global_transform.basis.z
+		cam_fwd.y = 0.0
+		var cam_right := cam.global_transform.basis.x
+		cam_right.y = 0.0
+		if cam_fwd.length_squared() > 0.0001 and cam_right.length_squared() > 0.0001:
+			cam_fwd = cam_fwd.normalized()
+			cam_right = cam_right.normalized()
+			var char_fwd := Vector3(sin(facing_rad), 0.0, cos(facing_rad))
+			var ang := atan2(char_fwd.dot(cam_right), char_fwd.dot(-cam_fwd))
+			sector = posmod(int(round(ang / (PI / 4.0))), 8)
+	var row := 4
+	var flip := false
+	match sector:
+		0: row = 0; flip = false
+		1: row = 1; flip = false
+		2: row = 2; flip = false
+		3: row = 3; flip = false
+		4: row = 4; flip = false
+		5: row = 3; flip = true
+		6: row = 2; flip = true
+		7: row = 1; flip = true
+	var tex := _chef_angry_5dir_tex if _chef_angry_5dir_tex != null else CHEF_WALK_TEX
+	_alley_cutscene_chef.texture = tex
+	_alley_cutscene_chef.hframes = 4
+	_alley_cutscene_chef.vframes = 5
+	var col := int(floor(_alley_reset_t * 5.2)) % 4
 	_alley_cutscene_chef.frame = row * 4 + col
 	_alley_cutscene_chef.flip_h = flip
 
@@ -1131,41 +1210,41 @@ func _build_alley_cutscene_chef() -> void:
 
 
 func _build_alley_hide_zone_beacon() -> void:
-	# Glowing yellow hide zone beside the Back Stairs ("Chỗ game bắt chuột trốn sẽ có vùng sáng ở đây!")
+	# Natural bright WHITE pool of light marking the safe hide spot beside the Back Stairs (NO yellow box pad!)
 	_alley_hide_zone_beacon = Node3D.new()
-	_alley_hide_zone_beacon.name = "AlleyYellowHideBeacon"
+	_alley_hide_zone_beacon.name = "AlleySafeLightBeacon"
 	_alley_hide_zone_beacon.position = Vector3(-8.8, 0.02, -14.75)
 	_alley_hide_zone_beacon.visible = false
 	add_child(_alley_hide_zone_beacon)
 
-	var glow_mat := StandardMaterial3D.new()
-	glow_mat.albedo_color = Color(1.0, 0.88, 0.22, 0.42)
-	glow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glow_mat.emission_enabled = true
-	glow_mat.emission = Color(1.0, 0.85, 0.18)
-	glow_mat.emission_energy_multiplier = 2.2
-	var floor_pad := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(2.9, 0.03, 1.25)
-	floor_pad.mesh = bm
-	floor_pad.material_override = glow_mat
-	_alley_hide_zone_beacon.add_child(floor_pad)
+	var spot := SpotLight3D.new()
+	spot.position = Vector3(0.0, 2.85, 0.0)
+	spot.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	spot.light_color = Color(0.95, 0.97, 1.0)
+	spot.light_energy = 5.4
+	spot.spot_range = 5.2
+	spot.spot_angle = 48.0
+	spot.spot_attenuation = 1.15
+	spot.shadow_enabled = false
+	_alley_hide_zone_beacon.add_child(spot)
 
-	var light := OmniLight3D.new()
-	light.position = Vector3(0.0, 0.65, 0.0)
-	light.light_color = Color(1.0, 0.88, 0.28)
-	light.light_energy = 2.6
-	light.omni_range = 3.8
-	_alley_hide_zone_beacon.add_child(light)
+	var fill := OmniLight3D.new()
+	fill.position = Vector3(0.0, 0.65, 0.0)
+	fill.light_color = Color(0.94, 0.96, 1.0)
+	fill.light_energy = 1.65
+	fill.omni_range = 2.6
+	fill.omni_attenuation = 1.6
+	fill.shadow_enabled = false
+	_alley_hide_zone_beacon.add_child(fill)
 
 	var lbl := Label3D.new()
-	lbl.text = "▼ TRỐN VÀO ĐÂY! ▼"
+	lbl.text = "▼ TRỐN VÀO ĐÂY ▼"
 	lbl.position = Vector3(0.0, 0.85, 0.0)
-	lbl.pixel_size = 0.0042
+	lbl.pixel_size = 0.0036
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lbl.no_depth_test = true
-	lbl.modulate = Color(1.0, 0.92, 0.30)
-	lbl.outline_size = 8
+	lbl.modulate = Color(0.96, 0.98, 1.0)
+	lbl.outline_size = 7
 	_alley_hide_zone_beacon.add_child(lbl)
 
 

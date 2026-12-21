@@ -13,6 +13,7 @@ extends Node3D
 
 const BANANA_PEEL_SCRIPT := preload("res://scripts/interactables/BananaPeelProp.gd")
 const PEBBLE_ITEM_SCRIPT := preload("res://scripts/interactables/PebbleItem.gd")
+const SUBCONSCIOUS_VOICE_SCRIPT := preload("res://scripts/audio/SubconsciousVoiceSystem.gd")
 
 @onready var mouse_player: MouseController = $MousePlayer
 @onready var chef_ai: ChefController = $ChefAI
@@ -34,6 +35,7 @@ var _puzzle_system: HelloNeighborPuzzleSystem = null
 var _darkness_controller: AtmosphereDarknessController = null
 var _oob_deadzone: OutOfBoundsDeadzone = null
 var _alley_intro: AlleyIntroSequence = null
+var _subconscious_voice: Node = null
 var _initial_mouse_spawn: Vector3 = Vector3(-1.5, 0.12, 4.5)
 var _active_poison_auras: Dictionary = {}
 
@@ -603,6 +605,10 @@ func _process(delta: float) -> void:
 
 
 func _setup_alley_intro() -> void:
+	_subconscious_voice = SUBCONSCIOUS_VOICE_SCRIPT.new()
+	_subconscious_voice.name = "SubconsciousVoiceSystem"
+	add_child(_subconscious_voice)
+
 	_alley_intro = AlleyIntroSequence.new()
 	_alley_intro.name = "AlleyIntroSequence"
 	add_child(_alley_intro)
@@ -610,6 +616,8 @@ func _setup_alley_intro() -> void:
 		_alley_intro.bind_mouse(mouse_player)
 	if chef_ai:
 		_alley_intro.bind_chef(chef_ai)
+	if _alley_intro.has_method("bind_subconscious_voice"):
+		_alley_intro.call("bind_subconscious_voice", _subconscious_voice)
 	if prototype_hud:
 		_alley_intro.prompt_requested.connect(func(msg: String, dur: float):
 			prototype_hud.set_prompt_text(msg, dur)
