@@ -613,12 +613,13 @@ func _setup_alley_intro() -> void:
 
 
 func _setup_alley_pebbles() -> void:
+	# Pebbles hidden along alley walls & corners for exploration!
 	var pebble_spots := [
-		Vector3(3.8, 0.055, -15.1),
-		Vector3(6.6, 0.055, -15.3),
-		Vector3(1.8, 0.055, -14.3),
-		Vector3(-0.6, 0.055, -14.7),
-		Vector3(-4.1, 0.055, -14.9),
+		Vector3(14.8, 0.055, -16.72),  # Deep NE alley corner by mouth
+		Vector3(8.9, 0.055, -16.70),   # Tucked against opposite building wall
+		Vector3(12.2, 0.055, -13.05),  # Against kitchen wall near crate
+		Vector3(-5.2, 0.055, -16.72),  # Tucked against North wall near stairs
+		Vector3(0.4, 0.055, -13.08),   # Against kitchen wall baseboard
 	]
 	for i in pebble_spots.size():
 		var pebble: Node3D = PEBBLE_ITEM_SCRIPT.new()

@@ -1,4 +1,4 @@
-extends InteractableBase
+extends "res://scripts/interactables/InteractableBase.gd"
 class_name CarryableItem
 ## ============================================================================
 ## CarryableItem — Shared OOP Base Class for Grabbable/Droppable Mouse Items
@@ -21,7 +21,7 @@ enum CarryState {
 	CONSUMED,
 }
 
-static var _currently_carried: CarryableItem = null
+static var _currently_carried: Node = null
 
 @export var hud_icon: String = "🪨"
 @export var display_name: String = "Item"
@@ -105,8 +105,8 @@ func drop_from_mouse() -> void:
 	set_tiny_prompt_visible(false)
 	var fwd := _get_mouse_forward_xz()
 	if _mouse and is_instance_valid(_mouse):
-		global_position = _mouse.global_position + fwd * 0.26 + Vector3(0.0, 0.12, 0.0)
-	_fall_vel = fwd * 0.85 + Vector3(0.0, 0.45, 0.0)
+		global_position = _mouse.global_position + fwd * 0.24 + Vector3(0.0, 0.12, 0.0)
+	_fall_vel = fwd * 0.48 + Vector3(0.0, 0.28, 0.0)
 	item_dropped.emit(display_name)
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_3d"):

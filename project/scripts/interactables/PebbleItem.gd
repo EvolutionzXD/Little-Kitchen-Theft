@@ -1,4 +1,4 @@
-extends CarryableItem
+extends "res://scripts/interactables/CarryableItem.gd"
 class_name PebbleItem
 ## ============================================================================
 ## PebbleItem — Heavy Alley Pebble (Inherits CarryableItem)

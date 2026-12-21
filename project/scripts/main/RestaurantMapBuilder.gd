@@ -633,10 +633,17 @@ func _build_outdoor_trash_alley() -> void:
 	_add_visual_box(alley, Vector3(-8.72, 1.92, -14.14), Vector3(2.85, 0.06, 0.07), _mat_wood_warm)
 	_add_solid_cyl(alley, Vector3(-6.15, 0.56, -14.14), 0.035, 0.96, _mat_cast_iron)
 	_add_visual_box(alley, Vector3(-6.75, 1.44, -14.14), Vector3(1.52, 0.06, 0.07), _mat_wood_warm, Vector3(0.0, 0.0, -34.0))
-	# Full-height solid Locked Back Service Door extending ALL THE WAY DOWN to the landing floor (Y = 1.10) so mouse cannot squeeze under!
-	_add_solid_box(alley, Vector3(-9.2, 2.15, -12.74), Vector3(1.18, 2.12, 0.14), _mat_wood_dark, Vector3.ZERO, true)
-	_add_visual_box(alley, Vector3(-9.2, 2.15, -12.69), Vector3(0.96, 1.98, 0.08), _mat_wood_warm)
-	_add_visual_cyl(alley, Vector3(-8.82, 2.05, -12.64), 0.04, 0.04, 0.08, _mat_brass, Vector3(90, 0, 0))
+	# Real Hinged Back Kitchen Service Door (swings open during Cutscene Chef alley inspection!)
+	# Dark recessed doorway backing on the restaurant wall behind the hinged door
+	_add_visual_box(alley, Vector3(-9.2, 2.15, -12.66), Vector3(1.10, 2.06, 0.06), _mat_cast_iron)
+	var door_pivot := Node3D.new()
+	door_pivot.name = "BackStairsDoorPivot"
+	door_pivot.position = Vector3(-9.78, 1.10, -12.74)
+	door_pivot.add_to_group("alley_back_door_pivot")
+	alley.add_child(door_pivot)
+	_add_solid_box(door_pivot, Vector3(0.58, 1.05, 0.0), Vector3(1.18, 2.12, 0.14), _mat_wood_dark, Vector3.ZERO, true)
+	_add_visual_box(door_pivot, Vector3(0.58, 1.05, 0.05), Vector3(0.96, 1.98, 0.08), _mat_wood_warm)
+	_add_visual_cyl(door_pivot, Vector3(0.96, 0.95, 0.10), 0.04, 0.04, 0.08, _mat_brass, Vector3(90, 0, 0))
 	# Warm lamp above Back Stairs ("Gần cầu thang có đèn")
 	_add_visual_box(alley, Vector3(-9.2, 3.35, -12.95), Vector3(0.08, 0.08, 0.45), _mat_cast_iron)
 	_add_visual_cyl(alley, Vector3(-9.2, 3.24, -13.15), 0.07, 0.22, 0.16, _mat_brass)
@@ -741,13 +748,23 @@ func _build_outdoor_trash_alley() -> void:
 	_add_solid_box(alley, Vector3(-2.0, 0.50, -16.28), Vector3(1.18, 1.00, 1.05), _mat_wood_warm, Vector3.ZERO, true)
 	_add_visual_box(alley, Vector3(-2.0, 1.01, -16.28), Vector3(1.22, 0.04, 1.09), _mat_wood_honey)
 
-	# Step 5: Upper Parkour Shelf ABOVE the Paint Can so mouse can drop Pebbles straight into its open top!
-	# Mid stepping bracket from Dumpster (Y=1.00) -> Mid Shelf (Y=1.24) -> Upper Shelf (Y=1.50)
-	_add_solid_box(alley, Vector3(-0.88, 1.22, -16.62), Vector3(0.66, 0.08, 0.56), _mat_wood_warm)
-	_add_visual_box(alley, Vector3(-0.88, 1.12, -16.86), Vector3(0.08, 0.20, 0.10), _mat_cast_iron)
-	_add_solid_box(alley, Vector3(-2.0, 1.50, -16.52), Vector3(1.26, 0.08, 0.68), _mat_wood_honey)
+	# Step 5: Parkour Route from Back Kitchen Stairs -> West Wall -> North Wall Ledges -> High Upper Drop Shelf (Y = 1.92m)!
+	# Plat 1 on West dead-end wall (from Stairs landing Y=1.10 -> Y=1.38)
+	_add_solid_box(alley, Vector3(-9.95, 1.38, -15.35), Vector3(0.80, 0.10, 0.92), _mat_wood_warm)
+	_add_visual_box(alley, Vector3(-10.28, 1.24, -15.35), Vector3(0.10, 0.24, 0.12), _mat_cast_iron)
+	# Plat 2 on North wall (Y=1.56)
+	_add_solid_box(alley, Vector3(-8.20, 1.56, -16.58), Vector3(0.98, 0.10, 0.72), _mat_wood_warm)
+	_add_visual_box(alley, Vector3(-8.20, 1.42, -16.88), Vector3(0.10, 0.24, 0.12), _mat_cast_iron)
+	# Plat 3 on North wall (Y=1.72)
+	_add_solid_box(alley, Vector3(-6.00, 1.72, -16.58), Vector3(1.18, 0.10, 0.72), _mat_wood_warm)
+	_add_visual_box(alley, Vector3(-6.00, 1.58, -16.88), Vector3(0.10, 0.24, 0.12), _mat_cast_iron)
+	# Plat 4 on North wall (Y=1.84)
+	_add_solid_box(alley, Vector3(-3.80, 1.84, -16.58), Vector3(1.22, 0.10, 0.72), _mat_wood_warm)
+	_add_visual_box(alley, Vector3(-3.80, 1.70, -16.88), Vector3(0.10, 0.24, 0.12), _mat_cast_iron)
+	# High Upper Drop Shelf directly ABOVE the open Paint Can (Y=1.92m, ~0.58m above can rim!)
+	_add_solid_box(alley, Vector3(-2.00, 1.92, -16.46), Vector3(1.22, 0.10, 0.80), _mat_wood_honey)
 	for bx in [-2.45, -1.55]:
-		_add_visual_box(alley, Vector3(bx, 1.38, -16.82), Vector3(0.07, 0.22, 0.14), _mat_cast_iron)
+		_add_visual_box(alley, Vector3(bx, 1.78, -16.82), Vector3(0.08, 0.24, 0.14), _mat_cast_iron)
 
 	# Alley Hide Zones (so mouse can hide from Cutscene Chef if Paint Can was too light!)
 	_add_hide_zone(alley, Vector3(-3.3, 0.14, -16.35), "Khe sau Kệ Thùng Sơn")

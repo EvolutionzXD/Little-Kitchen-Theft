@@ -1,4 +1,4 @@
-extends CarryableItem
+extends "res://scripts/interactables/CarryableItem.gd"
 class_name BananaPeelProp
 ## ============================================================================
 ## BananaPeelProp — Comical Slip-Trap Item (Inherits CarryableItem)

@@ -122,6 +122,7 @@ func reset_intro() -> void:
 		_paint_can_prompt_lbl.visible = false
 	if _alley_cutscene_chef:
 		_alley_cutscene_chef.visible = false
+	_set_alley_back_door_angle(0.0)
 	if _loose_vent_root:
 		_loose_vent_root.visible = true
 	if _loose_vent_blocker:
@@ -175,7 +176,7 @@ func try_receive_pebble(pebble: Node3D) -> bool:
 	var can_top := _paint_can_root.global_position + Vector3(0.0, 0.16, 0.0)
 	var dist_xz := Vector2(pebble.global_position.x - can_top.x, pebble.global_position.z - can_top.z).length()
 	var dy := pebble.global_position.y - can_top.y
-	if dist_xz <= 0.48 and dy >= -0.25 and dy <= 0.42:
+	if dist_xz <= 0.50 and dy >= -0.35 and dy <= 0.65:
 		if pebble.has_method("consume_item"):
 			pebble.call("consume_item")
 		_stored_pebbles.append(pebble)
@@ -239,15 +240,30 @@ func _process(delta: float) -> void:
 			_update_dynamic_dining_lights()
 
 
-func _step_footstep_rumble(delta: float, trauma: float) -> void:
+func _step_footstep_rumble(delta: float, _base_trauma: float, source_pos: Vector3 = Vector3(2.0, 0.0, -4.2)) -> void:
 	_rumble_timer += delta
 	if _rumble_timer >= 0.45:
 		_rumble_timer = 0.0
-		if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
-			_mouse.camera_rig.add_trauma(trauma)
 		var am := get_node_or_null("/root/AudioManager")
 		if am and am.has_method("play_sfx_3d"):
-			am.play_sfx_3d("chef_footstep", Vector3(2.0, 0.0, -4.2), 14.0, -3.0, 0.1, randf_range(0.78, 0.92))
+			am.play_sfx_3d("chef_footstep", source_pos, 14.0, -2.0, 0.1, randf_range(0.78, 0.92))
+		# Distance-based screen shake: ZERO shake when far (>= 8.5m), stronger the closer Chef gets!
+		if _mouse and is_instance_valid(_mouse) and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+			var dist := source_pos.distance_to(_mouse.global_position)
+			var max_shake_dist := 8.5
+			if dist < max_shake_dist:
+				var falloff := pow(1.0 - (dist / max_shake_dist), 1.8)
+				var trauma := clampf(falloff * 0.55, 0.0, 0.55)
+				if trauma > 0.015:
+					_mouse.camera_rig.add_trauma(trauma)
+
+
+func _set_alley_back_door_angle(deg: float) -> void:
+	if not is_inside_tree() or get_tree() == null:
+		return
+	var pivot := get_tree().get_first_node_in_group("alley_back_door_pivot") as Node3D
+	if pivot and is_instance_valid(pivot):
+		pivot.rotation_degrees.y = deg
 
 
 func _update_paint_can_prompt() -> void:
@@ -330,54 +346,94 @@ func _fail_paint_can_too_light() -> void:
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_3d"):
 		am.play_sfx_3d("breaker_clack", _vent_pos, 14.0, 2.0, 0.05, 0.72)
+		# SLAM the real Back Kitchen Door wide open!
+		am.play_sfx_3d("prop_crash", Vector3(-9.2, 2.0, -12.8), 18.0, 3.0, 0.05, 0.78)
+	_set_alley_back_door_angle(-108.0)
 	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
-		_mouse.camera_rig.add_trauma(0.32)
+		_mouse.camera_rig.add_trauma(0.38)
 
 	if _cutscene_ui:
 		_cutscene_ui.visible = true
-	_set_cutscene_subtitle("CẢNH BÁO", "Thùng sơn quá nhẹ, không vỡ cửa! TRỐN NGAY — Đầu Bếp đang bước ra từ cầu thang!!")
+	_set_cutscene_subtitle("CẢNH BÁO", "💥 RẦM!! Cửa sau bếp vừa bị đá tung ra! TRỐN NGAY — 4 giây nữa Đầu Bếp bước ra!!")
 
 
 func _step_alley_chef_reset_cutscene(delta: float) -> void:
-	# Pure scripted Cutscene Chef (NOT real ChefAI!): walks from Back Stairs -> Paint Can -> resets it -> leaves!
+	# Pure scripted Cutscene Chef (NOT real ChefAI!):
+	# 0.0 -> 4.0s: Door slammed open, 4s suspense wait before Chef steps out!
+	# 4.0 -> 7.0s: Steps out onto landing, walks DOWN the stairs, approaches fallen Paint Can!
+	# 7.0 -> 14.0s: Stands in alley CURSING for 7 full seconds (checks Tutorial Lost Ending)!
+	# 14.0 -> 15.6s: Bends down & places Paint Can back upright on ledge!
+	# 15.6 -> 18.8s: Walks back UP the stairs into doorway & SLAMS door shut!
 	_alley_reset_t += delta
-	var stairs_pos := Vector3(-7.6, 0.05, -14.8)
-	var can_pickup_pos := Vector3(-2.4, 0.05, -14.4)
+	var door_pos := Vector3(-9.2, 1.12, -13.20)
+	var stair_top := Vector3(-7.25, 1.10, -13.45)
+	var stair_bot := Vector3(-5.85, 0.05, -13.85)
+	var can_pickup_pos := Vector3(-2.4, 0.05, -14.35)
 
-	# 0.0 -> 1.6s: Grace period to hide while Back Stairs door slams open & footsteps approach!
-	if _alley_reset_t < 1.6:
-		_step_footstep_rumble(delta, 0.20)
+	# 0.0 -> 4.0s: Back door wide open, heavy footsteps approaching from inside kitchen
+	if _alley_reset_t < 4.0:
+		if _alley_reset_t > 2.2:
+			_step_footstep_rumble(delta, 0.2, door_pos)
 		return
 
 	if _alley_cutscene_chef:
 		_alley_cutscene_chef.visible = true
 
-	# 1.6 -> 3.6s: Cutscene Chef walks out from Back Stairs toward the fallen Paint Can cursing kids!
-	if _alley_reset_t < 3.6:
+	# 4.0 -> 7.0s: Walk out onto landing -> DOWN the stairs -> to Paint Can
+	if _alley_reset_t < 7.0:
 		if _alley_reset_step < 1:
 			_alley_reset_step = 1
-			_set_cutscene_subtitle("ĐẦU BẾP (CẦU THANG SAU)", "Lũ trẻ hư nào lại nghịch phá ngoài hẻm thế này?!")
-		var u := (_alley_reset_t - 1.6) / 2.0
+			_set_cutscene_subtitle("ĐẦU BẾP", "Hừ!! Tiếng gì loảng xoảng ngoài hẻm thế?!")
+		var t_seg := _alley_reset_t - 4.0
+		var pos := door_pos
+		if t_seg < 0.8:
+			pos = door_pos.lerp(stair_top, t_seg / 0.8)
+		elif t_seg < 1.7:
+			pos = stair_top.lerp(stair_bot, (t_seg - 0.8) / 0.9)
+		else:
+			pos = stair_bot.lerp(can_pickup_pos, (t_seg - 1.7) / 1.3)
 		if _alley_cutscene_chef:
 			_alley_cutscene_chef.texture = CHEF_WALK_TEX
 			_alley_cutscene_chef.hframes = 4
 			_alley_cutscene_chef.vframes = 5
-			_alley_cutscene_chef.frame = 8 + (int(floor(_alley_reset_t * 6.0)) % 4)
+			_alley_cutscene_chef.frame = 8 + (int(floor(_alley_reset_t * 6.5)) % 4)
 			_alley_cutscene_chef.flip_h = false
-			_alley_cutscene_chef.position = stairs_pos.lerp(can_pickup_pos, u)
-		_step_footstep_rumble(delta, 0.16)
-		# Check Tutorial Lost Ending: if mouse is out in the open alley (not hidden & below Y < 0.75)
-		if _alley_reset_t > 2.3 and not _tutorial_lost_triggered and _is_mouse_exposed_in_alley():
+			_alley_cutscene_chef.position = pos
+		_step_footstep_rumble(delta, 0.2, pos)
+		if t_seg > 1.2 and not _tutorial_lost_triggered and _is_mouse_exposed_in_alley():
 			_trigger_tutorial_lost_ending()
 			return
-	# 3.6 -> 5.4s: Cutscene Chef bends down, picks up Paint Can & puts it back upright on the ledge!
-	elif _alley_reset_t < 5.4:
-		if _alley_reset_step < 2:
-			_alley_reset_step = 2
+	# 7.0 -> 14.0s (7 FULL SECONDS of cursing!)
+	elif _alley_reset_t < 14.0:
+		if _alley_cutscene_chef:
+			_alley_cutscene_chef.texture = CHEF_WALK_TEX
+			_alley_cutscene_chef.hframes = 4
+			_alley_cutscene_chef.vframes = 5
+			_alley_cutscene_chef.frame = 0
+			_alley_cutscene_chef.position = can_pickup_pos + Vector3(0.0, absf(sin(_alley_reset_t * 7.0)) * 0.05, 0.0)
+		if _alley_reset_t < 9.4:
+			if _alley_reset_step < 2:
+				_alley_reset_step = 2
+				_set_cutscene_subtitle("ĐẦU BẾP", "Lũ trẻ hư nào lại nghịch phá đá thùng sơn ngoài hẻm thế này?!")
+		elif _alley_reset_t < 11.8:
+			if _alley_reset_step < 3:
+				_alley_reset_step = 3
+				_set_cutscene_subtitle("ĐẦU BẾP", "Ngày nào cũng phá phách! Để tao tóm được đứa nào thì đừng hòng chạy thoát!")
+		else:
+			if _alley_reset_step < 4:
+				_alley_reset_step = 4
+				_set_cutscene_subtitle("ĐẦU BẾP", "Bực cả mình... mất hết thời gian nấu món chính cho Sếp rồi!")
+		if not _tutorial_lost_triggered and _is_mouse_exposed_in_alley():
+			_trigger_tutorial_lost_ending()
+			return
+	# 14.0 -> 15.6s: Bends down & places Paint Can back upright on ledge!
+	elif _alley_reset_t < 15.6:
+		if _alley_reset_step < 5:
+			_alley_reset_step = 5
 			if _paint_can_root:
 				_paint_can_root.position = _paint_can_start_pos
 				_paint_can_root.rotation = Vector3.ZERO
-			_set_cutscene_subtitle("ĐẦU BẾP (CẦU THANG SAU)", "Đặt lại thùng sơn lên kệ đã... Đừng để tao bắt gặp đứa nào nữa!")
+			_set_cutscene_subtitle("ĐẦU BẾP", "Dựng lại cái xô sơn lên kệ đã... Hừ!")
 		if _alley_cutscene_chef:
 			_alley_cutscene_chef.texture = CHEF_BEND_TEX
 			_alley_cutscene_chef.hframes = 4
@@ -387,24 +443,35 @@ func _step_alley_chef_reset_cutscene(delta: float) -> void:
 		if not _tutorial_lost_triggered and _is_mouse_exposed_in_alley():
 			_trigger_tutorial_lost_ending()
 			return
-	# 5.4 -> 7.2s: Cutscene Chef walks back to the Back Kitchen Stairs and disappears inside!
-	elif _alley_reset_t < 7.2:
-		var u := (_alley_reset_t - 5.4) / 1.8
+	# 15.6 -> 18.8s: Walks back UP the stairs -> steps inside -> SLAMS door shut!
+	elif _alley_reset_t < 18.8:
+		var t_seg := _alley_reset_t - 15.6
+		var pos := can_pickup_pos
+		if t_seg < 1.3:
+			pos = can_pickup_pos.lerp(stair_bot, t_seg / 1.3)
+		elif t_seg < 2.3:
+			pos = stair_bot.lerp(stair_top, (t_seg - 1.3) / 1.0)
+		else:
+			pos = stair_top.lerp(door_pos, (t_seg - 2.3) / 0.9)
 		if _alley_cutscene_chef:
 			_alley_cutscene_chef.texture = CHEF_WALK_TEX
 			_alley_cutscene_chef.hframes = 4
 			_alley_cutscene_chef.vframes = 5
-			_alley_cutscene_chef.frame = 8 + (int(floor(_alley_reset_t * 6.0)) % 4)
+			_alley_cutscene_chef.frame = 8 + (int(floor(_alley_reset_t * 6.5)) % 4)
 			_alley_cutscene_chef.flip_h = true
-			_alley_cutscene_chef.position = can_pickup_pos.lerp(stairs_pos, u)
-		_step_footstep_rumble(delta, 0.12)
+			_alley_cutscene_chef.position = pos
+		_step_footstep_rumble(delta, 0.2, pos)
 	else:
 		if _alley_cutscene_chef:
 			_alley_cutscene_chef.visible = false
+		_set_alley_back_door_angle(0.0)
+		var am := get_node_or_null("/root/AudioManager")
+		if am and am.has_method("play_sfx_3d"):
+			am.play_sfx_3d("breaker_clack", door_pos, 16.0, 2.0, 0.05, 0.72)
 		if _cutscene_ui:
 			_cutscene_ui.visible = false
 		phase = IntroPhase.OUTSIDE_LOCKED
-		prompt_requested.emit("Đầu Bếp đã vào bếp! Hãy bỏ đủ %d viên Sỏi vào thùng sơn trước khi đẩy!" % REQUIRED_PEBBLES, 4.5)
+		prompt_requested.emit("Đầu Bếp đã đóng cửa vào bếp! Hãy bỏ đủ %d viên Sỏi vào thùng sơn trước khi đẩy!" % REQUIRED_PEBBLES, 4.5)
 
 
 func _is_mouse_exposed_in_alley() -> bool:
