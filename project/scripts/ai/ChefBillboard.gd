@@ -150,19 +150,31 @@ func _process(delta: float) -> void:
 			AnimState.WALK:
 				if walk_texture != null:
 					var dir5 := _sector_to_5dir_row(sector)
-					_cycle_frame = fmod(_cycle_frame + delta * walk_fps, 4.0)
-					_set_sheet_frame(walk_texture, 4, 5, dir5.x * 4 + int(floor(_cycle_frame)), dir5.y == 1)
+					var cols := _detect_5dir_cols(walk_texture)
+					_cycle_frame = fmod(_cycle_frame + delta * walk_fps, float(cols))
+					_set_sheet_frame(walk_texture, cols, 5, dir5.x * cols + int(floor(_cycle_frame)), dir5.y == 1)
 			AnimState.RUN:
 				if run_texture != null:
 					var dir5 := _sector_to_5dir_row(sector)
-					_cycle_frame = fmod(_cycle_frame + delta * run_fps, 4.0)
-					_set_sheet_frame(run_texture, 4, 5, dir5.x * 4 + int(floor(_cycle_frame)), dir5.y == 1)
+					var cols := _detect_5dir_cols(run_texture)
+					_cycle_frame = fmod(_cycle_frame + delta * run_fps, float(cols))
+					_set_sheet_frame(run_texture, cols, 5, dir5.x * cols + int(floor(_cycle_frame)), dir5.y == 1)
 			AnimState.IDLE:
 				if idle_texture != null:
 					_set_sheet_frame(idle_texture, 4, 2, sector, false)
 
 	_apply_posture_transform(delta)
 	_update_detached_reaching_hand(delta, sector)
+
+
+func _detect_5dir_cols(tex: Texture2D) -> int:
+	if tex == null:
+		return 4
+	var sz := tex.get_size()
+	if sz.y <= 1.0:
+		return 4
+	var est := int(roundf(sz.x / (sz.y / 5.0)))
+	return clampi(est, 4, 8)
 
 
 func _apply_posture_transform(delta: float) -> void:

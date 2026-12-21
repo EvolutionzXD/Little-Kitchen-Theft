@@ -240,11 +240,12 @@ func _apply_sprite_frame(sector: int, delta: float) -> void:
 		_set_sheet_frame(jump_texture, 4, 5, row5 * 4 + 3, should_flip)
 		return
 
-	# 3. Moving on floor: 4-frame Walk / Run / Crawl cycle (with speed hysteresis)
+	# 3. Moving on floor: auto-detected 4-frame or 8-frame Walk / Run / Crawl cycle!
 	if _is_walking_anim and walk_texture != null:
+		var cols := _detect_5dir_cols(walk_texture)
 		var fps := crouch_walk_fps if _is_crouching else (run_fps if _is_sprinting else walk_fps)
-		_walk_frame = fmod(_walk_frame + delta * fps, 4.0)
-		_set_sheet_frame(walk_texture, 4, 5, row5 * 4 + int(floor(_walk_frame)), should_flip)
+		_walk_frame = fmod(_walk_frame + delta * fps, float(cols))
+		_set_sheet_frame(walk_texture, cols, 5, row5 * cols + int(floor(_walk_frame)), should_flip)
 		return
 
 	# 4. Crouching Idle: Crouch pose (col 0 of jump sheet)
@@ -255,6 +256,16 @@ func _apply_sprite_frame(sector: int, delta: float) -> void:
 	# 5. Standing Idle: 8-direction idle sheet (4x2)
 	if idle_texture != null:
 		_set_sheet_frame(idle_texture, 4, 2, sector, false)
+
+
+func _detect_5dir_cols(tex: Texture2D) -> int:
+	if tex == null:
+		return 4
+	var sz := tex.get_size()
+	if sz.y <= 1.0:
+		return 4
+	var est := int(roundf(sz.x / (sz.y / 5.0)))
+	return clampi(est, 4, 8)
 
 
 func _set_sheet_frame(tex: Texture2D, hf: int, vf: int, frame_idx: int, flip: bool) -> void:

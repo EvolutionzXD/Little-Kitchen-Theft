@@ -80,6 +80,7 @@ var _hide_cue_pos: Vector3 = Vector3(-4.05, 0.85, -11.75)
 var _loose_vent_root: Node3D = null
 var _loose_vent_blocker: StaticBody3D = null
 var _vent_inspect_prop: Node3D = null
+var _sealed_vent_inspect_prop: Node3D = null
 var _sealed_plate_root: Node3D = null
 var _paint_can_root: Node3D = null
 var _paint_can_collider: StaticBody3D = null
@@ -137,6 +138,8 @@ func bind_mouse(mouse: MouseController) -> void:
 	_mouse = mouse
 	if _vent_inspect_prop and _vent_inspect_prop.has_method("bind_mouse"):
 		_vent_inspect_prop.call("bind_mouse", _mouse)
+	if _sealed_vent_inspect_prop and _sealed_vent_inspect_prop.has_method("bind_mouse"):
+		_sealed_vent_inspect_prop.call("bind_mouse", _mouse)
 
 
 func bind_chef(chef: ChefController) -> void:
@@ -149,6 +152,8 @@ func bind_subconscious_voice(voice_sys: Node) -> void:
 	_subconscious_voice = voice_sys
 	if _vent_inspect_prop and _vent_inspect_prop.has_method("bind_voice_system"):
 		_vent_inspect_prop.call("bind_voice_system", _subconscious_voice)
+	if _sealed_vent_inspect_prop and _sealed_vent_inspect_prop.has_method("bind_voice_system"):
+		_sealed_vent_inspect_prop.call("bind_voice_system", _subconscious_voice)
 
 
 func _play_voice(cue_id: String, one_shot: bool = false) -> void:
@@ -193,6 +198,8 @@ func reset_intro() -> void:
 	_cutscene_step = 0
 	if _vent_inspect_prop:
 		_vent_inspect_prop.set("active_enabled", true)
+	if _sealed_vent_inspect_prop:
+		_sealed_vent_inspect_prop.set("active_enabled", false)
 	_set_alley_crickets_active(true)
 	for item in _stored_items:
 		if is_instance_valid(item) and item.has_method("respawn_at_origin"):
@@ -953,6 +960,8 @@ func _seal_vent_physically() -> void:
 		var body := _sealed_plate_root.get_node_or_null("SealBody") as StaticBody3D
 		if body:
 			body.collision_layer = 1
+	if _sealed_vent_inspect_prop:
+		_sealed_vent_inspect_prop.set("active_enabled", true)
 
 
 func _finish_cutscene_and_start_game() -> void:
@@ -1478,6 +1487,20 @@ func _build_sealed_plate() -> void:
 	col.shape = bs
 	body.add_child(col)
 	_sealed_plate_root.add_child(body)
+
+	# Data-driven [E] Interact on the sealed vent plate inside Janitor Closet ("Thôi xong!" -> "Mà kệ đi...")
+	_sealed_vent_inspect_prop = INSPECTABLE_PROP_SCRIPT.new() as Node3D
+	_sealed_vent_inspect_prop.name = "SealedVentInspectable"
+	_sealed_vent_inspect_prop.position = Vector3(0.0, 0.0, 0.34)
+	_sealed_vent_inspect_prop.set("dialogue_id", "vent_sealed_inspect")
+	_sealed_vent_inspect_prop.set("interact_radius", 1.45)
+	_sealed_vent_inspect_prop.set("tiny_prompt_height", 0.56)
+	_sealed_vent_inspect_prop.set("active_enabled", false)
+	if _mouse and _sealed_vent_inspect_prop.has_method("bind_mouse"):
+		_sealed_vent_inspect_prop.call("bind_mouse", _mouse)
+	if _subconscious_voice and _sealed_vent_inspect_prop.has_method("bind_voice_system"):
+		_sealed_vent_inspect_prop.call("bind_voice_system", _subconscious_voice)
+	_sealed_plate_root.add_child(_sealed_vent_inspect_prop)
 
 
 func _build_hide_beacon() -> void:

@@ -220,6 +220,30 @@
         }
       ]
     },
+    "vent_sealed_inspect": {
+      "one_shot": false,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Thôi xong!",
+          "voice_en": "Well... that's it, we're trapped!",
+          "audio": "res://assets/audio/voice/subconscious_vent_sealed_1.mp3",
+          "rate": "+10%",
+          "pitch": "+2Hz",
+          "duration": 2.4
+        },
+        {
+          "speaker": "auto",
+          "text": "Mà kệ đi, kiếm gì ăn cái đã.",
+          "voice_en": "Oh well, never mind... let's go find something to eat first.",
+          "audio": "res://assets/audio/voice/subconscious_vent_sealed_2.mp3",
+          "rate": "+10%",
+          "pitch": "+1Hz",
+          "duration": 3.4
+        }
+      ]
+    },
     "hide_alley_first": {
       "one_shot": true,
       "priority": 3,
