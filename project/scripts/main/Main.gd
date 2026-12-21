@@ -622,7 +622,7 @@ func _setup_alley_pebbles() -> void:
 		Vector3(14.8, 0.055, -16.72),  # Deep NE alley corner by mouth
 		Vector3(8.9, 0.055, -16.70),   # Tucked against opposite building wall
 		Vector3(12.2, 0.055, -13.05),  # Against kitchen wall near crate
-		Vector3(-5.2, 0.055, -16.72),  # Tucked against North wall near stairs
+		Vector3(-5.55, 0.055, -16.65), # Tucked against North wall near stairs (clear of crate)
 		Vector3(0.4, 0.055, -13.08),   # Against kitchen wall baseboard
 	]
 	for i in pebble_spots.size():

@@ -28,7 +28,7 @@ var _chef_recall_cooldown: float = 0.0
 @export var breaker_interact_reach: float = 2.0
 const KEY_SPAWN_POOL: Array[Dictionary] = [
 	{ "label": "Bàn Quản lý (MNG Office)", "pos": Vector3(14.2, 1.08, 11.0) },
-	{ "label": "Quầy Cà phê Nhân viên", "pos": Vector3(15.2, 1.08, 7.4) },
+	{ "label": "Quầy Cà phê Nhân viên", "pos": Vector3(15.2, 1.08, 6.95) },
 	{ "label": "Quầy Order Thu ngân", "pos": Vector3(0.8, 1.06, -1.2) },
 	{ "label": "Quầy Nước ngọt tự phục vụ", "pos": Vector3(-5.8, 1.06, 1.2) },
 	{ "label": "Kệ Kho nguyên liệu Tây", "pos": Vector3(6.8, 1.14, -11.95) },
@@ -103,7 +103,7 @@ func _snap_key_to_physical_surface() -> void:
 	if space == null:
 		return
 	var ray := PhysicsRayQueryParameters3D.create(
-		Vector3(_key_pos.x, _key_pos.y + 0.85, _key_pos.z),
+		Vector3(_key_pos.x, _key_pos.y + 0.45, _key_pos.z),
 		Vector3(_key_pos.x, -0.5, _key_pos.z),
 		1
 	)

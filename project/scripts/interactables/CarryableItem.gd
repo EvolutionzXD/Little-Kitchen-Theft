@@ -117,6 +117,10 @@ static func clear_carried_reference() -> void:
 	_currently_carried = null
 
 
+static func has_carried_item() -> bool:
+	return _currently_carried != null and is_instance_valid(_currently_carried)
+
+
 func _step_falling(delta: float) -> void:
 	_fall_vel.y -= 11.5 * delta
 	var horiz_step := Vector3(_fall_vel.x * delta, 0.0, _fall_vel.z * delta)

@@ -334,8 +334,11 @@ func _build_interior_walls_and_doors() -> void:
 	# 1. Spine Wall (X = +2.0) separating West Dining Hall from East Storage/Kitchen/Service
 	_add_wall_with_door_gap(walls, false, 2.0, -12.5, -1.5, -4.2, 1.48, _mat_wood_warm)
 	_add_door(walls, Vector3(2.0, 0.0, -4.2), 90.0, "Door_Kitchen_Dining")
-	#    - Pass-through Order Window above Order Counter (X = 2.0, Z: -1.5 .. +2.5): lower wall + upper header
-	_add_solid_box(walls, Vector3(2.0, 0.52, 0.5), Vector3(0.3, 1.04, 4.0), _mat_wood_warm, Vector3.ZERO, true)
+	#    - Pass-through Order Window above Order Counter (X = 2.0, Z: -1.5 .. +2.5):
+	#      Lower wall split around Tunnel_Foyer_Kitchen mouse hole at Z = 0.5 (width 0.44m, height 0.34m) + upper header
+	_add_solid_box(walls, Vector3(2.0, 0.52, -0.61), Vector3(0.3, 1.04, 1.78), _mat_wood_warm, Vector3.ZERO, true)
+	_add_solid_box(walls, Vector3(2.0, 0.52, 1.61), Vector3(0.3, 1.04, 1.78), _mat_wood_warm, Vector3.ZERO, true)
+	_add_solid_box(walls, Vector3(2.0, 0.69, 0.5), Vector3(0.3, 0.70, 0.44), _mat_wood_warm, Vector3.ZERO, true)
 	_add_solid_box(walls, Vector3(2.0, 3.12, 0.5), Vector3(0.3, 1.76, 4.0), _mat_wood_warm, Vector3.ZERO, true)
 	#    - Pillar between Order Window and Dining->Hallway Arch (X = 2.0, Z: +2.5 .. +3.5)
 	_add_solid_box(walls, Vector3(2.0, 2.0, 3.0), Vector3(0.3, 4.0, 1.0), _mat_wood_warm, Vector3.ZERO, true)
@@ -356,7 +359,9 @@ func _build_interior_walls_and_doors() -> void:
 	# 4. RESTROOMS Block (X: +2.0..+8.5, Z: +6.0..+12.5) — 2 clean stalls, 1.48m doors clear of all walls!
 	_add_solid_box(walls, Vector3(2.0, 2.0, 9.25), Vector3(0.3, 4.0, 6.5), _mat_wood_dark, Vector3.ZERO, true)
 	_add_solid_box(walls, Vector3(5.25, 2.0, 9.25), Vector3(0.26, 4.0, 6.5), _mat_wood_dark, Vector3.ZERO, true)
-	_add_solid_box(walls, Vector3(8.5, 2.0, 9.25), Vector3(0.3, 4.0, 6.5), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(walls, Vector3(8.5, 2.0, 6.39), Vector3(0.3, 4.0, 0.78), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(walls, Vector3(8.5, 2.0, 9.86), Vector3(0.3, 4.0, 5.28), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(walls, Vector3(8.5, 2.17, 7.0), Vector3(0.3, 3.66, 0.44), _mat_wood_dark, Vector3.ZERO, true)
 	_add_solid_box(walls, Vector3(2.43, 2.0, 6.0), Vector3(0.86, 4.0, 0.3), _mat_wood_dark, Vector3.ZERO, true)
 	_add_solid_box(walls, Vector3(3.60, 3.60, 6.0), Vector3(1.48, 0.80, 0.3), _mat_wood_dark, Vector3.ZERO, true)
 	_add_door(walls, Vector3(3.60, 0.0, 6.0), 0.0, "Door_Restroom_Left")

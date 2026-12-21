@@ -116,7 +116,7 @@ func _process(delta: float) -> void:
 		_clear_prompt()
 		return
 
-	if bool(_mouse.get("is_dragging_heavy")) or _mouse.is_climbing or float(_mouse.get("_drag_toggle_lock_timer")) > 0.0:
+	if bool(_mouse.get("is_dragging_heavy")) or _mouse.is_climbing or float(_mouse.get("_drag_toggle_lock_timer")) > 0.0 or CarryableItem.has_carried_item():
 		_clear_prompt()
 		return
 
@@ -191,7 +191,7 @@ func _physics_process(delta: float) -> void:
 
 
 func begin_drag(mouse: MouseController) -> bool:
-	if is_secured or is_being_dragged or mouse == null or mouse.is_caught or mouse.is_struggling or mouse.is_climbing:
+	if is_secured or is_being_dragged or mouse == null or mouse.is_caught or mouse.is_struggling or mouse.is_climbing or CarryableItem.has_carried_item():
 		return false
 	is_being_dragged = true
 	drag_carrier = mouse
