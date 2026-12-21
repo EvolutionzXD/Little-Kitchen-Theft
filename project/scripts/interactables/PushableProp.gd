@@ -45,10 +45,10 @@ func _ready() -> void:
 	contact_monitor = true
 	max_contacts_reported = 4
 	var pmat := PhysicsMaterial.new()
-	pmat.friction = 0.0 if is_step_crate else 0.24
-	pmat.bounce = 0.02
+	pmat.friction = 0.85 if is_step_crate else 0.24
+	pmat.bounce = 0.0
 	physics_material_override = pmat
-	linear_damp = 0.95 if is_step_crate else 1.2
+	linear_damp = 4.5 if is_step_crate else 1.2
 	angular_damp = 5.5 if is_step_crate else 2.0
 	if is_step_crate:
 		axis_lock_angular_x = true
