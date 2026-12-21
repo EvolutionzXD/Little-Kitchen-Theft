@@ -292,8 +292,13 @@ func _build_floors_and_outer_shell() -> void:
 			_add_visual_box(root, Vector3(float(gx) + 1.0, 0.011, float(gz) + 1.0), Vector3(0.96, 0.004, 0.96), _mat_floor_tile_b)
 
 	# Outer Perimeter Walls (X: -16..+16, Z: -12.5..+12.5, H: 4.0m)
-	# North Outer Wall split with a single Alley Vent Hole at X = -2.0, Z = -12.65 (width 0.72m, height 0.50m) leading from North Alley -> Restaurant!
-	_add_solid_box(root, Vector3(-9.33, 2.0, -12.65), Vector3(13.94, 4.0, 0.3), _mat_wall_cream, Vector3.ZERO, true)
+	# North Outer Wall split cleanly around BOTH:
+	#   1) Real Back Kitchen Doorway at X = -9.2 (width 1.18m, Y = 1.10..3.22)
+	#   2) Alley Vent Hole at X = -2.0 (width 0.72m, Y = 0.0..0.50)
+	_add_solid_box(root, Vector3(-13.05, 2.0, -12.65), Vector3(6.52, 4.0, 0.3), _mat_wall_cream, Vector3.ZERO, true)
+	_add_solid_box(root, Vector3(-9.20, 0.55, -12.65), Vector3(1.18, 1.10, 0.3), _mat_wall_cream, Vector3.ZERO, true)
+	_add_solid_box(root, Vector3(-9.20, 3.61, -12.65), Vector3(1.18, 0.78, 0.3), _mat_wall_cream, Vector3.ZERO, true)
+	_add_solid_box(root, Vector3(-5.48, 2.0, -12.65), Vector3(6.26, 4.0, 0.3), _mat_wall_cream, Vector3.ZERO, true)
 	_add_solid_box(root, Vector3(7.33, 2.0, -12.65), Vector3(17.94, 4.0, 0.3), _mat_wall_cream, Vector3.ZERO, true)
 	_add_solid_box(root, Vector3(-2.0, 2.25, -12.65), Vector3(0.72, 3.50, 0.3), _mat_wall_cream, Vector3.ZERO, true)
 	_add_visual_box(root, Vector3(-2.0, 0.52, -12.65), Vector3(0.82, 0.06, 0.36), _mat_brass)
@@ -633,9 +638,14 @@ func _build_outdoor_trash_alley() -> void:
 	_add_visual_box(alley, Vector3(-8.72, 1.92, -14.14), Vector3(2.85, 0.06, 0.07), _mat_wood_warm)
 	_add_solid_cyl(alley, Vector3(-6.15, 0.56, -14.14), 0.035, 0.96, _mat_cast_iron)
 	_add_visual_box(alley, Vector3(-6.75, 1.44, -14.14), Vector3(1.52, 0.06, 0.07), _mat_wood_warm, Vector3(0.0, 0.0, -34.0))
-	# Real Hinged Back Kitchen Service Door (swings open during Cutscene Chef alley inspection!)
-	# Dark recessed doorway backing on the restaurant wall behind the hinged door
-	_add_visual_box(alley, Vector3(-9.2, 2.15, -12.66), Vector3(1.10, 2.06, 0.06), _mat_cast_iron)
+	# Real Hinged Back Kitchen Service Door opening into a deep shadowed interior doorway recess (NOT a flat wall!)
+	var mat_recess := _make_mat(Color(0.05, 0.03, 0.02), 0.95, 0.0, false)
+	# Side jambs + deep dark vestibule alcove behind the open door (Z = -12.5 .. -11.3)
+	_add_visual_box(alley, Vector3(-9.82, 2.16, -12.15), Vector3(0.12, 2.14, 1.2), mat_recess)
+	_add_visual_box(alley, Vector3(-8.58, 2.16, -12.15), Vector3(0.12, 2.14, 1.2), mat_recess)
+	_add_visual_box(alley, Vector3(-9.20, 3.22, -12.15), Vector3(1.30, 0.10, 1.2), mat_recess)
+	_add_visual_box(alley, Vector3(-9.20, 1.10, -12.15), Vector3(1.30, 0.10, 1.2), _mat_wood_dark)
+	_add_solid_box(alley, Vector3(-9.20, 2.16, -11.60), Vector3(1.26, 2.14, 0.12), mat_recess) # Back of dark alcove so mouse stays in alley
 	var door_pivot := Node3D.new()
 	door_pivot.name = "BackStairsDoorPivot"
 	door_pivot.position = Vector3(-9.78, 1.10, -12.74)
@@ -748,23 +758,28 @@ func _build_outdoor_trash_alley() -> void:
 	_add_solid_box(alley, Vector3(-2.0, 0.50, -16.28), Vector3(1.18, 1.00, 1.05), _mat_wood_warm, Vector3.ZERO, true)
 	_add_visual_box(alley, Vector3(-2.0, 1.01, -16.28), Vector3(1.22, 0.04, 1.09), _mat_wood_honey)
 
-	# Step 5: Parkour Route from Back Kitchen Stairs -> West Wall -> North Wall Ledges -> High Upper Drop Shelf (Y = 1.92m)!
-	# Plat 1 on West dead-end wall (from Stairs landing Y=1.10 -> Y=1.38)
-	_add_solid_box(alley, Vector3(-9.95, 1.38, -15.35), Vector3(0.80, 0.10, 0.92), _mat_wood_warm)
-	_add_visual_box(alley, Vector3(-10.28, 1.24, -15.35), Vector3(0.10, 0.24, 0.12), _mat_cast_iron)
-	# Plat 2 on North wall (Y=1.56)
-	_add_solid_box(alley, Vector3(-8.20, 1.56, -16.58), Vector3(0.98, 0.10, 0.72), _mat_wood_warm)
-	_add_visual_box(alley, Vector3(-8.20, 1.42, -16.88), Vector3(0.10, 0.24, 0.12), _mat_cast_iron)
-	# Plat 3 on North wall (Y=1.72)
-	_add_solid_box(alley, Vector3(-6.00, 1.72, -16.58), Vector3(1.18, 0.10, 0.72), _mat_wood_warm)
-	_add_visual_box(alley, Vector3(-6.00, 1.58, -16.88), Vector3(0.10, 0.24, 0.12), _mat_cast_iron)
-	# Plat 4 on North wall (Y=1.84)
-	_add_solid_box(alley, Vector3(-3.80, 1.84, -16.58), Vector3(1.22, 0.10, 0.72), _mat_wood_warm)
-	_add_visual_box(alley, Vector3(-3.80, 1.70, -16.88), Vector3(0.10, 0.24, 0.12), _mat_cast_iron)
-	# High Upper Drop Shelf directly ABOVE the open Paint Can (Y=1.92m, ~0.58m above can rim!)
-	_add_solid_box(alley, Vector3(-2.00, 1.92, -16.46), Vector3(1.22, 0.10, 0.80), _mat_wood_honey)
+	# Step 5: Natural Architectural Parkour Route (Protruding Bricks & Real Window Sills!)
+	var mat_brick := _make_mat(Color(0.46, 0.25, 0.16), 0.88, 0.0, true)
+	# Plat 1 (West Wall Y=1.42): Protruding rustic brick corbel ("miếng gạch lòi ra")
+	_add_solid_box(alley, Vector3(-10.02, 1.42, -15.35), Vector3(0.76, 0.14, 0.94), mat_brick)
+	_add_visual_box(alley, Vector3(-10.16, 1.28, -15.35), Vector3(0.48, 0.14, 0.72), mat_brick)
+	# Plat 2 (North Wall Y=1.64): Wooden Window Sill ("thành cửa sổ") beneath a real framed alley window!
+	_add_solid_box(alley, Vector3(-8.20, 1.64, -16.62), Vector3(1.16, 0.10, 0.68), _mat_wood_warm)
+	_add_visual_box(alley, Vector3(-8.20, 2.26, -16.96), Vector3(1.08, 1.14, 0.08), _mat_wood_dark)
+	_add_visual_box(alley, Vector3(-8.20, 2.26, -16.93), Vector3(0.90, 0.96, 0.06), mat_win_dark)
+	# Plat 3 (North Wall Y=1.82): Protruding weathered bricks + iron pipe ("miếng gạch lòi ra")
+	_add_solid_box(alley, Vector3(-6.00, 1.82, -16.62), Vector3(1.18, 0.14, 0.66), mat_brick)
+	_add_visual_box(alley, Vector3(-6.00, 1.69, -16.74), Vector3(0.86, 0.12, 0.42), mat_brick)
+	# Plat 4 (North Wall Y=1.96): Vintage Window Sill ("thành cửa sổ") beneath a warm glowing window!
+	_add_solid_box(alley, Vector3(-3.80, 1.96, -16.60), Vector3(1.24, 0.10, 0.68), _mat_wood_warm)
+	_add_visual_box(alley, Vector3(-3.80, 2.58, -16.96), Vector3(1.14, 1.14, 0.08), _mat_wood_dark)
+	_add_visual_box(alley, Vector3(-3.80, 2.58, -16.93), Vector3(0.96, 0.96, 0.06), mat_win_glow)
+	# Plat 5 (Y=2.08): Wooden Window Flowerbox Ledge directly ABOVE the open Paint Can!
+	_add_solid_box(alley, Vector3(-2.00, 2.08, -16.48), Vector3(1.26, 0.12, 0.78), _mat_wood_honey)
+	_add_visual_box(alley, Vector3(-2.00, 2.72, -16.96), Vector3(1.16, 1.16, 0.08), _mat_wood_dark)
+	_add_visual_box(alley, Vector3(-2.00, 2.72, -16.93), Vector3(0.98, 0.98, 0.06), mat_win_dark)
 	for bx in [-2.45, -1.55]:
-		_add_visual_box(alley, Vector3(bx, 1.78, -16.82), Vector3(0.08, 0.24, 0.14), _mat_cast_iron)
+		_add_visual_box(alley, Vector3(bx, 1.92, -16.82), Vector3(0.10, 0.24, 0.18), _mat_wood_dark)
 
 	# Alley Hide Zones (so mouse can hide from Cutscene Chef if Paint Can was too light!)
 	_add_hide_zone(alley, Vector3(-3.3, 0.14, -16.35), "Khe sau Kệ Thùng Sơn")

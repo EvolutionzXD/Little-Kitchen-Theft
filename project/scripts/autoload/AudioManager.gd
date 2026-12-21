@@ -310,12 +310,6 @@ func _get_or_build_stream(sound_id: String, is_bgm: bool) -> AudioStream:
 	if _stream_cache.has(cache_key):
 		return _stream_cache[cache_key]
 
-	# Use delicate tiny mouse-paw pitter-patter instead of heavy human boot/heel .ogg footsteps!
-	if not is_bgm and sound_id in ["mouse_walk", "mouse_sprint", "mouse_crouch"]:
-		var paw := _build_mouse_paw_tap(sound_id == "mouse_sprint")
-		_stream_cache[cache_key] = paw
-		return paw
-
 	var folder := "bgm" if is_bgm else "sfx"
 	for ext in ["ogg", "wav"]:
 		var path := "res://assets/audio/%s/%s.%s" % [folder, sound_id, ext]

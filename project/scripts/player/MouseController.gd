@@ -31,6 +31,7 @@ signal death_sequence_started(duration: float)
 @export var crouch_speed: float = 0.72
 @export var acceleration: float = 16.0
 @export var jump_velocity: float = 3.55
+@export var coyote_time_seconds: float = 0.12
 @export var gravity: float = 12.5
 @export var push_prop_force: float = 1.45
 
@@ -158,6 +159,7 @@ var _active_hide_zones: Array[Node] = []
 var _active_surface_zones: Array[Node] = []
 var _active_tunnels: Array[Node] = []
 var _creak_timer: float = 0.0
+var _coyote_timer: float = 0.0
 var _fall_start_y: float = 0.0
 var _snare_hold_timer: float = 0.0
 var _snare_slow_timer: float = 0.0
@@ -610,11 +612,20 @@ func _handle_movement(delta: float) -> void:
 		return
 
 	var jumped_this_frame := false
-	if not is_on_floor():
+	if is_on_floor():
+		_coyote_timer = coyote_time_seconds
+	else:
+		_coyote_timer = maxf(_coyote_timer - delta, 0.0)
 		velocity.y -= gravity * delta
-	elif Input.is_action_just_pressed("jump") and not is_crouching and not is_dragging_heavy:
+
+	var can_jump := is_on_floor() or _coyote_timer > 0.0
+	if can_jump and Input.is_action_just_pressed("jump") and not is_crouching and not is_dragging_heavy:
 		velocity.y = jump_velocity
+		_coyote_timer = 0.0
 		jumped_this_frame = true
+		var am_j := get_node_or_null("/root/AudioManager")
+		if am_j and am_j.has_method("play_sfx_2d"):
+			am_j.play_sfx_2d("mouse_squeak", -12.0, randf_range(0.92, 1.15))
 
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var cam_yaw := camera_rig.get_yaw()

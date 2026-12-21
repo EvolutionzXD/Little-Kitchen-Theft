@@ -22,6 +22,7 @@ signal prompt_requested(text: String, duration: float)
 const INK_OUTLINE_SHADER := preload("res://shaders/ink_outline.gdshader")
 const CHEF_WALK_TEX := preload("res://assets/sprites/chef_walk_5dir.png")
 const CHEF_BEND_TEX := preload("res://assets/sprites/chef_bend_8dir.png")
+const CHEF_ANGRY_TEX := preload("res://assets/sprites/chef_angry_scold.png")
 const REQUIRED_PEBBLES: int = 3
 
 enum IntroPhase {
@@ -46,6 +47,7 @@ var _loose_vent_root: Node3D = null
 var _loose_vent_blocker: StaticBody3D = null
 var _sealed_plate_root: Node3D = null
 var _paint_can_root: Node3D = null
+var _paint_can_collider: StaticBody3D = null
 var _paint_can_prompt_lbl: Label3D = null
 var _paint_can_weight_lbl: Label3D = null
 var _can_pebble_visuals: Array[MeshInstance3D] = []
@@ -118,6 +120,8 @@ func reset_intro() -> void:
 	if _paint_can_root:
 		_paint_can_root.position = _paint_can_start_pos
 		_paint_can_root.rotation = Vector3.ZERO
+	if _paint_can_collider:
+		_paint_can_collider.collision_layer = 1
 	if _paint_can_prompt_lbl:
 		_paint_can_prompt_lbl.visible = false
 	if _alley_cutscene_chef:
@@ -289,6 +293,8 @@ func _trigger_paint_can_push() -> void:
 	phase = IntroPhase.PAINT_CAN_FALLING
 	_can_anim_t = 0.0
 	_can_in_range = false
+	if _paint_can_collider:
+		_paint_can_collider.collision_layer = 0
 	if _paint_can_prompt_lbl:
 		_paint_can_prompt_lbl.visible = false
 	var am := get_node_or_null("/root/AudioManager")
@@ -393,24 +399,21 @@ func _step_alley_chef_reset_cutscene(delta: float) -> void:
 		else:
 			pos = stair_bot.lerp(can_pickup_pos, (t_seg - 1.7) / 1.3)
 		if _alley_cutscene_chef:
-			_alley_cutscene_chef.texture = CHEF_WALK_TEX
-			_alley_cutscene_chef.hframes = 4
-			_alley_cutscene_chef.vframes = 5
-			_alley_cutscene_chef.frame = 8 + (int(floor(_alley_reset_t * 6.5)) % 4)
-			_alley_cutscene_chef.flip_h = false
 			_alley_cutscene_chef.position = pos
+			_update_alley_cutscene_chef_8dir(atan2(1.0, 0.0), true, false)
 		_step_footstep_rumble(delta, 0.2, pos)
 		if t_seg > 1.2 and not _tutorial_lost_triggered and _is_mouse_exposed_in_alley():
 			_trigger_tutorial_lost_ending()
 			return
-	# 7.0 -> 14.0s (7 FULL SECONDS of cursing!)
+	# 7.0 -> 14.0s (7 FULL SECONDS of furious scolding with animated Angry Chef sprite!)
 	elif _alley_reset_t < 14.0:
 		if _alley_cutscene_chef:
-			_alley_cutscene_chef.texture = CHEF_WALK_TEX
+			_alley_cutscene_chef.position = can_pickup_pos + Vector3(0.0, absf(sin(_alley_reset_t * 8.0)) * 0.04, 0.0)
+			_alley_cutscene_chef.texture = CHEF_ANGRY_TEX
 			_alley_cutscene_chef.hframes = 4
-			_alley_cutscene_chef.vframes = 5
-			_alley_cutscene_chef.frame = 0
-			_alley_cutscene_chef.position = can_pickup_pos + Vector3(0.0, absf(sin(_alley_reset_t * 7.0)) * 0.05, 0.0)
+			_alley_cutscene_chef.vframes = 1
+			_alley_cutscene_chef.frame = int(floor(_alley_reset_t * 5.0)) % 4
+			_alley_cutscene_chef.flip_h = false
 		if _alley_reset_t < 9.4:
 			if _alley_reset_step < 2:
 				_alley_reset_step = 2
@@ -433,13 +436,12 @@ func _step_alley_chef_reset_cutscene(delta: float) -> void:
 			if _paint_can_root:
 				_paint_can_root.position = _paint_can_start_pos
 				_paint_can_root.rotation = Vector3.ZERO
+			if _paint_can_collider:
+				_paint_can_collider.collision_layer = 1
 			_set_cutscene_subtitle("ĐẦU BẾP", "Dựng lại cái xô sơn lên kệ đã... Hừ!")
 		if _alley_cutscene_chef:
-			_alley_cutscene_chef.texture = CHEF_BEND_TEX
-			_alley_cutscene_chef.hframes = 4
-			_alley_cutscene_chef.vframes = 2
-			_alley_cutscene_chef.frame = 2
 			_alley_cutscene_chef.position = can_pickup_pos
+			_update_alley_cutscene_chef_8dir(PI, false, true)
 		if not _tutorial_lost_triggered and _is_mouse_exposed_in_alley():
 			_trigger_tutorial_lost_ending()
 			return
@@ -454,12 +456,8 @@ func _step_alley_chef_reset_cutscene(delta: float) -> void:
 		else:
 			pos = stair_top.lerp(door_pos, (t_seg - 2.3) / 0.9)
 		if _alley_cutscene_chef:
-			_alley_cutscene_chef.texture = CHEF_WALK_TEX
-			_alley_cutscene_chef.hframes = 4
-			_alley_cutscene_chef.vframes = 5
-			_alley_cutscene_chef.frame = 8 + (int(floor(_alley_reset_t * 6.5)) % 4)
-			_alley_cutscene_chef.flip_h = true
 			_alley_cutscene_chef.position = pos
+			_update_alley_cutscene_chef_8dir(atan2(-1.0, 0.0), true, false)
 		_step_footstep_rumble(delta, 0.2, pos)
 	else:
 		if _alley_cutscene_chef:
@@ -479,8 +477,8 @@ func _is_mouse_exposed_in_alley() -> bool:
 		return false
 	if _mouse.is_hidden_in_hide_zone():
 		return false
-	# Safe if perched high up on Dumpster / Upper Shelf (Y >= 0.85) or far right past X > 6.5
-	if _mouse.global_position.y >= 0.85 or _mouse.global_position.x > 6.5:
+	# Only safe if truly hidden in an alley hide zone OR far away near the street mouth (X > 9.5)
+	if _mouse.global_position.x > 9.5:
 		return false
 	return true
 
@@ -611,7 +609,50 @@ func _finish_cutscene_and_start_game() -> void:
 		if _chef.billboard:
 			_chef.billboard.set_posture_pose("NORMAL")
 		_chef.set_ai_active(true)
+		_chef.transition_to(ChefController.AIState.PATROL)
 	prompt_requested.emit("🔒 Ống thông gió đã bị bịt kín! Cuộc đột nhập chính thức bắt đầu!", 4.5)
+
+
+func _update_alley_cutscene_chef_8dir(facing_rad: float, is_walking: bool, is_bending: bool) -> void:
+	if _alley_cutscene_chef == null:
+		return
+	var cam := get_viewport().get_camera_3d()
+	var sector := 0
+	if cam != null:
+		var cam_fwd := -cam.global_transform.basis.z
+		cam_fwd.y = 0.0
+		var cam_right := cam.global_transform.basis.x
+		cam_right.y = 0.0
+		if cam_fwd.length_squared() > 0.0001 and cam_right.length_squared() > 0.0001:
+			cam_fwd = cam_fwd.normalized()
+			cam_right = cam_right.normalized()
+			var char_fwd := Vector3(sin(facing_rad), 0.0, cos(facing_rad))
+			var ang := atan2(char_fwd.dot(cam_right), char_fwd.dot(-cam_fwd))
+			sector = posmod(int(round(ang / (PI / 4.0))), 8)
+	if is_bending:
+		_alley_cutscene_chef.texture = CHEF_BEND_TEX
+		_alley_cutscene_chef.hframes = 4
+		_alley_cutscene_chef.vframes = 2
+		_alley_cutscene_chef.frame = sector
+		_alley_cutscene_chef.flip_h = false
+		return
+	var row := 0
+	var flip := false
+	match sector:
+		0: row = 0; flip = false
+		1: row = 1; flip = false
+		2: row = 2; flip = false
+		3: row = 3; flip = false
+		4: row = 4; flip = false
+		5: row = 3; flip = true
+		6: row = 2; flip = true
+		7: row = 1; flip = true
+	_alley_cutscene_chef.texture = CHEF_WALK_TEX
+	_alley_cutscene_chef.hframes = 4
+	_alley_cutscene_chef.vframes = 5
+	var col := (int(floor(_alley_reset_t * 6.5)) % 4) if is_walking else 0
+	_alley_cutscene_chef.frame = row * 4 + col
+	_alley_cutscene_chef.flip_h = flip
 
 
 func _update_dynamic_dining_lights() -> void:
@@ -819,11 +860,23 @@ func _build_compact_steep_ramp_and_paint_can() -> void:
 	ramp.add_child(rmi)
 	add_child(ramp)
 
-	# Empty open-top Paint Can ("Thùng Sơn Rỗng") on top of the crate ledge
+	# Empty open-top Paint Can ("Thùng Sơn Rỗng") on top of the crate ledge — WITH SOLID COLLISION (NO NOCLIP!)
 	_paint_can_root = Node3D.new()
 	_paint_can_root.name = "AlleyPaintCan"
 	_paint_can_root.position = _paint_can_start_pos
 	add_child(_paint_can_root)
+
+	_paint_can_collider = StaticBody3D.new()
+	_paint_can_collider.name = "PaintCanCollider"
+	_paint_can_collider.collision_layer = 1
+	_paint_can_collider.collision_mask = 0
+	var pc_col := CollisionShape3D.new()
+	var pc_cyl := CylinderShape3D.new()
+	pc_cyl.radius = 0.16
+	pc_cyl.height = 0.34
+	pc_col.shape = pc_cyl
+	_paint_can_collider.add_child(pc_col)
+	_paint_can_root.add_child(_paint_can_collider)
 
 	var tin_mat := StandardMaterial3D.new()
 	tin_mat.albedo_color = Color(0.68, 0.64, 0.56)
@@ -860,22 +913,23 @@ func _build_compact_steep_ramp_and_paint_can() -> void:
 	band_mi.material_override = label_mat
 	_paint_can_root.add_child(band_mi)
 
-	# Dark hollow open top so player clearly sees the Paint Can is EMPTY!
-	var open_top := MeshInstance3D.new()
-	var otm := CylinderMesh.new()
-	otm.top_radius = 0.132
-	otm.bottom_radius = 0.132
-	otm.height = 0.02
-	open_top.mesh = otm
-	open_top.position = Vector3(0.0, 0.155, 0.0)
-	open_top.material_override = hollow_mat
-	_paint_can_root.add_child(open_top)
+	# Clean metallic lip rim around the top of the open Paint Can (NO flat black disc, NO 3/3 label!)
+	for r_i in 8:
+		var ang := float(r_i) * TAU / 8.0
+		var rim := MeshInstance3D.new()
+		var rm := BoxMesh.new()
+		rm.size = Vector3(0.11, 0.035, 0.025)
+		rim.mesh = rm
+		rim.material_override = tin_mat
+		rim.position = Vector3(sin(ang) * 0.142, 0.168, cos(ang) * 0.142)
+		rim.rotation.y = ang
+		_paint_can_root.add_child(rim)
 
 	# Pebbles stacking visibly inside the open Paint Can (0..3)
 	var p_mat := StandardMaterial3D.new()
 	p_mat.albedo_color = Color(0.50, 0.47, 0.42)
 	p_mat.roughness = 0.85
-	var p_offsets := [Vector3(-0.04, 0.14, 0.02), Vector3(0.045, 0.15, -0.02), Vector3(0.0, 0.175, 0.0)]
+	var p_offsets := [Vector3(-0.04, 0.15, 0.02), Vector3(0.045, 0.16, -0.02), Vector3(0.0, 0.185, 0.0)]
 	_can_pebble_visuals.clear()
 	for po in p_offsets:
 		var pmi := MeshInstance3D.new()
@@ -888,16 +942,6 @@ func _build_compact_steep_ramp_and_paint_can() -> void:
 		pmi.visible = false
 		_paint_can_root.add_child(pmi)
 		_can_pebble_visuals.append(pmi)
-
-	# Tiny weight indicator (0/3)
-	_paint_can_weight_lbl = Label3D.new()
-	_paint_can_weight_lbl.text = "0/3"
-	_paint_can_weight_lbl.position = Vector3(0.0, 0.30, 0.0)
-	_paint_can_weight_lbl.pixel_size = 0.0024
-	_paint_can_weight_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_paint_can_weight_lbl.modulate = Color(1.0, 0.85, 0.42)
-	_paint_can_weight_lbl.outline_size = 5
-	_paint_can_root.add_child(_paint_can_weight_lbl)
 
 	# Minimalist tiny "[E] Push" prompt
 	_paint_can_prompt_lbl = Label3D.new()
