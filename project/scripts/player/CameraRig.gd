@@ -74,8 +74,9 @@ var _auto_fix_timer: float = 0.0
 var _trauma: float = 0.0
 var _shake_time: float = 0.0
 
-# Smooth non-locking Auto-Focus toward a world target (e.g., hide spots!)
+# Smooth Auto-Focus toward a world target (e.g., hide spots!) with optional 2s lock
 var _focus_active: bool = false
+var _focus_locked: bool = false
 var _focus_target_yaw: float = 0.0
 var _focus_target_pitch: float = deg_to_rad(-16.0)
 var _focus_timer: float = 0.0
@@ -119,8 +120,11 @@ func trigger_shake(intensity: float = 0.08, _duration: float = 0.2) -> void:
 
 
 func apply_mouse_look_delta(relative: Vector2) -> void:
-	if _focus_active and relative.length_squared() > 9.0:
-		_focus_active = false
+	if _focus_active:
+		if _focus_locked:
+			return
+		if relative.length_squared() > 9.0:
+			_focus_active = false
 	_yaw = wrapf(_yaw - relative.x * mouse_sensitivity, -PI, PI)
 	_pitch = clampf(
 		_pitch - relative.y * mouse_sensitivity,
@@ -129,7 +133,7 @@ func apply_mouse_look_delta(relative: Vector2) -> void:
 	)
 
 
-func focus_toward_world_pos(world_target: Vector3, duration: float = 1.35, target_pitch_deg: float = -16.0) -> void:
+func focus_toward_world_pos(world_target: Vector3, duration: float = 1.35, target_pitch_deg: float = -16.0, lock_camera: bool = false) -> void:
 	var origin := global_position
 	var parent_node := get_parent() as Node3D
 	if parent_node != null:
@@ -141,6 +145,7 @@ func focus_toward_world_pos(world_target: Vector3, duration: float = 1.35, targe
 	_focus_target_yaw = wrapf(atan2(-dir.x, -dir.z), -PI, PI)
 	_focus_target_pitch = deg_to_rad(clampf(target_pitch_deg, min_pitch_deg, max_pitch_deg))
 	_focus_timer = maxf(duration, 0.25)
+	_focus_locked = lock_camera
 	_focus_active = true
 
 
@@ -294,8 +299,8 @@ func _process(delta: float) -> void:
 	if current_mode == CameraMode.MOUSE_LOCK:
 		sync_mouse_capture_state()
 
-	if _focus_active and not _is_right_dragging:
-		var ft := 1.0 - exp(-5.2 * delta)
+	if _focus_active and (_focus_locked or not _is_right_dragging):
+		var ft := 1.0 - exp(-5.8 * delta)
 		_yaw = lerp_angle(_yaw, _focus_target_yaw, ft)
 		_pitch = lerpf(_pitch, _focus_target_pitch, ft)
 		_locked_45_yaw = _snap_to_45(_yaw)
@@ -303,6 +308,7 @@ func _process(delta: float) -> void:
 		_focus_timer -= delta
 		if _focus_timer <= 0.0:
 			_focus_active = false
+			_focus_locked = false
 	elif current_mode != CameraMode.MOUSE_ORBIT and current_mode != CameraMode.MOUSE_LOCK and not _is_right_dragging:
 		_update_camera_yaw(delta)
 

@@ -431,8 +431,8 @@ func _update_paint_can_prompt() -> void:
 		return
 	var dist_xz := Vector2(_mouse.global_position.x - _paint_can_root.global_position.x, _mouse.global_position.z - _paint_can_root.global_position.z).length()
 	var dy := _mouse.global_position.y - _paint_can_root.global_position.y
-	# Must stand on the Paint Can ledge (NOT on the upper shelf above it!)
-	var now_in_range := dist_xz <= 1.35 and dy >= -0.35 and dy <= 0.24
+	# Must stand right beside the Paint Can on the ledge (NOT on the upper shelf above it!)
+	var now_in_range := dist_xz <= 0.78 and dy >= -0.35 and dy <= 0.24
 	if _paint_can_prompt_lbl:
 		_paint_can_prompt_lbl.visible = now_in_range
 	_can_in_range = now_in_range
@@ -517,7 +517,7 @@ func _trigger_paint_can_push() -> void:
 		_paint_can_prompt_lbl.visible = false
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_3d"):
-		am.play_sfx_3d("prop_push", _paint_can_start_pos, 10.0, -1.0, 0.05, 1.05)
+		am.play_sfx_3d("prop_push", _paint_can_start_pos, 5.5, -15.0, 0.04, 1.02)
 
 
 func _step_paint_can_fall(delta: float) -> void:
@@ -572,9 +572,9 @@ func _fail_paint_can_too_light() -> void:
 	if _mouse and _mouse.camera_rig:
 		if _mouse.camera_rig.has_method("add_trauma"):
 			_mouse.camera_rig.add_trauma(0.38)
-		# Smoothly turn player camera toward the bright white safe hide spot beside the stairs!
+		# Smoothly turn & lock player camera for 2.0s toward the bright white safe hide spot beside the stairs!
 		if _mouse.camera_rig.has_method("focus_toward_world_pos"):
-			_mouse.camera_rig.call("focus_toward_world_pos", Vector3(-8.8, 0.35, -14.75), 1.4, -18.0)
+			_mouse.camera_rig.call("focus_toward_world_pos", Vector3(-8.8, 0.35, -14.75), 2.0, -18.0, true)
 
 	if _cutscene_ui:
 		_cutscene_ui.visible = true
@@ -761,7 +761,7 @@ func _enter_hide_now_phase() -> void:
 	if _hide_beacon_root:
 		_hide_beacon_root.visible = true
 	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("focus_toward_world_pos"):
-		_mouse.camera_rig.call("focus_toward_world_pos", _hide_cue_pos, 1.3, -16.0)
+		_mouse.camera_rig.call("focus_toward_world_pos", _hide_cue_pos, 2.0, -16.0, true)
 	_play_voice("hide_janitor_now", false)
 
 

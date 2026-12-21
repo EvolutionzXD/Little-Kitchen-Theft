@@ -21,7 +21,7 @@ func _ready() -> void:
 	display_name = "Sỏi"
 	item_weight = 1.0
 	floor_rest_y = 0.055
-	interact_radius = 1.0
+	interact_radius = 0.55
 	respawn_delay = 0.0
 	super._ready()
 

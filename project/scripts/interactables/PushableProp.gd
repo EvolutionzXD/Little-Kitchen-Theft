@@ -14,7 +14,7 @@ signal prop_crashed(world_pos: Vector3, prop_name: String)
 
 @export var prop_display_name: String = "Đồ vật"
 @export var push_mass: float = 1.4
-@export var push_interact_radius: float = 1.20
+@export var push_interact_radius: float = 0.78
 @export var push_impulse_strength: float = 5.2
 @export var impact_speed_threshold: float = 1.25
 @export var impact_noise_radius: float = 16.0
@@ -81,8 +81,9 @@ func _process(delta: float) -> void:
 		return
 	var dist_xz := Vector2(_mouse.global_position.x - global_position.x, _mouse.global_position.z - global_position.z).length()
 	var dy := _mouse.global_position.y - global_position.y
-	# Show prompt ONLY when standing beside the prop (not perched on top of it!)
-	var now_near := dist_xz <= push_interact_radius and dist_xz >= 0.14 and dy < 0.28 and dy > -0.55
+	var effective_radius := push_interact_radius if is_step_crate else minf(push_interact_radius, 0.62)
+	# Show prompt ONLY when standing right beside the prop (not perched on top of it!)
+	var now_near := dist_xz <= effective_radius and dist_xz >= 0.14 and dy < 0.28 and dy > -0.55
 	_is_mouse_near = now_near
 	if _prompt_lbl:
 		_prompt_lbl.visible = now_near
@@ -104,9 +105,10 @@ func push_from_mouse(mouse_world_pos: Vector3) -> void:
 	_push_cooldown = 0.25
 	sleeping = false
 	apply_central_impulse(push_dir * push_impulse_strength * mass)
-	var am := get_node_or_null("/root/AudioManager")
-	if am and am.has_method("play_sfx_3d"):
-		am.play_sfx_3d("prop_push", global_position, 8.0, -4.0, 0.08, randf_range(0.92, 1.08))
+	if not is_step_crate:
+		var am := get_node_or_null("/root/AudioManager")
+		if am and am.has_method("play_sfx_3d"):
+			am.play_sfx_3d("prop_push", global_position, 5.0, -16.0, 0.05, randf_range(0.92, 1.06))
 
 
 func _physics_process(delta: float) -> void:
