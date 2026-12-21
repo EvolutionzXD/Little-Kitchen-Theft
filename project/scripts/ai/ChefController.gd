@@ -229,6 +229,7 @@ var _last_fear_intensity: float = -1.0
 var _footstep_timer: float = 0.0
 var is_blackout_mode: bool = false
 var ai_active: bool = true
+var cutscene_anim_override: bool = false
 var is_blackout_active: bool = false
 var _pending_breaker_restore: bool = false
 var _breaker_restore_pos: Vector3 = Vector3.ZERO
@@ -245,7 +246,7 @@ var _state_cooldown_curse: ChefCooldownCurseState = null
 var _state_trap_ambush: ChefTrapAmbushState = null
 var _state_catch: ChefCatchState = null
 var _active_traps: Array[MouseTrapProp] = []
-var _last_breaker_pos: Vector3 = Vector3(-8.45, 1.05, -8.78)
+var _last_breaker_pos: Vector3 = Vector3(13.4, 1.05, -12.35)
 var _ambush_target_pos: Vector3 = Vector3.ZERO
 var _ambush_arrived: bool = false
 var _ambush_trap_placed: bool = false
@@ -344,6 +345,7 @@ func _init_oop_ai_modules() -> void:
 
 
 func _on_game_run_reset() -> void:
+	cutscene_anim_override = false
 	is_blackout_active = false
 	is_blackout_mode = false
 	_pending_breaker_restore = false
@@ -623,6 +625,8 @@ func transition_to(new_state: AIState) -> void:
 
 func set_ai_active(active: bool) -> void:
 	ai_active = active
+	if active:
+		cutscene_anim_override = false
 	if not active:
 		velocity = Vector3.ZERO
 		actual_horizontal_speed = 0.0
@@ -635,7 +639,7 @@ func _physics_process(delta: float) -> void:
 	if not ai_active:
 		velocity = Vector3.ZERO
 		actual_horizontal_speed = 0.0
-		if billboard:
+		if billboard and not cutscene_anim_override:
 			billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
 		return
 	_sync_sensor_pivot()
@@ -1669,7 +1673,7 @@ func trigger_banana_slip(duration: float = 3.5) -> void:
 	if billboard:
 		billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
 		billboard.set_posture_pose("SLIP_FALL")
-	chef_mutter_line.emit("ỐI GIỜI ƠI!! Vỏ chuối ở đâu ra thế này?!", global_position)
+	chef_mutter_line.emit("ỐI GIỜI ƠI!! Vỏ chuối ở đâu ra thế này?!", global_position, eavesdrop_radius)
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_3d"):
 		am.play_sfx_3d("prop_crash", global_position, 14.0, 2.0, 0.05, 0.85)
