@@ -66,14 +66,14 @@ func _init_materials() -> void:
 		_mat_outline.set_shader_parameter("outline_color", Color(0.06, 0.04, 0.03, 1.0))
 		_mat_outline.set_shader_parameter("outline_width", 0.015)
 
-	_mat_wall_cream = _make_mat(Color(0.76, 0.59, 0.32), 0.78, 0.0)
-	_mat_wood_dark = _make_mat(Color(0.22, 0.13, 0.06), 0.78, 0.0)
-	_mat_wood_warm = _make_mat(Color(0.45, 0.27, 0.11), 0.64, 0.0)
-	_mat_wood_honey = _make_mat(Color(0.68, 0.48, 0.22), 0.56, 0.0)
-	_mat_floor_tile_a = _make_mat(Color(0.72, 0.55, 0.28), 0.52, 0.0, false)
+	_mat_wall_cream = _make_tex_mat("res://assets/textures/wall_cream_vintage.png", Color(0.96, 0.90, 0.78), 0.80, 0.0, 0.42, true)
+	_mat_wood_dark = _make_tex_mat("res://assets/textures/wood_plank_amber.png", Color(0.42, 0.30, 0.20), 0.78, 0.0, 0.65, true)
+	_mat_wood_warm = _make_tex_mat("res://assets/textures/wood_plank_amber.png", Color(0.84, 0.72, 0.58), 0.66, 0.0, 0.65, true)
+	_mat_wood_honey = _make_tex_mat("res://assets/textures/wood_plank_amber.png", Color(1.0, 0.92, 0.80), 0.58, 0.0, 0.65, true)
+	_mat_floor_tile_a = _make_tex_mat("res://assets/textures/dining_parquet_warm.png", Color(0.95, 0.88, 0.78), 0.55, 0.0, 0.45, false)
 	_mat_floor_tile_b = _make_mat(Color(0.30, 0.19, 0.08), 0.54, 0.0, false)
-	_mat_floor_foyer = _make_mat(Color(0.56, 0.36, 0.15), 0.58, 0.0, false)
-	_mat_floor_kitchen = _make_mat(Color(0.60, 0.44, 0.21), 0.48, 0.0, false)
+	_mat_floor_foyer = _make_tex_mat("res://assets/textures/dining_parquet_warm.png", Color(0.84, 0.76, 0.66), 0.58, 0.0, 0.48, false)
+	_mat_floor_kitchen = _make_tex_mat("res://assets/textures/kitchen_checker_warm.png", Color(0.96, 0.92, 0.86), 0.50, 0.0, 0.48, false)
 	_mat_brass = _make_mat(Color(0.90, 0.65, 0.20), 0.26, 0.85)
 	_mat_copper = _make_mat(Color(0.82, 0.44, 0.18), 0.28, 0.82)
 	_mat_cast_iron = _make_mat(Color(0.12, 0.08, 0.05), 0.72, 0.45)
@@ -98,8 +98,8 @@ func _init_materials() -> void:
 	_mat_flame_glow.emission_energy_multiplier = 2.6
 
 	# Zone 2: Cool Industrial White-Grey materials for Storage & Janitor Closet
-	_mat_storage_wall = _make_mat(Color(0.78, 0.80, 0.83), 0.80, 0.0)
-	_mat_storage_floor = _make_mat(Color(0.54, 0.57, 0.61), 0.65, 0.0, false)
+	_mat_storage_wall = _make_tex_mat("res://assets/textures/storage_plaster_grey.png", Color(0.95, 0.96, 0.98), 0.82, 0.0, 0.50, true)
+	_mat_storage_floor = _make_tex_mat("res://assets/textures/storage_concrete_grey.png", Color(0.92, 0.94, 0.96), 0.68, 0.0, 0.55, false)
 	_mat_storage_shelf = _make_mat(Color(0.64, 0.67, 0.72), 0.55, 0.25)
 	_mat_bulb_cool = _make_mat(Color(0.90, 0.95, 1.0), 0.2, 0.0, false)
 	_mat_bulb_cool.emission_enabled = true
@@ -107,7 +107,32 @@ func _init_materials() -> void:
 	_mat_bulb_cool.emission_energy_multiplier = 2.6
 
 	# Zone 1: Noir Charcoal exterior cladding for North Alley
-	_mat_alley_brick = _make_mat(Color(0.20, 0.21, 0.24), 0.88, 0.0, true)
+	_mat_alley_brick = _make_tex_mat("res://assets/textures/alley_brick_noir.png", Color(0.92, 0.93, 0.96), 0.88, 0.0, 0.52, true)
+
+
+func _load_texture_safe(res_path: String) -> Texture2D:
+	if ResourceLoader.exists(res_path):
+		var loaded := load(res_path) as Texture2D
+		if loaded != null:
+			return loaded
+	var abs_path := ProjectSettings.globalize_path(res_path)
+	if FileAccess.file_exists(abs_path):
+		var img := Image.load_from_file(abs_path)
+		if img != null and not img.is_empty():
+			return ImageTexture.create_from_image(img)
+	return null
+
+
+func _make_tex_mat(res_path: String, col: Color, rough: float, metal: float, triplanar_scale: float = 0.5, with_outline: bool = true) -> StandardMaterial3D:
+	var m := _make_mat(col, rough, metal, with_outline)
+	var tex := _load_texture_safe(res_path)
+	if tex != null:
+		m.albedo_texture = tex
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = true
+		m.uv1_scale = Vector3(triplanar_scale, triplanar_scale, triplanar_scale)
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return m
 
 
 func _make_mat(col: Color, rough: float, metal: float, with_outline: bool = true) -> StandardMaterial3D:
@@ -303,11 +328,20 @@ func _build_floors_and_outer_shell() -> void:
 	_add_visual_box(root, Vector3(5.25, 0.005, 9.25), Vector3(6.3, 0.01, 6.2), _mat_storage_floor)    # Restrooms
 	_add_visual_box(root, Vector3(12.25, 0.005, 9.25), Vector3(7.3, 0.01, 6.2), _mat_floor_foyer)     # Mng Office & Break
 
-	# Checkered vintage tiles in Fast-Food Kitchen
-	for gx in range(3, 16, 2):
-		for gz in range(-5, 3, 2):
-			_add_visual_box(root, Vector3(float(gx), 0.011, float(gz)), Vector3(0.96, 0.004, 0.96), _mat_floor_tile_b)
-			_add_visual_box(root, Vector3(float(gx) + 1.0, 0.011, float(gz) + 1.0), Vector3(0.96, 0.004, 0.96), _mat_floor_tile_b)
+	# Framed "LE FROMAGE ROYAL" Vintage Chalkboard Menu above the Order Window facing Dining Hall!
+	var order_menu_tex := _load_texture_safe("res://assets/decals/chalkboard_alley_menu.png")
+	if order_menu_tex != null:
+		var om_mi := MeshInstance3D.new()
+		var om_q := QuadMesh.new()
+		om_q.size = Vector2(1.45, 1.12)
+		om_mi.mesh = om_q
+		om_mi.position = Vector3(1.83, 2.75, 0.5)
+		om_mi.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+		var om_mat := StandardMaterial3D.new()
+		om_mat.albedo_texture = order_menu_tex
+		om_mat.roughness = 0.78
+		om_mi.material_override = om_mat
+		root.add_child(om_mi)
 
 	# Outer Perimeter Walls (X: -16..+16, Z: -12.5..+12.5, H: 4.0m)
 	# North Outer Wall split cleanly around BOTH:
@@ -856,14 +890,14 @@ func _build_outdoor_trash_alley() -> void:
 	alley.name = "Outdoor_TrashAlley"
 	add_child(alley)
 
-	# Zone 1: Noir Charcoal / Black-Grey palette for North Alley & Night Street!
-	var mat_asphalt := _make_mat(Color(0.10, 0.11, 0.13), 0.92, 0.0, false)
-	var mat_neighbor := _make_mat(Color(0.19, 0.20, 0.23), 0.88, 0.0, true)
+	# Zone 1: Noir Charcoal / Black-Grey Diffusion textures for North Alley & Night Street!
+	var mat_asphalt := _make_tex_mat("res://assets/textures/alley_asphalt_noir.png", Color(0.92, 0.93, 0.96), 0.90, 0.0, 0.36, false)
+	var mat_neighbor := _make_tex_mat("res://assets/textures/alley_brick_noir.png", Color(0.92, 0.93, 0.96), 0.88, 0.0, 0.52, true)
 	var mat_dumpster := _make_mat(Color(0.18, 0.21, 0.20), 0.68, 0.38, true)
 	var mat_trash_can := _make_mat(Color(0.32, 0.34, 0.37), 0.45, 0.72, true)
 	var mat_trash_bag := _make_mat(Color(0.08, 0.08, 0.10), 0.55, 0.05, true)
-	var mat_road := _make_mat(Color(0.07, 0.08, 0.10), 0.90, 0.0, false)
-	var mat_sidewalk := _make_mat(Color(0.28, 0.29, 0.32), 0.88, 0.0, false)
+	var mat_road := _make_tex_mat("res://assets/textures/alley_asphalt_noir.png", Color(0.75, 0.78, 0.82), 0.90, 0.0, 0.28, false)
+	var mat_sidewalk := _make_tex_mat("res://assets/textures/sidewalk_stone_grey.png", Color(0.92, 0.94, 0.96), 0.86, 0.0, 0.55, false)
 	var mat_stripe := _make_mat(Color(0.76, 0.74, 0.62), 0.70, 0.0, false)
 	var mat_win_glow := _make_mat(Color(0.90, 0.78, 0.52), 0.25, 0.0, false)
 	mat_win_glow.emission_enabled = true
@@ -997,8 +1031,8 @@ func _build_outdoor_trash_alley() -> void:
 	for sz in range(-36, 22, 4):
 		_add_visual_box(alley, Vector3(22.8, -0.11, float(sz)), Vector3(0.22, 0.02, 2.0), mat_stripe)
 
-	# Overhanging pitched roof eaves ("mái nhà") on BOTH sides of the alley (Noir slate grey!)
-	var mat_roof_tile := _make_mat(Color(0.12, 0.13, 0.16), 0.84, 0.05, true)
+	# Overhanging pitched roof eaves ("mái nhà") on BOTH sides of the alley (Noir slate roof texture!)
+	var mat_roof_tile := _make_tex_mat("res://assets/textures/roof_slate_dark.png", Color(0.94, 0.95, 0.98), 0.84, 0.05, 0.65, true)
 	# Restaurant North overhanging roof eave (Z: -13.45 .. -12.40)
 	_add_visual_box(alley, Vector3(2.8, 4.35, -12.90), Vector3(27.2, 0.18, 1.45), mat_roof_tile, Vector3(-18.0, 0.0, 0.0))
 	# Opposite Neighbor Building overhanging roof eave (Z: -17.30 .. -16.15)
@@ -1140,8 +1174,22 @@ func _build_outdoor_trash_alley() -> void:
 	_spawn_kaykit_model(alley, "crate.gltf", Vector3(8.2, 0.0, -13.22), 6.0, 0.68, true)
 	_spawn_kaykit_model(alley, "crate.gltf", Vector3(11.4, 0.0, -13.20), -12.0, 0.62, true)
 	_add_solid_box(alley, Vector3(-4.2, 0.30, -13.18), Vector3(0.75, 0.60, 0.60), _mat_wood_honey, Vector3.ZERO, true) # Crate near vent
-	_add_visual_box(alley, Vector3(14.5, 1.65, -12.86), Vector3(1.30, 0.85, 0.08), _mat_wood_dark) # Back-alley vintage chalkboard menu sign
-	_add_visual_box(alley, Vector3(14.5, 1.65, -12.89), Vector3(1.12, 0.68, 0.05), _mat_cast_iron)
+	_add_visual_box(alley, Vector3(14.5, 1.65, -12.86), Vector3(1.36, 0.96, 0.08), _mat_wood_dark) # Back-alley vintage chalkboard menu frame
+	var alley_menu_tex := _load_texture_safe("res://assets/decals/chalkboard_alley_menu.png")
+	if alley_menu_tex != null:
+		var am_mi := MeshInstance3D.new()
+		var am_q := QuadMesh.new()
+		am_q.size = Vector2(1.24, 0.86)
+		am_mi.mesh = am_q
+		am_mi.position = Vector3(14.5, 1.65, -12.91)
+		am_mi.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+		var am_mat := StandardMaterial3D.new()
+		am_mat.albedo_texture = alley_menu_tex
+		am_mat.roughness = 0.78
+		am_mi.material_override = am_mat
+		alley.add_child(am_mi)
+	else:
+		_add_visual_box(alley, Vector3(14.5, 1.65, -12.89), Vector3(1.12, 0.68, 0.05), _mat_cast_iron)
 
 
 func _build_lighting_and_beams() -> void:
