@@ -770,26 +770,28 @@ func _build_outdoor_trash_alley() -> void:
 	_add_visual_cyl(alley, Vector3(-9.85, 0.35, -16.28), 0.50, 0.50, 0.06, _mat_cast_iron)
 	_add_visual_cyl(alley, Vector3(-9.85, 0.96, -16.28), 0.50, 0.50, 0.06, _mat_cast_iron)
 
-	# 2. Steep climb ramp ("Một con dốc để chuột leo lên ~60°" with wooden climb rungs so mouse climbs easily!)
-	_add_solid_box(alley, Vector3(-9.85, 0.64, -15.48), Vector3(0.68, 0.08, 1.48), _mat_wood_warm, Vector3(-56.0, 0.0, 0.0))
+	# 2. Steep climb ramp ("Một con dốc để chuột leo lên ~56°" — bottom at alley floor Z=-15.08, top flush on Barrel Z=-15.86!)
+	_add_solid_box(alley, Vector3(-9.85, 0.64, -15.48), Vector3(0.68, 0.08, 1.48), _mat_wood_warm, Vector3(56.0, 0.0, 0.0))
 	for step_i in 5:
 		var u := float(step_i + 1) / 6.0
 		_add_solid_box(alley, Vector3(-9.85, lerpf(0.12, 1.22, u), lerpf(-15.10, -15.86, u)), Vector3(0.66, 0.08, 0.24), _mat_wood_honey)
 
-	# 3. Decorative window sill at X = -7.50, Y = 1.67 (built above in window loop!)
-	# 4. Long Shelf ("Cái kệ") + 2 Terracotta Flowerpots ("Chậu hoa trên cái kệ để nhảy qua") at X = -6.0 .. -4.8
-	_add_solid_box(alley, Vector3(-5.85, 1.68, -16.60), Vector3(2.25, 0.10, 0.70), _mat_wood_warm)
-	for sbx in [-6.75, -4.95]:
-		_add_visual_box(alley, Vector3(sbx, 1.54, -16.84), Vector3(0.08, 0.24, 0.14), _mat_cast_iron)
-	# Two terracotta flowerpots sitting on the shelf for jumping across!
-	for fpx in [-6.35, -5.20]:
-		_add_solid_cyl(alley, Vector3(fpx, 1.86, -16.58), 0.20, 0.26, mat_terracotta)
-		_add_visual_cyl(alley, Vector3(fpx, 2.02, -16.58), 0.22, 0.10, 0.16, mat_leaf)
+	# 3. Decorative window sill at X = -7.50, Y = 1.67 + Flowerpot sitting naturally right on it!
+	_add_solid_cyl(alley, Vector3(-7.35, 1.85, -16.60), 0.18, 0.24, mat_terracotta)
+	_add_visual_cyl(alley, Vector3(-7.35, 2.00, -16.60), 0.20, 0.09, 0.15, mat_leaf)
+
+	# 4. Middle Shelf ("Cái kệ") + Terracotta Flowerpots at X = -5.50
+	_add_solid_box(alley, Vector3(-5.55, 1.76, -16.60), Vector3(1.85, 0.10, 0.68), _mat_wood_warm)
+	for sbx in [-6.25, -4.85]:
+		_add_visual_box(alley, Vector3(sbx, 1.62, -16.84), Vector3(0.08, 0.24, 0.14), _mat_cast_iron)
+	_add_solid_cyl(alley, Vector3(-5.55, 1.94, -16.58), 0.18, 0.24, mat_terracotta)
+	_add_visual_cyl(alley, Vector3(-5.55, 2.09, -16.58), 0.20, 0.09, 0.15, mat_leaf)
 
 	# 5. Decorative window sill at X = -3.50, Y = 1.86 (built above in window loop!)
-	# 6. Drop Ledge directly ABOVE the open Paint Can (X = -2.00, Y = 2.02)
-	_add_solid_box(alley, Vector3(-2.00, 2.02, -16.50), Vector3(1.16, 0.12, 0.76), mat_brick)
-	_add_visual_box(alley, Vector3(-2.00, 1.88, -16.72), Vector3(0.84, 0.14, 0.36), _mat_wood_dark)
+	# 6. Natural Vintage Copper Wall-Mounted Exhaust Box / Pipe Ledge above the Paint Can (X = -2.00, Y = 1.96)
+	_add_solid_box(alley, Vector3(-2.00, 1.82, -16.62), Vector3(0.96, 0.36, 0.62), _mat_cast_iron)
+	_add_visual_box(alley, Vector3(-2.00, 1.82, -16.30), Vector3(0.76, 0.22, 0.04), _mat_brass) # Louvered grille front
+	_add_visual_cyl(alley, Vector3(-2.00, 2.55, -16.82), 0.10, 0.10, 1.35, _mat_copper)        # Vertical exhaust pipe rising to roof!
 
 	# Alley Hide Zone matching the glowing Yellow Safe Hide Box (beside Back Stairs!)
 	_add_hide_zone(alley, Vector3(-8.8, 0.14, -14.75), "Vùng Trốn Gần Cầu Thang")

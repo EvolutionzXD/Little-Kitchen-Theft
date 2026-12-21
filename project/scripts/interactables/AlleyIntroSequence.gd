@@ -195,10 +195,6 @@ func try_receive_pebble(pebble: Node3D) -> bool:
 		var am := get_node_or_null("/root/AudioManager")
 		if am and am.has_method("play_sfx_3d"):
 			am.play_sfx_3d("breaker_clack", can_top, 10.0, -2.0, 0.04, 1.25 + float(_pebble_count) * 0.08)
-		if _pebble_count >= REQUIRED_PEBBLES:
-			prompt_requested.emit("🪨 Thùng sơn đã ĐỦ NẶNG (%d/%d)! Xuống bệ nhấn [E] Push!" % [_pebble_count, REQUIRED_PEBBLES], 3.5)
-		else:
-			prompt_requested.emit("🪨 Đã bỏ sỏi vào thùng sơn (%d/%d)" % [_pebble_count, REQUIRED_PEBBLES], 2.2)
 		return true
 	return false
 
@@ -936,17 +932,18 @@ func _build_compact_steep_ramp_and_paint_can() -> void:
 	band_mi.material_override = label_mat
 	_paint_can_root.add_child(band_mi)
 
-	# Pebbles stacking visibly inside the real hollow Paint Can cavity (0..3)
+	# Pebbles stacking clearly inside the real hollow Paint Can cavity (0..3) with ink outlines!
 	var p_mat := StandardMaterial3D.new()
-	p_mat.albedo_color = Color(0.50, 0.47, 0.42)
+	p_mat.albedo_color = Color(0.56, 0.52, 0.46)
 	p_mat.roughness = 0.85
-	var p_offsets := [Vector3(-0.04, -0.02, 0.02), Vector3(0.045, 0.03, -0.02), Vector3(0.0, 0.08, 0.0)]
+	p_mat.next_pass = _outline_mat
+	var p_offsets := [Vector3(-0.042, 0.03, 0.025), Vector3(0.044, 0.06, -0.02), Vector3(0.0, 0.10, 0.0)]
 	_can_pebble_visuals.clear()
 	for po in p_offsets:
 		var pmi := MeshInstance3D.new()
 		var psm := SphereMesh.new()
-		psm.radius = 0.055
-		psm.height = 0.08
+		psm.radius = 0.062
+		psm.height = 0.095
 		pmi.mesh = psm
 		pmi.position = po
 		pmi.material_override = p_mat
