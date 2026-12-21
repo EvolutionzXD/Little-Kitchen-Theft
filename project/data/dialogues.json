@@ -226,12 +226,12 @@
       "lines": [
         {
           "speaker": "auto",
-          "text": "Này! Có ai đó đang bước ra kìa! Mau chạy vào chỗ sáng cạnh cầu thang TRỐN NGAY!!",
-          "voice_en": "Oi! Someone's coming out! Quick, get into that bright spot by the stairs and hide!",
+          "text": "Trốn đi!!",
+          "voice_en": "Hide!!",
           "audio": "res://assets/audio/voice/subconscious_hide_alley.mp3",
-          "rate": "+16%",
-          "pitch": "+3Hz",
-          "duration": 4.4
+          "rate": "+12%",
+          "pitch": "+4Hz",
+          "duration": 1.6
         }
       ]
     },
@@ -897,6 +897,129 @@
           "rate": "+8%",
           "pitch": "+2Hz",
           "duration": 4.0
+        }
+      ]
+    },
+    "cheese_eaten_1": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Ngon! Miếng phô mai chất lượng đấy.",
+          "voice_en": "Nice! A good cheese.",
+          "audio": "res://assets/audio/voice/subconscious_cheese_1.mp3",
+          "rate": "+10%",
+          "pitch": "+3Hz",
+          "duration": 2.2
+        }
+      ]
+    },
+    "cheese_eaten_2": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Miếng thứ hai! Không khách sáo đâu nhé.",
+          "voice_en": "A second cheese! Don't mind if I do.",
+          "audio": "res://assets/audio/voice/subconscious_cheese_2.mp3",
+          "rate": "+10%",
+          "pitch": "+3Hz",
+          "duration": 2.7
+        }
+      ]
+    },
+    "cheese_eaten_3": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Đây là miếng phô mai thứ ba tụi mình ăn rồi đấy. Đã!",
+          "voice_en": "This is the third cheese we've eaten. Nice.",
+          "audio": "res://assets/audio/voice/subconscious_cheese_3.mp3",
+          "rate": "+10%",
+          "pitch": "+2Hz",
+          "duration": 2.9
+        }
+      ]
+    },
+    "cheese_eaten_4": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Mà khoan nghĩ kỹ lại...",
+          "voice_en": "On second thought...",
+          "audio": "res://assets/audio/voice/subconscious_cheese_4a.mp3",
+          "rate": "+8%",
+          "pitch": "+1Hz",
+          "duration": 1.9
+        },
+        {
+          "speaker": "auto",
+          "text": "Sao ông này tích trữ lắm phô mai thế không biết?",
+          "voice_en": "Why does this guy even have so much cheese?",
+          "audio": "res://assets/audio/voice/subconscious_cheese_4b.mp3",
+          "rate": "+10%",
+          "pitch": "+2Hz",
+          "duration": 2.9
+        },
+        {
+          "speaker": "auto",
+          "text": "Đáng lẽ phải kiện ổng... tiếc là bạn lại là chuột.",
+          "voice_en": "We should sue him... if only you weren't a mouse.",
+          "audio": "res://assets/audio/voice/subconscious_cheese_4c.mp3",
+          "rate": "+10%",
+          "pitch": "+1Hz",
+          "duration": 3.2
+        }
+      ]
+    },
+    "cheese_eaten_5": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Nhìn tụi mình kìa... một bé chuột béo tròn!",
+          "voice_en": "Look at us... a big chubby mouse!",
+          "audio": "res://assets/audio/voice/subconscious_cheese_5.mp3",
+          "rate": "+10%",
+          "pitch": "+3Hz",
+          "duration": 2.6
+        }
+      ]
+    },
+    "cheese_eaten_6": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Tui nghĩ no căng bụng rồi đấy... nhưng thêm miếng nữa chắc không sao đâu.",
+          "voice_en": "I think we're beyond full... but one more doesn't hurt.",
+          "audio": "res://assets/audio/voice/subconscious_cheese_6.mp3",
+          "rate": "+10%",
+          "pitch": "+2Hz",
+          "duration": 3.5
+        }
+      ]
+    },
+    "royal_cheese_stolen": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Chiêm ngưỡng đi... Phô Mai Hoàng Gia! Quá xứng đáng để liều cái đuôi của tụi mình!",
+          "voice_en": "Behold... the Royal Cheese! Now that's worth risking our tail for!",
+          "audio": "res://assets/audio/voice/subconscious_royal_cheese.mp3",
+          "rate": "+10%",
+          "pitch": "+3Hz",
+          "duration": 4.2
         }
       ]
     }

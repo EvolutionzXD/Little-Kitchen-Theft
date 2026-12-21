@@ -152,9 +152,9 @@ func _process(delta: float) -> void:
 	if dist <= interact_radius:
 		_showing_prompt = true
 		if is_poisoned and _poison_revealed:
-			prompt_requested.emit("☠ CẢNH BÁO: %s CÓ ĐỘC! Đừng ăn! ([E] Ăn vào sẽ chết)" % item_name, 0.0)
+			prompt_requested.emit("☠ [E] Eat (Poison!)", 0.0)
 		else:
-			prompt_requested.emit("[E] Ăn %s (+%d Thức ăn)" % [item_name, food_value], 0.0)
+			prompt_requested.emit("[E] Eat", 0.0)
 		if Input.is_action_just_pressed("interact"):
 			collect()
 	else:
@@ -191,7 +191,6 @@ func collect() -> bool:
 		am.play_sfx_2d("food_pickup", -3.0, randf_range(0.95, 1.08))
 
 	cheese_collected.emit(self, global_position)
-	prompt_requested.emit("🧀 Đã ăn %s vào bụng! (+%d Thức ăn)" % [item_name, food_value], 1.8)
 	return true
 
 

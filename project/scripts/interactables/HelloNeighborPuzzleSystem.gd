@@ -193,33 +193,34 @@ func _evaluate_interactions() -> void:
 	var mpos := _mouse.global_position
 	var new_prompt := ""
 
-	# 1. Wall Power Breaker (requires pushing a crate to jump high enough: y >= 0.32)
-	if not power_cut and mpos.distance_to(_breaker_pos) <= 1.05:
+	# 1. Wall Power Breaker (MUST be INSIDE Storage, NEVER reachable through exterior alley wall!)
+	var inside_storage := mpos.z > -12.45
+	if not power_cut and inside_storage and mpos.distance_to(_breaker_pos) <= 1.05 and _has_clear_los_to_breaker(mpos):
 		if mpos.y < 0.30:
-			new_prompt = "Cầu dao điện quá cao! Hãy đẩy Thùng gỗ kê chân sát tường rồi nhảy lên!"
+			new_prompt = "[Too High]"
 		else:
-			new_prompt = "[E] Gạt Cầu Dao Tổng (Ngắt khóa điện Lồng Phô Mai)"
+			new_prompt = "[E] Flip Breaker"
 			if Input.is_action_just_pressed("interact"):
 				_trigger_cut_power()
 				return
 
-	# 2. Brass Key in Living Room
+	# 2. Brass Key
 	elif not has_brass_key and _key_node and _key_node.visible and mpos.distance_to(_key_pos) <= 0.95:
-		new_prompt = "[E] Nhặt Chìa Khóa Đồng (Mở khóa Lồng Phô Mai ở Bếp)"
+		new_prompt = "[E] Grab Key"
 		if Input.is_action_just_pressed("interact"):
 			_trigger_pickup_key()
 			return
 
-	# 3. 2-Layer Locked Royal Cheese Vault on Kitchen Prep Island
+	# 3. 2-Layer Locked Royal Cheese Safe
 	elif not vault_opened and mpos.distance_to(_vault_pos) <= 1.15:
 		if not power_cut and not has_brass_key:
-			new_prompt = "Lồng Phô Mai khóa 2 lớp: (1) Lần dây vàng gạt Cầu Dao  |  (2) Tìm Chìa Khóa Đồng trong nhà hàng"
+			new_prompt = "[Locked: Power + Key]"
 		elif not power_cut:
-			new_prompt = "Vẫn còn Khóa Điện (Đèn đỏ)! Lần theo dây điện vàng tới Cầu Dao trên tường Bắc Kho"
+			new_prompt = "[Locked: Power]"
 		elif not has_brass_key:
-			new_prompt = "Đã ngắt điện! Cần tìm Chìa Khóa Đồng trong nhà hàng (dụ Đầu bếp bằng cách đẩy rơi đồ!)"
+			new_prompt = "[Locked: Key]"
 		else:
-			new_prompt = "[E] Mở Lồng Đồng & Trộm Bánh Phô Mai Hoàng Gia (+3 Thức ăn)!"
+			new_prompt = "[E] Open Safe"
 			if Input.is_action_just_pressed("interact"):
 				_trigger_open_vault()
 				return
@@ -227,6 +228,16 @@ func _evaluate_interactions() -> void:
 	if new_prompt != _active_prompt:
 		_active_prompt = new_prompt
 		prompt_requested.emit(new_prompt, 0.0)
+
+
+func _has_clear_los_to_breaker(mpos: Vector3) -> bool:
+	if not is_inside_tree() or get_world_3d() == null or get_world_3d().direct_space_state == null:
+		return true
+	var from_p := mpos + Vector3(0.0, 0.16, 0.0)
+	var to_p := _breaker_pos + Vector3(0.0, 0.0, 0.18)
+	var q := PhysicsRayQueryParameters3D.create(from_p, to_p, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return hit.is_empty()
 
 
 func _trigger_cut_power() -> void:

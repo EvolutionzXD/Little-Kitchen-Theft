@@ -1031,7 +1031,7 @@ func _update_alley_cutscene_chef_scold_8dir(facing_rad: float) -> void:
 	_alley_cutscene_chef.texture = tex
 	_alley_cutscene_chef.hframes = 4
 	_alley_cutscene_chef.vframes = 5
-	var col := int(floor(_alley_reset_t * 5.2)) % 4
+	var col := int(floor(_alley_reset_t * 9.0)) % 4
 	_alley_cutscene_chef.frame = row * 4 + col
 	_alley_cutscene_chef.flip_h = flip
 

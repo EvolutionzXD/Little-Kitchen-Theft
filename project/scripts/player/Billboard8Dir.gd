@@ -12,9 +12,9 @@ class_name Billboard8Dir
 @export var caught_texture: Texture2D
 
 @export_group("Animation FPS (Paper 3D)")
-@export var walk_fps: float = 5.0
-@export var run_fps: float = 8.0
-@export var crouch_walk_fps: float = 3.5
+@export var walk_fps: float = 10.0
+@export var run_fps: float = 15.0
+@export var crouch_walk_fps: float = 6.5
 @export var land_hold_seconds: float = 0.18
 @export var crouch_height_scale: float = 0.72
 @export var airborne_grace_seconds: float = 0.11

@@ -255,6 +255,8 @@ var _ambush_scan_phase: float = 0.0
 var _curse_timer: float = 0.0
 var _curse_context: String = "search_fail"
 var _curse_muttered: bool = false
+var _angry_mutter_cooldown: float = 3.5
+var _calm_mutter_cooldown: float = 12.0
 var _curse_scan_phase: float = 0.0
 var _sound_reaction_timer: float = 0.0
 var _pending_sound_origin: Vector3 = Vector3.ZERO
@@ -648,6 +650,7 @@ func _physics_process(delta: float) -> void:
 	tick_ai(delta)
 	_update_footstep_rumble(delta)
 	_update_chase_fear()
+	_update_ambient_chef_mutters(delta)
 
 
 func _step_annoyance_tracking(delta: float) -> void:
@@ -2248,6 +2251,47 @@ func emit_mutter_now(custom_line: String = "") -> void:
 		_emit_contextual_mutter()
 	else:
 		chef_mutter_line.emit(custom_line, global_position, eavesdrop_radius)
+
+
+func _update_ambient_chef_mutters(delta: float) -> void:
+	if _mouse == null or not is_instance_valid(_mouse) or not ai_active:
+		return
+	var dist := global_position.distance_to(_mouse.global_position)
+	if dist > eavesdrop_radius:
+		return
+
+	if _angry_mutter_cooldown > 0.0:
+		_angry_mutter_cooldown = maxf(_angry_mutter_cooldown - delta, 0.0)
+	if _calm_mutter_cooldown > 0.0:
+		_calm_mutter_cooldown = maxf(_calm_mutter_cooldown - delta, 0.0)
+
+	# 1) Angry curses when chasing or getting close to the Mouse!
+	var is_hostile := current_state in [AIState.CHASE, AIState.GRAB_ATTEMPT, AIState.HIGH_GRAB_ATTEMPT]
+	if is_hostile and dist <= 7.5 and _angry_mutter_cooldown <= 0.0:
+		var angry_lines := [
+			"Con chuột chết tiệt! Chết tiệt! Chết tiệt!!",
+			"Đứng lại ngay con chuột ranh kia!! Tao bóp nát mày bây giờ!!",
+			"Lại là mày à?! Chết tiệt! Chui đi đâu cho thoát!!",
+			"Khốn kiếp! Đừng hòng đụng vào phô mai của tao!!",
+		]
+		chef_mutter_line.emit(angry_lines[randi() % angry_lines.size()], global_position, eavesdrop_radius)
+		_angry_mutter_cooldown = randf_range(7.5, 11.5)
+		_calm_mutter_cooldown = maxf(_calm_mutter_cooldown, 10.0)
+		return
+
+	# 2) Calm routine / schedule mutters while patrolling peacefully
+	if current_state == AIState.PATROL and _calm_mutter_cooldown <= 0.0:
+		var calm_lines := [
+			"Sắp tới phải vào kho lấy thêm bơ với phô mai mới cho món tối nay...",
+			"Hôm nay Sếp đặt thực đơn đặc biệt, tuyệt đối không được để cháy nước sốt...",
+			"Ủa cái cầu dao tổng trong kho dạo này cứ kêu rè rè, lát phải ra xem lại mới được...",
+			"Mùi súp hành hôm nay thơm thật... mình đúng là thiên tài ẩm thực Paris!",
+			"Phòng khách tắt đèn tối om thế này tiết kiệm được khối tiền điện cho Sếp...",
+			"Lát nữa dọn xong bếp phải qua văn phòng Sếp báo cáo doanh thu...",
+			"Lạ thật, sao hôm nay cứ thấy ớn lạnh sống lưng như có ai đang nhìn trộm...",
+		]
+		chef_mutter_line.emit(calm_lines[randi() % calm_lines.size()], global_position, eavesdrop_radius)
+		_calm_mutter_cooldown = randf_range(14.0, 22.0)
 
 
 func should_trigger_proactive_trap_wave() -> bool:

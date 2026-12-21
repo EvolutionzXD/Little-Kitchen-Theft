@@ -135,7 +135,9 @@ Area3D
 3. **Tuyệt đối không hardcode lời thoại hay thêm `if/else` cho interaction:**
    - Mọi lời thoại mới (Tiềm Thức, Đầu Bếp, Inspect) **bắt buộc** đưa vào `project/data/dialogues.json` và dùng `InspectableProp.gd` / `SubconsciousVoiceSystem.play_cue(id)`.
    - Không tự ý thêm các dòng dẫn truyện thừa/spoil trên HUD (kiểu *"💥 RẦM!!"*, *"⚡ CỤP ĐIỆN..."*).
-4. **Chống No-Clip & Giữ Tương Thích Đồng Đội (Đạt):**
-   - Mọi vật trang trí/đạo cụ trong map đều phải có `StaticBody3D` / `CSG` collision (`collision_layer = 1`).
-   - Không xóa hoặc đổi chữ ký hàm/signal của `HelloNeighborPuzzleSystem`, `ChefController`, `GameManager`, `AudioManager`, `NoteItem` để 100% tương thích với bộ test `tests/run_all_tests.gd`.
+4. **Quy tắc Ảnh Mẫu Diffusion (`image-generator`)**:
+   - Khi sinh sprite animation hoặc tranh nhân vật dựa trên mẫu có sẵn, **luôn truyền đường dẫn ảnh mẫu nằm trong thư mục artifact / `.user_uploaded/`** (không trỏ trực tiếp đường dẫn workspace) để model Diffusion đọc chính xác ngoại hình nhân vật.
+5. **Chống No-Clip & Giữ Tương Thích Đồng Đội (Đạt):**
+   - Mọi vật trang trí/đạo cụ trong map đều phải có `StaticBody3D` / `CSG` collision (`collision_layer = 1`); riêng thùng gỗ hở nắp `crate.gltf` dùng collider 5 mặt lõm (`_build_hollow_crate_collider`).
+   - Không xóa hoặc đổi chữ ký hàm/signal của `HelloNeighborPuzzleSystem`, `ChefController`, `GameManager`, `AudioManager`, `NoteItem`, `DeathMenu` để 100% tương thích với bộ test `tests/run_all_tests.gd`.
    - Trước khi commit, luôn chạy `check_godot_project.py` đạt **`0 errors, 0 warnings`**, và chỉ `git add` đúng các file liên quan (không stage `.agents/` hay file ảnh tạm).

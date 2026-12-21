@@ -236,6 +236,8 @@ func _bind_level_interactables(node: Node) -> void:
 			cc.prompt_requested.connect(prototype_hud.set_prompt_text)
 		if not cc.poison_aura_changed.is_connected(_on_cheese_poison_aura_changed):
 			cc.poison_aura_changed.connect(_on_cheese_poison_aura_changed)
+		if not cc.cheese_collected.is_connected(_on_regular_cheese_collected):
+			cc.cheese_collected.connect(_on_regular_cheese_collected)
 
 	for child in node.get_children():
 		_bind_level_interactables(child)
@@ -274,15 +276,18 @@ func _on_chef_mutter_line(line_text: String, world_pos: Vector3, radius: float) 
 		prototype_hud.show_eavesdrop_subtitle("Lão Đầu Bếp", line_text, 4.6)
 
 
-func _on_chef_trap_placed(trap: MouseTrapProp) -> void:
-	if trap == null or prototype_hud == null:
-		return
-	trap.trap_disarmed_by_prop.connect(func(_pos: Vector3, prop_name: String):
-		prototype_hud.set_prompt_text("🪤 %s đã kích hoạt phá hủy Bẫy chuột an toàn!" % prop_name, 3.5)
-	)
-	trap.trap_triggered_mouse.connect(func(_pos: Vector3):
-		prototype_hud.set_prompt_text("💥 DÍNH BẪY CHUỘT! Lão Đầu Bếp đang lao tới!", 3.2)
-	)
+var _regular_cheese_eaten: int = 0
+
+
+func _on_regular_cheese_collected(_cheese: CheeseCollectible, _world_pos: Vector3) -> void:
+	_regular_cheese_eaten += 1
+	if _regular_cheese_eaten >= 1 and _regular_cheese_eaten <= 6:
+		if _subconscious_voice and is_instance_valid(_subconscious_voice) and _subconscious_voice.has_method("play_cue"):
+			_subconscious_voice.call("play_cue", "cheese_eaten_%d" % _regular_cheese_eaten, true)
+
+
+func _on_chef_trap_placed(_trap: MouseTrapProp) -> void:
+	pass
 
 
 func _on_chef_bait_placed(bait: BaitFoodProp) -> void:
@@ -376,7 +381,6 @@ func _on_struggle_escaped() -> void:
 		struggle_overlay.hide_overlay()
 	if prototype_hud:
 		prototype_hud.set_caught_banner_visible(false)
-		prototype_hud.set_prompt_text("Đã vùng thoát khỏi Đầu bếp! Chạy ngay!", 3.5)
 
 
 func _on_player_died(reason: String) -> void:
@@ -406,6 +410,7 @@ func _on_player_died(reason: String) -> void:
 
 func _on_run_reset() -> void:
 	_active_poison_auras.clear()
+	_regular_cheese_eaten = 0
 	if prototype_hud and prototype_hud.has_method("set_poison_warning"):
 		prototype_hud.set_poison_warning(0.0, false)
 	if _oob_deadzone:
@@ -444,7 +449,7 @@ func _on_game_state_changed(new_state: int) -> void:
 	if new_state == gm.GameState.STRUGGLING:
 		prototype_hud.set_prompt_text("BỊ TÓM! Nhấn W/A/S/D liên tục để thoát!")
 	elif new_state == gm.GameState.DEAD:
-		prototype_hud.set_prompt_text("BẠN ĐÃ BỊ TIÊU DIỆT (DEAD)")
+		prototype_hud.set_prompt_text("", 0.0)
 
 
 func _setup_atmosphere_particles() -> void:
@@ -577,6 +582,8 @@ func _setup_puzzle_system() -> void:
 	_puzzle_system.heavy_cheese_spawned.connect(func(item: HeavyFoodItem):
 		if item and prototype_hud and not item.prompt_requested.is_connected(prototype_hud.set_prompt_text):
 			item.prompt_requested.connect(prototype_hud.set_prompt_text)
+		if _subconscious_voice and is_instance_valid(_subconscious_voice) and _subconscious_voice.has_method("play_cue"):
+			_subconscious_voice.call("play_cue", "royal_cheese_stolen", true)
 	)
 
 

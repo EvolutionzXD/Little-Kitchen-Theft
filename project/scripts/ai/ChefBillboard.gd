@@ -26,8 +26,8 @@ const DEFAULT_SLIP_SHEET := preload("res://assets/sprites/chef_slip_5dir.png")
 @export var slip_fallback_texture: Texture2D
 
 @export_group("Animation FPS")
-@export var walk_fps: float = 5.0
-@export var run_fps: float = 8.0
+@export var walk_fps: float = 9.5
+@export var run_fps: float = 14.0
 
 @export_group("Rendering & Environment Tint")
 @export var frame_uv_inset_px: float = 2.0
@@ -123,7 +123,7 @@ func _process(delta: float) -> void:
 	if _posture_pose == "SLIP_FALL" and (slip_sheet_texture != null or slip_fallback_texture != null):
 		_slip_anim_time += delta
 		if slip_sheet_texture != null:
-			var frame_idx := mini(int(floor(_slip_anim_time * 7.5)), 4)
+			var frame_idx := mini(int(floor(_slip_anim_time * 11.0)), 4)
 			var is_5dir := slip_sheet_texture.get_height() >= slip_sheet_texture.get_width() * 0.6
 			if is_5dir:
 				var dir5 := _sector_to_5dir_row(sector)

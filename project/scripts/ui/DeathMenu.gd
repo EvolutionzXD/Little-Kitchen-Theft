@@ -88,6 +88,9 @@ var _cinematic_root: Control = null
 var _black_bg: ColorRect = null
 var _chef_art: TextureRect = null
 var _mouse_art: TextureRect = null
+var _scare_flash_rect: ColorRect = null
+var _scare_hand_rect: TextureRect = null
+var _scare_audio_player: AudioStreamPlayer = null
 var _subtitle_box: VBoxContainer = null
 var _speaker_label: Label = null
 var _vi_label: Label = null
@@ -95,7 +98,7 @@ var _en_label: Label = null
 var _continue_button: Button = null
 
 var _cutscene_active: bool = false
-var _cutscene_phase: int = 0 # 0 = toss anim, 1 = black screen dialogue
+var _cutscene_phase: int = -1 # -1 = horror jumpscare, 0 = toss anim, 1 = black screen dialogue
 var _cutscene_time: float = 0.0
 var _active_dialogue: Array = []
 var _dialogue_idx: int = 0
@@ -189,13 +192,111 @@ func _build_cinematic_overlay() -> void:
 	_continue_button.visible = false
 	_subtitle_box.add_child(_continue_button)
 
+	# === PHASE -1: HORROR JUMPSCARE OVERLAY (Red/Black Strobe + Lunging Giant Chef Hand!) ===
+	_scare_flash_rect = ColorRect.new()
+	_scare_flash_rect.name = "JumpscareFlashRect"
+	_scare_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_scare_flash_rect.color = Color(0.82, 0.04, 0.04, 1.0)
+	_scare_flash_rect.visible = false
+	_cinematic_root.add_child(_scare_flash_rect)
+
+	_scare_hand_rect = TextureRect.new()
+	_scare_hand_rect.name = "JumpscareHandRect"
+	_scare_hand_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_scare_hand_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_scare_hand_rect.set_anchors_preset(Control.PRESET_CENTER)
+	_scare_hand_rect.offset_left = -280.0
+	_scare_hand_rect.offset_top = -280.0
+	_scare_hand_rect.offset_right = 280.0
+	_scare_hand_rect.offset_bottom = 280.0
+	_scare_hand_rect.pivot_offset = Vector2(280.0, 280.0)
+	_scare_hand_rect.visible = false
+	_scare_hand_rect.texture = _load_jumpscare_hand_texture()
+	_cinematic_root.add_child(_scare_hand_rect)
+
+	_scare_audio_player = AudioStreamPlayer.new()
+	_scare_audio_player.name = "JumpscareStingPlayer"
+	_scare_audio_player.process_mode = Node.PROCESS_MODE_ALWAYS
+	_scare_audio_player.bus = &"SFX"
+	_scare_audio_player.volume_db = 2.5
+	_scare_audio_player.stream = _load_jumpscare_sting_stream()
+	add_child(_scare_audio_player)
+
+
+func _load_jumpscare_hand_texture() -> Texture2D:
+	var res_path := "res://assets/ui/chef_jumpscare_hand.png"
+	if FileAccess.file_exists(res_path):
+		var img := Image.new()
+		if img.load(ProjectSettings.globalize_path(res_path)) == OK:
+			return ImageTexture.create_from_image(img)
+	if ResourceLoader.exists(res_path):
+		return load(res_path) as Texture2D
+	return null
+
+
+func _load_jumpscare_sting_stream() -> AudioStream:
+	var res_path := "res://assets/audio/sfx/jumpscare_sting.wav"
+	if FileAccess.file_exists(res_path):
+		var wav := AudioStreamWAV.load_from_file(ProjectSettings.globalize_path(res_path))
+		if wav != null:
+			return wav
+	if ResourceLoader.exists(res_path):
+		return load(res_path) as AudioStream
+	return null
+
+
+func _play_jumpscare_sting() -> void:
+	if _scare_audio_player and _scare_audio_player.stream != null:
+		_scare_audio_player.stop()
+		_scare_audio_player.play()
+		return
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_2d"):
+		am.play_sfx_2d("chef_alert", 4.0, 0.65)
+
 
 func _process(delta: float) -> void:
 	if not visible or not _cutscene_active:
 		return
 
 	_cutscene_time += delta
-	if _cutscene_phase == 0:
+	if _cutscene_phase == -1:
+		# Phase -1 (0.0 - 1.15s): Horror Jumpscare!
+		# 0.00 - 0.85s: Rapid Red/Black strobe + giant Chef hand lunging right into player's face!
+		# 0.85 - 1.15s: Hard cut to pitch black silence before transitioning into Ending!
+		if _cutscene_time < 0.85:
+			var is_red := (int(floor(_cutscene_time * 22.0)) % 2) == 0
+			if _scare_flash_rect:
+				_scare_flash_rect.visible = true
+				_scare_flash_rect.color = Color(0.84, 0.04, 0.04, 1.0) if is_red else Color(0.02, 0.01, 0.01, 1.0)
+			if _scare_hand_rect:
+				_scare_hand_rect.visible = true
+				var lunge_u := clampf(_cutscene_time / 0.28, 0.0, 1.0)
+				var hand_scale := lerpf(0.22, 2.65, pow(lunge_u, 0.36))
+				if _cutscene_time >= 0.28:
+					hand_scale += sin(_cutscene_time * 48.0) * 0.14
+				_scare_hand_rect.scale = Vector2(hand_scale, hand_scale)
+				var jx := randf_range(-28.0, 28.0)
+				var jy := randf_range(-28.0, 28.0)
+				_scare_hand_rect.offset_left = -280.0 + jx
+				_scare_hand_rect.offset_right = 280.0 + jx
+				_scare_hand_rect.offset_top = -280.0 + jy
+				_scare_hand_rect.offset_bottom = 280.0 + jy
+				_scare_hand_rect.rotation_degrees = randf_range(-14.0, 14.0)
+		elif _cutscene_time < 1.15:
+			if _scare_flash_rect:
+				_scare_flash_rect.visible = true
+				_scare_flash_rect.color = Color(0.01, 0.01, 0.01, 1.0)
+			if _scare_hand_rect:
+				_scare_hand_rect.visible = false
+		else:
+			if _scare_flash_rect:
+				_scare_flash_rect.visible = false
+			if _scare_hand_rect:
+				_scare_hand_rect.visible = false
+			_cutscene_phase = 0
+			_cutscene_time = 0.0
+	elif _cutscene_phase == 0:
 		# Phase 0 (0.0 - 3.4s):
 		# 0.0 - 1.5s: Chef striding away holding mouse (bad_ending_carry.jpg)
 		# 1.5 - 2.9s: Crossfade to Mouse dumped inside the open dumpster (ending_bad.jpg)
@@ -229,6 +330,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_SPACE or event.physical_keycode == KEY_ENTER:
+			if _cutscene_phase == -1:
+				return
 			if _cutscene_phase == 0:
 				_enter_dialogue_phase()
 			elif _dialogue_idx < _active_dialogue.size() - 1:
@@ -307,12 +410,20 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 			_black_bg.color = Color(0.01, 0.01, 0.01, 1.0)
 			_subtitle_box.visible = false
 			_continue_button.visible = false
+			if _scare_flash_rect:
+				_scare_flash_rect.visible = true
+				_scare_flash_rect.color = Color(0.84, 0.04, 0.04, 1.0)
+			if _scare_hand_rect:
+				_scare_hand_rect.visible = true
+				_scare_hand_rect.scale = Vector2(0.22, 0.22)
+				_scare_hand_rect.rotation_degrees = 0.0
 			var gm := get_node_or_null("/root/GameManager")
 			var d_idx := maxi(int(gm.get("death_count")) - 1, 0) if gm else 0
 			_active_dialogue = CLUE_DIALOGUES[d_idx % CLUE_DIALOGUES.size()]
-			_cutscene_phase = 0
+			_cutscene_phase = -1
 			_cutscene_time = 0.0
 			_cutscene_active = true
+			_play_jumpscare_sting()
 
 
 func request_reset_confirmation() -> void:

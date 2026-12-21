@@ -181,7 +181,6 @@ func start_timer() -> bool:
 	_tick_accum = 0.0
 	_sync_led()
 	timer_started.emit(self)
-	prompt_requested.emit("⏱ Đã hẹn giờ %s (%.0fs)! Chuồn đi ngay!" % [timer_name, timer_countdown], 2.5)
 	return true
 
 
@@ -232,7 +231,6 @@ func _begin_ringing() -> void:
 	_sync_led()
 	_emit_ring_sound()
 	timer_ringing.emit(global_position)
-	prompt_requested.emit("🔔 %s REO VANG! Đầu bếp đang bị hút tới!" % timer_name, 3.0)
 
 
 func _emit_ring_sound() -> void:

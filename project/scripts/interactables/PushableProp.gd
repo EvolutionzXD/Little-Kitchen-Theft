@@ -15,12 +15,12 @@ signal prop_crashed(world_pos: Vector3, prop_name: String)
 @export var prop_display_name: String = "Đồ vật"
 @export var push_mass: float = 1.4
 @export var push_interact_radius: float = 0.78
-@export var push_impulse_strength: float = 5.2
+@export var push_impulse_strength: float = 6.2
 @export var impact_speed_threshold: float = 1.25
 @export var impact_noise_radius: float = 16.0
 @export var impact_loudness: float = 3.0
 @export var is_step_crate: bool = false
-@export var max_crate_horiz_speed: float = 3.2
+@export var max_crate_horiz_speed: float = 4.0
 @export var max_prop_horiz_speed: float = 4.2
 @export var max_upward_speed: float = 0.8
 
@@ -45,10 +45,10 @@ func _ready() -> void:
 	contact_monitor = true
 	max_contacts_reported = 4
 	var pmat := PhysicsMaterial.new()
-	pmat.friction = 0.26
+	pmat.friction = 0.16 if is_step_crate else 0.24
 	pmat.bounce = 0.05
 	physics_material_override = pmat
-	linear_damp = 2.1 if is_step_crate else 1.2
+	linear_damp = 1.45 if is_step_crate else 1.2
 	angular_damp = 5.5 if is_step_crate else 2.0
 	if is_step_crate:
 		axis_lock_angular_x = true

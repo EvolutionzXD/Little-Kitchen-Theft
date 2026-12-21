@@ -172,7 +172,7 @@ func complete_chew() -> void:
 		linked_escape_zone.set_unlocked(true)
 	chew_progress_changed.emit(0.0)
 	_showing_prompt = false
-	prompt_requested.emit("🔓 ĐÃ GẶM ĐỨT %s! Nhấn [Q] để thoát qua Ống Thông Gió!" % obstacle_name.to_upper(), 4.2)
+	prompt_requested.emit("", 0.0)
 	chew_completed.emit(self)
 
 

@@ -68,5 +68,4 @@ func secure_item(item: HeavyFoodItem) -> bool:
 	if gm and gm.has_method("secure_royal_cheese"):
 		gm.secure_royal_cheese(item.food_weight, item.food_value)
 	item_stashed.emit(item.item_name, item.food_value)
-	prompt_requested.emit("🧀 ĐÃ TẬP KẾT %s AN TOÀN (+%d Thức ăn)! Giờ tìm đường thoát!" % [item.item_name.to_upper(), item.food_value], 4.8)
 	return true
