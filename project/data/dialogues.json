@@ -33,7 +33,7 @@
       "lines": [
         {
           "speaker": "auto",
-          "text": "Thử bấm [Ctrl] đi ngốc!",
+          "text": "Thử [Ctrl] đi ngốc ạ!",
           "voice_en": "Try Control, silly!",
           "audio": "res://assets/audio/voice/subconscious_parkour_fail_2.mp3",
           "rate": "+10%",
@@ -48,7 +48,7 @@
       "lines": [
         {
           "speaker": "auto",
-          "text": "Cố lên! Tui tin bạn mà!",
+          "text": "Cố lên! Tin bạn đó!",
           "voice_en": "Go on! I believe in you!",
           "audio": "res://assets/audio/voice/subconscious_parkour_fail_3.mp3",
           "rate": "+10%",
@@ -63,7 +63,7 @@
       "lines": [
         {
           "speaker": "auto",
-          "text": "Thử thêm một lần nữa đi!",
+          "text": "Thử lần nữa đi!",
           "voice_en": "One more try!",
           "audio": "res://assets/audio/voice/subconscious_parkour_fail_4.mp3",
           "rate": "+10%",
@@ -93,7 +93,7 @@
       "lines": [
         {
           "speaker": "auto",
-          "text": "Kết cục chú chuột không biết nhảy, tui đoán vậy!",
+          "text": "Ending: Chú chuột không biết nhảy, tui đoán vậy!",
           "voice_en": "A jumpless rat ending, I would say!",
           "audio": "res://assets/audio/voice/subconscious_parkour_fail_11.mp3",
           "rate": "+10%",
@@ -123,7 +123,7 @@
       "lines": [
         {
           "speaker": "???",
-          "text": "Whoa nhìn kìa! Đúng chuẩn game thủ thứ thiệt! ...À ý tui là làm tốt lắm!",
+          "text": "Whoa nhìn kìa! Siêu Game thủ! ...À ý tui là làm tốt lắm!",
           "voice_en": "Whoa, look at that! A true gamer... Um, I mean, good job!",
           "audio": "res://assets/audio/voice/subconscious_parkour_win_p1.mp3",
           "rate": "+8%",
@@ -133,8 +133,8 @@
         {
           "speaker": "You",
           "unlocks_identity": true,
-          "text": "Thân ái... Tiềm thức của bạn đó! Jooo bạn đồng hành!",
-          "voice_en": "Sincerely... your subconscious. Yooo, partner!",
+          "text": "Thân ái... Tiềm thức của bạn đó!",
+          "voice_en": "Sincerely... your subconscious!",
           "audio": "res://assets/audio/voice/subconscious_parkour_win_p2.mp3",
           "rate": "+5%",
           "pitch": "+3Hz",
@@ -157,7 +157,7 @@
         },
         {
           "speaker": "auto",
-          "text": "Tui tự hào về bạn lắm, bạn hiền!",
+          "text": "Tui tự hào về bạn, bạn hiền!",
           "voice_en": "I'm proud of you, mate!",
           "audio": "res://assets/audio/voice/subconscious_parkour_win_late_p2.mp3",
           "rate": "+8%",
@@ -172,7 +172,7 @@
       "lines": [
         {
           "speaker": "auto",
-          "text": "Không không không! Chuột ngốc, cần nặng hơn và có vận tốc nữa!",
+          "text": "Không không không! Chuột ngốc, ta cần cân nặng và vận tốc!",
           "voice_en": "No, no, no! Silly mouse, it needs more weight and velocity!",
           "audio": "res://assets/audio/voice/subconscious_pebble_vent_p1.mp3",
           "rate": "+10%",
@@ -181,7 +181,7 @@
         },
         {
           "speaker": "auto",
-          "text": "Thử cái gì đó to hơn ở phía sau bạn xem!",
+          "text": "Thử cái to hơn ở phía sau bạn xem!",
           "voice_en": "Try a bigger thing behind you!",
           "audio": "res://assets/audio/voice/subconscious_pebble_vent_p2.mp3",
           "rate": "+10%",
@@ -196,7 +196,7 @@
       "lines": [
         {
           "speaker": "auto",
-          "text": "Khôn đấy!",
+          "text": "Khôn đó!",
           "voice_en": "Clever!",
           "audio": "res://assets/audio/voice/subconscious_pebble_smart.mp3",
           "rate": "+10%",
@@ -226,12 +226,12 @@
       "lines": [
         {
           "speaker": "auto",
-          "text": "Này! Ổng đang bước ra kìa! Mau chạy vào chỗ sáng cạnh cầu thang TRỐN NGAY!!",
-          "voice_en": "Oi! He's coming out! Quick, get into that bright spot by the stairs and hide!",
+          "text": "Này! Có ai đó đang bước ra kìa! Mau chạy vào chỗ sáng cạnh cầu thang TRỐN NGAY!!",
+          "voice_en": "Oi! Someone's coming out! Quick, get into that bright spot by the stairs and hide!",
           "audio": "res://assets/audio/voice/subconscious_hide_alley.mp3",
           "rate": "+16%",
           "pitch": "+3Hz",
-          "duration": 4.2
+          "duration": 4.4
         }
       ]
     },
@@ -241,7 +241,7 @@
       "lines": [
         {
           "speaker": "auto",
-          "text": "Suỵt! Tiếng bước chân kìa! Chui ngay xuống gầm tủ góc tường trốn mau!!",
+          "text": "Suỵt! Tiếng bước chân kìa! Chui xuống gầm tủ góc tường trốn mau!!",
           "voice_en": "Shhh... heavy footsteps. Duck under that corner cabinet right now!",
           "audio": "res://assets/audio/voice/subconscious_hide_janitor.mp3",
           "rate": "+12%",
@@ -256,7 +256,7 @@
       "lines": [
         {
           "speaker": "auto",
-          "text": "Có vẻ bạn vừa tắt đèn rồi nhỉ...",
+          "text": "Bạn vừa tắt đèn nhỉ...",
           "voice_en": "Seems like you turned off the lights...",
           "audio": "res://assets/audio/voice/subconscious_blackout_1.mp3",
           "rate": "+4%",
@@ -286,7 +286,7 @@
       "lines": [
         {
           "speaker": "auto",
-          "text": "Đèn đang bật sáng lại kìa... ngon lành chưa?",
+          "text": "Đèn đang bật sáng lại kìa... ngon?",
           "voice_en": "Lights are getting back on... nice?",
           "audio": "res://assets/audio/voice/subconscious_power_restored.mp3",
           "rate": "+6%",
@@ -301,7 +301,7 @@
       "lines": [
         {
           "speaker": "auto",
-          "text": "Ái chà! Tội nghiệp ông chú kia ghê...",
+          "text": "Ái chà! Tội nghiệp ông chú ghê...",
           "voice_en": "Ouch! Sad to be that guy...",
           "audio": "res://assets/audio/voice/subconscious_chef_slip.mp3",
           "rate": "+6%",
@@ -326,7 +326,7 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "Lũ trẻ hư nào lại nghịch phá đá thùng sơn ngoài hẻm thế này?!"
+          "text": "Bọn ranh con thích đá thùng sơn ngoài hẻm thế này?!"
         }
       ]
     },
@@ -336,7 +336,7 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "Ngày nào cũng phá phách! Để tao tóm được đứa nào thì đừng hòng chạy thoát!"
+          "text": "Ngày nào cũng phá phách! Để tao tóm được đứa nào thì...!"
         }
       ]
     },
@@ -346,7 +346,7 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "Bực cả mình... mất hết thời gian nấu món chính cho Sếp rồi!"
+          "text": "Bực cả mình... mất hết thời gian!"
         }
       ]
     },
@@ -406,7 +406,7 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "ỐI GIỜI ƠI!! Vỏ chuối ở đâu ra thế này?!"
+          "text": "Aghhhhh?!"
         }
       ]
     },
@@ -450,7 +450,7 @@
         },
         {
           "speaker": "auto",
-          "text": "Thấy tui chơi chữ ghê chưa?",
+          "text": "Chơi chữ hay không?",
           "voice_en": "See what I did there?",
           "audio": "res://assets/audio/voice/subconscious_bucket_pun2.mp3",
           "rate": "+10%",
@@ -522,7 +522,7 @@
       "lines": [
         {
           "speaker": "auto",
-          "text": "Tui biết thừa là nó chưa đầy mà!",
+          "text": "Biết thừa là nó chưa đầy mà!",
           "voice_en": "I knew it wasn't full.",
           "audio": "res://assets/audio/voice/subconscious_bucket_partial2.mp3",
           "rate": "+10%",
