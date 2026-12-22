@@ -104,10 +104,21 @@ func _ensure_cinematic_backdrop() -> void:
 
 func show_ending(ending_id: String, stats: Dictionary) -> void:
 	visible = true
+	var is_perfect := ending_id == "PERFECT_CRIME"
 	var is_good := ending_id == "GOOD_ENDING"
 	if _bg_art:
-		_bg_art.texture = _load_ui_tex_safe("res://assets/ui/ending_good.jpg", GOOD_ENDING_IMG) if is_good else _load_ui_tex_safe("res://assets/ui/ending_bad.jpg", BAD_ENDING_IMG)
-	_play_banner_swipe("Ending 3: Royal Thief" if is_good else "Ending 2: Empty Stomach")
+		if is_perfect:
+			_bg_art.texture = _load_ui_tex_safe("res://assets/ui/ending_6_perfect_crime.jpg", GOOD_ENDING_IMG)
+		elif is_good:
+			_bg_art.texture = _load_ui_tex_safe("res://assets/ui/ending_good.jpg", GOOD_ENDING_IMG)
+		else:
+			_bg_art.texture = _load_ui_tex_safe("res://assets/ui/ending_bad.jpg", BAD_ENDING_IMG)
+	if is_perfect:
+		_play_banner_swipe("Ending 6: Perfect Crime")
+	elif is_good:
+		_play_banner_swipe("Ending 3: Royal Thief")
+	else:
+		_play_banner_swipe("Ending 2: Empty Stomach")
 	var food := int(stats.get("food_count", 0))
 	var quota := int(stats.get("good_ending_food_quota", 5))
 	var cheese_ok := bool(stats.get("royal_cheese_secured", false))
@@ -119,7 +130,10 @@ func show_ending(ending_id: String, stats: Dictionary) -> void:
 	var secs := int(time_sec) % 60
 
 	if title_label:
-		if is_good:
+		if is_perfect:
+			title_label.text = "🕵️ PERFECT CRIME ENDING: VỤ TRỘM KHÔNG DẤU VẾT!"
+			title_label.modulate = Color(0.75, 0.94, 1.0, 1.0)
+		elif is_good:
 			title_label.text = "👑 GOOD ENDING: VUA TRỘM BẾP HOÀN HẢO!"
 			title_label.modulate = Color(1.0, 0.85, 0.25, 1.0)
 		else:
@@ -127,7 +141,9 @@ func show_ending(ending_id: String, stats: Dictionary) -> void:
 			title_label.modulate = Color(1.0, 0.58, 0.28, 1.0)
 
 	if subtitle_label:
-		if is_good:
+		if is_perfect:
+			subtitle_label.text = "Không một lần bị phát hiện từ đầu đến cuối! Két sắt trống trơn mà Công an cũng đành bó tay không tìm thấy bất kỳ dấu vết nào!"
+		elif is_good:
 			subtitle_label.text = "Bạn đã bảo toàn Phô Mai Hoàng Gia, gom đủ chỉ tiêu thức ăn và trốn thoát ngoạn mục qua Ống Thông Gió trên cao!"
 		else:
 			var missing_parts: Array[String] = []

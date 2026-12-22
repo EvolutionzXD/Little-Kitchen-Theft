@@ -845,22 +845,22 @@ func _build_restrooms_and_office() -> void:
 		_add_visual_box(root, Vector3(tx, 1.00, 11.92), Vector3(0.50, 0.04, 0.25), _mat_ceramic)
 		_add_visual_box(root, Vector3(tx + 0.25, 0.86, 11.88), Vector3(0.08, 0.03, 0.03), _mat_brass)
 
-	# Redesigned Manager Office (MNG Office, X: +8.5..+16.0, Z: +6.0..+12.5) — spacious executive layout + Leather Chair!
-	# 1) Executive Manager Desk facing North doorway at (12.2, 0.65, 10.6)
-	_add_solid_box(root, Vector3(12.2, 0.68, 10.6), Vector3(2.4, 0.68, 0.96), _mat_wood_dark, Vector3.ZERO, true)
-	_add_solid_box(root, Vector3(12.2, 1.04, 10.6), Vector3(2.5, 0.06, 1.04), _mat_wood_warm)
-	_add_hide_zone(root, Vector3(12.2, 0.14, 10.6), "Gầm bàn Giám đốc (MNG Office)")
+	# Redesigned Manager Office (MNG Office, X: +8.5..+16.0, Z: +6.0..+12.5) — grand 3.2m executive desk + Leather Chair!
+	# 1) Enlarged Executive Manager Desk (3.2m x 1.25m) facing North doorway at (11.8, 0.68, 10.6)
+	_add_solid_box(root, Vector3(11.8, 0.68, 10.6), Vector3(3.2, 0.68, 1.20), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(root, Vector3(11.8, 1.04, 10.6), Vector3(3.3, 0.06, 1.28), _mat_wood_warm)
+	_add_hide_zone(root, Vector3(11.8, 0.14, 10.6), "Gầm bàn Giám đốc (MNG Office)")
 	_add_visual_cyl(root, Vector3(13.05, 1.22, 10.45), 0.05, 0.12, 0.30, _mat_brass)
 	_add_visual_cyl(root, Vector3(13.05, 1.40, 10.45), 0.14, 0.18, 0.16, _mat_bulb_glow)
-	_add_solid_box(root, Vector3(11.6, 1.10, 10.6), Vector3(0.34, 0.08, 0.24), _mat_carpet_red)
-	_add_solid_box(root, Vector3(11.6, 1.16, 10.62), Vector3(0.28, 0.05, 0.20), _mat_ceramic)
-	# 2) Low-Poly Executive Leather Swivel Chair behind Manager Desk at (12.2, 0.0, 11.55)!
-	_add_solid_cyl(root, Vector3(12.2, 0.06, 11.55), 0.34, 0.08, _mat_cast_iron)
-	_add_solid_cyl(root, Vector3(12.2, 0.26, 11.55), 0.06, 0.36, _mat_cast_iron)
-	_add_solid_box(root, Vector3(12.2, 0.48, 11.55), Vector3(0.68, 0.12, 0.66), _mat_carpet_red)
-	_add_solid_box(root, Vector3(12.2, 0.96, 11.84), Vector3(0.66, 0.90, 0.12), _mat_carpet_red)
-	_add_solid_box(root, Vector3(11.86, 0.68, 11.52), Vector3(0.08, 0.32, 0.56), _mat_wood_dark)
-	_add_solid_box(root, Vector3(12.54, 0.68, 11.52), Vector3(0.08, 0.32, 0.56), _mat_wood_dark)
+	_add_solid_box(root, Vector3(10.6, 1.10, 10.6), Vector3(0.34, 0.08, 0.24), _mat_carpet_red)
+	_add_solid_box(root, Vector3(10.6, 1.16, 10.62), Vector3(0.28, 0.05, 0.20), _mat_ceramic)
+	# 2) Low-Poly Executive Leather Swivel Chair behind Manager Desk at (11.8, 0.0, 11.65)!
+	_add_solid_cyl(root, Vector3(11.8, 0.06, 11.65), 0.34, 0.08, _mat_cast_iron)
+	_add_solid_cyl(root, Vector3(11.8, 0.26, 11.65), 0.06, 0.36, _mat_cast_iron)
+	_add_solid_box(root, Vector3(11.8, 0.48, 11.65), Vector3(0.68, 0.12, 0.66), _mat_carpet_red)
+	_add_solid_box(root, Vector3(11.8, 0.96, 11.94), Vector3(0.66, 0.90, 0.12), _mat_carpet_red)
+	_add_solid_box(root, Vector3(11.46, 0.68, 11.62), Vector3(0.08, 0.32, 0.56), _mat_wood_dark)
+	_add_solid_box(root, Vector3(12.14, 0.68, 11.62), Vector3(0.08, 0.32, 0.56), _mat_wood_dark)
 	# 3) Tall Filing Cabinet in SW corner (X=9.3, Z=11.6 — strictly CLEAR of Mouse Hole at Z=9.8!)
 	_add_solid_box(root, Vector3(9.25, 1.05, 11.65), Vector3(0.75, 2.1, 1.15), _mat_wood_dark, Vector3.ZERO, true)
 	# 4) Framed Chef Portrait on MNG Office South Wall behind Manager Desk

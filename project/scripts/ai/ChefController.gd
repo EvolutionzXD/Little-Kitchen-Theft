@@ -279,12 +279,22 @@ var _cross_room_total_timer: float = 0.0
 var _cross_scan_base_facing: float = 0.0
 var _cross_point_hide_rolled: bool = false
 
-# Hello Neighbor "GASP!" sting & Hotpot Nausea WC Smash state
+# Hello Neighbor "GASP!" sting, Hotpot Nausea (40s toilet vomit), Vision-Based Mess Cleanup & Blackout Flashlight
 var _gasp_cooldown: float = 0.0
 var _gasp_player: AudioStreamPlayer = null
 var _nausea_active: bool = false
 var _nausea_stage: int = 0
 var _nausea_timer: float = 0.0
+var _vomit_sprite: Sprite3D = null
+var _broom_sprite: Sprite3D = null
+var _broom_anim_t: float = 0.0
+var _flashlight: SpotLight3D = null
+
+# Mess cleanup chore state (type: "", "plant_broom", "trash_bend", "gas_return")
+var _cleanup_type: String = ""
+var _cleanup_stage: int = 0
+var _cleanup_timer: float = 0.0
+var _cleanup_target_node: Node3D = null
 
 
 func _ready() -> void:
@@ -656,7 +666,11 @@ func _physics_process(delta: float) -> void:
 			billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
 		return
 	_sync_sensor_pivot()
+	_sync_blackout_flashlight()
 	if _update_hotpot_nausea(delta):
+		_update_footstep_rumble(delta)
+		return
+	if _update_mess_cleanup(delta):
 		_update_footstep_rumble(delta)
 		return
 	evaluate_vision(delta)
@@ -737,23 +751,240 @@ func _update_hotpot_nausea(delta: float) -> bool:
 			_nausea_timer = 0.0
 		return true
 
-	# Stage 1: Rush inside Men's WC & retch for 3.5s
+	# Stage 1: Rush to Men's WC toilet & hug toilet bowl vomiting for 40 seconds (with Diffusion back sprite)!
 	if _nausea_stage == 1:
-		var wc_inside := Vector3(6.9, 0.0, 8.2)
-		var d_in := Vector2(global_position.x - wc_inside.x, global_position.z - wc_inside.z).length()
-		if d_in > 0.65:
-			move_toward_target(wc_inside, run_speed * 0.95, delta, ChefBillboard.AnimState.RUN, false)
+		var wc_toilet := Vector3(6.9, 0.0, 10.65)
+		var d_in := Vector2(global_position.x - wc_toilet.x, global_position.z - wc_toilet.z).length()
+		if d_in > 0.55:
+			move_toward_target(wc_toilet, run_speed * 0.95, delta, ChefBillboard.AnimState.RUN, false)
+		else:
+			velocity = Vector3.ZERO
+			actual_horizontal_speed = 0.0
+			_ensure_vomit_sprite()
+			if billboard:
+				billboard.visible = false
+			if _vomit_sprite:
+				_vomit_sprite.visible = true
+				_vomit_sprite.position.y = 1.02 + sin(_nausea_timer * 7.5) * 0.05
+			_nausea_timer += delta
+			if _nausea_timer >= 40.0:
+				_nausea_active = false
+				_nausea_stage = 0
+				_nausea_timer = 0.0
+				if _vomit_sprite:
+					_vomit_sprite.visible = false
+				if billboard:
+					billboard.visible = true
+				transition_to(AIState.PATROL)
+		return true
+	return false
+
+
+func _ensure_vomit_sprite() -> void:
+	if _vomit_sprite != null:
+		return
+	_vomit_sprite = Sprite3D.new()
+	_vomit_sprite.name = "ChefVomitBackSprite"
+	_vomit_sprite.position = Vector3(0.0, 1.02, 0.0)
+	_vomit_sprite.pixel_size = 0.0024
+	_vomit_sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	_vomit_sprite.visible = false
+	var abs_p := ProjectSettings.globalize_path("res://assets/sprites/chef_vomit_toilet_back.png")
+	if FileAccess.file_exists(abs_p):
+		var img := Image.new()
+		if img.load(abs_p) == OK:
+			_vomit_sprite.texture = ImageTexture.create_from_image(img)
+	add_child(_vomit_sprite)
+
+
+func _ensure_broom_sprite() -> void:
+	if _broom_sprite != null:
+		return
+	_broom_sprite = Sprite3D.new()
+	_broom_sprite.name = "ChefBroomWalkSprite"
+	_broom_sprite.position = Vector3(0.0, 1.15, 0.0)
+	_broom_sprite.pixel_size = 0.0085
+	_broom_sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	_broom_sprite.hframes = 4
+	_broom_sprite.vframes = 5
+	_broom_sprite.visible = false
+	var abs_p := ProjectSettings.globalize_path("res://assets/sprites/chef_broom_walk_5dir.png")
+	if FileAccess.file_exists(abs_p):
+		var img := Image.new()
+		if img.load(abs_p) == OK:
+			_broom_sprite.texture = ImageTexture.create_from_image(img)
+	add_child(_broom_sprite)
+
+
+func _update_broom_8dir_anim(delta: float) -> void:
+	_ensure_broom_sprite()
+	if _broom_sprite == null:
+		return
+	if billboard:
+		billboard.visible = false
+	_broom_sprite.visible = true
+	_broom_anim_t += delta * 7.0
+	var col := int(_broom_anim_t) % 4
+	var facing := billboard.facing_angle_rad if billboard else 0.0
+	var row := 0
+	var flip := false
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		var cam_fwd := -cam.global_transform.basis.z
+		cam_fwd.y = 0.0
+		var cam_right := cam.global_transform.basis.x
+		cam_right.y = 0.0
+		if cam_fwd.length_squared() > 0.001 and cam_right.length_squared() > 0.001:
+			var cf := Vector3(sin(facing), 0.0, cos(facing))
+			var ang := atan2(cf.dot(cam_right.normalized()), cf.dot(-cam_fwd.normalized()))
+			var sector := int(round(ang / (PI / 4.0)))
+			var abs_s := absi(sector)
+			row = clampi(abs_s, 0, 4)
+			flip = sector < 0 and abs_s > 0 and abs_s < 4
+	_broom_sprite.frame_coords = Vector2i(col, row)
+	_broom_sprite.flip_h = flip
+
+
+func _clear_broom_visual() -> void:
+	if _broom_sprite:
+		_broom_sprite.visible = false
+	if billboard and not _nausea_active:
+		billboard.visible = true
+
+
+func _sync_blackout_flashlight() -> void:
+	if _flashlight == null:
+		_flashlight = SpotLight3D.new()
+		_flashlight.name = "ChefBlackoutFlashlight"
+		_flashlight.position = Vector3(0.0, 1.35, 0.35)
+		_flashlight.light_color = Color(1.0, 0.94, 0.78)
+		_flashlight.light_energy = 4.2
+		_flashlight.spot_range = 9.5
+		_flashlight.spot_angle = 34.0
+		_flashlight.shadow_enabled = false
+		_flashlight.visible = false
+		if sensor_pivot != null:
+			sensor_pivot.add_child(_flashlight)
+		else:
+			add_child(_flashlight)
+	_flashlight.visible = is_blackout_mode or is_blackout_active
+
+
+func _update_mess_cleanup(delta: float) -> bool:
+	if not is_inside_tree() or get_tree() == null:
+		return false
+	# Interrupt cleanup immediately if Chef spots the Mouse (CHASE / GRAB)!
+	if current_state in [AIState.CHASE, AIState.GRAB_ATTEMPT, AIState.HIGH_GRAB_ATTEMPT, AIState.HOLDING_PLAYER, AIState.STUNNED]:
+		if not _cleanup_type.is_empty():
+			_cleanup_type = ""
+			_cleanup_target_node = null
+			_clear_broom_visual()
+		return false
+
+	if _cleanup_type.is_empty():
+		if current_state != AIState.PATROL or is_blackout_mode:
+			return false
+		# 1. Spot broken potted plant within 5.5m -> annoyed (+1.2) & go grab broom from Janitor Closet!
+		for p in get_tree().get_nodes_in_group("potted_plants"):
+			if is_instance_valid(p) and p is Node3D and bool(p.get("is_broken")) and not bool(p.get("chef_noticed")):
+				var d := Vector2(global_position.x - (p as Node3D).global_position.x, global_position.z - (p as Node3D).global_position.z).length()
+				if d <= 5.5:
+					p.set("chef_noticed", true)
+					add_annoyance_delta(1.2, "Thấy chậu cây vỡ")
+					_cleanup_type = "plant_broom"
+					_cleanup_stage = 0
+					_cleanup_timer = 0.0
+					_cleanup_target_node = p as Node3D
+					return true
+		# 2. Spot tipped trash bin within 5.5m -> annoyed (+0.8) & bend over to pick up!
+		for b in get_tree().get_nodes_in_group("tipping_trash_bins"):
+			if is_instance_valid(b) and b is Node3D and bool(b.get("is_tipped")) and not bool(b.get("chef_noticed")):
+				var d := Vector2(global_position.x - (b as Node3D).global_position.x, global_position.z - (b as Node3D).global_position.z).length()
+				if d <= 5.5:
+					b.set("chef_noticed", true)
+					add_annoyance_delta(0.8, "Thấy thùng rác đổ")
+					_cleanup_type = "trash_bend"
+					_cleanup_stage = 0
+					_cleanup_timer = 0.0
+					_cleanup_target_node = b as Node3D
+					return true
+		# 3. Spot displaced Gas Canister when lights are ON -> put it back beside the Stove!
+		for g in get_tree().get_nodes_in_group("gas_canisters"):
+			if is_instance_valid(g) and g is Node3D and g.has_method("is_displaced") and bool(g.call("is_displaced")):
+				var d := Vector2(global_position.x - (g as Node3D).global_position.x, global_position.z - (g as Node3D).global_position.z).length()
+				if d <= 5.5:
+					_cleanup_type = "gas_return"
+					_cleanup_stage = 0
+					_cleanup_timer = 0.0
+					_cleanup_target_node = g as Node3D
+					return true
+		return false
+
+	# Active cleanup chore execution
+	if _cleanup_target_node == null or not is_instance_valid(_cleanup_target_node):
+		_cleanup_type = ""
+		_clear_broom_visual()
+		return false
+
+	if _cleanup_type == "plant_broom":
+		if _cleanup_stage == 0:
+			# Walk to Janitor Closet to fetch broom!
+			var janitor_pt := Vector3(1.2, 0.0, -11.0)
+			move_toward_target(janitor_pt, patrol_speed * 1.1, delta, ChefBillboard.AnimState.WALK, false)
+			if Vector2(global_position.x - janitor_pt.x, global_position.z - janitor_pt.z).length() <= 1.2:
+				_cleanup_stage = 1
+				_cleanup_timer = 0.0
+		elif _cleanup_stage == 1:
+			# Walk back to broken plant carrying 8-dir Diffusion broom!
+			var tpos := _cleanup_target_node.global_position
+			move_toward_target(tpos, patrol_speed * 1.05, delta, ChefBillboard.AnimState.WALK, false)
+			_update_broom_8dir_anim(delta)
+			if Vector2(global_position.x - tpos.x, global_position.z - tpos.z).length() <= 1.15:
+				_cleanup_stage = 2
+				_cleanup_timer = 0.0
+		elif _cleanup_stage == 2:
+			velocity = Vector3.ZERO
+			actual_horizontal_speed = 0.0
+			_update_broom_8dir_anim(delta)
+			_cleanup_timer += delta
+			if _cleanup_timer >= 2.4:
+				if _cleanup_target_node.has_method("clean_up_by_chef"):
+					_cleanup_target_node.call("clean_up_by_chef")
+				_cleanup_type = ""
+				_cleanup_target_node = null
+				_clear_broom_visual()
+		return true
+
+	if _cleanup_type == "trash_bend":
+		var tpos := _cleanup_target_node.global_position
+		if _cleanup_stage == 0:
+			move_toward_target(tpos, patrol_speed * 1.05, delta, ChefBillboard.AnimState.WALK, false)
+			if Vector2(global_position.x - tpos.x, global_position.z - tpos.z).length() <= 1.15:
+				_cleanup_stage = 1
+				_cleanup_timer = 0.0
 		else:
 			velocity = Vector3.ZERO
 			actual_horizontal_speed = 0.0
 			if billboard:
-				billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
-			_nausea_timer += delta
-			if _nausea_timer >= 3.5:
-				_nausea_active = false
-				_nausea_stage = 0
-				_nausea_timer = 0.0
-				transition_to(AIState.PATROL)
+				billboard.set_posture_pose("BEND")
+			_cleanup_timer += delta
+			if _cleanup_timer >= 2.2:
+				if billboard:
+					billboard.set_posture_pose("NORMAL")
+				if _cleanup_target_node.has_method("clean_up_by_chef"):
+					_cleanup_target_node.call("clean_up_by_chef")
+				_cleanup_type = ""
+				_cleanup_target_node = null
+		return true
+
+	if _cleanup_type == "gas_return":
+		var tpos := _cleanup_target_node.global_position
+		move_toward_target(tpos, patrol_speed * 1.1, delta, ChefBillboard.AnimState.WALK, false)
+		if Vector2(global_position.x - tpos.x, global_position.z - tpos.z).length() <= 1.2:
+			if _cleanup_target_node.has_method("return_to_stove_by_chef"):
+				_cleanup_target_node.call("return_to_stove_by_chef")
+			_cleanup_type = ""
+			_cleanup_target_node = null
 		return true
 	return false
 

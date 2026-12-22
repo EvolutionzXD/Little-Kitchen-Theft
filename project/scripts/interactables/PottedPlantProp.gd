@@ -18,6 +18,7 @@ static var _global_plants_broken: int = 0
 @export var annoyance_amount: float = 1.5
 
 var is_broken: bool = false
+var chef_noticed: bool = false
 var _visual_intact: Node3D = null
 var _visual_broken: Node3D = null
 var _solid_body: StaticBody3D = null
@@ -237,14 +238,7 @@ func shatter_plant() -> void:
 	if bus and bus.has_method("emit_sound"):
 		bus.emit_sound(global_position, 14.0, 2.6, "plant_broken")
 
-	# Raise Chef Annoyance ONLY (per spec: breaking potted plants annoys the Chef!)
-	if is_inside_tree() and get_tree() != null:
-		var chef := get_tree().get_first_node_in_group("chef")
-		if chef != null:
-			if chef.has_method("add_annoyance_delta"):
-				chef.add_annoyance_delta(annoyance_amount, "Chậu cây vỡ")
-			elif "_annoyance" in chef and chef._annoyance != null and chef._annoyance.has_method("add_annoyance"):
-				chef._annoyance.add_annoyance(annoyance_amount)
+	# Chef ONLY gets annoyed when he actually SEES the broken pot! (Handled by ChefController._update_mess_cleanup)
 
 	_global_plants_broken += 1
 	if _global_plants_broken == 1:
@@ -257,8 +251,15 @@ func shatter_plant() -> void:
 	plant_broken.emit(global_position)
 
 
+func clean_up_by_chef() -> void:
+	chef_noticed = true
+	if _visual_broken:
+		_visual_broken.visible = false
+
+
 func reset_plant() -> void:
 	is_broken = false
+	chef_noticed = false
 	if _visual_intact:
 		_visual_intact.visible = true
 	if _visual_broken:

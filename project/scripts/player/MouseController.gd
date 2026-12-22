@@ -43,6 +43,7 @@ signal death_sequence_started(duration: float)
 
 @export_group("Stamina")
 @export var sprint_stamina: float = 20.0
+@export var infinite_sprint_stamina: bool = true
 @export var stamina_drain_rate: float = 5.0
 @export var stamina_regen_multiplier: float = 0.75
 @export var stamina_resume_threshold: float = 4.0
@@ -1145,6 +1146,10 @@ func get_stamina_regen_rate() -> float:
 
 func _update_stamina(delta: float, sprinting: bool) -> void:
 	var max_stamina := maxf(sprint_stamina, 0.0)
+	if infinite_sprint_stamina:
+		current_stamina = max_stamina
+		is_exhausted = false
+		return
 	var drain_rate := maxf(stamina_drain_rate, 0.0)
 	var regen_rate := get_stamina_regen_rate()
 	var prev_stamina := current_stamina

@@ -150,8 +150,8 @@ func _build_restaurant_gameplay_props() -> void:
 	var back_exit := EscapeZone.new()
 	back_exit.name = "Escape_BackDoor"
 	back_exit.exit_type = EscapeZone.ExitType.BACK_DOOR_FLOOR
-	back_exit.exit_name = "Khe cửa hậu hành lang Đông"
-	back_exit.is_unlocked = true
+	back_exit.exit_name = "Cửa Hậu Hành Lang Đông (Khóa — Phá bằng Gas / PC Sếp / Robot)"
+	back_exit.is_unlocked = false
 	back_exit.position = Vector3(15.72, 0.25, 4.75)
 	exits_root.add_child(back_exit)
 	_back_exit = back_exit

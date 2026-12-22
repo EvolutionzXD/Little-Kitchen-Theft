@@ -41,19 +41,31 @@ signal debug_minimap_toggled(on: bool)
 @onready var quit_button: Button = $CenterContainer/Panel/Margin/VBox/ActionRow/QuitButton
 @onready var close_only_button: Button = $CenterContainer/Panel/Margin/VBox/ActionRow/CloseOnlyButton
 
+const UI_TO_CAM_MODE: Array[int] = [0, 4, 1] # 0=Free Mouse(ORBIT), 1=Auto Lock(MOUSE_LOCK), 2=No Mouse(SMOOTH_TURN)
+
 var is_open: bool = false
 var is_settings_only: bool = false
 var _note_viewer: NoteViewerUI = null
 var _main_menu: MainMenu = null
 var _syncing_ui: bool = false
+var _voice_slider: HSlider = null
+var _voice_label: Label = null
+var _fullscreen_toggle: CheckButton = null
+var _dev_debug_toggle: CheckButton = null
+
+
+func _cam_mode_to_ui_idx(cam_mode: int) -> int:
+	var idx := UI_TO_CAM_MODE.find(cam_mode)
+	return idx if idx >= 0 else 0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 15
 	visible = false
-	_apply_amber_wood_style()
+	_apply_dark_minimalist_style()
 	_populate_camera_options()
+	_build_extra_modern_settings()
 	_wire_controls()
 	_refresh_audio_ui_from_manager()
 
@@ -83,8 +95,9 @@ func apply_saved_settings(camera_rig: CameraRig) -> void:
 
 func sync_camera_controls(mode_idx: int, sens: float) -> void:
 	_syncing_ui = true
-	if camera_option and mode_idx >= 0 and mode_idx < camera_option.item_count:
-		camera_option.selected = mode_idx
+	var ui_idx := _cam_mode_to_ui_idx(mode_idx)
+	if camera_option and ui_idx >= 0 and ui_idx < camera_option.item_count:
+		camera_option.selected = ui_idx
 	if sens_slider:
 		sens_slider.set_value_no_signal(sens)
 	if sens_label:
@@ -185,21 +198,85 @@ func _populate_camera_options() -> void:
 	if camera_option == null:
 		return
 	camera_option.clear()
-	camera_option.add_item("[1] Roblox Drag (Giữ Chuột Phải xoay)", 0)
-	camera_option.add_item("[2] Smooth Turn (Lái xe mượt)", 1)
-	camera_option.add_item("[3] Fixed 45° Delay", 2)
-	camera_option.add_item("[4] Auto-Fix Behind", 3)
-	camera_option.add_item("[5] Mouse Lock (Khóa chuột xoay tự do)", 4)
-	camera_option.selected = 1
+	camera_option.add_item("Free Mouse — Right-Click to Lock", 0)
+	camera_option.add_item("Auto Lock Mouse", 1)
+	camera_option.add_item("No Mouse (Auto-Follow)", 2)
+	camera_option.selected = 0
+
+
+func _build_extra_modern_settings() -> void:
+	var left_col := get_node_or_null("CenterContainer/Panel/Margin/VBox/Columns/LeftCol") as VBoxContainer
+	if left_col == null:
+		return
+
+	# 1. Voice Volume slider (bus "Voice")
+	var v_row := HBoxContainer.new()
+	v_row.name = "VoiceRow"
+	_voice_label = Label.new()
+	_voice_label.text = "Giọng dẫn truyện (100%)"
+	_voice_label.custom_minimum_size = Vector2(185, 0)
+	v_row.add_child(_voice_label)
+	_voice_slider = HSlider.new()
+	_voice_slider.min_value = 0.0
+	_voice_slider.max_value = 1.0
+	_voice_slider.step = 0.05
+	_voice_slider.value = 1.0
+	_voice_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_voice_slider.value_changed.connect(func(val: float):
+		if _voice_label:
+			_voice_label.text = "Giọng dẫn truyện (%d%%)" % int(round(val * 100.0))
+		var v_idx := AudioServer.get_bus_index("Voice")
+		if v_idx >= 0:
+			AudioServer.set_bus_mute(v_idx, val <= 0.001)
+			AudioServer.set_bus_volume_db(v_idx, linear_to_db(maxf(val, 0.0001)))
+	)
+	v_row.add_child(_voice_slider)
+	left_col.add_child(v_row)
+
+	# 2. Fullscreen toggle
+	_fullscreen_toggle = CheckButton.new()
+	_fullscreen_toggle.text = "Toàn màn hình (Fullscreen)"
+	_fullscreen_toggle.button_pressed = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	_fullscreen_toggle.toggled.connect(func(on: bool):
+		if DisplayServer.get_name() != "headless":
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+	)
+	left_col.add_child(_fullscreen_toggle)
+
+	# 3. Reset Checkpoint button
+	var reset_save_btn := Button.new()
+	reset_save_btn.text = "Xóa điểm lưu (Chơi lại từ Hẻm Bắc)"
+	reset_save_btn.pressed.connect(func():
+		_play_click()
+		MainMenu.save_janitor_checkpoint(false)
+		reset_save_btn.text = "Đã xóa điểm lưu ✓"
+	)
+	left_col.add_child(reset_save_btn)
+
+	# 4. Fold the 4 legacy debug toggles behind a clean collapsible Developer Debug toggle!
+	_dev_debug_toggle = CheckButton.new()
+	_dev_debug_toggle.text = "Developer Debug Tools"
+	_dev_debug_toggle.button_pressed = false
+	left_col.add_child(_dev_debug_toggle)
+	var dbg_nodes := [debug_panel_toggle, debug_cam_toggle, debug_vision_toggle, debug_minimap_toggle]
+	for dn in dbg_nodes:
+		if dn:
+			dn.visible = false
+	_dev_debug_toggle.toggled.connect(func(show_dbg: bool):
+		for dn in dbg_nodes:
+			if dn:
+				dn.visible = show_dbg
+	)
 
 
 func _wire_controls() -> void:
 	if camera_option:
-		camera_option.item_selected.connect(func(idx: int):
+		camera_option.item_selected.connect(func(ui_idx: int):
 			if _syncing_ui:
 				return
 			_play_click()
-			camera_mode_selected.emit(idx)
+			var real_mode: int = UI_TO_CAM_MODE[clampi(ui_idx, 0, UI_TO_CAM_MODE.size() - 1)]
+			camera_mode_selected.emit(real_mode)
 			_save_current_settings()
 		)
 	if sens_slider:
@@ -319,7 +396,7 @@ func _save_current_settings() -> void:
 		if sens_slider:
 			controls["mouse_sensitivity"] = sens_slider.value
 		if camera_option:
-			controls["camera_mode"] = camera_option.selected
+			controls["camera_mode"] = UI_TO_CAM_MODE[clampi(camera_option.selected, 0, UI_TO_CAM_MODE.size() - 1)]
 		am.save_settings(controls)
 
 
@@ -329,19 +406,34 @@ func _play_click() -> void:
 		am.play_sfx_2d("ui_click", -5.0)
 
 
-func _apply_amber_wood_style() -> void:
+func _apply_dark_minimalist_style() -> void:
+	# Sleek Hello-Neighbor Dark Minimalist style matching MainMenu.gd!
 	var main_sb := StyleBoxFlat.new()
-	main_sb.bg_color = Color(0.11, 0.07, 0.04, 0.94)
-	main_sb.border_color = Color(0.84, 0.62, 0.24, 0.95)
-	main_sb.set_border_width_all(3)
-	main_sb.set_corner_radius_all(10)
+	main_sb.bg_color = Color(0.04, 0.04, 0.05, 0.92)
+	main_sb.border_color = Color(1.0, 1.0, 1.0, 0.14)
+	main_sb.set_border_width_all(1)
+	main_sb.set_corner_radius_all(6)
 	if root_panel:
 		root_panel.add_theme_stylebox_override("panel", main_sb)
 	if controls_panel:
 		var sub_sb := StyleBoxFlat.new()
-		sub_sb.bg_color = Color(0.16, 0.10, 0.06, 0.85)
-		sub_sb.border_color = Color(0.68, 0.48, 0.18, 0.85)
-		sub_sb.set_border_width_all(2)
-		sub_sb.set_corner_radius_all(8)
-		sub_sb.set_content_margin_all(10)
+		sub_sb.bg_color = Color(0.08, 0.08, 0.10, 0.80)
+		sub_sb.border_color = Color(1.0, 1.0, 1.0, 0.10)
+		sub_sb.set_border_width_all(1)
+		sub_sb.set_corner_radius_all(6)
+		sub_sb.set_content_margin_all(12)
 		controls_panel.add_theme_stylebox_override("panel", sub_sb)
+		for child in controls_panel.find_children("*", "Label", true, false):
+			var lbl := child as Label
+			if lbl and lbl.text.length() > 35:
+				lbl.text = (
+					"WASD — Di chuyển\n" +
+					"Ctrl — Chạy nhanh (Không tốn thể lực)\n" +
+					"Shift — Cúi thấp / Lẻn gầm bàn\n" +
+					"Space — Nhảy (Hỗ trợ Coyote Time)\n" +
+					"E — Nhặt / Đẩy / Tương tác gần nhất\n" +
+					"Q — Thả đồ đang ngậm\n" +
+					"Alt — Thả chuột tạm (ở chế độ Auto Lock)\n" +
+					"Esc — Tạm dừng / Cài đặt"
+				)
+				break

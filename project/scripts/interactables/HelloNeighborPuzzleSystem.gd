@@ -16,6 +16,9 @@ signal inventory_item_consumed(label_substring: String)
 const POTTED_PLANT_SCRIPT := preload("res://scripts/interactables/PottedPlantProp.gd")
 const TRASH_BIN_SCRIPT := preload("res://scripts/interactables/TippingTrashBinProp.gd")
 const HOTPOT_SCRIPT := preload("res://scripts/interactables/HotpotProp.gd")
+const GAS_CANISTER_SCRIPT := preload("res://scripts/interactables/GasCanisterProp.gd")
+const OFFICE_PC_SCRIPT := preload("res://scripts/interactables/OfficeComputerProp.gd")
+const ROGUE_VACUUM_SCRIPT := preload("res://scripts/interactables/RogueVacuumProp.gd")
 
 var _mouse: MouseController = null
 var _chef: ChefController = null
@@ -23,6 +26,9 @@ var _chef: ChefController = null
 # Puzzle state
 var breaker_locked: bool = true
 var has_breaker_key: bool = false
+var has_robot_battery: bool = false
+var has_royal_cheese_in_bag: bool = false
+var back_door_unlocked: bool = false
 var power_cut: bool = false
 var has_brass_key: bool = false
 var vault_opened: bool = false
@@ -63,6 +69,9 @@ var _dining_trash_bins: Array[Node] = []
 var _all_trash_bins: Array[Node] = []
 var _all_potted_plants: Array[Node] = []
 var _hotpot_node: Node = null
+var _gas_canister: Node = null
+var _office_pc: Node = null
+var _rogue_vacuum: Node = null
 var spawned_royal_cheese: HeavyFoodItem = null
 
 var _active_prompt: String = ""
@@ -82,6 +91,9 @@ func bind_mouse(mouse: MouseController) -> void:
 	for p in _all_potted_plants:
 		if is_instance_valid(p) and p.has_method("bind_mouse"):
 			p.call("bind_mouse", _mouse)
+	for extra in [_gas_canister, _office_pc, _rogue_vacuum]:
+		if is_instance_valid(extra) and extra.has_method("bind_mouse"):
+			extra.call("bind_mouse", _mouse)
 
 
 func bind_chef(chef: ChefController) -> void:
@@ -157,6 +169,9 @@ func _snap_key_to_physical_surface() -> void:
 func reset_puzzle_state() -> void:
 	breaker_locked = true
 	has_breaker_key = false
+	has_robot_battery = false
+	has_royal_cheese_in_bag = false
+	back_door_unlocked = false
 	power_cut = false
 	has_brass_key = false
 	vault_opened = false
@@ -174,6 +189,12 @@ func reset_puzzle_state() -> void:
 			b.call("reset_bin", false)
 	if is_instance_valid(_hotpot_node) and _hotpot_node.has_method("reset_hotpot"):
 		_hotpot_node.call("reset_hotpot")
+	if is_instance_valid(_gas_canister) and _gas_canister.has_method("reset_canister"):
+		_gas_canister.call("reset_canister")
+	if is_instance_valid(_office_pc) and _office_pc.has_method("reset_computer"):
+		_office_pc.call("reset_computer")
+	if is_instance_valid(_rogue_vacuum) and _rogue_vacuum.has_method("reset_robot"):
+		_rogue_vacuum.call("reset_robot")
 	randomize_key_location()
 	if _breaker_door_pivot:
 		_breaker_door_pivot.rotation_degrees.y = 0.0
@@ -447,34 +468,35 @@ func _trigger_pickup_key() -> void:
 
 func _trigger_open_vault() -> void:
 	vault_opened = true
+	has_royal_cheese_in_bag = true
+	has_robot_battery = true
 	if _vault_cage_bars:
 		_vault_cage_bars.visible = false
 	if _vault_cheese:
 		_vault_cheese.visible = false
 
-	# Spawn draggable HeavyFoodItem Royal Cheese instead of instant +3 food!
-	if is_instance_valid(spawned_royal_cheese):
-		spawned_royal_cheese.queue_free()
-	var cheese_item := HeavyFoodItem.new()
-	cheese_item.name = "RoyalCheeseHeavyItem"
-	cheese_item.item_name = "Phô Mai Hoàng Gia"
-	cheese_item.food_value = 3
-	cheese_item.food_weight = 2.5
-	cheese_item.position = _vault_pos + Vector3(0.0, 0.22, 0.0)
-	add_child(cheese_item)
-	if _mouse:
-		cheese_item.bind_mouse(_mouse)
-	spawned_royal_cheese = cheese_item
-	heavy_cheese_spawned.emit(cheese_item)
-
+	# Put Royal Cheese DIRECTLY into Mouse's Inventory (NO heavy dragging, NO red alarm, Chef doesn't know!)
 	var gm := get_node_or_null("/root/GameManager")
-	if gm and gm.has_method("hit_stop"):
-		gm.hit_stop(0.055, 0.06)
-	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
-		_mouse.camera_rig.add_trauma(0.38)
+	if gm:
+		if gm.has_method("add_food"):
+			gm.call("add_food", 3, 0.0)
+		if gm.has_method("mark_royal_cheese_stashed"):
+			gm.call("mark_royal_cheese_stashed")
+		else:
+			gm.set("royal_cheese_stashed", true)
+		if gm.has_method("hit_stop"):
+			gm.hit_stop(0.045, 0.06)
+
+	var voice := get_node_or_null("/root/SubconsciousVoiceSystem")
+	if voice == null and is_inside_tree() and get_tree() != null:
+		voice = get_tree().get_first_node_in_group("subconscious_voice")
+	if voice and voice.has_method("play_cue"):
+		voice.call("play_cue", "royal_cheese_stolen", true)
 
 	_active_prompt = ""
 	inventory_item_consumed.emit("Chìa Khóa Đồng")
+	inventory_item_picked.emit("👑", "Phô Mai Thượng Hạng (+3)")
+	inventory_item_picked.emit("🔋", "Pin Robot Hút Bụi")
 	prompt_requested.emit("", 0.0)
 
 
@@ -788,6 +810,56 @@ func _spawn_kitchen_puzzle_props() -> void:
 	hotpot.position = Vector3(6.35, 1.00, -5.85)
 	props_root.add_child(hotpot)
 	_hotpot_node = hotpot
+
+	# 5) Back Door Break Route 1 — Gas Canister tucked realistically beside Kitchen Stove East end
+	var gas := GAS_CANISTER_SCRIPT.new() as Node3D
+	gas.name = "KitchenGasCanister"
+	gas.position = Vector3(10.85, 0.0, -5.85)
+	props_root.add_child(gas)
+	if _mouse != null and gas.has_method("bind_mouse"):
+		gas.call("bind_mouse", _mouse)
+	gas.connect("back_door_busted", _on_back_door_busted)
+	_gas_canister = gas
+
+	# 6) Back Door Break Route 2 — Boss Office PC + Keyboard on enlarged 3.2m Executive Desk
+	var pc := OFFICE_PC_SCRIPT.new() as Node3D
+	pc.name = "BossOfficePC"
+	pc.position = Vector3(11.4, 1.07, 10.45)
+	props_root.add_child(pc)
+	if _mouse != null and pc.has_method("bind_mouse"):
+		pc.call("bind_mouse", _mouse)
+	pc.connect("back_door_busted", _on_back_door_busted)
+	_office_pc = pc
+
+	# 7) Back Door Break Route 3 — Dead-Battery Vacuum Robot parked UNDER Storage Shelf 2!
+	var bot := ROGUE_VACUUM_SCRIPT.new() as Node3D
+	bot.name = "StorageRogueVacuum"
+	bot.position = Vector3(9.8, 0.0, -11.90)
+	props_root.add_child(bot)
+	if _mouse != null and bot.has_method("bind_mouse"):
+		bot.call("bind_mouse", _mouse)
+	if bot.has_method("bind_puzzle_system"):
+		bot.call("bind_puzzle_system", self)
+	bot.connect("back_door_busted", _on_back_door_busted)
+	_rogue_vacuum = bot
+
+
+func _on_back_door_busted(method: String) -> void:
+	back_door_unlocked = true
+	if is_inside_tree() and get_tree() != null:
+		var root := get_tree().current_scene
+		if root != null:
+			var back_exit := root.find_child("Escape_BackDoor", true, false)
+			if back_exit != null:
+				back_exit.set("is_unlocked", true)
+		var hud := get_tree().get_first_node_in_group("hud")
+		if hud and hud.has_method("show_notification"):
+			var msg := "🚪 CỬA SAU ĐÃ BỊ PHÁ MỞ! Chạy ra Hành Lang Đông để thoát!"
+			if method == "boss_scold":
+				msg = "🚪 Sếp đang mắng Đầu bếp ngoài Cửa Sau — Lẻn qua Cửa Sau thoát ngay!"
+			elif method == "robot_ram":
+				msg = "🤖 Robot đã đâm tung chốt Cửa Sau! Mau thoát ra ngoài!"
+			hud.call("show_notification", msg, 5.0)
 
 
 func _build_power_breaker() -> void:

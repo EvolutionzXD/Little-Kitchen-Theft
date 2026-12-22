@@ -14,6 +14,7 @@ extends Node3D
 const BANANA_PEEL_SCRIPT := preload("res://scripts/interactables/BananaPeelProp.gd")
 const PEBBLE_ITEM_SCRIPT := preload("res://scripts/interactables/PebbleItem.gd")
 const SUBCONSCIOUS_VOICE_SCRIPT := preload("res://scripts/audio/SubconsciousVoiceSystem.gd")
+const STREET_CHASE_SCENE := preload("res://scenes/levels/StreetChaseRun.tscn")
 
 @onready var mouse_player: MouseController = $MousePlayer
 @onready var chef_ai: ChefController = $ChefAI
@@ -38,6 +39,7 @@ var _alley_intro: AlleyIntroSequence = null
 var _subconscious_voice: Node = null
 var _initial_mouse_spawn: Vector3 = Vector3(-1.5, 0.12, 4.5)
 var _active_poison_auras: Dictionary = {}
+var _active_chase_node: Node = null
 
 
 func _ready() -> void:
@@ -349,8 +351,72 @@ func _on_game_escaped(ending_id: String, stats: Dictionary) -> void:
 		prototype_hud.set_chase_fear(0.0)
 		if prototype_hud.has_method("set_poison_warning"):
 			prototype_hud.set_poison_warning(0.0, false)
-	if ending_screen:
-		ending_screen.show_ending(ending_id, stats)
+
+	# Headless tests bypass the interactive chase minigame for deterministic checks
+	if DisplayServer.get_name() == "headless":
+		if ending_screen:
+			ending_screen.show_ending(ending_id, stats)
+		return
+
+	var times_detected := 0
+	if chef_ai and "_annoyance_system" in chef_ai and chef_ai._annoyance_system != null:
+		times_detected = int(chef_ai._annoyance_system.detection_count)
+	var grabs := int(stats.get("grab_count", 0))
+
+	# STEALTH REWARD: Never spotted from start to finish -> Skip chase -> Ending 6: Perfect Crime!
+	if times_detected == 0 and grabs == 0:
+		if ending_screen:
+			ending_screen.show_ending("PERFECT_CRIME", stats)
+		return
+
+	# Spotted >= 1 time -> Teleport to Temple Run StreetChaseRun map!
+	_launch_temple_run_chase(ending_id, stats)
+
+
+func _launch_temple_run_chase(victory_ending_id: String, stats: Dictionary) -> void:
+	if is_instance_valid(_active_chase_node):
+		_active_chase_node.queue_free()
+	if kitchen_level:
+		kitchen_level.visible = false
+	if mouse_player:
+		mouse_player.visible = false
+	if chef_ai:
+		chef_ai.visible = false
+		chef_ai.set_ai_active(false)
+	if prototype_hud:
+		prototype_hud.visible = false
+
+	var chase := STREET_CHASE_SCENE.instantiate()
+	chase.name = "ActiveStreetChaseRun"
+	add_child(chase)
+	_active_chase_node = chase
+
+	chase.connect("chase_won", func():
+		_cleanup_temple_run_chase()
+		if ending_screen:
+			ending_screen.show_ending(victory_ending_id, stats)
+	)
+	chase.connect("chase_lost", func(reason: String):
+		_cleanup_temple_run_chase()
+		if death_menu:
+			death_menu.show_death_menu(reason, stats)
+	)
+
+
+func _cleanup_temple_run_chase() -> void:
+	if is_instance_valid(_active_chase_node):
+		_active_chase_node.queue_free()
+	_active_chase_node = null
+	if kitchen_level:
+		kitchen_level.visible = true
+	if mouse_player:
+		mouse_player.visible = true
+		if mouse_player.camera_rig and mouse_player.camera_rig.camera:
+			mouse_player.camera_rig.camera.current = true
+	if chef_ai:
+		chef_ai.visible = true
+	if prototype_hud:
+		prototype_hud.visible = true
 
 
 func _on_struggle_started(grab_count: int) -> void:

@@ -6,16 +6,18 @@ class_name ChefAnnoyanceSystem
 
 signal annoyance_level_changed(new_level: int, raw_value: float)
 
-@export var weight_detection: float = 1.0
+@export var weight_detection: float = 0.75
 @export var weight_chase_per_sec: float = 0.01
-@export var weight_food_per_gram: float = 0.1
-@export var weight_playtime_per_sec: float = 0.0033
-@export var detection_cooldown_sec: float = 3.0
+@export var weight_food_per_gram: float = 0.0
+@export var weight_playtime_per_sec: float = 0.0
+@export var detection_cooldown_sec: float = 5.0
+@export var passive_decay_per_sec: float = 0.04
 
 var detection_count: int = 0
 var total_chase_seconds: float = 0.0
 var food_grams_stolen: float = 0.0
 var play_time_seconds: float = 0.0
+var incident_bonus: float = 0.0
 var annoyance_raw: float = 0.0
 var annoyance_level: int = 0
 
@@ -23,12 +25,22 @@ var _detection_cooldown: float = 0.0
 
 
 func compute_raw(det_count: int, chase_sec: float, food_grams: float, play_sec: float) -> float:
-	return (
+	return clampf(
 		float(maxi(det_count, 0)) * weight_detection
 		+ maxf(chase_sec, 0.0) * weight_chase_per_sec
 		+ maxf(food_grams, 0.0) * weight_food_per_gram
 		+ maxf(play_sec, 0.0) * weight_playtime_per_sec
+		+ maxf(incident_bonus, 0.0),
+		0.0,
+		10.0
 	)
+
+
+func add_annoyance(amount: float) -> void:
+	if amount <= 0.0:
+		return
+	incident_bonus = clampf(incident_bonus + amount, 0.0, 10.0)
+	recalculate(true)
 
 
 func recalculate(emit_changes: bool = true) -> int:
@@ -44,6 +56,8 @@ func recalculate(emit_changes: bool = true) -> int:
 
 func step_cooldown(delta: float) -> void:
 	_detection_cooldown = maxf(_detection_cooldown - delta, 0.0)
+	if incident_bonus > 0.0 and _detection_cooldown <= 0.0:
+		incident_bonus = maxf(incident_bonus - passive_decay_per_sec * delta, 0.0)
 
 
 func record_detection(force: bool = false) -> bool:
@@ -87,6 +101,7 @@ func reset() -> void:
 	total_chase_seconds = 0.0
 	food_grams_stolen = 0.0
 	play_time_seconds = 0.0
+	incident_bonus = 0.0
 	annoyance_raw = 0.0
 	annoyance_level = 0
 	_detection_cooldown = 0.0

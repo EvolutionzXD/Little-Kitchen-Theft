@@ -25,6 +25,7 @@ static var _global_bins_tipped: int = 0
 @export var auto_refill_seconds: float = 0.0
 
 var is_tipped: bool = false
+var chef_noticed: bool = false
 var _refill_timer: float = 0.0
 var _bin_pivot: Node3D = null
 var _solid_col: CollisionShape3D = null
@@ -243,8 +244,14 @@ func _spill_garbage_items(tip_dir: Vector3) -> void:
 			puzzle.spawn_spilled_boss_key(base_pos + tip_dir * 0.28 + Vector3(0.0, 0.10, 0.0))
 
 
+func clean_up_by_chef() -> void:
+	chef_noticed = false
+	_stand_upright_refill()
+
+
 func _stand_upright_refill() -> void:
 	is_tipped = false
+	chef_noticed = false
 	if _bin_pivot != null:
 		_bin_pivot.rotation = Vector3.ZERO
 	if _solid_col != null:
@@ -254,6 +261,7 @@ func _stand_upright_refill() -> void:
 func reset_bin(assign_boss_key: bool = false) -> void:
 	contains_boss_key = assign_boss_key
 	is_tipped = false
+	chef_noticed = false
 	_refill_timer = 0.0
 	if _bin_pivot != null:
 		_bin_pivot.rotation = Vector3.ZERO

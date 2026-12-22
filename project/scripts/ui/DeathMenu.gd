@@ -517,11 +517,14 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 			_cinematic_root.visible = true
 			_is_dream_ending = (reason == "ENDING_1_DREAM")
 			var r_low := reason.to_lower()
-			_is_non_capture_ending = (reason == "ENDING_5_YUMMY") or r_low.contains("độc") or r_low.contains("poison") or r_low.contains("rơi") or r_low.contains("oob")
+			_is_non_capture_ending = (reason == "ENDING_5_YUMMY") or (reason == "ENDING_4_NO_RETURN") or r_low.contains("độc") or r_low.contains("poison") or r_low.contains("rơi") or r_low.contains("oob")
 			_non_capture_banner_fired = false
 			if reason == "ENDING_5_YUMMY":
 				_non_capture_art_path = "res://assets/ui/ending_yummy_hotpot.jpg"
 				_non_capture_banner_text = "Ending 5: Yummy"
+			elif reason == "ENDING_4_NO_RETURN":
+				_non_capture_art_path = "res://assets/ui/ending_4_no_return.jpg"
+				_non_capture_banner_text = "Ending 4: No Return"
 			else:
 				_non_capture_art_path = "res://assets/ui/ending_bad.jpg"
 				_non_capture_banner_text = "Ending 4: Bad Luck"
