@@ -55,6 +55,7 @@ var _chef: ChefController = null
 var _subconscious_voice: Node = null
 
 var _stood_on_barrel: bool = false
+var _ever_stood_on_barrel: bool = false
 var _jumped_from_barrel: bool = false
 var _barrel_fail_count: int = 0
 var _alley_idle_barrel_timer: float = 0.0
@@ -208,6 +209,7 @@ func reset_intro() -> void:
 	_indoor_caught_triggered = false
 	_door_slammed_in_cutscene = false
 	_stood_on_barrel = false
+	_ever_stood_on_barrel = false
 	_jumped_from_barrel = false
 	_barrel_fail_count = 0
 	_alley_idle_barrel_timer = 0.0
@@ -583,7 +585,7 @@ func _update_subtitle_swipe_layout() -> void:
 
 
 func _update_barrel_idle_hint(delta: float) -> void:
-	if _barrel_idle_hint_played or _stood_on_barrel or _mouse == null or not is_instance_valid(_mouse):
+	if _barrel_idle_hint_played or _ever_stood_on_barrel or _barrel_fail_count > 0 or _mouse == null or not is_instance_valid(_mouse):
 		return
 	if not _mouse.is_physics_processing():
 		return
@@ -604,6 +606,7 @@ func _update_parkour_miss_hint() -> void:
 	var on_barrel := on_floor and p.x >= -10.35 and p.x <= -9.25 and p.z >= -16.70 and p.z <= -15.35 and p.y >= 0.72
 	if on_barrel:
 		_stood_on_barrel = true
+		_ever_stood_on_barrel = true
 		_jumped_from_barrel = false
 		return
 
@@ -1147,6 +1150,10 @@ func skip_to_janitor_closet_checkpoint() -> void:
 func _finish_cutscene_and_start_game() -> void:
 	phase = IntroPhase.SEALED_DONE
 	MainMenu.save_janitor_checkpoint(true)
+	if is_inside_tree() and get_tree() != null and get_tree().current_scene != null:
+		var act0 := get_tree().current_scene.get_node_or_null("Act0IntroSequence")
+		if act0 and act0.has_method("show_standalone_act_banner"):
+			act0.call("show_standalone_act_banner", "Act 1")
 	if _cutscene_ui:
 		_cutscene_ui.visible = false
 	if _street_cars_root:

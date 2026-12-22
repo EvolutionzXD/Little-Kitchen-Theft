@@ -34,6 +34,8 @@ signal death_sequence_started(duration: float)
 @export var coyote_time_seconds: float = 0.12
 @export var gravity: float = 12.5
 @export var push_prop_force: float = 1.45
+## Optional Act 2 treadmill belt push along +Z (0.0 in Act 0 & Act 1 — zero effect on normal gameplay)
+@export var treadmill_drift_z: float = 0.0
 
 @export_group("Climbing")
 @export var climb_speed: float = 1.8
@@ -647,14 +649,15 @@ func _handle_movement(delta: float) -> void:
 	if _snare_slow_timer > 0.0:
 		target_speed *= 0.45
 
+	var desired_vx := 0.0
+	var desired_vz := treadmill_drift_z
 	if move_dir.length_squared() > 0.001:
-		velocity.x = move_toward(velocity.x, move_dir.x * target_speed, acceleration * delta)
-		velocity.z = move_toward(velocity.z, move_dir.z * target_speed, acceleration * delta)
+		desired_vx = move_dir.x * target_speed
+		desired_vz = move_dir.z * target_speed + treadmill_drift_z
 		var target_facing := atan2(move_dir.x, move_dir.z)
 		billboard_sprite.facing_angle_rad = lerp_angle(billboard_sprite.facing_angle_rad, target_facing, minf(16.0 * delta, 1.0))
-	else:
-		velocity.x = move_toward(velocity.x, 0.0, acceleration * delta)
-		velocity.z = move_toward(velocity.z, 0.0, acceleration * delta)
+	velocity.x = move_toward(velocity.x, desired_vx, acceleration * delta)
+	velocity.z = move_toward(velocity.z, desired_vz, acceleration * delta)
 
 	_last_vertical_velocity = velocity.y
 	move_and_slide()
@@ -681,7 +684,7 @@ func _handle_movement(delta: float) -> void:
 			camera_rig.add_trauma(clampf((impact_speed - 3.0) * 0.055, 0.12, 0.30))
 	_was_on_floor = on_floor_now
 
-	var horiz_speed := Vector2(velocity.x, velocity.z).length()
+	var horiz_speed := Vector2(velocity.x, velocity.z - treadmill_drift_z).length()
 	var is_moving := move_dir.length_squared() > 0.001
 	camera_rig.update_mouse_motion(billboard_sprite.facing_angle_rad, is_moving, input_dir)
 	billboard_sprite.set_motion_state(horiz_speed, velocity.y, on_floor_now, _is_sprinting, is_crouching)
