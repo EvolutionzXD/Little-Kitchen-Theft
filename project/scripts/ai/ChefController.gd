@@ -285,6 +285,8 @@ var _gasp_player: AudioStreamPlayer = null
 var _nausea_active: bool = false
 var _nausea_stage: int = 0
 var _nausea_timer: float = 0.0
+var _nausea_stage_elapsed: float = 0.0
+const NAUSEA_WC_DURATION: float = 30.0
 var _vomit_sprite: Sprite3D = null
 var _broom_sprite: Sprite3D = null
 var _broom_anim_t: float = 0.0
@@ -370,6 +372,7 @@ func _on_game_run_reset() -> void:
 	_nausea_active = false
 	_nausea_stage = 0
 	_nausea_timer = 0.0
+	_nausea_stage_elapsed = 0.0
 	_cleanup_type = ""
 	_cleanup_stage = 0
 	_cleanup_timer = 0.0
@@ -744,6 +747,7 @@ func _update_hotpot_nausea(delta: float) -> bool:
 			_nausea_active = true
 			_nausea_stage = 0
 			_nausea_timer = 0.0
+			_nausea_stage_elapsed = 0.0
 			add_annoyance_delta(2.0, "Nồi lẩu bị bỏ rác")
 			var hud := get_tree().get_first_node_in_group("hud")
 			if hud and hud.has_method("show_notification"):
@@ -752,12 +756,14 @@ func _update_hotpot_nausea(delta: float) -> bool:
 			return true
 		return false
 
-	# Stage 0: Sprint to jammed Men's WC door (6.9, 0.0, 5.2)
+	_nausea_stage_elapsed += delta
+
+	# Stage 0: Sprint to jammed Men's WC door (6.9, 0.0, 5.2) and smash it open
 	if _nausea_stage == 0:
 		var wc_front := Vector3(6.9, 0.0, 5.2)
 		var d_front := Vector2(global_position.x - wc_front.x, global_position.z - wc_front.z).length()
 		move_toward_target(wc_front, run_speed * 1.15, delta, ChefBillboard.AnimState.RUN, false)
-		if d_front <= 1.25:
+		if d_front <= 1.35 or _nausea_stage_elapsed >= 8.0:
 			for d in get_tree().get_nodes_in_group("room_doors"):
 				if is_instance_valid(d) and d.name == "Door_Restroom_Right" and d.has_method("smash_door_open"):
 					d.call("smash_door_open")
@@ -765,13 +771,15 @@ func _update_hotpot_nausea(delta: float) -> bool:
 				_mouse.camera_rig.add_trauma(0.48)
 			_nausea_stage = 1
 			_nausea_timer = 0.0
+			_nausea_stage_elapsed = 0.0
 		return true
 
-	# Stage 1: Rush to Men's WC toilet & hug toilet bowl vomiting for 40 seconds (with Diffusion back sprite)!
+	# Stage 1: Rush to Men's WC toilet & vomit for 30s (with approach timeout so Chef never stalls)
 	if _nausea_stage == 1:
-		var wc_toilet := Vector3(6.9, 0.0, 10.65)
+		var wc_toilet := Vector3(6.85, 0.0, 10.35)
 		var d_in := Vector2(global_position.x - wc_toilet.x, global_position.z - wc_toilet.z).length()
-		if d_in > 0.55:
+		var reached_vomit_spot := (d_in <= 0.85) or (global_position.z >= 7.6 and _nausea_stage_elapsed >= 4.0) or (_nausea_stage_elapsed >= 7.0)
+		if not reached_vomit_spot:
 			move_toward_target(wc_toilet, run_speed * 0.95, delta, ChefBillboard.AnimState.RUN, false)
 		else:
 			velocity = Vector3.ZERO
@@ -783,15 +791,34 @@ func _update_hotpot_nausea(delta: float) -> bool:
 				_vomit_sprite.visible = true
 				_vomit_sprite.position.y = 1.02 + sin(_nausea_timer * 7.5) * 0.05
 			_nausea_timer += delta
-			if _nausea_timer >= 40.0:
-				_nausea_active = false
-				_nausea_stage = 0
-				_nausea_timer = 0.0
+			if _nausea_timer >= NAUSEA_WC_DURATION:
 				if _vomit_sprite:
 					_vomit_sprite.visible = false
 				if billboard:
 					billboard.visible = true
-				transition_to(AIState.PATROL)
+				_nausea_stage = 2
+				_nausea_stage_elapsed = 0.0
+		return true
+
+	# Stage 2: Explicitly walk back OUT of Men's WC into the hallway so Chef NEVER gets trapped inside!
+	if _nausea_stage == 2:
+		var wc_exit := Vector3(6.9, 0.0, 4.9)
+		if global_position.z > 5.45 and _nausea_stage_elapsed < 4.5:
+			move_toward_target(wc_exit, walk_speed * 1.15, delta, ChefBillboard.AnimState.WALK, false)
+		else:
+			if global_position.z > 5.45:
+				global_position = wc_exit
+			velocity = Vector3.ZERO
+			actual_horizontal_speed = 0.0
+			_nausea_active = false
+			_nausea_stage = 0
+			_nausea_timer = 0.0
+			_nausea_stage_elapsed = 0.0
+			if _vomit_sprite:
+				_vomit_sprite.visible = false
+			if billboard:
+				billboard.visible = true
+			transition_to(AIState.PATROL)
 		return true
 	return false
 

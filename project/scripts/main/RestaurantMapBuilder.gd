@@ -869,13 +869,16 @@ func _build_restrooms_and_office() -> void:
 	_add_visual_cyl(root, Vector3(13.05, 1.40, 10.45), 0.14, 0.18, 0.16, _mat_bulb_glow)
 	_add_solid_box(root, Vector3(10.6, 1.10, 10.6), Vector3(0.34, 0.08, 0.24), _mat_carpet_red)
 	_add_solid_box(root, Vector3(10.6, 1.16, 10.62), Vector3(0.28, 0.05, 0.20), _mat_ceramic)
-	# 2) Low-Poly Executive Leather Swivel Chair behind Manager Desk at (11.8, 0.0, 11.65)!
+	# 2) Low-Poly Executive Leather Swivel Chair behind Manager Desk at (11.8, 0.0, 11.65) + climbable steps (all jumps <= 0.36m)!
 	_add_solid_cyl(root, Vector3(11.8, 0.06, 11.65), 0.34, 0.08, _mat_cast_iron)
-	_add_solid_cyl(root, Vector3(11.8, 0.26, 11.65), 0.06, 0.36, _mat_cast_iron)
-	_add_solid_box(root, Vector3(11.8, 0.48, 11.65), Vector3(0.68, 0.12, 0.66), _mat_carpet_red)
-	_add_solid_box(root, Vector3(11.8, 0.96, 11.94), Vector3(0.66, 0.90, 0.12), _mat_carpet_red)
-	_add_solid_box(root, Vector3(11.46, 0.68, 11.62), Vector3(0.08, 0.32, 0.56), _mat_wood_dark)
-	_add_solid_box(root, Vector3(12.14, 0.68, 11.62), Vector3(0.08, 0.32, 0.56), _mat_wood_dark)
+	_add_solid_cyl(root, Vector3(11.8, 0.22, 11.65), 0.06, 0.28, _mat_cast_iron)
+	_add_solid_box(root, Vector3(11.8, 0.36, 11.65), Vector3(0.68, 0.12, 0.66), _mat_carpet_red) # Seat top Y = 0.42m (jumpable from floor!)
+	_add_solid_box(root, Vector3(11.8, 0.88, 11.94), Vector3(0.66, 0.90, 0.12), _mat_carpet_red)
+	_add_solid_box(root, Vector3(11.46, 0.60, 11.62), Vector3(0.14, 0.32, 0.56), _mat_wood_dark) # Left armrest top Y = 0.76m
+	_add_solid_box(root, Vector3(12.14, 0.60, 11.62), Vector3(0.14, 0.32, 0.56), _mat_wood_dark) # Right armrest top Y = 0.76m
+	# Side wooden footstool & low side stand beside East end of Desk (0.0 -> 0.36m -> 0.72m -> 1.07m Desk!)
+	_add_solid_box(root, Vector3(13.85, 0.18, 10.60), Vector3(0.54, 0.36, 0.54), _mat_wood_warm)
+	_add_solid_box(root, Vector3(13.68, 0.36, 11.20), Vector3(0.56, 0.72, 0.56), _mat_wood_dark)
 	# 3) Tall Filing Cabinet in SW corner (X=9.3, Z=11.6 — strictly CLEAR of Mouse Hole at Z=9.8!)
 	_add_solid_box(root, Vector3(9.25, 1.05, 11.65), Vector3(0.75, 2.1, 1.15), _mat_wood_dark, Vector3.ZERO, true)
 	# 4) Framed Chef Portrait on MNG Office South Wall behind Manager Desk

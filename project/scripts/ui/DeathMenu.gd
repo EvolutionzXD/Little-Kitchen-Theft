@@ -194,6 +194,7 @@ func _build_cinematic_overlay() -> void:
 	# Bottom-Left 2x-Sized Black Swipe-In Banner
 	_ending_banner = PanelContainer.new()
 	_ending_banner.name = "EndingSwipeBanner"
+	_ending_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ending_banner.anchor_left = 0.0
 	_ending_banner.anchor_right = 0.0
 	_ending_banner.anchor_top = 1.0
@@ -308,16 +309,18 @@ func _play_ending_banner_swipe(banner_text: String) -> void:
 	_ending_banner_lbl.text = banner_text
 	_ending_banner.visible = true
 	_ending_banner.move_to_front()
-	_ending_banner.offset_left = -820.0
-	_ending_banner.offset_right = -20.0
+	_ending_banner.reset_size()
+	var target_w := maxf(_ending_banner.get_combined_minimum_size().x, 420.0)
+	_ending_banner.offset_left = -target_w - 40.0
+	_ending_banner.offset_right = -40.0
 	if _ending_banner_tween and _ending_banner_tween.is_valid():
 		_ending_banner_tween.kill()
 	_ending_banner_tween = create_tween()
 	_ending_banner_tween.set_parallel(true)
 	_ending_banner_tween.set_trans(Tween.TRANS_CUBIC)
 	_ending_banner_tween.set_ease(Tween.EASE_OUT)
-	_ending_banner_tween.tween_property(_ending_banner, "offset_left", 28.0, 0.60)
-	_ending_banner_tween.tween_property(_ending_banner, "offset_right", 780.0, 0.60)
+	_ending_banner_tween.tween_property(_ending_banner, "offset_left", 28.0, 0.55)
+	_ending_banner_tween.tween_property(_ending_banner, "offset_right", 28.0 + target_w, 0.55)
 
 
 func _reveal_final_ending_now() -> void:

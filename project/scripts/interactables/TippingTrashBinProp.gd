@@ -267,7 +267,7 @@ func _spill_garbage_items(tip_dir: Vector3) -> void:
 	if contains_boss_key:
 		var puzzle := get_tree().get_first_node_in_group("puzzle_system")
 		if puzzle and puzzle.has_method("spawn_spilled_boss_key"):
-			puzzle.spawn_spilled_boss_key(base_pos + tip_dir * 0.28 + Vector3(0.0, 0.10, 0.0))
+			puzzle.spawn_spilled_boss_key(base_pos + tip_dir * 0.52 + Vector3(0.0, 0.10, 0.0))
 
 
 func clean_up_by_chef() -> void:

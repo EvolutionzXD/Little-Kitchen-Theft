@@ -65,6 +65,10 @@ var _vault_cage_bars: Node3D = null
 var _vault_cheese: Node3D = null
 var _key_node: Node3D = null
 var _breaker_key_node: Node3D = null
+var _breaker_prompt_lbl: Label3D = null
+var _breaker_key_prompt_lbl: Label3D = null
+var _boss_key_prompt_lbl: Label3D = null
+var _vault_prompt_lbl: Label3D = null
 var _dining_trash_bins: Array[Node] = []
 var _all_trash_bins: Array[Node] = []
 var _all_potted_plants: Array[Node] = []
@@ -274,74 +278,95 @@ func _update_chef_power_restore(delta: float) -> void:
 	var can_reach := dist_breaker <= breaker_interact_reach + 0.35 or dist_stand <= 1.15 or (_chef.is_stuck and dist_breaker <= breaker_interact_reach + 0.55)
 	if can_reach:
 		_chef_restore_timer += delta
-		if _chef_restore_timer >= 1.35:
+		if _chef_restore_timer >= 4.0:
 			_trigger_restore_power_by_chef()
 	else:
 		_chef_restore_timer = maxf(_chef_restore_timer - delta * 0.5, 0.0)
 		_chef_recall_cooldown -= delta
 		if _chef_recall_cooldown <= 0.0 and _chef.current_state in [ChefController.AIState.PATROL, ChefController.AIState.SEARCH, ChefController.AIState.CROSS_ROOM_SEARCH]:
-			_chef_recall_cooldown = 2.5
+			_chef_recall_cooldown = 3.0
 			_chef.send_to_breaker(_breaker_pos, stand_pos)
+
+
+func _hide_all_3d_prompts() -> void:
+	for lbl in [_breaker_prompt_lbl, _breaker_key_prompt_lbl, _boss_key_prompt_lbl, _vault_prompt_lbl]:
+		if lbl and is_instance_valid(lbl):
+			lbl.visible = false
+
+
+func _show_3d_prompt(lbl: Label3D, txt: String) -> void:
+	if lbl and is_instance_valid(lbl):
+		lbl.text = txt
+		lbl.visible = not txt.is_empty()
 
 
 func _evaluate_interactions() -> void:
 	var mpos := _mouse.global_position
 	var new_prompt := ""
+	_hide_all_3d_prompts()
 
 	# 1. Wall Power Breaker (2-State Lockable Box — MUST be INSIDE Storage!)
 	var inside_storage := mpos.z > -12.45
 	var dist_breaker := mpos.distance_to(_breaker_pos)
-	if not power_cut and inside_storage and dist_breaker <= 1.05 and _has_clear_los_to_breaker(mpos):
+	if not power_cut and inside_storage and dist_breaker <= 1.15 and _has_clear_los_to_breaker(mpos):
 		if InteractableBase.report_prompt_candidate(self, dist_breaker):
 			if mpos.y < 0.30:
-				new_prompt = "[Too High]"
+				new_prompt = "[Quá cao — Kê thùng gỗ]"
+				_show_3d_prompt(_breaker_prompt_lbl, new_prompt)
 			elif breaker_locked:
 				if has_breaker_key:
-					new_prompt = "[E] Unlock Breaker"
+					new_prompt = "[E] Mở khóa Cầu Dao"
+					_show_3d_prompt(_breaker_prompt_lbl, new_prompt)
 					if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
 						_trigger_unlock_breaker()
 						return
 				else:
-					new_prompt = "[Locked: Breaker Key]"
+					new_prompt = "[Khóa: Cần Chìa Cầu Dao (Bàn Sếp)]"
+					_show_3d_prompt(_breaker_prompt_lbl, new_prompt)
 			else:
-				new_prompt = "[E] Flip Breaker"
+				new_prompt = "[E] Gạt Cầu Dao (Cắt Điện)"
+				_show_3d_prompt(_breaker_prompt_lbl, new_prompt)
 				if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
 					_trigger_cut_power()
 					return
 
 	# 2. Spare Breaker Key on MNG Office Executive Desk
-	elif not has_breaker_key and _breaker_key_node and _breaker_key_node.visible and mpos.distance_to(_breaker_key_pos) <= 0.95:
+	elif not has_breaker_key and _breaker_key_node and _breaker_key_node.visible and mpos.distance_to(_breaker_key_pos) <= 1.10 and absf(mpos.y - _breaker_key_pos.y) <= 0.65:
 		var dist_bk := mpos.distance_to(_breaker_key_pos)
 		if InteractableBase.report_prompt_candidate(self, dist_bk):
-			new_prompt = "[E] Grab Breaker Key"
+			new_prompt = "[E] Nhặt Chìa Khóa Cầu Dao"
+			_show_3d_prompt(_breaker_key_prompt_lbl, new_prompt)
 			if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
 				_trigger_pickup_breaker_key()
 				return
 
 	# 3. Brass Boss Key (spilled from the randomly assigned Dining Hall Trash Bin)
-	elif not has_brass_key and _key_node and _key_node.visible and mpos.distance_to(_key_pos) <= 0.95:
+	elif not has_brass_key and _key_node and _key_node.visible and mpos.distance_to(_key_pos) <= 1.05:
 		var dist_k := mpos.distance_to(_key_pos)
 		if InteractableBase.report_prompt_candidate(self, dist_k):
-			new_prompt = "[E] Grab Key"
+			new_prompt = "[E] Nhặt Chìa Khóa Đồng"
+			_show_3d_prompt(_boss_key_prompt_lbl, new_prompt)
 			if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
 				_trigger_pickup_key()
 				return
 
 	# 4. 2-Layer Locked Royal Cheese Safe (separated East wall of MNG Office)
-	elif not vault_opened and mpos.distance_to(_vault_pos) <= 1.15:
+	elif not vault_opened and mpos.distance_to(_vault_pos) <= 1.45:
 		var dist_v := mpos.distance_to(_vault_pos)
 		if InteractableBase.report_prompt_candidate(self, dist_v):
 			if not power_cut and not has_brass_key:
-				new_prompt = "[Locked: Power + Key]"
+				new_prompt = "[Két Khóa: Cần Cắt Điện + Chìa Đồng]"
 			elif not power_cut:
-				new_prompt = "[Locked: Power]"
+				new_prompt = "[Két Khóa: Cần Cắt Điện (Cầu Dao Kho)]"
 			elif not has_brass_key:
-				new_prompt = "[Locked: Key]"
+				new_prompt = "[Két Khóa: Cần Chìa Đồng (Thùng Rác Phòng Ăn)]"
 			else:
-				new_prompt = "[E] Open Safe"
+				new_prompt = "[E] Mở Két Sắt!"
+				_show_3d_prompt(_vault_prompt_lbl, new_prompt)
 				if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
 					_trigger_open_vault()
 					return
+			_show_3d_prompt(_vault_prompt_lbl, new_prompt)
 
 	if new_prompt != _active_prompt:
 		_active_prompt = new_prompt
@@ -403,7 +428,7 @@ func _trigger_cut_power() -> void:
 	if gm:
 		gm.set("blackout_count", blackout_count)
 	_chef_restore_timer = 0.0
-	_chef_recall_cooldown = 1.5
+	_chef_recall_cooldown = 6.0
 	if _breaker_lever:
 		_breaker_lever.rotation_degrees.x = 42.0
 	if _breaker_led_mat:
@@ -429,7 +454,6 @@ func _trigger_cut_power() -> void:
 			_chef.set_blackout_mode(true, _breaker_pos, stand_pos)
 		elif _chef.has_method("set_blackout_active"):
 			_chef.set_blackout_active(true)
-		_chef.send_to_breaker(_breaker_pos, stand_pos)
 	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 		_mouse.camera_rig.add_trauma(0.32)
 
@@ -977,6 +1001,7 @@ func _build_power_breaker() -> void:
 	lm.height = 0.11
 	led.mesh = lm
 	led.position = Vector3(0.0, 0.31, 0.06)
+	_breaker_prompt_lbl = _make_floating_3d_prompt(root, Vector3(0.0, 0.56, 0.18))
 	_breaker_led_mat = StandardMaterial3D.new()
 	_breaker_led_mat.albedo_color = Color(1.0, 0.22, 0.12)
 	_breaker_led_mat.emission_enabled = true
@@ -1043,6 +1068,7 @@ func _build_breaker_spare_key() -> void:
 	glow.light_energy = 0.85
 	glow.omni_range = 2.2
 	_breaker_key_node.add_child(glow)
+	_breaker_key_prompt_lbl = _make_floating_3d_prompt(_breaker_key_node, Vector3(0.0, 0.36, 0.0))
 
 
 func _build_visual_power_wire() -> void:
@@ -1129,6 +1155,20 @@ func _build_brass_key() -> void:
 	glow.light_energy = 0.9
 	glow.omni_range = 2.4
 	_key_node.add_child(glow)
+	_boss_key_prompt_lbl = _make_floating_3d_prompt(_key_node, Vector3(0.0, 0.36, 0.0))
+
+
+func _make_floating_3d_prompt(parent_n: Node3D, offset: Vector3) -> Label3D:
+	var lbl := Label3D.new()
+	lbl.position = offset
+	lbl.pixel_size = 0.0028
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.no_depth_test = true
+	lbl.modulate = Color(1.0, 0.92, 0.56, 0.98)
+	lbl.outline_size = 6
+	lbl.visible = false
+	parent_n.add_child(lbl)
+	return lbl
 
 
 func _build_royal_cheese_vault() -> void:
@@ -1260,3 +1300,4 @@ func _build_royal_cheese_vault() -> void:
 	vlight.light_energy = 1.0
 	vlight.omni_range = 2.6
 	vault.add_child(vlight)
+	_vault_prompt_lbl = _make_floating_3d_prompt(vault, Vector3(0.0, 1.18, 0.0))
