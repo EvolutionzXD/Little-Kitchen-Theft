@@ -26,6 +26,15 @@ SoundEventBus="*res://scripts/autoload/SoundEventBus.gd"
 TimeManager="*res://scripts/autoload/TimeManager.gd"
 AudioManager="*res://scripts/autoload/AudioManager.gd"
 
+[display]
+
+window/size/viewport_width=1152
+window/size/viewport_height=648
+window/size/mode=3
+window/size/resizable=true
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
 [dotnet]
 
 project/assembly_name="Mad Kitchen"

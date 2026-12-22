@@ -127,6 +127,31 @@ func is_bus_muted(bus_name: String) -> bool:
 	return AudioServer.is_bus_mute(idx) if idx >= 0 else false
 
 
+func is_fullscreen() -> bool:
+	if DisplayServer.get_name() == "headless":
+		return bool(_cached_settings.get("fullscreen", true))
+	var mode := DisplayServer.window_get_mode()
+	return mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+
+
+func set_fullscreen(enabled: bool) -> void:
+	_cached_settings["fullscreen"] = enabled
+	if DisplayServer.get_name() == "headless":
+		return
+	if enabled:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+		var screen_idx := DisplayServer.window_get_current_screen()
+		var usable := DisplayServer.screen_get_usable_rect(screen_idx)
+		var target_size := Vector2i(mini(1280, usable.size.x - 40), mini(720, usable.size.y - 80))
+		if target_size.x >= 640 and target_size.y >= 360:
+			DisplayServer.window_set_size(target_size)
+			var centered := usable.position + (usable.size - target_size) / 2
+			DisplayServer.window_set_position(centered)
+
+
 func save_settings(controls_dict: Dictionary = {}) -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(SETTINGS_PATH)
@@ -137,6 +162,8 @@ func save_settings(controls_dict: Dictionary = {}) -> void:
 		cfg.set_value("controls", "mouse_sensitivity", float(controls_dict["mouse_sensitivity"]))
 	if controls_dict.has("camera_mode"):
 		cfg.set_value("controls", "camera_mode", int(controls_dict["camera_mode"]))
+	if controls_dict.has("fullscreen"):
+		cfg.set_value("display", "fullscreen", bool(controls_dict["fullscreen"]))
 	cfg.save(SETTINGS_PATH)
 	_cached_settings = _read_cfg_dict(cfg)
 
@@ -152,6 +179,11 @@ func load_settings() -> Dictionary:
 				set_bus_volume(bus_name, float(cfg.get_value("audio", key_v, 1.0)))
 			if cfg.has_section_key("audio", key_m):
 				set_bus_muted(bus_name, bool(cfg.get_value("audio", key_m, false)))
+		if cfg.has_section_key("display", "fullscreen") and DisplayServer.get_name() != "headless":
+			var args := OS.get_cmdline_args()
+			var forced_windowed := args.has("--windowed") or args.has("-w")
+			if not forced_windowed:
+				set_fullscreen(bool(cfg.get_value("display", "fullscreen", true)))
 	_cached_settings = _read_cfg_dict(cfg)
 	return _cached_settings.duplicate(true)
 
@@ -166,6 +198,7 @@ func _read_cfg_dict(cfg: ConfigFile) -> Dictionary:
 		"bgm_muted": bool(cfg.get_value("audio", "bgm_muted", false)),
 		"mouse_sensitivity": float(cfg.get_value("controls", "mouse_sensitivity", 0.0025)),
 		"camera_mode": int(cfg.get_value("controls", "camera_mode", 1)),
+		"fullscreen": bool(cfg.get_value("display", "fullscreen", true)),
 	}
 
 

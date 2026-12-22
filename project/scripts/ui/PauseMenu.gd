@@ -175,6 +175,15 @@ func close_pause() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var is_f11: bool = event.physical_keycode == KEY_F11
+		var is_alt_enter: bool = event.alt_pressed and (event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_KP_ENTER)
+		if is_f11 or is_alt_enter:
+			var vp_fs := get_viewport()
+			if vp_fs:
+				vp_fs.set_input_as_handled()
+			_toggle_fullscreen()
+			return
 	var pressed_esc: bool = event.is_action_pressed("pause") or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE)
 	if not pressed_esc:
 		return
@@ -237,11 +246,12 @@ func _build_extra_modern_settings() -> void:
 
 	# 2. Fullscreen toggle
 	_fullscreen_toggle = CheckButton.new()
-	_fullscreen_toggle.text = "Toàn màn hình (Fullscreen)"
-	_fullscreen_toggle.button_pressed = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	_fullscreen_toggle.text = "Toàn màn hình (F11 / Fullscreen)"
+	_fullscreen_toggle.button_pressed = _is_currently_fullscreen()
 	_fullscreen_toggle.toggled.connect(func(on: bool):
-		if DisplayServer.get_name() != "headless":
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+		if _syncing_ui:
+			return
+		_apply_fullscreen(on)
 	)
 	left_col.add_child(_fullscreen_toggle)
 
@@ -378,7 +388,32 @@ func _refresh_audio_ui_from_manager() -> void:
 			cb.set_pressed_no_signal(muted)
 		if lb:
 			lb.text = "%s (%d%%)" % [txt, int(round(vol * 100.0))]
+	if _fullscreen_toggle:
+		_fullscreen_toggle.set_pressed_no_signal(_is_currently_fullscreen())
 	_syncing_ui = false
+
+
+func _is_currently_fullscreen() -> bool:
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("is_fullscreen"):
+		return bool(am.is_fullscreen())
+	var mode := DisplayServer.window_get_mode()
+	return mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+
+
+func _apply_fullscreen(enabled: bool) -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("set_fullscreen"):
+		am.set_fullscreen(enabled)
+	elif DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if enabled else DisplayServer.WINDOW_MODE_WINDOWED)
+	if _fullscreen_toggle:
+		_fullscreen_toggle.set_pressed_no_signal(enabled)
+	_save_current_settings()
+
+
+func _toggle_fullscreen() -> void:
+	_apply_fullscreen(not _is_currently_fullscreen())
 
 
 func _save_current_settings() -> void:
@@ -389,6 +424,8 @@ func _save_current_settings() -> void:
 			controls["mouse_sensitivity"] = sens_slider.value
 		if camera_option:
 			controls["camera_mode"] = UI_TO_CAM_MODE[clampi(camera_option.selected, 0, UI_TO_CAM_MODE.size() - 1)]
+		if _fullscreen_toggle:
+			controls["fullscreen"] = _fullscreen_toggle.button_pressed
 		am.save_settings(controls)
 
 
@@ -426,6 +463,7 @@ func _apply_dark_minimalist_style() -> void:
 					"E — Nhặt / Đẩy / Tương tác gần nhất\n" +
 					"Q — Thả đồ đang ngậm\n" +
 					"Alt — Thả chuột tạm (ở chế độ Auto Lock)\n" +
+					"F11 / Alt+Enter — Bật/tắt Toàn màn hình\n" +
 					"Esc — Tạm dừng / Cài đặt"
 				)
 				break
