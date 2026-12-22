@@ -88,10 +88,10 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _mouse == null or not is_instance_valid(_mouse):
 		return
-	if not (event is InputEventKey or event is InputEventMouseButton):
+	if not (event is InputEventKey):
 		return
 	if carry_state == CarryState.CARRIED:
-		var pressed_drop: bool = (InputMap.has_action("drag") and event.is_action_pressed("drag")) or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_Q)
+		var pressed_drop: bool = event.pressed and not event.echo and event.physical_keycode == KEY_Q
 		if pressed_drop:
 			var vp := get_viewport()
 			if vp:
@@ -140,6 +140,12 @@ static func has_carried_item() -> bool:
 	return _currently_carried != null and is_instance_valid(_currently_carried)
 
 
+static func get_carried_item() -> Node:
+	if _currently_carried != null and is_instance_valid(_currently_carried):
+		return _currently_carried
+	return null
+
+
 func _step_falling(delta: float) -> void:
 	_fall_vel.y -= 11.5 * delta
 	var horiz_step := Vector3(_fall_vel.x * delta, 0.0, _fall_vel.z * delta)
@@ -178,6 +184,7 @@ func _try_enter_paint_can_receiver() -> bool:
 
 
 func place_in_container(container_root: Node3D, local_pos: Vector3, local_rot: Vector3) -> void:
+	var was_carried := (_currently_carried == self) or (carry_state == CarryState.CARRIED)
 	if _currently_carried == self:
 		_currently_carried = null
 	carry_state = CarryState.IN_CONTAINER
@@ -189,6 +196,8 @@ func place_in_container(container_root: Node3D, local_pos: Vector3, local_rot: V
 		reparent(container_root, false)
 	position = local_pos
 	rotation = local_rot
+	if was_carried:
+		item_dropped.emit(display_name)
 
 
 func eject_from_container(world_start_pos: Vector3, launch_vel: Vector3) -> void:

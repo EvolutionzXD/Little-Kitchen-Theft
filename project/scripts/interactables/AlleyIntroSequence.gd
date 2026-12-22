@@ -126,6 +126,7 @@ var _door_slammed_in_cutscene: bool = false
 
 var _can_anim_t: float = 0.0
 var _can_in_range: bool = false
+var _can_drop_in_range: bool = false
 var _debris_items: Array[Dictionary] = []
 
 # Cutscene state
@@ -188,6 +189,7 @@ func reset_intro() -> void:
 	_stored_weight = 0.0
 	_can_anim_t = 0.0
 	_can_in_range = false
+	_can_drop_in_range = false
 	_rumble_timer = 0.0
 	_alley_reset_t = 0.0
 	_alley_reset_step = 0
@@ -304,7 +306,7 @@ func try_receive_pebble(pebble: Node3D) -> bool:
 	return try_receive_item(pebble)
 
 
-func try_receive_item(item: Node3D) -> bool:
+func try_receive_item(item: Node3D, force_insert: bool = false) -> bool:
 	if phase != IntroPhase.OUTSIDE_LOCKED or _paint_can_root == null or item == null:
 		return false
 	if _stored_items.size() >= MAX_CAN_ITEMS or _stored_items.has(item):
@@ -313,7 +315,7 @@ func try_receive_item(item: Node3D) -> bool:
 	var can_top := _paint_can_root.global_position + Vector3(0.0, 0.16, 0.0)
 	var dist_xz := Vector2(item.global_position.x - can_top.x, item.global_position.z - can_top.z).length()
 	var dy := item.global_position.y - can_top.y
-	if dist_xz <= 0.56 and dy >= -0.06 and dy <= 0.72:
+	if force_insert or (dist_xz <= 0.68 and dy >= -0.25 and dy <= 0.90):
 		var slot_idx := mini(_stored_items.size(), CAN_SLOT_OFFSETS.size() - 1)
 		var slot_pos := CAN_SLOT_OFFSETS[slot_idx]
 		var slot_rot := Vector3(randf_range(-0.22, 0.22), randf_range(0.0, TAU), randf_range(-0.22, 0.22))
@@ -555,10 +557,31 @@ func _update_paint_can_prompt() -> void:
 		return
 	var dist_xz := Vector2(_mouse.global_position.x - _paint_can_root.global_position.x, _mouse.global_position.z - _paint_can_root.global_position.z).length()
 	var dy := _mouse.global_position.y - _paint_can_root.global_position.y
-	# Must stand right beside the Paint Can on the ledge (NOT on the upper shelf above it!)
+	var carried := CarryableItem.get_carried_item()
+	var can_accept := (carried != null and _stored_items.size() < MAX_CAN_ITEMS)
+
+	# 1. Carrying a Pebble/Item near the Paint Can (either on the upper exhaust shelf above OR beside the can on the crate ledge)
+	var in_drop_rng := can_accept and ((dist_xz <= 1.25 and dy > 0.24 and dy <= 1.35) or (dist_xz <= 0.95 and dy >= -0.35 and dy <= 0.24))
+	if in_drop_rng:
+		var now_drop := InteractableBase.report_prompt_candidate(self, dist_xz)
+		_can_drop_in_range = now_drop
+		_can_in_range = false
+		if _paint_can_prompt_lbl:
+			var cur_w := int(floor(_stored_weight + 0.01))
+			_paint_can_prompt_lbl.text = "[E] Bỏ vào lon (%d/%d)" % [cur_w, int(REQUIRED_WEIGHT)]
+			_paint_can_prompt_lbl.visible = now_drop
+		return
+
+	_can_drop_in_range = false
+	# 2. Empty-handed beside the Paint Can on the crate ledge -> Push the Paint Can down the ramp!
 	var in_rng := dist_xz <= 0.78 and dy >= -0.35 and dy <= 0.24
 	var now_in_range := in_rng and InteractableBase.report_prompt_candidate(self, dist_xz)
 	if _paint_can_prompt_lbl:
+		var cur_w2 := int(floor(_stored_weight + 0.01))
+		if _stored_weight >= REQUIRED_WEIGHT:
+			_paint_can_prompt_lbl.text = "[E] Đẩy lon (%d/%d - Đủ nặng!)" % [cur_w2, int(REQUIRED_WEIGHT)]
+		else:
+			_paint_can_prompt_lbl.text = "[E] Đẩy lon (%d/%d đá)" % [cur_w2, int(REQUIRED_WEIGHT)]
 		_paint_can_prompt_lbl.visible = now_in_range
 	_can_in_range = now_in_range
 
@@ -638,7 +661,18 @@ func _update_parkour_miss_hint() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if phase != IntroPhase.OUTSIDE_LOCKED or not _can_in_range:
+	if phase != IntroPhase.OUTSIDE_LOCKED:
+		return
+	if _can_drop_in_range:
+		if event.is_action_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
+			var carried := CarryableItem.get_carried_item() as Node3D
+			if carried != null and try_receive_item(carried, true):
+				var vp := get_viewport()
+				if vp:
+					vp.set_input_as_handled()
+				_can_drop_in_range = false
+		return
+	if not _can_in_range:
 		return
 	if event.is_action_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
 		var vp := get_viewport()
@@ -651,6 +685,7 @@ func _trigger_paint_can_push() -> void:
 	phase = IntroPhase.PAINT_CAN_FALLING
 	_can_anim_t = 0.0
 	_can_in_range = false
+	_can_drop_in_range = false
 	if _paint_can_collider:
 		_paint_can_collider.collision_layer = 0
 	if _paint_can_prompt_lbl:
