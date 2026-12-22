@@ -509,7 +509,7 @@ func _setup_menus_and_settings() -> void:
 		)
 	if main_menu:
 		var player_cam := rig.camera if rig else null
-		main_menu.bind_orbit_backdrop(player_cam)
+		main_menu.bind_orbit_backdrop(player_cam, chef_ai)
 		if main_menu.has_signal("continue_requested"):
 			main_menu.continue_requested.connect(func():
 				if prototype_hud:

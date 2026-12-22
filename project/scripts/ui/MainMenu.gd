@@ -22,6 +22,7 @@ const CHECKPOINT_SAVE_PATH := "user://save_checkpoint.json"
 var _orbit_cam: Camera3D = null
 var _sway_time: float = 0.0
 var _player_cam: Camera3D = null
+var _chef_node: Node3D = null
 
 var _clean_root: Control = null
 var _continue_btn: Button = null
@@ -190,8 +191,10 @@ func _make_clean_menu_button(label_text: String) -> Button:
 	return btn
 
 
-func bind_orbit_backdrop(player_cam: Camera3D) -> void:
+func bind_orbit_backdrop(player_cam: Camera3D, chef_node: Node3D = null) -> void:
 	_player_cam = player_cam
+	if chef_node != null:
+		_chef_node = chef_node
 	if _orbit_cam == null:
 		_orbit_cam = Camera3D.new()
 		_orbit_cam.name = "MainMenuKitchenCam"
@@ -202,6 +205,8 @@ func bind_orbit_backdrop(player_cam: Camera3D) -> void:
 
 func open_menu() -> void:
 	visible = true
+	if _chef_node and is_instance_valid(_chef_node):
+		_chef_node.visible = false
 	if _continue_btn:
 		var has_cp := has_saved_checkpoint()
 		_continue_btn.visible = has_cp
@@ -219,6 +224,8 @@ func open_menu() -> void:
 
 func close_menu(resume_playing: bool = true) -> void:
 	visible = false
+	if _chef_node and is_instance_valid(_chef_node):
+		_chef_node.visible = true
 	if _orbit_cam:
 		_orbit_cam.current = false
 	if _player_cam:
