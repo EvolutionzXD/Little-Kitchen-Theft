@@ -334,17 +334,47 @@ func _apply_amber_wood_theme() -> void:
 	panel_sb.set_border_width_all(2)
 	panel_sb.set_corner_radius_all(8)
 	panel_sb.set_content_margin_all(10)
-	for p in [bottom_left_panel, top_center_alert, eavesdrop_panel]:
+	for p in [bottom_left_panel, eavesdrop_panel]:
 		if p:
 			p.add_theme_stylebox_override("panel", panel_sb)
+	# Minimalist borderless Chef Alert indicator (NO dark box, NO yellow border!)
+	if top_center_alert:
+		top_center_alert.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	if chef_alert_state_label:
+		chef_alert_state_label.visible = debug_panel != null and debug_panel.visible
+	# Minimalist 3-white-bar hamburger icon for Settings (FOCUS_NONE so Space jump NEVER opens Settings!)
 	if settings_button:
-		var btn_sb := StyleBoxFlat.new()
-		btn_sb.bg_color = Color(0.16, 0.10, 0.05, 0.92)
-		btn_sb.border_color = Color(0.84, 0.62, 0.24, 0.95)
-		btn_sb.set_border_width_all(2)
-		btn_sb.set_corner_radius_all(6)
-		settings_button.add_theme_stylebox_override("normal", btn_sb)
-		settings_button.add_theme_color_override("font_color", Color(0.97, 0.92, 0.80, 1.0))
+		settings_button.focus_mode = Control.FOCUS_NONE
+		settings_button.text = ""
+		settings_button.tooltip_text = "Settings [ESC]"
+		settings_button.custom_minimum_size = Vector2(44, 40)
+		settings_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var empty_sb := StyleBoxEmpty.new()
+		var hover_sb := StyleBoxFlat.new()
+		hover_sb.bg_color = Color(1.0, 1.0, 1.0, 0.12)
+		hover_sb.set_corner_radius_all(6)
+		settings_button.add_theme_stylebox_override("normal", empty_sb)
+		settings_button.add_theme_stylebox_override("hover", hover_sb)
+		settings_button.add_theme_stylebox_override("pressed", hover_sb)
+		settings_button.add_theme_stylebox_override("focus", empty_sb)
+		if settings_button.get_node_or_null("HamburgerIcon") == null:
+			var bars_box := VBoxContainer.new()
+			bars_box.name = "HamburgerIcon"
+			bars_box.set_anchors_preset(Control.PRESET_CENTER)
+			bars_box.offset_left = -13.0
+			bars_box.offset_right = 13.0
+			bars_box.offset_top = -9.0
+			bars_box.offset_bottom = 9.0
+			bars_box.alignment = BoxContainer.ALIGNMENT_CENTER
+			bars_box.add_theme_constant_override("separation", 5)
+			bars_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			for _bi in 3:
+				var bar := ColorRect.new()
+				bar.custom_minimum_size = Vector2(26, 2.5)
+				bar.color = Color(0.96, 0.96, 0.96, 0.90)
+				bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				bars_box.add_child(bar)
+			settings_button.add_child(bars_box)
 
 
 func sync_camera_mode_index(mode_idx: int) -> void:
@@ -454,6 +484,7 @@ func _refresh_top_alert_badge() -> void:
 	if chef_symbol_label == null or chef_alert_state_label == null:
 		return
 	chef_alert_state_label.text = _current_chef_state
+	chef_alert_state_label.visible = debug_panel != null and debug_panel.visible
 	if _current_chef_state == "CHASE" or _current_chef_state == "GRAB_ATTEMPT" or _current_chef_state == "HIGH_GRAB_ATTEMPT" or _current_chef_state == "CHECK_HIDESPOT" or _current_chef_state == "HOLDING_PLAYER" or _current_suspicion >= 100.0:
 		chef_symbol_label.text = "!"
 		chef_symbol_label.modulate = Color(1.0, 0.22, 0.2, 1.0)

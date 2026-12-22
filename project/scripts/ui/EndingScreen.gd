@@ -1,6 +1,9 @@
 extends CanvasLayer
 class_name EndingScreen
-## Summary screen shown on GameManager.game_escaped displaying Good vs Bad Ending, full run stats, and Reset/Quit.
+## Cinematic Victory Ending Screen with bespoke animated transitions & unique SFX:
+## - Ending 3 (Royal Thief): Giant golden Royal Cheese wedge swipes across screen + Royal Fanfare SFX.
+## - Ending 6 (Perfect Crime): Diagonal yellow-black Crime Scene police tape pulls across screen + Tape/Siren SFX.
+## - Press any key to skip transition cleanly (no accidental Space restart!).
 
 signal restart_requested
 signal quit_requested
@@ -8,36 +11,133 @@ signal quit_requested
 const GOOD_ENDING_IMG := preload("res://assets/ui/ending_good.jpg")
 const BAD_ENDING_IMG := preload("res://assets/ui/ending_bad.jpg")
 
+@onready var center_container: Control = get_node_or_null("CenterContainer") as Control
 @onready var title_label: Label = $CenterContainer/Panel/VBox/TitleLabel
 @onready var subtitle_label: Label = $CenterContainer/Panel/VBox/SubtitleLabel
 @onready var stats_label: Label = $CenterContainer/Panel/VBox/StatsLabel
 @onready var restart_button: Button = $CenterContainer/Panel/VBox/ButtonRow/RestartButton
 @onready var quit_button: Button = $CenterContainer/Panel/VBox/ButtonRow/QuitButton
 
+var _black_curtain: ColorRect = null
 var _bg_art: TextureRect = null
 var _bg_tint: ColorRect = null
+var _cheese_wipe: TextureRect = null
+var _tape_top: TextureRect = null
+var _tape_bot: TextureRect = null
+var _skip_lbl: Label = null
 var _ending_banner: PanelContainer = null
 var _ending_banner_lbl: Label = null
 var _banner_tween: Tween = null
+var _trans_tween: Tween = null
+var _sfx_player: AudioStreamPlayer = null
+
+var _in_transition: bool = false
+var _trans_elapsed: float = 0.0
+var _pending_banner_text: String = ""
 
 
-func _load_ui_tex_safe(res_path: String, fallback: Texture2D) -> Texture2D:
+func _load_ui_tex_safe(res_path: String, fallback: Texture2D = null) -> Texture2D:
 	if FileAccess.file_exists(res_path):
 		var img := Image.new()
 		if img.load(ProjectSettings.globalize_path(res_path)) == OK:
 			return ImageTexture.create_from_image(img)
+	if ResourceLoader.exists(res_path):
+		return load(res_path) as Texture2D
 	return fallback
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	_ensure_cinematic_backdrop()
+	_ensure_cinematic_layers()
 	_build_ending_swipe_banner()
 	if restart_button:
 		restart_button.pressed.connect(_on_restart_pressed)
 	if quit_button:
 		quit_button.pressed.connect(_on_quit_pressed)
+
+
+func _ensure_cinematic_layers() -> void:
+	_black_curtain = ColorRect.new()
+	_black_curtain.name = "EndingBlackCurtain"
+	_black_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_black_curtain.color = Color(0.01, 0.01, 0.01, 1.0)
+	_black_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_black_curtain)
+	move_child(_black_curtain, 0)
+
+	_bg_art = TextureRect.new()
+	_bg_art.name = "EndingIllustrationBG"
+	_bg_art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bg_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_bg_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_bg_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bg_art)
+	move_child(_bg_art, 1)
+
+	_bg_tint = ColorRect.new()
+	_bg_tint.name = "EndingIllustrationTint"
+	_bg_tint.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bg_tint.color = Color(0.03, 0.02, 0.01, 0.38)
+	_bg_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bg_tint)
+	move_child(_bg_tint, 2)
+
+	# Ending 3 Transition: Giant Royal Cheese Wipe
+	_cheese_wipe = TextureRect.new()
+	_cheese_wipe.name = "RoyalCheeseWipe"
+	_cheese_wipe.texture = _load_ui_tex_safe("res://assets/ui/cheese_wipe_royal.png", null)
+	_cheese_wipe.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_cheese_wipe.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_cheese_wipe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cheese_wipe.visible = false
+	add_child(_cheese_wipe)
+
+	# Ending 6 Transition: Dual Diagonal Crime Scene Police Tape Strips
+	var tape_tex := _load_ui_tex_safe("res://assets/ui/police_tape_strip.png", null)
+	_tape_top = TextureRect.new()
+	_tape_top.name = "PoliceTapeTop"
+	_tape_top.texture = tape_tex
+	_tape_top.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_tape_top.stretch_mode = TextureRect.STRETCH_SCALE
+	_tape_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tape_top.rotation_degrees = -9.0
+	_tape_top.visible = false
+	add_child(_tape_top)
+
+	_tape_bot = TextureRect.new()
+	_tape_bot.name = "PoliceTapeBot"
+	_tape_bot.texture = tape_tex
+	_tape_bot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_tape_bot.stretch_mode = TextureRect.STRETCH_SCALE
+	_tape_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tape_bot.rotation_degrees = 8.0
+	_tape_bot.visible = false
+	add_child(_tape_bot)
+
+	_skip_lbl = Label.new()
+	_skip_lbl.name = "SkipHintLabel"
+	_skip_lbl.text = "Press any key to skip"
+	_skip_lbl.anchor_left = 1.0
+	_skip_lbl.anchor_right = 1.0
+	_skip_lbl.anchor_top = 1.0
+	_skip_lbl.anchor_bottom = 1.0
+	_skip_lbl.offset_left = -280.0
+	_skip_lbl.offset_right = -28.0
+	_skip_lbl.offset_top = -52.0
+	_skip_lbl.offset_bottom = -20.0
+	_skip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_skip_lbl.add_theme_font_size_override("font_size", 16)
+	_skip_lbl.add_theme_color_override("font_color", Color(0.95, 0.94, 0.90, 0.72))
+	_skip_lbl.visible = false
+	add_child(_skip_lbl)
+
+	_sfx_player = AudioStreamPlayer.new()
+	_sfx_player.name = "EndingScreenSFX"
+	_sfx_player.process_mode = Node.PROCESS_MODE_ALWAYS
+	_sfx_player.bus = &"SFX"
+	_sfx_player.volume_db = 1.0
+	add_child(_sfx_player)
 
 
 func _build_ending_swipe_banner() -> void:
@@ -72,6 +172,17 @@ func _build_ending_swipe_banner() -> void:
 	_ending_banner.add_child(_ending_banner_lbl)
 
 
+func _play_ending_wav(res_path: String) -> void:
+	if _sfx_player == null or DisplayServer.get_name() == "headless":
+		return
+	if FileAccess.file_exists(res_path):
+		var wav := AudioStreamWAV.load_from_file(ProjectSettings.globalize_path(res_path))
+		if wav != null:
+			_sfx_player.stop()
+			_sfx_player.stream = wav
+			_sfx_player.play()
+
+
 func _play_banner_swipe(text: String) -> void:
 	if _ending_banner == null or _ending_banner_lbl == null:
 		return
@@ -91,23 +202,39 @@ func _play_banner_swipe(text: String) -> void:
 	_banner_tween.tween_property(_ending_banner, "offset_right", 28.0 + target_w, 0.55)
 
 
-func _ensure_cinematic_backdrop() -> void:
-	_bg_art = TextureRect.new()
-	_bg_art.name = "EndingIllustrationBG"
-	_bg_art.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_bg_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_bg_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_bg_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_bg_art)
-	move_child(_bg_art, 0)
+func _finish_transition_reveal() -> void:
+	_in_transition = false
+	if _trans_tween and _trans_tween.is_valid():
+		_trans_tween.kill()
+	if _cheese_wipe: _cheese_wipe.visible = false
+	if _tape_top: _tape_top.visible = false
+	if _tape_bot: _tape_bot.visible = false
+	if _skip_lbl: _skip_lbl.visible = false
+	if _bg_art: _bg_art.modulate.a = 1.0
+	if _bg_tint: _bg_tint.modulate.a = 1.0
+	if center_container:
+		center_container.visible = true
+		center_container.modulate.a = 1.0
+	_play_banner_swipe(_pending_banner_text)
 
-	_bg_tint = ColorRect.new()
-	_bg_tint.name = "EndingIllustrationTint"
-	_bg_tint.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_bg_tint.color = Color(0.03, 0.02, 0.01, 0.42)
-	_bg_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_bg_tint)
-	move_child(_bg_tint, 1)
+
+func _process(delta: float) -> void:
+	if not visible or not _in_transition:
+		return
+	_trans_elapsed += delta
+	if _skip_lbl and _trans_elapsed >= 0.45:
+		_skip_lbl.visible = true
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var vp := get_viewport()
+		if vp:
+			vp.set_input_as_handled()
+		if _in_transition and _trans_elapsed >= 0.45:
+			_finish_transition_reveal()
 
 
 func show_ending(ending_id: String, stats: Dictionary) -> void:
@@ -121,12 +248,17 @@ func show_ending(ending_id: String, stats: Dictionary) -> void:
 			_bg_art.texture = _load_ui_tex_safe("res://assets/ui/ending_good.jpg", GOOD_ENDING_IMG)
 		else:
 			_bg_art.texture = _load_ui_tex_safe("res://assets/ui/ending_bad.jpg", BAD_ENDING_IMG)
-	if is_perfect:
-		_play_banner_swipe("Ending 6: Perfect Crime")
-	elif is_good:
-		_play_banner_swipe("Ending 3: Royal Thief")
-	else:
-		_play_banner_swipe("Ending 2: Empty Stomach")
+		_bg_art.modulate.a = 0.0
+	if _bg_tint:
+		_bg_tint.modulate.a = 0.0
+	if center_container:
+		center_container.visible = false
+		center_container.modulate.a = 0.0
+	if _ending_banner:
+		_ending_banner.visible = false
+
+	_pending_banner_text = "Ending 6: Perfect Crime" if is_perfect else ("Ending 3: Royal Thief" if is_good else "Ending 2: Empty Stomach")
+
 	var food := int(stats.get("food_count", 0))
 	var quota := int(stats.get("good_ending_food_quota", 5))
 	var cheese_ok := bool(stats.get("royal_cheese_secured", false))
@@ -152,27 +284,72 @@ func show_ending(ending_id: String, stats: Dictionary) -> void:
 		if is_perfect:
 			subtitle_label.text = "Không một lần bị phát hiện từ đầu đến cuối! Két sắt trống trơn mà Công an cũng đành bó tay không tìm thấy bất kỳ dấu vết nào!"
 		elif is_good:
-			subtitle_label.text = "Bạn đã bảo toàn Phô Mai Hoàng Gia, gom đủ chỉ tiêu thức ăn và trốn thoát ngoạn mục qua Ống Thông Gió trên cao!"
+			subtitle_label.text = "Bạn đã bảo toàn Phô Mai Hoàng Gia, gom đủ chỉ tiêu thức ăn và trốn thoát ngoạn mục!"
 		else:
 			var missing_parts: Array[String] = []
 			if not cheese_ok:
-				missing_parts.append("chưa kéo Phô Mai Hoàng Gia về Vùng Tập Kết")
+				missing_parts.append("chưa lấy được Phô Mai Hoàng Gia")
 			if food < quota:
 				missing_parts.append("chưa đủ %d/%d thức ăn" % [food, quota])
-			if not bool(stats.get("is_secret_exit", false)):
-				missing_parts.append("thoát bằng khe cửa sau thay vì Ống Thông Gió trên cao")
-			subtitle_label.text = "Chuột thoát được ra ngoài nhưng %s. Hãy đọc kỹ ghi chú lịch trình và thử tận dụng cầu dao!" % ", ".join(missing_parts)
+			subtitle_label.text = "Chuột thoát được ra ngoài nhưng %s. Hãy thử lại để đạt kết thúc hoàn hảo!" % (", ".join(missing_parts) if not missing_parts.is_empty() else "vẫn còn đói")
 
 	if stats_label:
-		var cheese_text := "Đã bảo toàn (+3)" if cheese_ok else "Chưa lấy"
-		stats_label.text = (
-			"⏱ Thời gian: %02d:%02d   |   🧀 Đồ ăn: %d / %d\n" +
-			"👑 Phô Mai Hoàng Gia: %s   |   ⚡ Số lần ngắt điện: %d\n" +
-			"🐾 Số lần bị tóm: %d   |   ⚠ Số lần khả nghi: %d"
-		) % [mins, secs, food, quota, cheese_text, blackouts, grabs, incidents]
+		stats_label.text = "Phô Mai Hoàng Gia: %s  |  Thức ăn: %d / %d\nSố lần cúp điện: %d  |  Số lần bị tóm: %d  |  Sự cố: %d\nThời gian hoàn thành: %02d:%02d" % [
+			"ĐÃ LẤY" if cheese_ok else "CHƯA CÓ", food, quota, blackouts, grabs, incidents, mins, secs
+		]
 
 	if DisplayServer.get_name() != "headless":
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+	# Play Bespoke Cinematic Transition!
+	_in_transition = true
+	_trans_elapsed = 0.0
+	if _trans_tween and _trans_tween.is_valid():
+		_trans_tween.kill()
+	var vp_size := get_viewport().get_visible_rect().size if get_viewport() else Vector2(1280, 720)
+	_trans_tween = create_tween()
+
+	if is_perfect:
+		# Ending 6: Crime Scene Police Tape zips diagonally across screen!
+		_play_ending_wav("res://assets/audio/sfx/ending_6_perfect.wav")
+		if _tape_top and _tape_bot:
+			_tape_top.visible = true
+			_tape_bot.visible = true
+			_tape_top.move_to_front()
+			_tape_bot.move_to_front()
+			_tape_top.size = Vector2(vp_size.x * 1.45, 118.0)
+			_tape_bot.size = Vector2(vp_size.x * 1.45, 118.0)
+			_tape_top.position = Vector2(-vp_size.x * 1.6, vp_size.y * 0.28)
+			_tape_bot.position = Vector2(vp_size.x * 1.2, vp_size.y * 0.56)
+			_trans_tween.set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+			_trans_tween.tween_property(_tape_top, "position:x", -vp_size.x * 0.15, 0.55)
+			_trans_tween.parallel().tween_property(_tape_bot, "position:x", -vp_size.x * 0.18, 0.62)
+			_trans_tween.tween_interval(0.35)
+			_trans_tween.tween_property(_bg_art, "modulate:a", 1.0, 0.55)
+			_trans_tween.parallel().tween_property(_bg_tint, "modulate:a", 1.0, 0.55)
+			_trans_tween.parallel().tween_property(_tape_top, "modulate:a", 0.0, 0.45)
+			_trans_tween.parallel().tween_property(_tape_bot, "modulate:a", 0.0, 0.45)
+			_trans_tween.tween_callback(_finish_transition_reveal)
+	elif is_good:
+		# Ending 3: Giant Royal Cheese wedge swipes horizontally across the screen!
+		_play_ending_wav("res://assets/audio/sfx/ending_3_royal.wav")
+		if _cheese_wipe:
+			_cheese_wipe.visible = true
+			_cheese_wipe.move_to_front()
+			_cheese_wipe.size = Vector2(vp_size.y * 1.15, vp_size.y * 1.15)
+			_cheese_wipe.position = Vector2(-vp_size.y * 1.25, -vp_size.y * 0.075)
+			_trans_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+			_trans_tween.tween_property(_cheese_wipe, "position:x", vp_size.x + 120.0, 1.15)
+			_trans_tween.parallel().tween_property(_bg_art, "modulate:a", 1.0, 0.65).set_delay(0.35)
+			_trans_tween.parallel().tween_property(_bg_tint, "modulate:a", 1.0, 0.65).set_delay(0.35)
+			_trans_tween.tween_callback(_finish_transition_reveal)
+	else:
+		# Empty stomach fade from black
+		_play_ending_wav("res://assets/audio/sfx/ending_1_dream.wav")
+		_trans_tween.tween_interval(0.35)
+		_trans_tween.tween_property(_bg_art, "modulate:a", 1.0, 0.65)
+		_trans_tween.parallel().tween_property(_bg_tint, "modulate:a", 1.0, 0.65)
+		_trans_tween.tween_callback(_finish_transition_reveal)
 
 
 func _on_restart_pressed() -> void:
@@ -185,6 +362,11 @@ func _on_restart_pressed() -> void:
 
 func _on_quit_pressed() -> void:
 	quit_requested.emit()
-	get_tree().paused = false
-	if DisplayServer.get_name() != "headless":
+	if DisplayServer.get_name() != "headless" and get_tree():
 		get_tree().quit()
+
+
+func _exit_tree() -> void:
+	if _sfx_player and is_instance_valid(_sfx_player):
+		_sfx_player.stop()
+		_sfx_player.stream = null

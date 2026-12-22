@@ -28,7 +28,7 @@ var _playing: bool = false
 var _t: float = 0.0
 var _step: int = 0
 var _beat_wait: float = 0.0
-var _paws_target_y: float = 520.0
+var _paws_target_y: float = 720.0
 var _paws_wiggle_active: bool = false
 var _cam_base_yaw: float = 0.0
 var _cam_target_yaw: float = 0.0
@@ -120,18 +120,25 @@ func _build_act0_overlay_ui() -> void:
 	_paws_rect.anchor_right = 1.0
 	_paws_rect.anchor_top = 0.0
 	_paws_rect.anchor_bottom = 1.0
-	_paws_rect.offset_top = 560.0
-	_paws_rect.offset_bottom = 560.0
+	_paws_rect.offset_top = 720.0
+	_paws_rect.offset_bottom = 720.0
 	_paws_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_paws_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_paws_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Crisp retro pixelation shader (160x90) for stylized indie feel on the 1st-person mouse paws!
+	# Crisp retro pixelation (160x90) + Parisian Night Alley ambient shading, wrist depth shadow & warm lamp rim!
 	var pix_sh := Shader.new()
 	pix_sh.code = """shader_type canvas_item;
 uniform vec2 pixel_grid = vec2(160.0, 90.0);
+uniform vec3 night_ambient = vec3(0.56, 0.60, 0.70);
+uniform vec3 lamp_rim = vec3(1.0, 0.82, 0.50);
 void fragment() {
 	vec2 q_uv = floor(UV * pixel_grid) / pixel_grid;
-	COLOR = texture(TEXTURE, q_uv);
+	vec4 tex = texture(TEXTURE, q_uv);
+	// Soft depth shadow darkening lower wrists toward chest + subtle warm top streetlamp rim on fingertips
+	float wrist_shadow = mix(1.04, 0.42, smoothstep(0.45, 0.96, q_uv.y));
+	float top_rim = (1.0 - smoothstep(0.18, 0.64, q_uv.y)) * 0.24;
+	vec3 shaded = tex.rgb * night_ambient * wrist_shadow + tex.rgb * lamp_rim * top_rim;
+	COLOR = vec4(shaded, tex.a);
 }
 """
 	var pix_mat := ShaderMaterial.new()
@@ -254,7 +261,7 @@ func start_act0() -> void:
 	_smell_source_played = false
 	_scent_alpha = 0.0
 	_scent_target_alpha = 0.0
-	_paws_target_y = 520.0
+	_paws_target_y = 720.0
 	_paws_wiggle_active = false
 	_reload_paws_texture()
 	if _paws_rect:
@@ -456,7 +463,7 @@ func _step_camera_and_paws(delta: float) -> void:
 	if _paws_rect:
 		# Smooth steady rise + ultra-faint breathing sine bob (1.5px, slow 1.4 rad/s) when raised!
 		var cur_y := lerpf(_paws_rect.offset_top, _paws_target_y, 1.0 - exp(-4.5 * delta))
-		var gentle_sin := sin(_t * 1.4) * 1.5 if _paws_target_y < 100.0 else 0.0
+		var gentle_sin := sin(_t * 1.4) * 1.5 if _paws_target_y < 180.0 else 0.0
 		_paws_rect.offset_top = cur_y + gentle_sin
 		_paws_rect.offset_bottom = cur_y + gentle_sin
 
@@ -505,9 +512,9 @@ func _step_cinematic_beats(delta: float) -> void:
 			_beat_wait = 1.6
 		5:
 			_step = 6
-			# NOW raise the two Mouse Paws smoothly & steadily as narrator says "you are a mouse"!
+			# NOW raise the two Mouse Paws smoothly & steadily (lower Y offset so wrists stay grounded at bottom edge!)
 			_cam_target_pitch = deg_to_rad(-8.0)
-			_paws_target_y = -10.0
+			_paws_target_y = 115.0
 			_play_cue("act0_mouse_realize")
 			_beat_wait = 1.9
 		6:
@@ -526,7 +533,7 @@ func _step_cinematic_beats(delta: float) -> void:
 			_beat_wait = 2.0
 		9:
 			_step = 10
-			_paws_target_y = 240.0
+			_paws_target_y = 320.0
 			var to_vent := LOOSE_VENT_POS - _fp_cam.global_position
 			_cam_target_yaw = atan2(-to_vent.x, -to_vent.z)
 			_cam_target_pitch = deg_to_rad(1.5)
@@ -540,7 +547,7 @@ func _step_cinematic_beats(delta: float) -> void:
 			_beat_wait = 2.1
 		11:
 			_step = 12
-			_paws_target_y = 520.0
+			_paws_target_y = 720.0
 			_play_cue("act0_hungry_cheese")
 			_beat_wait = 2.0
 		12:

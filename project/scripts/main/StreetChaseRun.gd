@@ -71,6 +71,7 @@ var _danger_vignette: ColorRect = null
 var _run_flash_rect: ColorRect = null
 var _center_shout_lbl: Label = null
 var _voice_player: AudioStreamPlayer = null
+var _chase_bgm_player: AudioStreamPlayer = null
 
 # Shared Parisian Noir materials (copied from RestaurantMapBuilder.gd)
 var _mat_sidewalk: StandardMaterial3D
@@ -118,7 +119,7 @@ func _make_tex_mat(tex_path: String, tint: Color, roughness: float, metallic: fl
 		if tex:
 			m.albedo_texture = tex
 			m.uv1_triplanar = true
-			m.uv1_world_triplanar = true
+			m.uv1_world_triplanar = false
 			m.uv1_scale = Vector3(triplanar_scale, triplanar_scale, triplanar_scale)
 	return m
 
@@ -398,6 +399,35 @@ func _build_real_mouse_and_chef() -> void:
 	_voice_player.volume_db = 3.0
 	add_child(_voice_player)
 
+	_chase_bgm_player = AudioStreamPlayer.new()
+	_chase_bgm_player.name = "ChaseTenseBGMPlayer"
+	_chase_bgm_player.bus = &"BGM"
+	_chase_bgm_player.volume_db = -3.5
+	add_child(_chase_bgm_player)
+	call_deferred("_play_subconscious_cue", "act2_street_prep")
+
+
+func _play_subconscious_cue(cue_id: String) -> void:
+	var svs := get_node_or_null("/root/SubconsciousVoiceSystem")
+	if svs == null and get_tree() and get_tree().root:
+		svs = get_tree().root.find_child("SubconsciousVoiceSystem", true, false)
+	if svs and svs.has_method("play_cue"):
+		svs.call("play_cue", cue_id, false)
+
+
+func _start_chase_bgm() -> void:
+	if _chase_bgm_player == null or DisplayServer.get_name() == "headless":
+		return
+	var wav_path := "res://assets/audio/bgm/chase_bgm_tense.wav"
+	if FileAccess.file_exists(wav_path):
+		var wav := AudioStreamWAV.load_from_file(ProjectSettings.globalize_path(wav_path))
+		if wav != null:
+			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			wav.loop_begin = 0
+			wav.loop_end = int(wav.get_length() * float(wav.mix_rate))
+			_chase_bgm_player.stream = wav
+			_chase_bgm_player.play()
+
 
 func _play_chef_hey_voice() -> void:
 	if _voice_player == null:
@@ -460,7 +490,7 @@ func _build_chase_hud() -> void:
 	_hud_layer.add_child(vbox)
 
 	_hint_lbl = Label.new()
-	_hint_lbl.text = "Thoát ra ngoài phố rồi... nhưng khoan, hình như có tiếng ai phía sau?"
+	_hint_lbl.text = ""
 	_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_lbl.add_theme_font_size_override("font_size", 17)
 	_hint_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.65, 1.0))
@@ -533,8 +563,10 @@ func _enter_phase(next_phase: ChasePhase) -> void:
 				_center_shout_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.55, 1.0))
 				_center_shout_lbl.visible = true
 			if _hint_lbl:
-				_hint_lbl.text = "ĐẦU BẾP ĐÃ PHÁT HIỆN RA BẠN!!"
+				_hint_lbl.text = ""
 			_play_chef_hey_voice()
+			_start_chase_bgm()
+			_play_subconscious_cue("act2_chef_behind")
 		ChasePhase.RUN_FLASH:
 			# Red strobe + giant "RUN!!" + whip camera forward and unlock Mouse!
 			if _center_shout_lbl:
@@ -921,3 +953,6 @@ func _exit_tree() -> void:
 	if _voice_player and is_instance_valid(_voice_player):
 		_voice_player.stop()
 		_voice_player.stream = null
+	if _chase_bgm_player and is_instance_valid(_chase_bgm_player):
+		_chase_bgm_player.stop()
+		_chase_bgm_player.stream = null
