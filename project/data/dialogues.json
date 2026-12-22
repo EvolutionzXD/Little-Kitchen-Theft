@@ -1347,9 +1347,9 @@
           "text": "À... bạn thức rồi.",
           "voice_en": "Ah... you are finally awake.",
           "audio": "res://assets/audio/voice/subconscious_act0_awake.mp3",
-          "rate": "+3%",
+          "rate": "-13%",
           "pitch": "-1Hz",
-          "duration": 2.4
+          "duration": 3.4
         }
       ]
     },
@@ -1360,11 +1360,11 @@
         {
           "speaker": "???",
           "text": "Bạn đang bối rối hả? Tại sao xung quanh lại rộng lớn thế?",
-          "voice_en": "Confused, are you? Why is everything around here so massive?",
+          "voice_en": "Confused, are you?... Why is everything around here so massive?",
           "audio": "res://assets/audio/voice/subconscious_act0_confused.mp3",
-          "rate": "+5%",
+          "rate": "-12%",
           "pitch": "+0Hz",
-          "duration": 3.8
+          "duration": 5.2
         }
       ]
     },
@@ -1377,9 +1377,9 @@
           "text": "Rồi bạn nhận ra... bạn là một chú chuột.",
           "voice_en": "And then it hits you... you are a mouse.",
           "audio": "res://assets/audio/voice/subconscious_act0_mouse_realize.mp3",
-          "rate": "+4%",
+          "rate": "-13%",
           "pitch": "+1Hz",
-          "duration": 3.0
+          "duration": 4.2
         }
       ]
     },
@@ -1392,9 +1392,9 @@
           "text": "Trước giờ vẫn vậy mà.",
           "voice_en": "Always have been.",
           "audio": "res://assets/audio/voice/subconscious_act0_always.mp3",
-          "rate": "+4%",
+          "rate": "-13%",
           "pitch": "-1Hz",
-          "duration": 2.0
+          "duration": 2.8
         }
       ]
     },
@@ -1405,11 +1405,11 @@
         {
           "speaker": "???",
           "text": "Bạn biết tôi là ai chứ?",
-          "voice_en": "You know who I am, do you not?",
+          "voice_en": "You know who I am... do you not?",
           "audio": "res://assets/audio/voice/subconscious_act0_who_am_i.mp3",
-          "rate": "+4%",
+          "rate": "-12%",
           "pitch": "+0Hz",
-          "duration": 2.2
+          "duration": 3.2
         }
       ]
     },
@@ -1422,9 +1422,9 @@
           "text": "Tiềm thức của bạn.",
           "voice_en": "Your subconscious.",
           "audio": "res://assets/audio/voice/subconscious_act0_subconscious.mp3",
-          "rate": "+3%",
+          "rate": "-14%",
           "pitch": "-2Hz",
-          "duration": 2.0
+          "duration": 2.8
         }
       ]
     },
@@ -1437,9 +1437,9 @@
           "text": "Nhìn thấy căn nhà bên trái chứ?",
           "voice_en": "See that restaurant over on the left?",
           "audio": "res://assets/audio/voice/subconscious_act0_house_left.mp3",
-          "rate": "+5%",
+          "rate": "-12%",
           "pitch": "+1Hz",
-          "duration": 2.4
+          "duration": 3.4
         }
       ]
     },
@@ -1450,11 +1450,11 @@
         {
           "speaker": "You",
           "text": "Bạn nhìn thấy mùi hương đang dẫn dụ chúng ta chứ?",
-          "voice_en": "See that golden scent luring us in?",
+          "voice_en": "See that golden scent... luring us in?",
           "audio": "res://assets/audio/voice/subconscious_act0_scent.mp3",
-          "rate": "+4%",
+          "rate": "-12%",
           "pitch": "+1Hz",
-          "duration": 2.9
+          "duration": 4.0
         }
       ]
     },
@@ -1465,11 +1465,26 @@
         {
           "speaker": "You",
           "text": "Tôi biết bạn đang rất đói. Tôi là bạn, và chúng ta là chuột... Và chuột thì thích ăn phô mai.",
-          "voice_en": "I know you are starving. I am you, and we are a mouse... And mice... love cheese.",
+          "voice_en": "I know you are starving... I am you, and we are a mouse... And mice... love cheese.",
           "audio": "res://assets/audio/voice/subconscious_act0_hungry_cheese.mp3",
-          "rate": "+5%",
-          "pitch": "+2Hz",
-          "duration": 5.2
+          "rate": "-12%",
+          "pitch": "+1Hz",
+          "duration": 7.2
+        }
+      ]
+    },
+    "act0_smell_source": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Nguồn gốc của mùi hương đó đây rồi...",
+          "voice_en": "The source of the smell...",
+          "audio": "res://assets/audio/voice/subconscious_act0_smell_source.mp3",
+          "rate": "-12%",
+          "pitch": "+0Hz",
+          "duration": 2.8
         }
       ]
     }
