@@ -257,6 +257,7 @@ var _curse_context: String = "search_fail"
 var _curse_muttered: bool = false
 var _angry_mutter_cooldown: float = 3.5
 var _calm_mutter_cooldown: float = 12.0
+var _chef_mutters_cache: Dictionary = {}
 var _curse_scan_phase: float = 0.0
 var _sound_reaction_timer: float = 0.0
 var _pending_sound_origin: Vector3 = Vector3.ZERO
@@ -1676,7 +1677,9 @@ func trigger_banana_slip(duration: float = 3.5) -> void:
 	if billboard:
 		billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
 		billboard.set_posture_pose("SLIP_FALL")
-	chef_mutter_line.emit("ỐI GIỜI ƠI!! Vỏ chuối ở đâu ra thế này?!", global_position, eavesdrop_radius)
+	var slip_line := _pick_chef_mutter("banana_slip")
+	if not slip_line.is_empty():
+		chef_mutter_line.emit(slip_line, global_position, eavesdrop_radius)
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_3d"):
 		am.play_sfx_3d("prop_crash", global_position, 14.0, 2.0, 0.05, 0.85)
@@ -2230,20 +2233,35 @@ func step_cooldown_curse_behavior(delta: float) -> void:
 		transition_to(AIState.PATROL)
 
 
+func _ensure_chef_mutters_loaded() -> void:
+	if not _chef_mutters_cache.is_empty():
+		return
+	var path := "res://data/dialogues.json"
+	if not FileAccess.file_exists(path):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(parsed) == TYPE_DICTIONARY:
+		var root := parsed as Dictionary
+		if root.has("chef_mutters") and typeof(root["chef_mutters"]) == TYPE_DICTIONARY:
+			_chef_mutters_cache = root["chef_mutters"] as Dictionary
+
+
+func _pick_chef_mutter(category: String) -> String:
+	_ensure_chef_mutters_loaded()
+	if not _chef_mutters_cache.has(category):
+		return ""
+	var pool: Variant = _chef_mutters_cache[category]
+	if typeof(pool) != TYPE_ARRAY or (pool as Array).is_empty():
+		return ""
+	var arr := pool as Array
+	return str(arr[randi() % arr.size()])
+
+
 func _emit_contextual_mutter() -> void:
-	var breaker_lines := [
-		"Lại sập cầu dao nữa rồi... Lần sau ta sẽ đặt bẫy ngay quanh góc cầu dao!",
-		"Cầu dao tổng cứ nhảy mãi, may mà chìa khóa đồng vẫn để ngoài phòng khách.",
-		"Chắc chắn có con chuột mò quanh góc tủ lạnh với cầu dao... để coi mi trốn đâu!",
-	]
-	var search_lines := [
-		"Chạy đâu mất tiêu rồi? Kiểu gì cũng luồn qua lỗ chuột hay trèo lên ống thông gió trên cao!",
-		"Cái lồng phô mai có cả khóa điện lẫn chìa đồng ngoài phòng khách, đố mi mở nổi!",
-		"Tức thật! Tí nữa phải xem lại tờ lịch trình trên tủ lạnh với kiểm tra mấy tấm ván phòng khách mới được...",
-	]
-	var pool := breaker_lines if _curse_context == "breaker" else search_lines
-	var idx := randi() % pool.size()
-	chef_mutter_line.emit(pool[idx], global_position, eavesdrop_radius)
+	var cat := "breaker" if _curse_context == "breaker" else "search"
+	var line := _pick_chef_mutter(cat)
+	if not line.is_empty():
+		chef_mutter_line.emit(line, global_position, eavesdrop_radius)
 
 
 func emit_mutter_now(custom_line: String = "") -> void:
@@ -2265,32 +2283,21 @@ func _update_ambient_chef_mutters(delta: float) -> void:
 	if _calm_mutter_cooldown > 0.0:
 		_calm_mutter_cooldown = maxf(_calm_mutter_cooldown - delta, 0.0)
 
-	# 1) Angry curses when chasing or getting close to the Mouse!
+	# 1) Angry curses when chasing or getting close to the Mouse (loaded from dialogues.json!)
 	var is_hostile := current_state in [AIState.CHASE, AIState.GRAB_ATTEMPT, AIState.HIGH_GRAB_ATTEMPT]
 	if is_hostile and dist <= 7.5 and _angry_mutter_cooldown <= 0.0:
-		var angry_lines := [
-			"Con chuột chết tiệt! Chết tiệt! Chết tiệt!!",
-			"Đứng lại ngay con chuột ranh kia!! Tao bóp nát mày bây giờ!!",
-			"Lại là mày à?! Chết tiệt! Chui đi đâu cho thoát!!",
-			"Khốn kiếp! Đừng hòng đụng vào phô mai của tao!!",
-		]
-		chef_mutter_line.emit(angry_lines[randi() % angry_lines.size()], global_position, eavesdrop_radius)
+		var line := _pick_chef_mutter("angry")
+		if not line.is_empty():
+			chef_mutter_line.emit(line, global_position, eavesdrop_radius)
 		_angry_mutter_cooldown = randf_range(7.5, 11.5)
 		_calm_mutter_cooldown = maxf(_calm_mutter_cooldown, 10.0)
 		return
 
-	# 2) Calm routine / schedule mutters while patrolling peacefully
+	# 2) Calm routine / schedule mutters while patrolling peacefully (loaded from dialogues.json!)
 	if current_state == AIState.PATROL and _calm_mutter_cooldown <= 0.0:
-		var calm_lines := [
-			"Sắp tới phải vào kho lấy thêm bơ với phô mai mới cho món tối nay...",
-			"Hôm nay Sếp đặt thực đơn đặc biệt, tuyệt đối không được để cháy nước sốt...",
-			"Ủa cái cầu dao tổng trong kho dạo này cứ kêu rè rè, lát phải ra xem lại mới được...",
-			"Mùi súp hành hôm nay thơm thật... mình đúng là thiên tài ẩm thực Paris!",
-			"Phòng khách tắt đèn tối om thế này tiết kiệm được khối tiền điện cho Sếp...",
-			"Lát nữa dọn xong bếp phải qua văn phòng Sếp báo cáo doanh thu...",
-			"Lạ thật, sao hôm nay cứ thấy ớn lạnh sống lưng như có ai đang nhìn trộm...",
-		]
-		chef_mutter_line.emit(calm_lines[randi() % calm_lines.size()], global_position, eavesdrop_radius)
+		var line := _pick_chef_mutter("calm")
+		if not line.is_empty():
+			chef_mutter_line.emit(line, global_position, eavesdrop_radius)
 		_calm_mutter_cooldown = randf_range(14.0, 22.0)
 
 

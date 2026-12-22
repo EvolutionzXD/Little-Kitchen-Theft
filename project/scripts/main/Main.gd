@@ -510,9 +510,24 @@ func _setup_menus_and_settings() -> void:
 	if main_menu:
 		var player_cam := rig.camera if rig else null
 		main_menu.bind_orbit_backdrop(player_cam)
+		if main_menu.has_signal("continue_requested"):
+			main_menu.continue_requested.connect(func():
+				if prototype_hud:
+					prototype_hud.visible = true
+				if _alley_intro and _alley_intro.has_method("skip_to_janitor_closet_checkpoint"):
+					_alley_intro.call("skip_to_janitor_closet_checkpoint")
+				if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
+					mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
+			)
 		main_menu.play_requested.connect(func():
 			if prototype_hud:
 				prototype_hud.visible = true
+			if _alley_intro and _alley_intro.has_method("reset_intro"):
+				_alley_intro.reset_intro()
+			if mouse_player and is_instance_valid(mouse_player):
+				mouse_player.global_position = _initial_mouse_spawn
+			if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
+				mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
 		)
 		main_menu.settings_requested.connect(func():
 			if pause_menu:

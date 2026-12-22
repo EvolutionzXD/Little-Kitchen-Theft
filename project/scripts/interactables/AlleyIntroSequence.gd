@@ -57,6 +57,7 @@ var _stood_on_barrel: bool = false
 var _jumped_from_barrel: bool = false
 var _barrel_fail_count: int = 0
 var _first_pebble_praised: bool = false
+var _tiny_can_roasted: bool = false
 
 const FAIL_COUNT_CUES := {
 	1: "parkour_barrel_fail",
@@ -188,6 +189,7 @@ func reset_intro() -> void:
 	_jumped_from_barrel = false
 	_barrel_fail_count = 0
 	_first_pebble_praised = false
+	_tiny_can_roasted = false
 	_sub_bar_swiped_up = false
 	if _cutscene_sub_bar:
 		_cutscene_sub_bar.offset_top = -155.0
@@ -357,6 +359,7 @@ func _process(delta: float) -> void:
 		IntroPhase.OUTSIDE_LOCKED:
 			_update_paint_can_prompt()
 			_update_parkour_miss_hint()
+			_check_tiny_can_near_vent()
 		IntroPhase.PAINT_CAN_FALLING:
 			_step_paint_can_fall(delta)
 		IntroPhase.ALLEY_CHEF_RESET:
@@ -754,7 +757,26 @@ func _trigger_tutorial_lost_ending() -> void:
 		_cutscene_ui.visible = false
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_method("trigger_player_death"):
-		gm.trigger_player_death("💀 TUTORIAL LOST ENDING: Bạn không kịp trốn khi Đầu Bếp ra kiểm tra thùng sơn ngoài hẻm!")
+		gm.trigger_player_death("ENDING_1_DREAM")
+
+
+func _check_tiny_can_near_vent() -> void:
+	if _tiny_can_roasted or not is_inside_tree() or get_tree() == null or get_tree().current_scene == null:
+		return
+	var props_root := get_tree().current_scene.find_child("PushableProps", true, false)
+	if props_root == null:
+		return
+	for child in props_root.get_children():
+		if not (child is PushableProp):
+			continue
+		var prop := child as PushableProp
+		if prop.is_step_crate:
+			continue
+		var dist_xz := Vector2(prop.global_position.x - _vent_pos.x, prop.global_position.z - _vent_pos.z).length()
+		if dist_xz <= 1.25 and prop.global_position.z < -12.55:
+			_tiny_can_roasted = true
+			_play_voice("tiny_can_near_vent", true)
+			return
 
 
 func _shatter_loose_vent() -> void:
@@ -778,6 +800,7 @@ func _shatter_loose_vent() -> void:
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_3d"):
 		am.play_sfx_3d("prop_crash", _vent_pos, 16.0, 2.5, 0.05, 0.92)
+	_play_voice("vent_shattered_success", true)
 
 
 func _enter_hide_now_phase() -> void:
@@ -964,8 +987,31 @@ func _seal_vent_physically() -> void:
 		_sealed_vent_inspect_prop.set("active_enabled", true)
 
 
+func skip_to_janitor_closet_checkpoint() -> void:
+	# CONTINUE button: spawn Mouse right inside Janitor Closet, seal vent, and wake ChefAI ACTIVE!
+	if _loose_vent_root:
+		_loose_vent_root.visible = false
+	if _loose_vent_blocker:
+		_loose_vent_blocker.collision_layer = 0
+		_loose_vent_blocker.collision_mask = 0
+	if _vent_inspect_prop:
+		_vent_inspect_prop.set("active_enabled", false)
+	if _hide_beacon_root:
+		_hide_beacon_root.visible = false
+	if _alley_hide_zone_beacon:
+		_alley_hide_zone_beacon.visible = false
+	if _alley_cutscene_chef:
+		_alley_cutscene_chef.visible = false
+	_set_panic_intensity(0.0)
+	_seal_vent_physically()
+	if _mouse and is_instance_valid(_mouse):
+		_mouse.global_position = Vector3(-1.4, 0.15, -11.0)
+	_finish_cutscene_and_start_game()
+
+
 func _finish_cutscene_and_start_game() -> void:
 	phase = IntroPhase.SEALED_DONE
+	MainMenu.save_janitor_checkpoint(true)
 	if _cutscene_ui:
 		_cutscene_ui.visible = false
 	if _street_cars_root:

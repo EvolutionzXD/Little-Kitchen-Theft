@@ -534,22 +534,22 @@ func _build_storage_room() -> void:
 	# Stylized Low-Poly Broom & Mop leaning beside the cabinet (100% SOLID COLLISION — ZERO NOCLIP!)
 	_build_lowpoly_broom(janitor, Vector3(-3.18, 0.0, -12.22), Vector3(6.0, 0.0, 9.0))
 	_build_lowpoly_mop(janitor, Vector3(-2.82, 0.0, -12.22), Vector3(7.0, 15.0, -6.0))
-	_build_lowpoly_cardboard_box(janitor, Vector3(-4.20, 0.24, -10.10), Vector3(0.54, 0.48, 0.52), 10.0)
+	# SW Taller Cardboard Box ("Cao hơn", top Y = 1.16m — jump here from Chemical Drum, then onto NW Hide Cabinet!)
+	_build_lowpoly_cardboard_box(janitor, Vector3(-3.85, 0.58, -10.10), Vector3(0.72, 1.16, 0.72), 6.0)
 
-	# Skillful 2.2m-2.6m Parkour Route inside Janitor Closet -> High Vent Opening at (X=2.0, Z=-9.88, Y=2.25..2.75)!
-	# Step 1: Stylized Low-Poly Mop Bucket with rim, wire handle & soapy water (top Y = 0.42m, SOLID!)
+	# Zig-Zag Ceiling Parkour Route (matching sketch!) -> High Vent Opening at (X=2.0, Z=-9.88, Y=2.25..2.75):
+	# 1) Mop Bucket (top Y = 0.42m) -> 2) Chemical Drum (top Y = 0.84m) -> 3) Taller Cardboard Box (top Y = 1.16m)
+	# -> 4) Top of NW Hide Cabinet (top Y = 1.55m) -> 5) North Shelf #1 (top Y = 1.70m) -> 6) North Shelf #2 (top Y = 1.92m)
+	# -> 7) Existing Hanging Janitor Lamp at (0.45, 2.00, -10.95) -> 8) SE High Shelf (top Y = 2.12m) -> High Vent!
 	_build_lowpoly_mop_bucket(janitor, Vector3(-2.40, 0.0, -10.05), 0.42)
-	# Step 2: Stylized Low-Poly Chemical Cleaning Drum with warning band & cap (top Y = 0.84m, SOLID!)
 	_build_lowpoly_chemical_drum(janitor, Vector3(-1.62, 0.0, -10.00), 0.32, 0.84)
-	# Step 3: Low Wall Supply Shelf (top Y = 1.26m) + Solid Low-Poly Detergent Bottle!
-	_add_solid_box(janitor, Vector3(-0.78, 1.22, -9.96), Vector3(0.92, 0.08, 0.56), _mat_storage_shelf)
-	_build_lowpoly_detergent_bottle(janitor, Vector3(-1.08, 1.26, -9.82), Color(0.24, 0.58, 0.84))
-	# Step 4: Mid Wall Utility Shelf (top Y = 1.68m) + Solid Low-Poly Folded Towel Stack!
-	_add_solid_box(janitor, Vector3(0.24, 1.64, -9.96), Vector3(0.92, 0.08, 0.56), _mat_storage_shelf)
-	_build_lowpoly_towel_stack(janitor, Vector3(0.02, 1.68, -9.82))
-	# Step 5: High Pipe / Metal Utility Ledge (top Y = 2.12m) directly feeding the High Vent at Y = 2.25!
-	_add_solid_box(janitor, Vector3(1.28, 2.08, -9.92), Vector3(1.06, 0.08, 0.64), _mat_storage_shelf)
-	_add_solid_box(janitor, Vector3(0.55, 2.00, -9.70), Vector3(2.6, 0.09, 0.09), _mat_cast_iron)
+	# 2 North Wall Shelves (replacing the 2 removed middle South shelves!)
+	_add_solid_box(janitor, Vector3(-2.15, 1.66, -12.08), Vector3(1.05, 0.08, 0.56), _mat_storage_shelf)
+	_build_lowpoly_detergent_bottle(janitor, Vector3(-2.45, 1.70, -12.18), Color(0.24, 0.58, 0.84))
+	_add_solid_box(janitor, Vector3(-0.45, 1.88, -12.08), Vector3(1.00, 0.08, 0.56), _mat_storage_shelf)
+	_build_lowpoly_towel_stack(janitor, Vector3(-0.68, 1.92, -12.18))
+	# Final SE High Shelf directly feeding the High Vent at Y = 2.25!
+	_add_solid_box(janitor, Vector3(1.32, 2.08, -9.92), Vector3(1.06, 0.08, 0.64), _mat_storage_shelf)
 
 
 func _build_lowpoly_mop_bucket(parent: Node3D, base_pos: Vector3, height: float = 0.42) -> void:
@@ -1240,7 +1240,7 @@ func _build_lighting_and_beams() -> void:
 		{ "pos": Vector3(8.5, 2.75, -0.8),  "energy": 3.2, "range": 8.0, "zone": "warm" },
 		{ "pos": Vector3(6.8, 2.75, -5.0),  "energy": 2.6, "range": 7.0, "zone": "warm" },
 		{ "pos": Vector3(9.5, 2.85, -9.5),  "energy": 2.5, "range": 8.0, "zone": "cool_storage" },
-		{ "pos": Vector3(-1.4, 2.95, -11.0), "energy": 2.2, "range": 5.5, "zone": "cool_janitor" },
+		{ "pos": Vector3(0.45, 2.00, -10.95), "energy": 2.4, "range": 5.8, "zone": "cool_janitor" },
 		{ "pos": Vector3(12.2, 2.85, 9.2),  "energy": 2.6, "range": 6.8, "zone": "warm" },
 		{ "pos": Vector3(5.2, 2.85, 9.2),   "energy": 2.2, "range": 6.0, "zone": "cool_storage" },
 		{ "pos": Vector3(0.8, 2.85, 0.5),   "energy": 2.8, "range": 8.0, "zone": "dining" },
@@ -1260,7 +1260,22 @@ func _build_lighting_and_beams() -> void:
 
 		var cord_len := maxf(4.0 - p.y, 0.4)
 		_add_visual_cyl(h, Vector3(0.0, cord_len * 0.5, 0.0), 0.015, 0.015, cord_len, _mat_cast_iron)
-		_add_visual_cyl(h, Vector3(0.0, 0.04, 0.0), 0.08, 0.30, 0.20, _mat_storage_shelf if is_cool else _mat_brass)
+		var shade_r := 0.36 if zone == "cool_janitor" else 0.30
+		_add_visual_cyl(h, Vector3(0.0, 0.04, 0.0), 0.10 if zone == "cool_janitor" else 0.08, shade_r, 0.20, _mat_storage_shelf if is_cool else _mat_brass)
+		if zone == "cool_janitor":
+			# Make the existing Janitor Closet ceiling lamp a solid parkour stepping stone!
+			var lamp_body := StaticBody3D.new()
+			lamp_body.name = "JanitorLampPlatform"
+			lamp_body.collision_layer = 1
+			lamp_body.collision_mask = 0
+			var lcol := CollisionShape3D.new()
+			var lcyl := CylinderShape3D.new()
+			lcyl.radius = 0.38
+			lcyl.height = 0.14
+			lcol.shape = lcyl
+			lcol.position = Vector3(0.0, 0.04, 0.0)
+			lamp_body.add_child(lcol)
+			h.add_child(lamp_body)
 		var bulb := _add_visual_cyl(h, Vector3(0.0, -0.05, 0.0), 0.06, 0.06, 0.10, _mat_bulb_cool if is_cool else _mat_bulb_glow)
 		if zone == "dining":
 			bulb.add_to_group("dining_hall_lights")

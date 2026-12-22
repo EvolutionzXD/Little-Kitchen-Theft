@@ -477,19 +477,126 @@ func _create_cyl_prop(parent: Node3D, label: String, pos: Vector3, radius: float
 	shape.shape = cyl_shape
 	prop.add_child(shape)
 
-	var mi := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = height
-	mesh.radial_segments = 12
-	mi.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = col
-	mat.metallic = 0.35
-	mat.roughness = 0.32
-	mi.material_override = mat
-	prop.add_child(mi)
+	var mat_metal := StandardMaterial3D.new()
+	mat_metal.albedo_color = Color(0.72, 0.70, 0.65)
+	mat_metal.metallic = 0.75
+	mat_metal.roughness = 0.30
+	_attach_ink_outline(mat_metal)
+
+	var mat_label := StandardMaterial3D.new()
+	mat_label.albedo_color = col
+	mat_label.metallic = 0.12
+	mat_label.roughness = 0.52
+	_attach_ink_outline(mat_label)
+
+	var is_bottle := label.contains("Chai")
+	if is_bottle:
+		# Vintage glass bottle: main body + tapered neck + cork stopper
+		var body_mi := MeshInstance3D.new()
+		var body_m := CylinderMesh.new()
+		body_m.top_radius = radius
+		body_m.bottom_radius = radius
+		body_m.height = height * 0.68
+		body_m.radial_segments = 14
+		body_mi.mesh = body_m
+		body_mi.position.y = -height * 0.16
+		body_mi.material_override = mat_label
+		prop.add_child(body_mi)
+
+		var neck_mi := MeshInstance3D.new()
+		var neck_m := CylinderMesh.new()
+		neck_m.top_radius = radius * 0.36
+		neck_m.bottom_radius = radius * 0.56
+		neck_m.height = height * 0.32
+		neck_m.radial_segments = 12
+		neck_mi.mesh = neck_m
+		neck_mi.position.y = height * 0.30
+		neck_mi.material_override = mat_label
+		prop.add_child(neck_mi)
+
+		var cork_mi := MeshInstance3D.new()
+		var cork_m := CylinderMesh.new()
+		cork_m.top_radius = radius * 0.32
+		cork_m.bottom_radius = radius * 0.30
+		cork_m.height = 0.045
+		cork_m.radial_segments = 10
+		cork_mi.mesh = cork_m
+		cork_mi.position.y = height * 0.48
+		cork_mi.material_override = mat_metal
+		prop.add_child(cork_mi)
+	else:
+		# Detailed Vintage Tin Can / Jar: metallic body + 3 embossed ribs + top/bottom rims + wrapped paper label + recessed lid & pull-tab!
+		var core_mi := MeshInstance3D.new()
+		var core_m := CylinderMesh.new()
+		core_m.top_radius = radius * 0.96
+		core_m.bottom_radius = radius * 0.96
+		core_m.height = height * 0.94
+		core_m.radial_segments = 18
+		core_mi.mesh = core_m
+		core_mi.material_override = mat_metal
+		prop.add_child(core_mi)
+
+		# Wrapped paper label sleeve around middle of tin can
+		var lbl_mi := MeshInstance3D.new()
+		var lbl_m := CylinderMesh.new()
+		lbl_m.top_radius = radius * 1.01
+		lbl_m.bottom_radius = radius * 1.01
+		lbl_m.height = height * 0.62
+		lbl_m.radial_segments = 18
+		lbl_m.cap_top = false
+		lbl_m.cap_bottom = false
+		lbl_mi.mesh = lbl_m
+		lbl_mi.material_override = mat_label
+		prop.add_child(lbl_mi)
+
+		# Raised metal rims (top & bottom) + 3 embossed tin ribs
+		for ry in [-height * 0.47, height * 0.47]:
+			var rim_mi := MeshInstance3D.new()
+			var rim_m := CylinderMesh.new()
+			rim_m.top_radius = radius * 1.06
+			rim_m.bottom_radius = radius * 1.06
+			rim_m.height = 0.022
+			rim_m.radial_segments = 18
+			rim_mi.mesh = rim_m
+			rim_mi.position.y = ry
+			rim_mi.material_override = mat_metal
+			prop.add_child(rim_mi)
+		for rib_y in [-height * 0.18, 0.0, height * 0.18]:
+			var rib_mi := MeshInstance3D.new()
+			var rib_m := CylinderMesh.new()
+			rib_m.top_radius = radius * 1.035
+			rib_m.bottom_radius = radius * 1.035
+			rib_m.height = 0.012
+			rib_m.radial_segments = 18
+			rib_mi.mesh = rib_m
+			rib_mi.position.y = rib_y
+			rib_mi.material_override = mat_metal
+			prop.add_child(rib_mi)
+
+		# Recessed dark lid interior + small pull-tab ring on top!
+		var lid_mat := StandardMaterial3D.new()
+		lid_mat.albedo_color = Color(0.36, 0.34, 0.30)
+		lid_mat.metallic = 0.65
+		lid_mat.roughness = 0.42
+		var lid_mi := MeshInstance3D.new()
+		var lid_m := CylinderMesh.new()
+		lid_m.top_radius = radius * 0.84
+		lid_m.bottom_radius = radius * 0.84
+		lid_m.height = 0.012
+		lid_m.radial_segments = 16
+		lid_mi.mesh = lid_m
+		lid_mi.position.y = height * 0.465
+		lid_mi.material_override = lid_mat
+		prop.add_child(lid_mi)
+
+		var tab_mi := MeshInstance3D.new()
+		var tab_m := BoxMesh.new()
+		tab_m.size = Vector3(radius * 0.48, 0.014, radius * 0.28)
+		tab_mi.mesh = tab_m
+		tab_mi.position = Vector3(radius * 0.22, height * 0.485, 0.0)
+		tab_mi.rotation_degrees = Vector3(0.0, 22.0, -14.0)
+		tab_mi.material_override = mat_metal
+		prop.add_child(tab_mi)
 
 	prop.prop_crashed.connect(_on_prop_crashed)
 	if _mouse != null:

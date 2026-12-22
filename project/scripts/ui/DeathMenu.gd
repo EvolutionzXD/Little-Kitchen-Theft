@@ -91,6 +91,10 @@ var _mouse_art: TextureRect = null
 var _scare_flash_rect: ColorRect = null
 var _scare_hand_rect: TextureRect = null
 var _scare_audio_player: AudioStreamPlayer = null
+var _dream_art: TextureRect = null
+var _ending_banner: PanelContainer = null
+var _ending_banner_lbl: Label = null
+var _ending_banner_tween: Tween = null
 var _subtitle_box: VBoxContainer = null
 var _speaker_label: Label = null
 var _vi_label: Label = null
@@ -98,7 +102,8 @@ var _en_label: Label = null
 var _continue_button: Button = null
 
 var _cutscene_active: bool = false
-var _cutscene_phase: int = -1 # -1 = horror jumpscare, 0 = toss anim, 1 = black screen dialogue
+var _is_dream_ending: bool = false
+var _cutscene_phase: int = -1 # -1 = horror jumpscare, 0 = toss anim, 1 = black screen dialogue, 2 = Ending 1 Just a dream
 var _cutscene_time: float = 0.0
 var _active_dialogue: Array = []
 var _dialogue_idx: int = 0
@@ -137,7 +142,7 @@ func _build_cinematic_overlay() -> void:
 
 	# Frame 1: Fullscreen hand-drawn illustration of Chef carrying mouse by fist
 	_chef_art = TextureRect.new()
-	_chef_art.texture = CARRY_ILLUST
+	_chef_art.texture = _load_ui_tex_safe("res://assets/ui/bad_ending_carry.jpg", CARRY_ILLUST)
 	_chef_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_chef_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_chef_art.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -145,12 +150,49 @@ func _build_cinematic_overlay() -> void:
 
 	# Frame 2: Fullscreen hand-drawn illustration of Mouse tossed flat inside the Dumpster!
 	_mouse_art = TextureRect.new()
-	_mouse_art.texture = TRASH_ILLUST
+	_mouse_art.texture = _load_ui_tex_safe("res://assets/ui/ending_bad.jpg", TRASH_ILLUST)
 	_mouse_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_mouse_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_mouse_art.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_mouse_art.modulate.a = 0.0
 	_cinematic_root.add_child(_mouse_art)
+
+	# Frame 3: Ending 1 "Just a dream" — Mouse jolts awake in the alley!
+	_dream_art = TextureRect.new()
+	_dream_art.name = "DreamWakeupArt"
+	_dream_art.texture = _load_ui_tex_safe("res://assets/ui/ending_dream_wakeup.jpg", TRASH_ILLUST)
+	_dream_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_dream_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_dream_art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dream_art.visible = false
+	_cinematic_root.add_child(_dream_art)
+
+	# Bottom-Right Black Swipe-In Banner ("Ending 1: Just a dream")
+	_ending_banner = PanelContainer.new()
+	_ending_banner.name = "EndingSwipeBanner"
+	_ending_banner.anchor_left = 1.0
+	_ending_banner.anchor_right = 1.0
+	_ending_banner.anchor_top = 1.0
+	_ending_banner.anchor_bottom = 1.0
+	_ending_banner.offset_left = 20.0
+	_ending_banner.offset_right = 440.0
+	_ending_banner.offset_top = -98.0
+	_ending_banner.offset_bottom = -36.0
+	var bsb := StyleBoxFlat.new()
+	bsb.bg_color = Color(0.02, 0.02, 0.02, 0.94)
+	bsb.content_margin_left = 26.0
+	bsb.content_margin_right = 26.0
+	bsb.content_margin_top = 10.0
+	bsb.content_margin_bottom = 10.0
+	_ending_banner.add_theme_stylebox_override("panel", bsb)
+	_ending_banner.visible = false
+	_cinematic_root.add_child(_ending_banner)
+
+	_ending_banner_lbl = Label.new()
+	_ending_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_ending_banner_lbl.add_theme_font_size_override("font_size", 24)
+	_ending_banner_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90, 1.0))
+	_ending_banner.add_child(_ending_banner_lbl)
 
 	# Bilingual Subtitle Box at bottom of black screen
 	_subtitle_box = VBoxContainer.new()
@@ -223,15 +265,35 @@ func _build_cinematic_overlay() -> void:
 	add_child(_scare_audio_player)
 
 
-func _load_jumpscare_hand_texture() -> Texture2D:
-	var res_path := "res://assets/ui/chef_jumpscare_hand.png"
+func _load_ui_tex_safe(res_path: String, fallback: Texture2D = null) -> Texture2D:
 	if FileAccess.file_exists(res_path):
 		var img := Image.new()
 		if img.load(ProjectSettings.globalize_path(res_path)) == OK:
 			return ImageTexture.create_from_image(img)
 	if ResourceLoader.exists(res_path):
 		return load(res_path) as Texture2D
-	return null
+	return fallback
+
+
+func _play_ending_banner_swipe(banner_text: String) -> void:
+	if _ending_banner == null or _ending_banner_lbl == null:
+		return
+	_ending_banner_lbl.text = banner_text
+	_ending_banner.visible = true
+	_ending_banner.offset_left = 20.0
+	_ending_banner.offset_right = 440.0
+	if _ending_banner_tween and _ending_banner_tween.is_valid():
+		_ending_banner_tween.kill()
+	_ending_banner_tween = create_tween()
+	_ending_banner_tween.set_parallel(true)
+	_ending_banner_tween.set_trans(Tween.TRANS_CUBIC)
+	_ending_banner_tween.set_ease(Tween.EASE_OUT)
+	_ending_banner_tween.tween_property(_ending_banner, "offset_left", -420.0, 0.58)
+	_ending_banner_tween.tween_property(_ending_banner, "offset_right", -24.0, 0.58)
+
+
+func _load_jumpscare_hand_texture() -> Texture2D:
+	return _load_ui_tex_safe("res://assets/ui/chef_jumpscare_hand.png", null)
 
 
 func _load_jumpscare_sting_stream() -> AudioStream:
@@ -294,8 +356,31 @@ func _process(delta: float) -> void:
 				_scare_flash_rect.visible = false
 			if _scare_hand_rect:
 				_scare_hand_rect.visible = false
-			_cutscene_phase = 0
-			_cutscene_time = 0.0
+			if _is_dream_ending:
+				_cutscene_phase = 2
+				_cutscene_time = 0.0
+				if _chef_art:
+					_chef_art.visible = false
+				if _mouse_art:
+					_mouse_art.visible = false
+				if _dream_art:
+					_dream_art.texture = _load_ui_tex_safe("res://assets/ui/ending_dream_wakeup.jpg", TRASH_ILLUST)
+					_dream_art.visible = true
+					_dream_art.modulate.a = 0.0
+				_play_ending_banner_swipe("Ending 1: Just a dream")
+			else:
+				_cutscene_phase = 0
+				_cutscene_time = 0.0
+	elif _cutscene_phase == 2:
+		# Ending 1: Just a dream — Mouse jolts awake in the alley!
+		if _dream_art:
+			_dream_art.modulate.a = clampf(_cutscene_time / 0.55, 0.0, 1.0)
+		if _cutscene_time >= 1.8 and _continue_button:
+			_subtitle_box.visible = true
+			_speaker_label.text = ""
+			_vi_label.text = ""
+			_en_label.text = ""
+			_continue_button.visible = true
 	elif _cutscene_phase == 0:
 		# Phase 0 (0.0 - 3.4s):
 		# 0.0 - 1.5s: Chef striding away holding mouse (bad_ending_carry.jpg)
@@ -331,6 +416,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_SPACE or event.physical_keycode == KEY_ENTER:
 			if _cutscene_phase == -1:
+				return
+			if _cutscene_phase == 2:
+				if _cutscene_time >= 1.0:
+					_finish_cutscene_and_wake_in_alley()
+				get_viewport().set_input_as_handled()
 				return
 			if _cutscene_phase == 0:
 				_enter_dialogue_phase()
@@ -403,10 +493,18 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 			legacy_center.visible = false
 		if _cinematic_root:
 			_cinematic_root.visible = true
-			_chef_art.visible = true
+			_is_dream_ending = (reason == "ENDING_1_DREAM")
+			_chef_art.texture = _load_ui_tex_safe("res://assets/ui/bad_ending_carry.jpg", CARRY_ILLUST)
+			_mouse_art.texture = _load_ui_tex_safe("res://assets/ui/ending_bad.jpg", TRASH_ILLUST)
+			_chef_art.visible = not _is_dream_ending
 			_chef_art.modulate.a = 1.0
-			_mouse_art.visible = true
+			_mouse_art.visible = not _is_dream_ending
 			_mouse_art.modulate.a = 0.0
+			if _dream_art:
+				_dream_art.visible = false
+				_dream_art.modulate.a = 0.0
+			if _ending_banner:
+				_ending_banner.visible = false
 			_black_bg.color = Color(0.01, 0.01, 0.01, 1.0)
 			_subtitle_box.visible = false
 			_continue_button.visible = false
