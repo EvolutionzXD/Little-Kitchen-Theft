@@ -127,6 +127,27 @@ func play_event(cue_id: String, force_one_shot: bool = false) -> void:
 	play_cue(cue_id, force_one_shot)
 
 
+func show_transient_line(speaker: String, text: String, duration: float = 3.8, priority: int = 1) -> void:
+	## Displays a single non-voiced subtitle line using the unified minimalist transparent UI.
+	## Never interrupts an active higher-or-equal-priority voice/story cue!
+	if text.is_empty():
+		return
+	var is_busy := (_active_line_idx >= 0) or (_player != null and _player.playing)
+	if is_busy and priority <= _active_priority:
+		return
+	if _player and _player.playing:
+		_player.stop()
+	_active_priority = priority
+	_active_lines = [{
+		"speaker": speaker,
+		"text": text,
+		"audio": "",
+		"duration": maxf(duration, 1.5),
+	}]
+	_active_line_idx = 0
+	_play_current_line()
+
+
 func play_cue(cue_id: String, force_one_shot: bool = false) -> void:
 	if not _cues.has(cue_id):
 		return

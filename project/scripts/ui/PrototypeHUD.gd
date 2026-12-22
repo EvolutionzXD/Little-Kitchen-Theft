@@ -215,13 +215,11 @@ func _process(delta: float) -> void:
 				center_prompt_label.visible = false
 
 	if _eavesdrop_timer > 0.0:
-		_eavesdrop_timer -= delta
-		_eavesdrop_alpha = move_toward(_eavesdrop_alpha, 1.0, delta * 6.0)
-	else:
-		_eavesdrop_alpha = move_toward(_eavesdrop_alpha, 0.0, delta * 3.0)
+		_eavesdrop_timer = maxf(_eavesdrop_timer - delta, 0.0)
+	_eavesdrop_alpha = 0.0
 	if eavesdrop_panel:
-		eavesdrop_panel.visible = _eavesdrop_alpha > 0.01
-		eavesdrop_panel.modulate.a = _eavesdrop_alpha
+		eavesdrop_panel.visible = false
+		eavesdrop_panel.modulate.a = 0.0
 
 	if top_center_alert:
 		var show_alert := _current_suspicion >= 5.0 or _current_chef_state != "PATROL"
@@ -334,9 +332,13 @@ func _apply_amber_wood_theme() -> void:
 	panel_sb.set_border_width_all(2)
 	panel_sb.set_corner_radius_all(8)
 	panel_sb.set_content_margin_all(10)
-	for p in [bottom_left_panel, eavesdrop_panel]:
+	for p in [bottom_left_panel]:
 		if p:
 			p.add_theme_stylebox_override("panel", panel_sb)
+	# Legacy black-gold EavesdropSubtitlePanel disabled — all dialogue unified in minimalist SubconsciousVoiceSystem!
+	if eavesdrop_panel:
+		eavesdrop_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		eavesdrop_panel.visible = false
 	# Minimalist borderless Chef Alert indicator (NO dark box, NO yellow border!)
 	if top_center_alert:
 		top_center_alert.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
@@ -542,12 +544,11 @@ func set_chew_progress(ratio: float) -> void:
 		chew_progress_bar.value = clampf(ratio, 0.0, 1.0)
 
 
-func show_eavesdrop_subtitle(speaker: String, line: String, duration: float = 4.6) -> void:
-	if eavesdrop_label:
-		eavesdrop_label.text = "👂 [%s]: \"%s\"" % [speaker, line]
+func show_eavesdrop_subtitle(_speaker: String, _line: String, duration: float = 4.6) -> void:
+	# Kept only as silent timer state for test compatibility; never shows the legacy black-gold box.
 	_eavesdrop_timer = maxf(duration, 1.0)
 	if eavesdrop_panel:
-		eavesdrop_panel.visible = true
+		eavesdrop_panel.visible = false
 
 
 func _setup_poison_overlay() -> void:

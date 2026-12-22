@@ -749,10 +749,15 @@ func _update_hotpot_nausea(delta: float) -> bool:
 			_nausea_timer = 0.0
 			_nausea_stage_elapsed = 0.0
 			add_annoyance_delta(2.0, "Nồi lẩu bị bỏ rác")
-			var hud := get_tree().get_first_node_in_group("hud")
-			if hud and hud.has_method("show_notification"):
-				var nausea_line := _get_json_dialogue_str("chef_hotpot_nausea", "Đầu bếp: ỌE!! Cái nồi lẩu có vị gì thế này?! Nhà vệ sinh đâu?!")
-				hud.call("show_notification", nausea_line, 3.5)
+			var nausea_line := _get_json_dialogue_str("chef_hotpot_nausea", "ỌE!! Cái nồi lẩu có vị gì thế này?! Nhà vệ sinh đâu?!")
+			nausea_line = nausea_line.replace("Đầu bếp: ", "")
+			var voice := get_tree().get_first_node_in_group("subconscious_voice")
+			if voice and voice.has_method("show_transient_line"):
+				voice.call("show_transient_line", "ĐẦU BẾP", nausea_line, 3.8, 3)
+			else:
+				var hud := get_tree().get_first_node_in_group("hud")
+				if hud and hud.has_method("show_notification"):
+					hud.call("show_notification", "Đầu bếp: " + nausea_line, 3.5)
 			return true
 		return false
 

@@ -50,7 +50,7 @@ var _breaker_pos: Vector3 = Vector3(13.4, 1.05, -12.35)
 var _breaker_stand_pos: Vector3 = Vector3(13.4, 0.0, -10.75)
 var _breaker_key_pos: Vector3 = Vector3(12.2, 1.12, 10.6)
 var _key_pos: Vector3 = Vector3(-10.8, 0.10, -9.6)
-var _key_location_label: String = "Thùng rác Phòng Khách"
+var _key_location_label: String = "Thùng rác Phòng Ăn"
 var _vault_pos: Vector3 = Vector3(15.1, 0.0, 9.6)
 
 # Visual refs updated dynamically
@@ -135,7 +135,7 @@ func randomize_key_location(custom_seed: int = -1) -> Vector3:
 	var chosen_bin := _dining_trash_bins[chosen_idx] as Node3D
 	if chosen_bin != null:
 		_key_pos = chosen_bin.position + Vector3(0.0, 0.12, 0.0)
-		_key_location_label = "Thùng rác Phòng Khách"
+		_key_location_label = "Thùng rác Phòng Ăn"
 	if _key_node and is_instance_valid(_key_node):
 		_key_node.visible = false
 		_key_node.position = _key_pos

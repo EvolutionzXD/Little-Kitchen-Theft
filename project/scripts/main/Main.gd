@@ -274,10 +274,13 @@ func _on_chef_mutter_line(line_text: String, world_pos: Vector3, radius: float) 
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_chef_mutter"):
 		am.play_chef_mutter(world_pos)
-	if mouse_player == null or prototype_hud == null:
+	if mouse_player == null:
 		return
 	if mouse_player.global_position.distance_to(world_pos) <= radius:
-		prototype_hud.show_eavesdrop_subtitle("Lão Đầu Bếp", line_text, 4.6)
+		if prototype_hud:
+			prototype_hud.show_eavesdrop_subtitle("ĐẦU BẾP", line_text, 4.2)
+		if _subconscious_voice and is_instance_valid(_subconscious_voice) and _subconscious_voice.has_method("show_transient_line"):
+			_subconscious_voice.call("show_transient_line", "ĐẦU BẾP", line_text, 4.0, 1)
 
 
 var _regular_cheese_eaten: int = 0
