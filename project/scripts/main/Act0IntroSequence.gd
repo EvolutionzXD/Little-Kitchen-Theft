@@ -102,6 +102,18 @@ func _build_act0_overlay_ui() -> void:
 	_paws_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_paws_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_paws_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Ultra-subtle pixelation shader for crisp stylized indie feel on the 1st-person mouse paws!
+	var pix_sh := Shader.new()
+	pix_sh.code = """shader_type canvas_item;
+uniform vec2 pixel_grid = vec2(420.0, 236.0);
+void fragment() {
+	vec2 q_uv = floor(UV * pixel_grid) / pixel_grid;
+	COLOR = texture(TEXTURE, q_uv);
+}
+"""
+	var pix_mat := ShaderMaterial.new()
+	pix_mat.shader = pix_sh
+	_paws_rect.material = pix_mat
 	_reload_paws_texture()
 	_ui_layer.add_child(_paws_rect)
 
@@ -352,17 +364,18 @@ func _step_eyelid_animation() -> void:
 
 func _step_camera_and_paws(delta: float) -> void:
 	if _fp_cam:
-		_fp_cam.rotation.y = lerp_angle(_fp_cam.rotation.y, _cam_target_yaw, 1.0 - exp(-2.4 * delta))
-		_fp_cam.rotation.x = lerpf(_fp_cam.rotation.x, _cam_target_pitch, 1.0 - exp(-2.4 * delta))
+		_fp_cam.rotation.y = lerp_angle(_fp_cam.rotation.y, _cam_target_yaw, 1.0 - exp(-2.6 * delta))
+		_fp_cam.rotation.x = lerpf(_fp_cam.rotation.x, _cam_target_pitch, 1.0 - exp(-2.6 * delta))
 	if _paws_rect:
-		var cur_y := lerpf(_paws_rect.offset_top, _paws_target_y, 1.0 - exp(-4.2 * delta))
-		var wig := sin(_t * 4.5) * 12.0 if _paws_wiggle_active else 0.0
-		_paws_rect.offset_top = cur_y + wig
-		_paws_rect.offset_bottom = cur_y + wig
+		# Smooth steady rise + ultra-gentle breathing sine bob (3.5px, slow 1.8 rad/s) when raised!
+		var cur_y := lerpf(_paws_rect.offset_top, _paws_target_y, 1.0 - exp(-4.5 * delta))
+		var gentle_sin := sin(_t * 1.8) * 3.5 if _paws_target_y < 100.0 else 0.0
+		_paws_rect.offset_top = cur_y + gentle_sin
+		_paws_rect.offset_bottom = cur_y + gentle_sin
 
 
 func _step_cinematic_beats(delta: float) -> void:
-	# Wait cleanly until previous voice finishes + generous 2x breathing pause between beats!
+	# Wait cleanly until previous voice finishes + generous breathing pause between beats!
 	if _step >= 2:
 		if _is_voice_busy():
 			return
@@ -383,63 +396,67 @@ func _step_cinematic_beats(delta: float) -> void:
 			if _t >= 4.9:
 				_step = 2
 				_play_cue("act0_awake")
-				_beat_wait = 1.8
+				_beat_wait = 1.2
 		2:
 			_step = 3
-			# Surprised look RIGHT
-			_cam_target_yaw = _cam_base_yaw - deg_to_rad(46.0)
+			# Look around FIRST: turn head LEFT
+			_cam_target_yaw = _cam_base_yaw + deg_to_rad(48.0)
 			_cam_target_pitch = deg_to_rad(4.0)
-			_play_cue("act0_confused")
-			_beat_wait = 1.4
+			_beat_wait = 1.35
 		3:
 			_step = 4
-			# Surprised look LEFT
-			_cam_target_yaw = _cam_base_yaw + deg_to_rad(44.0)
-			_beat_wait = 1.6
+			# Then turn head RIGHT looking around in confusion
+			_cam_target_yaw = _cam_base_yaw - deg_to_rad(48.0)
+			_cam_target_pitch = deg_to_rad(3.0)
+			_beat_wait = 1.35
 		4:
 			_step = 5
-			# Center view & RAISE CLOSE-UP MOUSE PAWS!
+			# Return toward center & NOW narrator speaks "Confused? Why is everything so massive?"
 			_cam_target_yaw = _cam_base_yaw
-			_cam_target_pitch = deg_to_rad(-8.0)
-			_paws_target_y = -10.0
-			_paws_wiggle_active = true
-			_play_cue("act0_mouse_realize")
-			_beat_wait = 1.9
+			_cam_target_pitch = deg_to_rad(-4.0)
+			_play_cue("act0_confused")
+			_beat_wait = 1.6
 		5:
 			_step = 6
-			_play_cue("act0_always")
-			_beat_wait = 1.8
+			# NOW raise the two Mouse Paws smoothly & steadily as narrator says "you are a mouse"!
+			_cam_target_pitch = deg_to_rad(-8.0)
+			_paws_target_y = -10.0
+			_play_cue("act0_mouse_realize")
+			_beat_wait = 1.9
 		6:
 			_step = 7
-			_play_cue("act0_who_am_i")
-			_beat_wait = 2.0
+			_play_cue("act0_always")
+			_beat_wait = 1.8
 		7:
 			_step = 8
+			_play_cue("act0_who_am_i")
+			_beat_wait = 2.0
+		8:
+			_step = 9
 			if _voice and is_instance_valid(_voice) and _voice.has_method("unlock_identity"):
 				_voice.call("unlock_identity")
 			_play_cue("act0_subconscious")
 			_beat_wait = 2.0
-		8:
-			_step = 9
-			_paws_target_y = 220.0
-			_paws_wiggle_active = false
+		9:
+			_step = 10
+			_paws_target_y = 240.0
 			var to_vent := LOOSE_VENT_POS - _fp_cam.global_position
 			_cam_target_yaw = atan2(-to_vent.x, -to_vent.z)
 			_cam_target_pitch = deg_to_rad(1.5)
 			_play_cue("act0_house_left")
 			_beat_wait = 1.9
-		9:
-			_step = 10
-			# Spawn wavy golden cheese scent ribbon straight from Loose Vent to Mouse!
+		10:
+			_step = 11
+			# Spawn fixed golden cheese scent trail from Loose Vent to Spawn!
 			_enable_scent_trail()
 			_play_cue("act0_scent")
 			_beat_wait = 2.1
-		10:
-			_step = 11
+		11:
+			_step = 12
 			_paws_target_y = 520.0
 			_play_cue("act0_hungry_cheese")
 			_beat_wait = 2.0
-		11:
+		12:
 			_finish_act0(false)
 
 
