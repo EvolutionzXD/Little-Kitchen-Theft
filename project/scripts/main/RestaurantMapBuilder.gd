@@ -543,11 +543,13 @@ func _build_storage_room() -> void:
 	# -> 7) Existing Hanging Janitor Lamp at (0.45, 2.00, -10.95) -> 8) SE High Shelf (top Y = 2.12m) -> High Vent!
 	_build_lowpoly_mop_bucket(janitor, Vector3(-2.40, 0.0, -10.05), 0.42)
 	_build_lowpoly_chemical_drum(janitor, Vector3(-1.62, 0.0, -10.00), 0.32, 0.84)
-	# 2 North Wall Shelves (replacing the 2 removed middle South shelves!)
+	# 3 North Wall Shelves (Step 5 -> Step 6 -> Upper Shelf #3 drawn on sketch!)
 	_add_solid_box(janitor, Vector3(-2.15, 1.66, -12.08), Vector3(1.05, 0.08, 0.56), _mat_storage_shelf)
 	_build_lowpoly_detergent_bottle(janitor, Vector3(-2.45, 1.70, -12.18), Color(0.24, 0.58, 0.84))
 	_add_solid_box(janitor, Vector3(-0.45, 1.88, -12.08), Vector3(1.00, 0.08, 0.56), _mat_storage_shelf)
 	_build_lowpoly_towel_stack(janitor, Vector3(-0.68, 1.92, -12.18))
+	# Upper North Shelf #3 (above North Shelf #1 -> jump from Shelf #2 up here, then across to High Ceiling Lamp!)
+	_add_solid_box(janitor, Vector3(-1.95, 2.34, -12.08), Vector3(1.15, 0.08, 0.56), _mat_storage_shelf)
 	# Final SE High Shelf directly feeding the High Vent at Y = 2.25!
 	_add_solid_box(janitor, Vector3(1.32, 2.08, -9.92), Vector3(1.06, 0.08, 0.64), _mat_storage_shelf)
 
@@ -1240,7 +1242,7 @@ func _build_lighting_and_beams() -> void:
 		{ "pos": Vector3(8.5, 2.75, -0.8),  "energy": 3.2, "range": 8.0, "zone": "warm" },
 		{ "pos": Vector3(6.8, 2.75, -5.0),  "energy": 2.6, "range": 7.0, "zone": "warm" },
 		{ "pos": Vector3(9.5, 2.85, -9.5),  "energy": 2.5, "range": 8.0, "zone": "cool_storage" },
-		{ "pos": Vector3(0.45, 2.00, -10.95), "energy": 2.4, "range": 5.8, "zone": "cool_janitor" },
+		{ "pos": Vector3(0.20, 2.65, -10.95), "energy": 2.4, "range": 6.2, "zone": "cool_janitor" },
 		{ "pos": Vector3(12.2, 2.85, 9.2),  "energy": 2.6, "range": 6.8, "zone": "warm" },
 		{ "pos": Vector3(5.2, 2.85, 9.2),   "energy": 2.2, "range": 6.0, "zone": "cool_storage" },
 		{ "pos": Vector3(0.8, 2.85, 0.5),   "energy": 2.8, "range": 8.0, "zone": "dining" },

@@ -389,6 +389,76 @@
         }
       ]
     },
+    "chef_alley_scold_r2_1": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "Nữa hả!?!"
+        }
+      ]
+    },
+    "chef_alley_scold_r2_2": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "Mấy con quỷ nhỏ này, chỉ biết nghịch phá!!"
+        }
+      ]
+    },
+    "chef_alley_scold_r2_3": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "Nhanh mau vào bếp mới được..."
+        }
+      ]
+    },
+    "chef_alley_scold_r3_1": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "Tụi bay dừng trò nghịch phá này được không!?!"
+        }
+      ]
+    },
+    "chef_alley_scold_r3_2": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "Ta còn có chuyện quan trọng!"
+        }
+      ]
+    },
+    "chef_alley_scold_r3_3": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "Mất hết thời gian..."
+        }
+      ]
+    },
+    "chef_alley_scold_r4": {
+      "one_shot": false,
+      "priority": 1,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "..."
+        }
+      ]
+    },
     "chef_alley_reset": {
       "one_shot": false,
       "priority": 1,

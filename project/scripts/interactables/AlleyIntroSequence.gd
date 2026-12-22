@@ -21,6 +21,7 @@ signal prompt_requested(text: String, duration: float)
 
 const INK_OUTLINE_SHADER := preload("res://shaders/ink_outline.gdshader")
 const INSPECTABLE_PROP_SCRIPT := preload("res://scripts/interactables/InspectableProp.gd")
+const CHEF_IDLE_TEX := preload("res://assets/sprites/chef_idle_8dir.png")
 const CHEF_WALK_TEX := preload("res://assets/sprites/chef_walk_5dir.png")
 const CHEF_BEND_TEX := preload("res://assets/sprites/chef_bend_8dir.png")
 var _chef_angry_tex: Texture2D = null
@@ -98,6 +99,7 @@ var _kitchen_banter_timer: float = 420.0
 var _kitchen_banter_bag: Array[String] = []
 
 var _alley_cutscene_chef: Sprite3D = null
+var _alley_chef_anger_lbl: Label3D = null
 var _alley_hide_zone_beacon: Node3D = null
 var _hide_beacon_root: Node3D = null
 var _cutscene_ui: CanvasLayer = null
@@ -660,21 +662,28 @@ func _step_alley_chef_reset_cutscene(delta: float) -> void:
 	elif _alley_reset_t < 19.2:
 		_set_panic_intensity(0.55)
 		if _alley_cutscene_chef:
-			_alley_cutscene_chef.position = can_pickup_pos + Vector3(0.0, absf(sin(_alley_reset_t * 8.0)) * 0.04, 0.0)
+			var angry_jitter := Vector3(sin(_alley_reset_t * 36.0) * 0.018, absf(sin(_alley_reset_t * 10.0)) * 0.055, 0.0) if _alley_reset_count < 3 else Vector3.ZERO
+			_alley_cutscene_chef.position = can_pickup_pos + angry_jitter
 			# Face outward toward the street (+X = PI * 0.5) so from the hide zone behind him you see his BACK!
-			_update_alley_cutscene_chef_scold_8dir(PI * 0.5 + sin(_alley_reset_t * 1.1) * 0.22)
-		if _alley_reset_t < 14.6:
+			_update_alley_cutscene_chef_scold_8dir(PI * 0.5)
+		if _alley_reset_count >= 3:
 			if _alley_reset_step < 2:
-				_alley_reset_step = 2
-				_set_cutscene_subtitle("ĐẦU BẾP", _get_dialogue_text("chef_alley_scold_1", "Lũ trẻ hư nào lại nghịch phá đá thùng sơn ngoài hẻm thế này?!"))
-		elif _alley_reset_t < 17.0:
-			if _alley_reset_step < 3:
-				_alley_reset_step = 3
-				_set_cutscene_subtitle("ĐẦU BẾP", _get_dialogue_text("chef_alley_scold_2", "Ngày nào cũng phá phách! Để tao tóm được đứa nào thì đừng hòng chạy thoát!"))
-		else:
-			if _alley_reset_step < 4:
 				_alley_reset_step = 4
-				_set_cutscene_subtitle("ĐẦU BẾP", _get_dialogue_text("chef_alley_scold_3", "Bực cả mình... mất hết thời gian nấu món chính cho Sếp rồi!"))
+				_set_cutscene_subtitle("ĐẦU BẾP", _get_dialogue_text("chef_alley_scold_r4", "..."))
+		else:
+			var prefix := "chef_alley_scold_" if _alley_reset_count == 0 else ("chef_alley_scold_r2_" if _alley_reset_count == 1 else "chef_alley_scold_r3_")
+			if _alley_reset_t < 14.6:
+				if _alley_reset_step < 2:
+					_alley_reset_step = 2
+					_set_cutscene_subtitle("ĐẦU BẾP", _get_dialogue_text(prefix + "1", "Nữa hả!?!"))
+			elif _alley_reset_t < 17.0:
+				if _alley_reset_step < 3:
+					_alley_reset_step = 3
+					_set_cutscene_subtitle("ĐẦU BẾP", _get_dialogue_text(prefix + "2", "Mấy con quỷ nhỏ này, chỉ biết nghịch phá!!"))
+			else:
+				if _alley_reset_step < 4:
+					_alley_reset_step = 4
+					_set_cutscene_subtitle("ĐẦU BẾP", _get_dialogue_text(prefix + "3", "Nhanh mau vào bếp mới được..."))
 		if not _tutorial_lost_triggered and _is_mouse_exposed_in_alley():
 			_trigger_tutorial_lost_ending()
 			return
@@ -1034,6 +1043,9 @@ func _finish_cutscene_and_start_game() -> void:
 func _update_alley_cutscene_chef_8dir(facing_rad: float, is_walking: bool, is_bending: bool) -> void:
 	if _alley_cutscene_chef == null:
 		return
+	_alley_cutscene_chef.modulate = Color.WHITE
+	if _alley_chef_anger_lbl:
+		_alley_chef_anger_lbl.visible = false
 	var cam := get_viewport().get_camera_3d()
 	var sector := 0
 	if cam != null:
@@ -1089,24 +1101,16 @@ func _update_alley_cutscene_chef_scold_8dir(facing_rad: float) -> void:
 			var char_fwd := Vector3(sin(facing_rad), 0.0, cos(facing_rad))
 			var ang := atan2(char_fwd.dot(cam_right), char_fwd.dot(-cam_fwd))
 			sector = posmod(int(round(ang / (PI / 4.0))), 8)
-	var row := 4
-	var flip := false
-	match sector:
-		0: row = 0; flip = false
-		1: row = 1; flip = false
-		2: row = 2; flip = false
-		3: row = 3; flip = false
-		4: row = 4; flip = false
-		5: row = 3; flip = true
-		6: row = 2; flip = true
-		7: row = 1; flip = true
-	var tex := _chef_angry_5dir_tex if _chef_angry_5dir_tex != null else CHEF_WALK_TEX
-	_alley_cutscene_chef.texture = tex
+	# Standing Idle pose facing outward (+X) with enraged red tint & anger mark (NO walking legs!)
+	_alley_cutscene_chef.texture = CHEF_IDLE_TEX
 	_alley_cutscene_chef.hframes = 4
-	_alley_cutscene_chef.vframes = 5
-	var col := int(floor(_alley_reset_t * 9.0)) % 4
-	_alley_cutscene_chef.frame = row * 4 + col
-	_alley_cutscene_chef.flip_h = flip
+	_alley_cutscene_chef.vframes = 2
+	_alley_cutscene_chef.frame = sector
+	_alley_cutscene_chef.flip_h = false
+	_alley_cutscene_chef.modulate = Color(1.0, 0.84, 0.80, 1.0) if _alley_reset_count < 3 else Color(0.88, 0.88, 0.90, 1.0)
+	if _alley_chef_anger_lbl:
+		_alley_chef_anger_lbl.visible = (_alley_reset_count < 3)
+		_alley_chef_anger_lbl.position.y = 3.15 + sin(_alley_reset_t * 14.0) * 0.08
 
 
 func _update_dynamic_dining_lights() -> void:
@@ -1465,6 +1469,18 @@ func _build_alley_cutscene_chef() -> void:
 	_alley_cutscene_chef.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	_alley_cutscene_chef.visible = false
 	add_child(_alley_cutscene_chef)
+
+	_alley_chef_anger_lbl = Label3D.new()
+	_alley_chef_anger_lbl.name = "ChefAngerMark"
+	_alley_chef_anger_lbl.text = "💢"
+	_alley_chef_anger_lbl.position = Vector3(0.28, 3.15, 0.0)
+	_alley_chef_anger_lbl.pixel_size = 0.0095
+	_alley_chef_anger_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_alley_chef_anger_lbl.no_depth_test = true
+	_alley_chef_anger_lbl.modulate = Color(1.0, 0.25, 0.20, 1.0)
+	_alley_chef_anger_lbl.outline_size = 8
+	_alley_chef_anger_lbl.visible = false
+	_alley_cutscene_chef.add_child(_alley_chef_anger_lbl)
 
 
 func _build_alley_hide_zone_beacon() -> void:
