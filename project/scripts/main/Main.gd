@@ -382,6 +382,7 @@ func _launch_temple_run_chase(victory_ending_id: String, stats: Dictionary) -> v
 		kitchen_level.visible = false
 	if mouse_player:
 		mouse_player.visible = false
+		mouse_player.process_mode = Node.PROCESS_MODE_DISABLED
 	if chef_ai:
 		chef_ai.visible = false
 		chef_ai.set_ai_active(false)
@@ -390,6 +391,8 @@ func _launch_temple_run_chase(victory_ending_id: String, stats: Dictionary) -> v
 
 	var chase := STREET_CHASE_SCENE.instantiate()
 	chase.name = "ActiveStreetChaseRun"
+	if chase is Node3D:
+		(chase as Node3D).position = Vector3(0.0, 0.0, 220.0)
 	add_child(chase)
 	_active_chase_node = chase
 
@@ -412,6 +415,7 @@ func _cleanup_temple_run_chase() -> void:
 	if kitchen_level:
 		kitchen_level.visible = true
 	if mouse_player:
+		mouse_player.process_mode = Node.PROCESS_MODE_INHERIT
 		mouse_player.visible = true
 		if mouse_player.camera_rig and mouse_player.camera_rig.camera:
 			mouse_player.camera_rig.camera.current = true
@@ -557,6 +561,7 @@ func _setup_menus_and_settings() -> void:
 				gm_r.reset_run(DisplayServer.get_name() != "headless")
 		)
 		pause_menu.main_menu_requested.connect(func():
+			_cleanup_temple_run_chase()
 			if prototype_hud:
 				prototype_hud.visible = false
 			if main_menu:
@@ -565,6 +570,14 @@ func _setup_menus_and_settings() -> void:
 		pause_menu.settings_closed_only.connect(func():
 			if main_menu:
 				main_menu.visible = true
+		)
+	if death_menu and death_menu.has_signal("main_menu_requested"):
+		death_menu.main_menu_requested.connect(func():
+			_cleanup_temple_run_chase()
+			if prototype_hud:
+				prototype_hud.visible = false
+			if main_menu:
+				main_menu.open_menu()
 		)
 	if prototype_hud:
 		prototype_hud.pause_menu_requested.connect(func():
@@ -578,6 +591,32 @@ func _setup_menus_and_settings() -> void:
 	if main_menu:
 		var player_cam := rig.camera if rig else null
 		main_menu.bind_orbit_backdrop(player_cam, chef_ai)
+		if main_menu.has_signal("act_selected"):
+			main_menu.connect("act_selected", func(act_idx: int):
+				if act_idx == 0:
+					if _alley_intro and _alley_intro.has_method("reset_intro"):
+						_alley_intro.reset_intro()
+					if mouse_player and is_instance_valid(mouse_player):
+						mouse_player.global_position = _initial_mouse_spawn
+					if _act0_intro and _act0_intro.has_method("start_act0") and DisplayServer.get_name() != "headless":
+						if prototype_hud:
+							prototype_hud.visible = false
+						_act0_intro.call("start_act0")
+					else:
+						if prototype_hud:
+							prototype_hud.visible = true
+				elif act_idx == 1:
+					if prototype_hud:
+						prototype_hud.visible = true
+					if _alley_intro and _alley_intro.has_method("skip_to_janitor_closet_checkpoint"):
+						_alley_intro.call("skip_to_janitor_closet_checkpoint")
+					if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
+						mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
+				elif act_idx == 2:
+					var gm_s := get_node_or_null("/root/GameManager")
+					var st: Dictionary = gm_s.get_run_stats() if (gm_s and gm_s.has_method("get_run_stats")) else {}
+					_launch_temple_run_chase("GOOD_ENDING", st)
+			)
 		if main_menu.has_signal("continue_requested"):
 			main_menu.continue_requested.connect(func():
 				if prototype_hud:

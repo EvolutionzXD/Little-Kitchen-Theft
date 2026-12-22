@@ -5,6 +5,7 @@ class_name MainMenu
 ## - Right side: Sleek borderless transparent UI (CONTINUE, NEW GAME, SETTINGS, QUIT) with black hover bar.
 
 signal continue_requested
+signal act_selected(act_index: int)
 signal play_requested
 signal settings_requested
 signal quit_requested
@@ -26,6 +27,7 @@ var _chef_node: Node3D = null
 
 var _clean_root: Control = null
 var _continue_btn: Button = null
+var _act_select_box: VBoxContainer = null
 var _new_game_btn: Button = null
 var _settings_btn: Button = null
 var _quit_btn: Button = null
@@ -118,13 +120,38 @@ func _build_clean_right_menu() -> void:
 	spacer.custom_minimum_size = Vector2(0, 26)
 	vbox.add_child(spacer)
 
-	_continue_btn = _make_clean_menu_button("CONTINUE")
+	_continue_btn = _make_clean_menu_button("CONTINUE  ▸")
 	_continue_btn.pressed.connect(func():
 		_play_click()
-		close_menu(true)
-		continue_requested.emit()
+		if _act_select_box:
+			_act_select_box.visible = not _act_select_box.visible
 	)
 	vbox.add_child(_continue_btn)
+
+	# Sleek collapsible Act Selector (Act 0 / Act 1 / Act 2) under CONTINUE!
+	_act_select_box = VBoxContainer.new()
+	_act_select_box.name = "ActSelectBox"
+	_act_select_box.visible = false
+	_act_select_box.add_theme_constant_override("separation", 4)
+	vbox.add_child(_act_select_box)
+
+	var act_specs := [
+		{ "idx": 0, "label": "    ACT 0 — The Alley" },
+		{ "idx": 1, "label": "    ACT 1 — The Kitchen" },
+		{ "idx": 2, "label": "    ACT 2 — The Chase" },
+	]
+	for sp in act_specs:
+		var abtn := _make_clean_menu_button(str(sp["label"]))
+		abtn.add_theme_font_size_override("font_size", 18)
+		abtn.custom_minimum_size = Vector2(320, 36)
+		var a_idx: int = int(sp["idx"])
+		abtn.pressed.connect(func():
+			_play_click()
+			_act_select_box.visible = false
+			close_menu(true)
+			act_selected.emit(a_idx)
+		)
+		_act_select_box.add_child(abtn)
 
 	_new_game_btn = _make_clean_menu_button("NEW GAME")
 	_new_game_btn.pressed.connect(func():
@@ -208,9 +235,11 @@ func open_menu() -> void:
 	if _chef_node and is_instance_valid(_chef_node):
 		_chef_node.visible = false
 	if _continue_btn:
-		var has_cp := has_saved_checkpoint()
-		_continue_btn.visible = has_cp
-		_continue_btn.disabled = not has_cp
+		_continue_btn.visible = true
+		_continue_btn.disabled = false
+		_continue_btn.text = "CONTINUE  ▸"
+	if _act_select_box:
+		_act_select_box.visible = false
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_method("set_state"):
 		gm.set_state(gm.GameState.PAUSED)

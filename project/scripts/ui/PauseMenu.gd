@@ -129,7 +129,7 @@ func open_pause() -> void:
 	if title_label:
 		title_label.text = "⏸ TẠM DỪNG & CÀI ĐẶT"
 	if resume_button: resume_button.visible = true
-	if restart_button: restart_button.visible = true
+	if restart_button: restart_button.visible = false
 	if main_menu_button: main_menu_button.visible = true
 	if quit_button: quit_button.visible = true
 	if close_only_button: close_only_button.visible = false
@@ -191,7 +191,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		close_pause()
 	else:
 		open_pause()
-	get_viewport().set_input_as_handled()
+	var vp := get_viewport()
+	if vp:
+		vp.set_input_as_handled()
 
 
 func _populate_camera_options() -> void:
@@ -243,17 +245,7 @@ func _build_extra_modern_settings() -> void:
 	)
 	left_col.add_child(_fullscreen_toggle)
 
-	# 3. Reset Checkpoint button
-	var reset_save_btn := Button.new()
-	reset_save_btn.text = "Xóa điểm lưu (Chơi lại từ Hẻm Bắc)"
-	reset_save_btn.pressed.connect(func():
-		_play_click()
-		MainMenu.save_janitor_checkpoint(false)
-		reset_save_btn.text = "Đã xóa điểm lưu ✓"
-	)
-	left_col.add_child(reset_save_btn)
-
-	# 4. Fold the 4 legacy debug toggles behind a clean collapsible Developer Debug toggle!
+	# 3. Fold the 4 legacy debug toggles behind a clean collapsible Developer Debug toggle!
 	_dev_debug_toggle = CheckButton.new()
 	_dev_debug_toggle.text = "Developer Debug Tools"
 	_dev_debug_toggle.button_pressed = false

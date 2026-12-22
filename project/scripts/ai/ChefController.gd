@@ -732,7 +732,8 @@ func _update_hotpot_nausea(delta: float) -> bool:
 			add_annoyance_delta(2.0, "Nồi lẩu bị bỏ rác")
 			var hud := get_tree().get_first_node_in_group("hud")
 			if hud and hud.has_method("show_notification"):
-				hud.call("show_notification", "Đầu bếp: ỌE!! Cái nồi lẩu có vị gì thế này?! Nhà vệ sinh đâu?!", 3.5)
+				var nausea_line := _get_json_dialogue_str("chef_hotpot_nausea", "Đầu bếp: ỌE!! Cái nồi lẩu có vị gì thế này?! Nhà vệ sinh đâu?!")
+				hud.call("show_notification", nausea_line, 3.5)
 			return true
 		return false
 
@@ -778,6 +779,16 @@ func _update_hotpot_nausea(delta: float) -> bool:
 				transition_to(AIState.PATROL)
 		return true
 	return false
+
+
+func _get_json_dialogue_str(key: String, fallback: String) -> String:
+	if FileAccess.file_exists("res://data/dialogues.json"):
+		var f := FileAccess.open("res://data/dialogues.json", FileAccess.READ)
+		if f != null:
+			var parsed: Variant = JSON.parse_string(f.get_as_text())
+			if typeof(parsed) == TYPE_DICTIONARY and (parsed as Dictionary).has(key):
+				return str((parsed as Dictionary)[key])
+	return fallback
 
 
 func _ensure_vomit_sprite() -> void:

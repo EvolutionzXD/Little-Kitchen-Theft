@@ -119,29 +119,30 @@ void fragment() {
 	_reload_paws_texture()
 	_ui_layer.add_child(_paws_rect)
 
-	# 3. Bottom-Left "Act 0" Black Banner (swipes Left -> Right!)
+	# 3. Bottom-Left 2x-Sized "Act 0 / Act 1" Black Banner (swipes Left -> Right!)
 	_act_banner = PanelContainer.new()
 	_act_banner.name = "Act0SwipeBanner"
 	_act_banner.anchor_left = 0.0
 	_act_banner.anchor_right = 0.0
 	_act_banner.anchor_top = 1.0
 	_act_banner.anchor_bottom = 1.0
-	_act_banner.offset_left = -360.0
+	_act_banner.offset_left = -520.0
 	_act_banner.offset_right = -20.0
-	_act_banner.offset_top = -104.0
+	_act_banner.offset_top = -152.0
 	_act_banner.offset_bottom = -38.0
 	var bsb := StyleBoxFlat.new()
 	bsb.bg_color = Color(0.02, 0.02, 0.02, 0.94)
-	bsb.content_margin_left = 28.0
-	bsb.content_margin_right = 28.0
-	bsb.content_margin_top = 10.0
-	bsb.content_margin_bottom = 10.0
+	bsb.content_margin_left = 48.0
+	bsb.content_margin_right = 56.0
+	bsb.content_margin_top = 18.0
+	bsb.content_margin_bottom = 18.0
 	_act_banner.add_theme_stylebox_override("panel", bsb)
 	_ui_layer.add_child(_act_banner)
 
 	var act_lbl := Label.new()
+	act_lbl.name = "ActBannerLabel"
 	act_lbl.text = "Act 0"
-	act_lbl.add_theme_font_size_override("font_size", 28)
+	act_lbl.add_theme_font_size_override("font_size", 52)
 	act_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90, 1.0))
 	_act_banner.add_child(act_lbl)
 
@@ -256,16 +257,59 @@ func start_act0() -> void:
 	if _ui_layer:
 		_ui_layer.visible = true
 
-	# Swipe "Act 0" banner from Left -> Right!
+	# Swipe 2x-Sized "Act 0" banner from Left -> Right!
 	if _act_banner:
-		_act_banner.offset_left = -360.0
+		var lbl := _act_banner.get_node_or_null("ActBannerLabel") as Label
+		if lbl:
+			lbl.text = "Act 0"
+		_act_banner.offset_left = -520.0
 		_act_banner.offset_right = -20.0
 		var tw := create_tween()
 		tw.set_parallel(true)
 		tw.set_trans(Tween.TRANS_CUBIC)
 		tw.set_ease(Tween.EASE_OUT)
-		tw.tween_property(_act_banner, "offset_left", 24.0, 0.65)
-		tw.tween_property(_act_banner, "offset_right", 240.0, 0.65)
+		tw.tween_property(_act_banner, "offset_left", 28.0, 0.65)
+		tw.tween_property(_act_banner, "offset_right", 390.0, 0.65)
+
+
+func show_standalone_act_banner(act_title: String) -> void:
+	## Reusable 2x-sized bottom-left swipe banner for Act 1 / Act 2 transitions!
+	if DisplayServer.get_name() == "headless":
+		return
+	var tmp_layer := CanvasLayer.new()
+	tmp_layer.layer = 19
+	add_child(tmp_layer)
+	var pan := PanelContainer.new()
+	pan.anchor_left = 0.0
+	pan.anchor_right = 0.0
+	pan.anchor_top = 1.0
+	pan.anchor_bottom = 1.0
+	pan.offset_left = -520.0
+	pan.offset_right = -20.0
+	pan.offset_top = -152.0
+	pan.offset_bottom = -38.0
+	var bsb := StyleBoxFlat.new()
+	bsb.bg_color = Color(0.02, 0.02, 0.02, 0.94)
+	bsb.content_margin_left = 48.0
+	bsb.content_margin_right = 56.0
+	bsb.content_margin_top = 18.0
+	bsb.content_margin_bottom = 18.0
+	pan.add_theme_stylebox_override("panel", bsb)
+	tmp_layer.add_child(pan)
+	var lbl := Label.new()
+	lbl.text = act_title
+	lbl.add_theme_font_size_override("font_size", 52)
+	lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90, 1.0))
+	pan.add_child(lbl)
+	var tw := create_tween()
+	tw.set_trans(Tween.TRANS_CUBIC)
+	tw.set_ease(Tween.EASE_OUT)
+	tw.tween_property(pan, "offset_left", 28.0, 0.60)
+	tw.parallel().tween_property(pan, "offset_right", 390.0, 0.60)
+	tw.tween_interval(2.4)
+	tw.tween_property(pan, "offset_left", -520.0, 0.55)
+	tw.parallel().tween_property(pan, "offset_right", -20.0, 0.55)
+	tw.tween_callback(tmp_layer.queue_free)
 
 
 func _play_cue(cue_id: String) -> void:
@@ -289,8 +333,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_SPACE or event.physical_keycode == KEY_ENTER:
+			var vp := get_viewport()
+			if vp:
+				vp.set_input_as_handled()
 			_finish_act0(true)
-			get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:

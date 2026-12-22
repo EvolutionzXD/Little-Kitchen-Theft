@@ -188,7 +188,14 @@ func _trigger_boss_scold_visit() -> void:
 		_screen_lbl.text = "SENT TO BOSS!\nBack Door Opening!"
 	var hud := get_tree().get_first_node_in_group("hud") if is_inside_tree() else null
 	if hud and hud.has_method("show_notification"):
-		hud.call("show_notification", "📢 SẾP (Ngoài Cửa Sau): ĐẦU BẾP!! RA MỞ CỬA SAU NGAY!! Bếp bốc mùi kinh khủng!", 4.8)
+		var boss_line := "📢 SẾP (Ngoài Cửa Sau): ĐẦU BẾP!! RA MỞ CỬA SAU NGAY!!"
+		if FileAccess.file_exists("res://data/dialogues.json"):
+			var f := FileAccess.open("res://data/dialogues.json", FileAccess.READ)
+			if f != null:
+				var parsed: Variant = JSON.parse_string(f.get_as_text())
+				if typeof(parsed) == TYPE_DICTIONARY and (parsed as Dictionary).has("boss_scold_back_door"):
+					boss_line = str((parsed as Dictionary)["boss_scold_back_door"])
+		hud.call("show_notification", boss_line, 4.8)
 	var bus := get_node_or_null("/root/SoundEventBus")
 	if bus and bus.has_method("emit_sound"):
 		bus.emit_sound(Vector3(15.2, 0.0, 4.75), 26.0, 3.5, "boss_knocking_back_door")

@@ -13,6 +13,7 @@ enum PendingAction {
 
 signal reset_confirmed
 signal quit_confirmed_signal
+signal main_menu_requested
 
 const CARRY_ILLUST := preload("res://assets/ui/bad_ending_carry.jpg")
 const TRASH_ILLUST := preload("res://assets/ui/ending_bad.jpg")
@@ -99,7 +100,9 @@ var _subtitle_box: VBoxContainer = null
 var _speaker_label: Label = null
 var _vi_label: Label = null
 var _en_label: Label = null
+var _button_row: HBoxContainer = null
 var _continue_button: Button = null
+var _main_menu_button: Button = null
 
 var _cutscene_active: bool = false
 var _is_dream_ending: bool = false
@@ -171,30 +174,30 @@ func _build_cinematic_overlay() -> void:
 	_dream_art.visible = false
 	_cinematic_root.add_child(_dream_art)
 
-	# Bottom-Left Black Swipe-In Banner (swipes LEFT -> RIGHT on ALL endings!)
+	# Bottom-Left 2x-Sized Black Swipe-In Banner (swipes LEFT -> RIGHT on ALL endings!)
 	_ending_banner = PanelContainer.new()
 	_ending_banner.name = "EndingSwipeBanner"
 	_ending_banner.anchor_left = 0.0
 	_ending_banner.anchor_right = 0.0
 	_ending_banner.anchor_top = 1.0
 	_ending_banner.anchor_bottom = 1.0
-	_ending_banner.offset_left = -460.0
+	_ending_banner.offset_left = -820.0
 	_ending_banner.offset_right = -20.0
-	_ending_banner.offset_top = -98.0
-	_ending_banner.offset_bottom = -36.0
+	_ending_banner.offset_top = -148.0
+	_ending_banner.offset_bottom = -38.0
 	var bsb := StyleBoxFlat.new()
 	bsb.bg_color = Color(0.02, 0.02, 0.02, 0.94)
-	bsb.content_margin_left = 26.0
-	bsb.content_margin_right = 26.0
-	bsb.content_margin_top = 10.0
-	bsb.content_margin_bottom = 10.0
+	bsb.content_margin_left = 44.0
+	bsb.content_margin_right = 48.0
+	bsb.content_margin_top = 18.0
+	bsb.content_margin_bottom = 18.0
 	_ending_banner.add_theme_stylebox_override("panel", bsb)
 	_ending_banner.visible = false
 	_cinematic_root.add_child(_ending_banner)
 
 	_ending_banner_lbl = Label.new()
 	_ending_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_ending_banner_lbl.add_theme_font_size_override("font_size", 24)
+	_ending_banner_lbl.add_theme_font_size_override("font_size", 46)
 	_ending_banner_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90, 1.0))
 	_ending_banner.add_child(_ending_banner_lbl)
 
@@ -230,13 +233,23 @@ func _build_cinematic_overlay() -> void:
 	_en_label.add_theme_color_override("font_color", Color(0.76, 0.66, 0.48))
 	_subtitle_box.add_child(_en_label)
 
+	_button_row = HBoxContainer.new()
+	_button_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_button_row.add_theme_constant_override("separation", 18)
+	_button_row.visible = false
+	_subtitle_box.add_child(_button_row)
+
 	_continue_button = Button.new()
-	_continue_button.text = "Tỉnh dậy ở Bãi Rác  /  Wake up in the Alley  [Space]"
-	_continue_button.custom_minimum_size = Vector2(360, 40)
-	_continue_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_continue_button.text = "Chơi lại / Retry  [Space]"
+	_continue_button.custom_minimum_size = Vector2(260, 42)
 	_continue_button.pressed.connect(_finish_cutscene_and_wake_in_alley)
-	_continue_button.visible = false
-	_subtitle_box.add_child(_continue_button)
+	_button_row.add_child(_continue_button)
+
+	_main_menu_button = Button.new()
+	_main_menu_button.text = "Về Màn Hình Chính / Main Menu  [M]"
+	_main_menu_button.custom_minimum_size = Vector2(300, 42)
+	_main_menu_button.pressed.connect(_return_to_main_menu)
+	_button_row.add_child(_main_menu_button)
 
 	# === PHASE -1: HORROR JUMPSCARE OVERLAY (Red/Black Strobe + Lunging Giant Chef Hand!) ===
 	_scare_flash_rect = ColorRect.new()
@@ -284,7 +297,8 @@ func _play_ending_banner_swipe(banner_text: String) -> void:
 		return
 	_ending_banner_lbl.text = banner_text
 	_ending_banner.visible = true
-	_ending_banner.offset_left = -460.0
+	_ending_banner.move_to_front()
+	_ending_banner.offset_left = -820.0
 	_ending_banner.offset_right = -20.0
 	if _ending_banner_tween and _ending_banner_tween.is_valid():
 		_ending_banner_tween.kill()
@@ -292,8 +306,8 @@ func _play_ending_banner_swipe(banner_text: String) -> void:
 	_ending_banner_tween.set_parallel(true)
 	_ending_banner_tween.set_trans(Tween.TRANS_CUBIC)
 	_ending_banner_tween.set_ease(Tween.EASE_OUT)
-	_ending_banner_tween.tween_property(_ending_banner, "offset_left", 24.0, 0.58)
-	_ending_banner_tween.tween_property(_ending_banner, "offset_right", 440.0, 0.58)
+	_ending_banner_tween.tween_property(_ending_banner, "offset_left", 28.0, 0.60)
+	_ending_banner_tween.tween_property(_ending_banner, "offset_right", 780.0, 0.60)
 
 
 func _load_jumpscare_hand_texture() -> Texture2D:
@@ -375,6 +389,7 @@ func _process(delta: float) -> void:
 			else:
 				_cutscene_phase = 0
 				_cutscene_time = 0.0
+				_play_ending_banner_swipe("Caught! Tossed to the Alley")
 	elif _cutscene_phase == 3:
 		# Non-capture death (Ending 5: Yummy / Poison / OOB): 0.45s pitch-black screen -> fade into Diffusion Ending art!
 		if _cutscene_time >= 0.45:
@@ -387,22 +402,22 @@ func _process(delta: float) -> void:
 				_play_ending_banner_swipe(_non_capture_banner_text)
 			if _dream_art:
 				_dream_art.modulate.a = clampf((_cutscene_time - 0.45) / 0.60, 0.0, 1.0)
-		if _cutscene_time >= 2.0 and _continue_button:
+		if _cutscene_time >= 2.0 and _button_row:
 			_subtitle_box.visible = true
 			_speaker_label.text = ""
 			_vi_label.text = ""
 			_en_label.text = ""
-			_continue_button.visible = true
+			_button_row.visible = true
 	elif _cutscene_phase == 2:
 		# Ending 1: Just a dream — Mouse jolts awake in the alley!
 		if _dream_art:
 			_dream_art.modulate.a = clampf(_cutscene_time / 0.55, 0.0, 1.0)
-		if _cutscene_time >= 1.8 and _continue_button:
+		if _cutscene_time >= 1.8 and _button_row:
 			_subtitle_box.visible = true
 			_speaker_label.text = ""
 			_vi_label.text = ""
 			_en_label.text = ""
-			_continue_button.visible = true
+			_button_row.visible = true
 	elif _cutscene_phase == 0:
 		# Phase 0 (0.0 - 3.4s):
 		# 0.0 - 1.5s: Chef striding away holding mouse (bad_ending_carry.jpg)
@@ -429,20 +444,31 @@ func _process(delta: float) -> void:
 			_dialogue_timer = 0.0
 			_show_current_dialogue_line()
 		if _dialogue_idx >= _active_dialogue.size() - 1 and _dialogue_timer >= 1.2:
-			_continue_button.visible = true
+			if _button_row:
+				_button_row.visible = true
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not _cutscene_active:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_M:
+			if _cutscene_phase == -1:
+				return
+			var vp_m := get_viewport()
+			if vp_m:
+				vp_m.set_input_as_handled()
+			_return_to_main_menu()
+			return
 		if event.physical_keycode == KEY_SPACE or event.physical_keycode == KEY_ENTER:
 			if _cutscene_phase == -1:
 				return
+			var vp := get_viewport()
+			if vp:
+				vp.set_input_as_handled()
 			if _cutscene_phase == 2 or _cutscene_phase == 3:
 				if _cutscene_time >= 1.2:
 					_finish_cutscene_and_wake_in_alley()
-				get_viewport().set_input_as_handled()
 				return
 			if _cutscene_phase == 0:
 				_enter_dialogue_phase()
@@ -452,7 +478,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				_show_current_dialogue_line()
 			else:
 				_finish_cutscene_and_wake_in_alley()
-			get_viewport().set_input_as_handled()
 
 
 func _enter_dialogue_phase() -> void:
@@ -485,6 +510,14 @@ func _finish_cutscene_and_wake_in_alley() -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_method("reset_run"):
 		gm.reset_run(DisplayServer.get_name() != "headless")
+
+
+func _return_to_main_menu() -> void:
+	_cutscene_active = false
+	visible = false
+	if get_tree():
+		get_tree().paused = false
+	main_menu_requested.emit()
 
 
 func show_death_menu(reason: String, stats: Dictionary) -> void:
@@ -541,7 +574,8 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 				_ending_banner.visible = false
 			_black_bg.color = Color(0.01, 0.01, 0.01, 1.0)
 			_subtitle_box.visible = false
-			_continue_button.visible = false
+			if _button_row:
+				_button_row.visible = false
 			if _is_non_capture_ending:
 				if _scare_flash_rect:
 					_scare_flash_rect.visible = false
@@ -560,11 +594,27 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 					_scare_hand_rect.rotation_degrees = 0.0
 				var gm := get_node_or_null("/root/GameManager")
 				var d_idx := maxi(int(gm.get("death_count")) - 1, 0) if gm else 0
-				_active_dialogue = CLUE_DIALOGUES[d_idx % CLUE_DIALOGUES.size()]
+				var json_dialogues := _load_clue_dialogues_from_json()
+				var pool: Array = json_dialogues if not json_dialogues.is_empty() else CLUE_DIALOGUES
+				_active_dialogue = pool[d_idx % pool.size()]
 				_cutscene_phase = -1
 				_cutscene_time = 0.0
 				_cutscene_active = true
 				_play_jumpscare_sting()
+
+
+func _load_clue_dialogues_from_json() -> Array:
+	if not FileAccess.file_exists("res://data/dialogues.json"):
+		return []
+	var f := FileAccess.open("res://data/dialogues.json", FileAccess.READ)
+	if f == null:
+		return []
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	if typeof(parsed) == TYPE_DICTIONARY:
+		var arr: Variant = (parsed as Dictionary).get("death_clue_dialogues", [])
+		if typeof(arr) == TYPE_ARRAY:
+			return arr as Array
+	return []
 
 
 func request_reset_confirmation() -> void:

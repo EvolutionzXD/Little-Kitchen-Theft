@@ -1551,5 +1551,57 @@
       "Lát nữa dọn xong bếp phải qua văn phòng Sếp báo cáo doanh thu...",
       "Lạ thật, sao hôm nay cứ thấy ớn lạnh sống lưng như có ai đang nhìn trộm..."
     ]
-  }
+  },
+  "chef_hotpot_nausea": "Đầu bếp: ỌE!! Cái nồi lẩu có vị gì thế này?! Nhà vệ sinh đâu?!",
+  "boss_scold_back_door": "📢 SẾP (Ngoài Cửa Sau): ĐẦU BẾP!! RA MỞ CỬA SAU NGAY!! Bếp bốc mùi kinh khủng!",
+  "death_clue_dialogues": [
+    [
+      {
+        "speaker": "ĐẦU BẾP / CHEF",
+        "vi": "Lại con chuột ranh đó! Tôi vừa quăng nó ra bãi rác bên hông quán rồi, thưa sếp!",
+        "en": "That little rat again! I just tossed it back into the side-alley trash, Boss!"
+      },
+      {
+        "speaker": "SẾP / MANAGER",
+        "vi": "Cẩn thận cái Cầu Dao Tổng trong Kho phía Bắc đấy... cúp điện là khóa két sắt bung ngay.",
+        "en": "Watch that Main Breaker in the North Storage... if the power cuts, the safe lock drops."
+      }
+    ],
+    [
+      {
+        "speaker": "SẾP / MANAGER",
+        "vi": "Này, tôi để quên Chìa Khóa Cầu Dao trên bàn trong Văn Phòng Quản Lý (MNG Office) rồi.",
+        "en": "Hey, I left my Spare Breaker Key on the desk inside the Manager Office."
+      },
+      {
+        "speaker": "ĐẦU BẾP / CHEF",
+        "vi": "Yên tâm đi sếp, tôi khóa chặt cửa rồi — chỉ có cái lỗ chuột thông từ nhà vệ sinh nam là chưa kịp bịt...",
+        "en": "Don't worry Boss, the door is shut — only that tiny mouse hole from the men's restroom isn't sealed yet..."
+      }
+    ],
+    [
+      {
+        "speaker": "ĐẦU BẾP / CHEF",
+        "vi": "Quái lạ thật! Cứ nghe tiếng chậu cây hay thùng rác đổ ngoài Sảnh là tôi chạy ra chẳng thấy ai!",
+        "en": "So weird! Every time a pot or trash bin crashes in the Dining Hall, I rush out and nobody is there!"
+      },
+      {
+        "speaker": "SẾP / MANAGER",
+        "vi": "Nó đang dụ cậu rời khỏi Bếp đấy! Nhớ giữ mắt vào Văn Phòng và Nồi Lẩu!",
+        "en": "It is luring you out of the Kitchen! Keep your eyes on the Office and the Hotpot!"
+      }
+    ],
+    [
+      {
+        "speaker": "SẾP / MANAGER",
+        "vi": "Tối nay quán tắt đèn thì tối như mực, cậu nhớ cầm đèn pin lên Kho bật cầu dao ngay.",
+        "en": "If the power goes out tonight it is pitch black — grab your flashlight and flip the breaker back."
+      },
+      {
+        "speaker": "ĐẦU BẾP / CHEF",
+        "vi": "Rõ thưa sếp! Lần sau tôi mà tóm được nó trong bếp là hết đường bò về bãi rác!",
+        "en": "Got it, Boss! Next time I catch it in the kitchen, it will not crawl back to the alley!"
+      }
+    ]
+  ]
 }

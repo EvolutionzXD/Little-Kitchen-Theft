@@ -1,198 +1,454 @@
 extends Node3D
 ## ============================================================================
-## StreetChaseRun — Dedicated Temple-Run Sidewalk Escape Sequence
+## StreetChaseRun — Act 2 Parisian Night Treadmill Chase Sequence
 ## ============================================================================
-## Triggered when Mouse escapes the restaurant AFTER having been spotted at
-## least once (detection_count >= 1).
-## - Auto-sprinting Mouse on a looping Parisian night sidewalk (A/D steer, Space jump).
-## - Scripted Chef (NOT ChefAI!) chasing right behind Mouse's tail.
-## - Active car lane on the right (X > 1.70): stepping into traffic = instant hit!
-## - Dying here -> Ending 4: No Return (Graffiti Red & Black Mouse Skeleton).
-## - Surviving 26s -> Victory! Proceeds to Royal Thief / Empty Stomach Ending.
+## - Uses the REAL MousePlayer.tscn (exact same WASD/Space/Ctrl/Shift controls
+##   and exact same CameraRig zoom/FOV/pitch as Act 0 & Act 1!).
+## - Treadmill mechanic: Parisian street, streetlamps, obstacles & cars scroll
+##   past along +Z while Mouse runs on the sidewalk with a gentle +Z belt drift.
+## - Exact lighting, night_sky_vintage shader, and Noir textures copied from
+##   Kitchen_Greybox.tscn & RestaurantMapBuilder.gd.
+## - Scripted Chef chases behind Mouse (behind CameraRig -> NEVER blocks view!).
+## - Real 3D meshes (KayKit crate & stool, trash can, potted plant, barrel,
+##   vintage Parisian cars with working SpotLight3D headlights).
 ## ============================================================================
 
 signal chase_won
 signal chase_lost(reason: String)
 
-const RUN_DURATION: float = 26.0
-const RUN_SPEED: float = 11.5
-const SIDEWALK_MIN_X: float = -1.65
-const CAR_LANE_X: float = 1.72
-const MAX_X: float = 3.20
+const MOUSE_PLAYER_SCENE: PackedScene = preload("res://scenes/player/MousePlayer.tscn")
+const NIGHT_SKY_SHADER: Shader = preload("res://shaders/night_sky_vintage.gdshader")
 
+enum ChasePhase {
+	PREP_FREE,       # 5.0s free orientation on Parisian sidewalk (belt stopped, Chef hidden)
+	CHEF_APPEAR,     # 2.2s camera locked behind Mouse -> Chef slides out yelling "HEYYY!!"
+	RUN_FLASH,       # 0.85s red screen strobe + giant "RUN!!" + camera whips forward
+	GRACE_RUN,       # 5.0s head-start ramp-up (cannot die to Chef during these 5s!)
+	ACTIVE_CHASE,    # 26.0s full treadmill chase!
+}
+
+const PREP_DURATION: float = 5.0
+const CHEF_APPEAR_DURATION: float = 2.2
+const RUN_FLASH_DURATION: float = 0.85
+const GRACE_RUN_DURATION: float = 5.0
+const RUN_DURATION: float = 26.0
+const BASE_SCROLL_SPEED: float = 6.2
+const MAX_SCROLL_SPEED: float = 8.4
+const BASE_TREADMILL_DRIFT: float = 2.05
+const MAX_TREADMILL_DRIFT: float = 2.60
+
+const SIDEWALK_MIN_X: float = -1.95
+const CAR_LANE_X: float = 1.78
+const INSTANT_TRAFFIC_X: float = 2.25
+const MOUSE_MIN_Z: float = -3.4
+const MOUSE_MAX_Z: float = 3.6
+
+var _phase: ChasePhase = ChasePhase.PREP_FREE
+var _phase_t: float = 0.0
 var _elapsed: float = 0.0
 var _active: bool = false
 var _ended: bool = false
-
-var _mouse_x: float = 0.0
-var _mouse_y: float = 0.0
-var _mouse_vy: float = 0.0
-var _chef_dist: float = 3.2
-var _hit_invuln: float = 0.0
 var _anim_t: float = 0.0
+var _footstep_timer: float = 0.0
+var _saved_cam_yaw: float = 0.0
 
-var _cam: Camera3D = null
-var _mouse_sprite: Sprite3D = null
+var _mouse: MouseController = null
 var _chef_sprite: Sprite3D = null
+var _chef_z: float = 8.5
+var _chef_x: float = 0.0
+var _hit_invuln: float = 0.0
+
 var _tiles: Array[Node3D] = []
 var _obstacles: Array[Node3D] = []
 var _cars: Array[Node3D] = []
-var _obs_spawn_timer: float = 0.9
-var _car_spawn_timer: float = 1.2
+var _obs_spawn_timer: float = 1.15
+var _car_spawn_timer: float = 0.65
 
 var _hud_layer: CanvasLayer = null
 var _progress_bar: ProgressBar = null
 var _hint_lbl: Label = null
+var _danger_vignette: ColorRect = null
+var _run_flash_rect: ColorRect = null
+var _center_shout_lbl: Label = null
+var _voice_player: AudioStreamPlayer = null
+
+# Shared Parisian Noir materials (copied from RestaurantMapBuilder.gd)
+var _mat_sidewalk: StandardMaterial3D
+var _mat_road: StandardMaterial3D
+var _mat_brick: StandardMaterial3D
+var _mat_roof: StandardMaterial3D
+var _mat_curb: StandardMaterial3D
+var _mat_stripe: StandardMaterial3D
+var _mat_wood_dark: StandardMaterial3D
+var _mat_wood_warm: StandardMaterial3D
+var _mat_cast_iron: StandardMaterial3D
+var _mat_brass: StandardMaterial3D
+var _mat_bulb_glow: StandardMaterial3D
+var _mat_win_glow: StandardMaterial3D
+var _mat_win_dark: StandardMaterial3D
+var _mat_trash_can: StandardMaterial3D
+var _mat_trash_bag: StandardMaterial3D
+var _mat_terracotta: StandardMaterial3D
+var _mat_leaf: StandardMaterial3D
+var _mat_tire: StandardMaterial3D
+var _mat_hubcap: StandardMaterial3D
+var _mat_glass: StandardMaterial3D
+var _mat_headlight: StandardMaterial3D
+var _mat_taillight: StandardMaterial3D
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_init_materials()
 	_build_chase_environment()
-	_build_looping_sidewalk()
-	_build_runners()
+	_build_static_treadmill_colliders()
+	_build_looping_street()
+	_build_real_mouse_and_chef()
 	_build_chase_hud()
 	_active = true
-	if _cam:
-		_cam.current = true
+
+
+func _make_tex_mat(tex_path: String, tint: Color, roughness: float, metallic: float, triplanar_scale: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = tint
+	m.roughness = roughness
+	m.metallic = metallic
+	if ResourceLoader.exists(tex_path):
+		var tex := load(tex_path) as Texture2D
+		if tex:
+			m.albedo_texture = tex
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3(triplanar_scale, triplanar_scale, triplanar_scale)
+	return m
+
+
+func _make_mat(col: Color, roughness: float = 0.85, metallic: float = 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = roughness
+	m.metallic = metallic
+	return m
+
+
+func _init_materials() -> void:
+	_mat_sidewalk = _make_tex_mat("res://assets/textures/sidewalk_stone_grey.png", Color(0.92, 0.94, 0.96), 0.86, 0.0, 0.55)
+	_mat_road = _make_tex_mat("res://assets/textures/alley_asphalt_noir.png", Color(0.78, 0.80, 0.85), 0.90, 0.0, 0.28)
+	_mat_brick = _make_tex_mat("res://assets/textures/alley_brick_noir.png", Color(0.92, 0.93, 0.96), 0.88, 0.0, 0.52)
+	_mat_roof = _make_tex_mat("res://assets/textures/roof_slate_dark.png", Color(0.94, 0.95, 0.98), 0.84, 0.05, 0.65)
+	_mat_curb = _make_mat(Color(0.56, 0.57, 0.59), 0.88, 0.0)
+	_mat_stripe = _make_mat(Color(0.82, 0.80, 0.68), 0.70, 0.0)
+	_mat_wood_dark = _make_mat(Color(0.22, 0.14, 0.09), 0.84, 0.0)
+	_mat_wood_warm = _make_mat(Color(0.45, 0.28, 0.16), 0.80, 0.0)
+	_mat_cast_iron = _make_mat(Color(0.14, 0.15, 0.17), 0.50, 0.72)
+	_mat_brass = _make_mat(Color(0.68, 0.54, 0.26), 0.35, 0.78)
+
+	_mat_bulb_glow = _make_mat(Color(1.0, 0.92, 0.65), 0.20, 0.0)
+	_mat_bulb_glow.emission_enabled = true
+	_mat_bulb_glow.emission = Color(1.0, 0.86, 0.48)
+	_mat_bulb_glow.emission_energy_multiplier = 2.6
+
+	_mat_win_glow = _make_mat(Color(0.92, 0.80, 0.52), 0.25, 0.0)
+	_mat_win_glow.emission_enabled = true
+	_mat_win_glow.emission = Color(0.90, 0.76, 0.45)
+	_mat_win_glow.emission_energy_multiplier = 0.85
+
+	_mat_win_dark = _make_mat(Color(0.08, 0.09, 0.13), 0.20, 0.15)
+	_mat_trash_can = _make_mat(Color(0.34, 0.36, 0.40), 0.45, 0.72)
+	_mat_trash_bag = _make_mat(Color(0.08, 0.08, 0.10), 0.42, 0.08)
+	_mat_terracotta = _make_mat(Color(0.72, 0.34, 0.18), 0.78, 0.0)
+	_mat_leaf = _make_mat(Color(0.22, 0.46, 0.18), 0.72, 0.0)
+	_mat_tire = _make_mat(Color(0.07, 0.07, 0.08), 0.90, 0.0)
+	_mat_hubcap = _make_mat(Color(0.76, 0.78, 0.82), 0.30, 0.85)
+	_mat_glass = _make_mat(Color(0.14, 0.20, 0.28), 0.12, 0.45)
+
+	_mat_headlight = _make_mat(Color(1.0, 0.96, 0.78), 0.15, 0.0)
+	_mat_headlight.emission_enabled = true
+	_mat_headlight.emission = Color(1.0, 0.94, 0.68)
+	_mat_headlight.emission_energy_multiplier = 3.2
+
+	_mat_taillight = _make_mat(Color(0.95, 0.14, 0.12), 0.15, 0.0)
+	_mat_taillight.emission_enabled = true
+	_mat_taillight.emission = Color(1.0, 0.16, 0.12)
+	_mat_taillight.emission_energy_multiplier = 2.4
 
 
 func _build_chase_environment() -> void:
-	var env := WorldEnvironment.new()
-	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.03, 0.04, 0.08)
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.28, 0.32, 0.44)
-	e.ambient_light_energy = 0.85
-	e.fog_enabled = true
-	e.fog_light_color = Color(0.05, 0.06, 0.11)
-	e.fog_density = 0.022
-	env.environment = e
-	add_child(env)
+	# Reuse Kitchen_Greybox's identical Parisian Night WorldEnvironment when hosted inside Main.tscn
+	# (avoids Godot's duplicate-WorldEnvironment warning); create it if running StreetChaseRun standalone!
+	if get_tree() == null or get_tree().root.find_child("WorldEnvironment", true, false) == null:
+		var sky_mat := ShaderMaterial.new()
+		sky_mat.shader = NIGHT_SKY_SHADER
+		sky_mat.set_shader_parameter("zenith_color", Color(0.014, 0.022, 0.055, 1.0))
+		sky_mat.set_shader_parameter("mid_sky_color", Color(0.03, 0.044, 0.095, 1.0))
+		sky_mat.set_shader_parameter("horizon_color", Color(0.075, 0.088, 0.125, 1.0))
+		sky_mat.set_shader_parameter("ground_color", Color(0.02, 0.022, 0.028, 1.0))
+		sky_mat.set_shader_parameter("moon_dir", Vector3(0.42, 0.62, -0.66))
+		sky_mat.set_shader_parameter("moon_color", Color(0.95, 0.96, 1.0, 1.0))
 
+		var sky := Sky.new()
+		sky.sky_material = sky_mat
+
+		var e := Environment.new()
+		e.background_mode = Environment.BG_SKY
+		e.sky = sky
+		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		e.ambient_light_color = Color(0.24, 0.27, 0.34, 1.0)
+		e.ambient_light_energy = 0.36
+		e.tonemap_mode = Environment.TONE_MAPPER_ACES
+		e.glow_enabled = true
+		e.glow_intensity = 0.72
+		e.glow_bloom = 0.22
+		e.fog_enabled = true
+		e.fog_mode = Environment.FOG_MODE_DEPTH
+		e.fog_light_color = Color(0.06, 0.07, 0.10, 1.0)
+		e.fog_density = 0.40
+		e.fog_sky_affect = 0.06
+		e.fog_depth_begin = 14.0
+		e.fog_depth_end = 52.0
+
+		var env := WorldEnvironment.new()
+		env.name = "ChaseWorldEnvironment"
+		env.environment = e
+		add_child(env)
+
+	# Exact copy of Kitchen_Greybox.tscn's Moonlight DirectionalLight3D!
 	var dir_l := DirectionalLight3D.new()
-	dir_l.rotation_degrees = Vector3(-48.0, 28.0, 0.0)
-	dir_l.light_color = Color(0.85, 0.88, 1.0)
-	dir_l.light_energy = 0.9
+	dir_l.name = "ChaseMoonLight"
+	dir_l.position = Vector3(0.0, 14.0, 0.0)
+	dir_l.basis = Basis(
+		Vector3(0.866025, 0.0, -0.5),
+		Vector3(-0.353553, 0.707107, -0.612372),
+		Vector3(0.353553, 0.707107, 0.612372)
+	)
+	dir_l.light_color = Color(0.58, 0.66, 0.84, 1.0)
+	dir_l.light_energy = 0.34
+	dir_l.shadow_enabled = true
+	dir_l.shadow_bias = 0.06
+	dir_l.directional_shadow_max_distance = 55.0
 	add_child(dir_l)
 
-	_cam = Camera3D.new()
-	_cam.name = "ChaseCamera"
-	_cam.position = Vector3(0.25, 2.35, 5.2)
-	_cam.rotation_degrees = Vector3(-16.0, 0.0, 0.0)
-	_cam.fov = 76.0
-	add_child(_cam)
+
+func _build_static_treadmill_colliders() -> void:
+	# Rock-solid static floor & left building wall so MousePlayer runs & jumps with real physics!
+	var floor_body := StaticBody3D.new()
+	floor_body.name = "TreadmillFloorCollider"
+	floor_body.collision_layer = 1
+	floor_body.collision_mask = 0
+	var fshape := CollisionShape3D.new()
+	var fbox := BoxShape3D.new()
+	fbox.size = Vector3(14.0, 0.4, 24.0)
+	fshape.shape = fbox
+	fshape.position = Vector3(3.0, -0.2, 0.0)
+	floor_body.add_child(fshape)
+
+	# Left Parisian wall collider (keeps Mouse on sidewalk)
+	var lwall := CollisionShape3D.new()
+	var lwbox := BoxShape3D.new()
+	lwbox.size = Vector3(0.5, 5.0, 24.0)
+	lwall.shape = lwbox
+	lwall.position = Vector3(-2.35, 2.5, 0.0)
+	floor_body.add_child(lwall)
+
+	add_child(floor_body)
 
 
-func _build_looping_sidewalk() -> void:
-	var mat_sw := StandardMaterial3D.new()
-	mat_sw.albedo_color = Color(0.42, 0.43, 0.46)
-	mat_sw.roughness = 0.88
-	var mat_road := StandardMaterial3D.new()
-	mat_road.albedo_color = Color(0.14, 0.15, 0.18)
-	mat_road.roughness = 0.92
-	var mat_wall := StandardMaterial3D.new()
-	mat_wall.albedo_color = Color(0.24, 0.20, 0.18)
-	mat_wall.roughness = 0.90
-	var mat_curb := StandardMaterial3D.new()
-	mat_curb.albedo_color = Color(0.82, 0.72, 0.24)
-	var mat_pole := StandardMaterial3D.new()
-	mat_pole.albedo_color = Color(0.16, 0.17, 0.20)
-	mat_pole.metallic = 0.7
+func _add_vbox(parent: Node3D, pos: Vector3, sz: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = sz
+	mi.mesh = bm
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	mi.material_override = mat
+	parent.add_child(mi)
+	return mi
 
-	# 8 looping 12m street segments (96m total seamless Temple Run loop!)
+
+func _add_vcyl(parent: Node3D, pos: Vector3, r_top: float, r_bot: float, h: float, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r_top
+	cm.bottom_radius = r_bot
+	cm.height = h
+	cm.radial_segments = 12
+	mi.mesh = cm
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	mi.material_override = mat
+	parent.add_child(mi)
+	return mi
+
+
+func _build_looping_street() -> void:
+	# 8 seamless 12m Parisian night street segments (96m loop!)
 	for i in 8:
 		var seg := Node3D.new()
+		seg.name = "StreetSeg_%d" % i
 		seg.position = Vector3(0.0, 0.0, 12.0 - float(i) * 12.0)
 		add_child(seg)
 
-		# Sidewalk (X: -2.2 .. +1.7)
-		var sw := MeshInstance3D.new()
-		var swm := BoxMesh.new()
-		swm.size = Vector3(3.9, 0.2, 12.0)
-		sw.mesh = swm
-		sw.position = Vector3(-0.25, -0.1, 0.0)
-		sw.material_override = mat_sw
-		seg.add_child(sw)
+		# 1. Stone Sidewalk (X: -2.15 .. +1.70, top Y = 0.0)
+		_add_vbox(seg, Vector3(-0.22, -0.11, 0.0), Vector3(3.86, 0.22, 12.02), _mat_sidewalk)
+		# Clean stone curb separating sidewalk from asphalt road
+		_add_vbox(seg, Vector3(1.74, -0.09, 0.0), Vector3(0.16, 0.22, 12.02), _mat_curb)
 
-		# Yellow hazard curb line warning of Car Lane!
-		var curb := MeshInstance3D.new()
-		var cm := BoxMesh.new()
-		cm.size = Vector3(0.18, 0.22, 12.0)
-		curb.mesh = cm
-		curb.position = Vector3(1.68, -0.09, 0.0)
-		curb.material_override = mat_curb
-		seg.add_child(curb)
+		# 2. Night Street Asphalt (X: +1.80 .. +9.80, slightly lower than sidewalk)
+		_add_vbox(seg, Vector3(5.80, -0.18, 0.0), Vector3(8.0, 0.20, 12.02), _mat_road)
+		# Dashed road center lines
+		for sz_off: float in [-4.0, 0.0, 4.0]:
+			_add_vbox(seg, Vector3(5.40, -0.075, sz_off), Vector3(0.20, 0.015, 2.1), _mat_stripe)
 
-		# Night Street Car Lane (X: +1.75 .. +7.0)
-		var rd := MeshInstance3D.new()
-		var rdm := BoxMesh.new()
-		rdm.size = Vector3(5.4, 0.16, 12.0)
-		rd.mesh = rdm
-		rd.position = Vector3(4.45, -0.14, 0.0)
-		rd.material_override = mat_road
-		seg.add_child(rd)
+		# 3. Across-Street Sidewalk & Noir Parisian Buildings (X > +9.8)
+		_add_vbox(seg, Vector3(10.55, -0.09, 0.0), Vector3(1.5, 0.22, 12.02), _mat_sidewalk)
+		var bh_right := 7.2 + float(i % 2) * 1.1
+		_add_vbox(seg, Vector3(13.6, bh_right * 0.5, 0.0), Vector3(4.8, bh_right, 11.75), _mat_brick)
+		_add_vbox(seg, Vector3(13.2, bh_right + 0.30, 0.0), Vector3(5.4, 0.32, 12.0), _mat_roof, Vector3(0.0, 0.0, 12.0))
+		for wz_r: float in [-3.4, 0.0, 3.4]:
+			for wy_r: float in [2.35, 4.75]:
+				var lit_r := ((i + int(wy_r) + int(wz_r)) % 2 == 0)
+				_add_vbox(seg, Vector3(11.18, wy_r, wz_r), Vector3(0.10, 1.32, 1.12), _mat_wood_dark)
+				_add_vbox(seg, Vector3(11.14, wy_r, wz_r), Vector3(0.06, 1.10, 0.92), _mat_win_glow if lit_r else _mat_win_dark)
 
-		# Left Brick Building Wall (X = -2.35)
-		var wl := MeshInstance3D.new()
-		var wlm := BoxMesh.new()
-		wlm.size = Vector3(0.5, 5.5, 12.0)
-		wl.mesh = wlm
-		wl.position = Vector3(-2.45, 2.75, 0.0)
-		wl.material_override = mat_wall
-		seg.add_child(wl)
+		# 4. Left Restaurant / Parisian Building Facade (X = -2.35) with Timber Pilasters, Windows & Roof Eave!
+		_add_vbox(seg, Vector3(-3.85, 3.1, 0.0), Vector3(3.4, 6.2, 12.02), _mat_brick)
+		_add_vbox(seg, Vector3(-2.35, 5.95, 0.0), Vector3(1.65, 0.22, 12.04), _mat_roof, Vector3(0.0, 0.0, -18.0))
+		for pz: float in [-4.0, 0.0, 4.0]:
+			_add_vbox(seg, Vector3(-2.12, 3.1, pz), Vector3(0.14, 6.2, 0.24), _mat_wood_dark)
+		for wz_l: float in [-3.0, 3.0]:
+			var lit_l := ((i + (1 if wz_l > 0.0 else 0)) % 2 == 0)
+			for wy_l: float in [2.3, 4.35]:
+				_add_vbox(seg, Vector3(-2.12, wy_l, wz_l), Vector3(0.08, 1.30, 1.14), _mat_wood_dark)
+				_add_vbox(seg, Vector3(-2.09, wy_l, wz_l), Vector3(0.05, 1.10, 0.94), _mat_win_glow if lit_l else _mat_win_dark)
+				_add_vbox(seg, Vector3(-2.04, wy_l - 0.67, wz_l), Vector3(0.18, 0.09, 1.24), _mat_wood_warm)
 
-		# Warm Streetlamp every segment
-		var pole := MeshInstance3D.new()
-		var pm := CylinderMesh.new()
-		pm.top_radius = 0.06
-		pm.bottom_radius = 0.09
-		pm.height = 4.6
-		pole.mesh = pm
-		pole.position = Vector3(-2.0, 2.3, 0.0)
-		pole.material_override = mat_pole
-		seg.add_child(pole)
+		# 5. Tall Vintage Parisian Streetlamp on the Sidewalk Edge (copied from RestaurantMapBuilder!)
+		_add_vcyl(seg, Vector3(1.42, 2.25, 0.0), 0.055, 0.095, 4.5, _mat_cast_iron)
+		_add_vbox(seg, Vector3(1.68, 4.42, 0.0), Vector3(0.68, 0.08, 0.08), _mat_cast_iron)
+		_add_vcyl(seg, Vector3(1.96, 4.28, 0.0), 0.10, 0.28, 0.22, _mat_brass)
+		_add_vcyl(seg, Vector3(1.96, 4.15, 0.0), 0.085, 0.085, 0.12, _mat_bulb_glow)
 
-		var sl := OmniLight3D.new()
-		sl.position = Vector3(-0.8, 4.1, 0.0)
-		sl.light_color = Color(1.0, 0.78, 0.40)
-		sl.light_energy = 2.4
-		sl.omni_range = 10.5
-		seg.add_child(sl)
+		# Warm SpotLight3D illuminating BOTH the sidewalk AND the asphalt road!
+		var lamp_spot := SpotLight3D.new()
+		lamp_spot.position = Vector3(1.82, 4.08, 0.0)
+		lamp_spot.rotation_degrees = Vector3(-86.0, 0.0, 0.0)
+		lamp_spot.light_color = Color(1.0, 0.80, 0.38)
+		lamp_spot.light_energy = 5.4
+		lamp_spot.spot_range = 16.5
+		lamp_spot.spot_angle = 78.0
+		lamp_spot.spot_attenuation = 1.15
+		lamp_spot.shadow_enabled = false
+		seg.add_child(lamp_spot)
+
+		# Soft warm sidewalk fill light on alternating segments so obstacles pop clearly
+		if i % 2 == 0:
+			var fill := OmniLight3D.new()
+			fill.position = Vector3(-0.35, 2.55, 2.5)
+			fill.light_color = Color(1.0, 0.84, 0.54)
+			fill.light_energy = 1.65
+			fill.omni_range = 7.5
+			fill.omni_attenuation = 1.35
+			fill.shadow_enabled = false
+			seg.add_child(fill)
 
 		_tiles.append(seg)
 
 
-func _build_runners() -> void:
-	_mouse_sprite = Sprite3D.new()
-	_mouse_sprite.name = "ChaseMouseSprite"
-	_mouse_sprite.position = Vector3(0.0, 0.34, 0.0)
-	_mouse_sprite.pixel_size = 0.0022
-	_mouse_sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	if ResourceLoader.exists("res://assets/sprites/mouse_walk_5dir.png"):
-		_mouse_sprite.texture = load("res://assets/sprites/mouse_walk_5dir.png") as Texture2D
-		_mouse_sprite.hframes = 4
-		_mouse_sprite.vframes = 5
-		_mouse_sprite.frame_coords = Vector2i(0, 4) # Back view running away!
-	add_child(_mouse_sprite)
+func _build_real_mouse_and_chef() -> void:
+	# 1. Instantiate REAL MousePlayer.tscn — exact same controls, zoom & CameraRig as Act 0 & Act 1!
+	var mp := MOUSE_PLAYER_SCENE.instantiate() as MouseController
+	mp.name = "ChaseMousePlayer"
+	mp.position = Vector3(-0.15, 0.06, 0.0)
+	# Belt starts STOPPED during the 5s free orientation phase!
+	mp.treadmill_drift_z = 0.0
+	mp.infinite_sprint_stamina = true
+	add_child(mp)
+	_mouse = mp
 
+	# Aim MousePlayer's CameraRig straight down the street (-Z) keeping exact Act 0/1 zoom & pitch!
+	if _mouse.billboard_sprite:
+		_mouse.billboard_sprite.facing_angle_rad = PI
+	if _mouse.camera_rig:
+		_mouse.camera_rig._yaw = 0.0
+		_mouse.camera_rig._pitch = deg_to_rad(_mouse.camera_rig.fixed_pitch_deg)
+		if _mouse.camera_rig.camera:
+			_mouse.camera_rig.camera.current = true
+
+	# 2. Scripted Chasing Chef (hidden during 5s Prep, slides out from behind in CHEF_APPEAR!)
 	_chef_sprite = Sprite3D.new()
 	_chef_sprite.name = "ScriptedChasingChef"
-	_chef_sprite.position = Vector3(0.0, 1.15, _chef_dist)
-	_chef_sprite.pixel_size = 0.0085
+	_chef_z = 9.0
+	_chef_x = -0.15
+	_chef_sprite.position = Vector3(_chef_x, 1.05, _chef_z)
+	_chef_sprite.pixel_size = 0.0072
 	_chef_sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	_chef_sprite.shaded = false
+	_chef_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	_chef_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_chef_sprite.visible = false
 	if ResourceLoader.exists("res://assets/sprites/chef_walk_5dir.png"):
 		_chef_sprite.texture = load("res://assets/sprites/chef_walk_5dir.png") as Texture2D
 		_chef_sprite.hframes = 4
 		_chef_sprite.vframes = 5
-		_chef_sprite.frame_coords = Vector2i(0, 4) # Back view chasing!
+		_chef_sprite.frame_coords = Vector2i(0, 0)
 	add_child(_chef_sprite)
+
+	_voice_player = AudioStreamPlayer.new()
+	_voice_player.name = "ChefHeyVoicePlayer"
+	_voice_player.bus = &"Voice"
+	_voice_player.volume_db = 3.0
+	add_child(_voice_player)
+
+
+func _play_chef_hey_voice() -> void:
+	if _voice_player == null:
+		return
+	var res_path := "res://assets/audio/voice/chef_chase_hey.mp3"
+	if FileAccess.file_exists(res_path):
+		var mp3 := AudioStreamMP3.load_from_file(ProjectSettings.globalize_path(res_path))
+		if mp3 != null:
+			_voice_player.stream = mp3
+			_voice_player.play()
+			return
+	var sfx := get_node_or_null("/root/ProceduralAudio")
+	if sfx and sfx.has_method("play_sfx") and _chef_sprite:
+		sfx.play_sfx("alert_sting", _chef_sprite.global_position, 1.0)
 
 
 func _build_chase_hud() -> void:
 	_hud_layer = CanvasLayer.new()
 	_hud_layer.layer = 18
 	add_child(_hud_layer)
+
+	# Subtle red edge vignette when Chef closes in
+	_danger_vignette = ColorRect.new()
+	_danger_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_danger_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_danger_vignette.color = Color(0.85, 0.05, 0.05, 0.0)
+	_hud_layer.add_child(_danger_vignette)
+
+	# Crimson strobe overlay for the "RUN!!" flash phase
+	_run_flash_rect = ColorRect.new()
+	_run_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_run_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_run_flash_rect.color = Color(0.92, 0.04, 0.04, 0.0)
+	_hud_layer.add_child(_run_flash_rect)
+
+	# Big dramatic center label for "HEYYY!!" and "RUN!!"
+	_center_shout_lbl = Label.new()
+	_center_shout_lbl.set_anchors_preset(Control.PRESET_CENTER)
+	_center_shout_lbl.offset_left = -420.0
+	_center_shout_lbl.offset_right = 420.0
+	_center_shout_lbl.offset_top = -90.0
+	_center_shout_lbl.offset_bottom = 90.0
+	_center_shout_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_center_shout_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_center_shout_lbl.add_theme_font_size_override("font_size", 86)
+	_center_shout_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.82, 1.0))
+	_center_shout_lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.01, 0.01, 1.0))
+	_center_shout_lbl.add_theme_constant_override("outline_size", 14)
+	_center_shout_lbl.visible = false
+	_hud_layer.add_child(_center_shout_lbl)
 
 	var vbox := VBoxContainer.new()
 	vbox.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -204,9 +460,9 @@ func _build_chase_hud() -> void:
 	_hud_layer.add_child(vbox)
 
 	_hint_lbl = Label.new()
-	_hint_lbl.text = "🏃 ĐẦU BẾP ĐANG ĐUỔI SÁT LƯNG!!  [A / D] Né vật cản  •  [Space] Nhảy  •  ĐỪNG LÁCH SANG LÀN XE!"
+	_hint_lbl.text = "Thoát ra ngoài phố rồi... nhưng khoan, hình như có tiếng ai phía sau?"
 	_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint_lbl.add_theme_font_size_override("font_size", 18)
+	_hint_lbl.add_theme_font_size_override("font_size", 17)
 	_hint_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.65, 1.0))
 	vbox.add_child(_hint_lbl)
 
@@ -215,89 +471,283 @@ func _build_chase_hud() -> void:
 	_progress_bar.max_value = RUN_DURATION
 	_progress_bar.value = 0.0
 	_progress_bar.custom_minimum_size = Vector2(0, 18)
+	_progress_bar.visible = false
 	vbox.add_child(_progress_bar)
 
+	# 2x-Sized Bottom-Left "Act 2" Black Banner swiping Left -> Right!
+	var pan := PanelContainer.new()
+	pan.anchor_left = 0.0
+	pan.anchor_right = 0.0
+	pan.anchor_top = 1.0
+	pan.anchor_bottom = 1.0
+	pan.offset_left = -520.0
+	pan.offset_right = -20.0
+	pan.offset_top = -152.0
+	pan.offset_bottom = -38.0
+	var bsb := StyleBoxFlat.new()
+	bsb.bg_color = Color(0.02, 0.02, 0.02, 0.94)
+	bsb.content_margin_left = 48.0
+	bsb.content_margin_right = 56.0
+	bsb.content_margin_top = 18.0
+	bsb.content_margin_bottom = 18.0
+	pan.add_theme_stylebox_override("panel", bsb)
+	_hud_layer.add_child(pan)
+	var act2_lbl := Label.new()
+	act2_lbl.text = "Act 2"
+	act2_lbl.add_theme_font_size_override("font_size", 52)
+	act2_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90, 1.0))
+	pan.add_child(act2_lbl)
+	var tw := create_tween()
+	tw.set_trans(Tween.TRANS_CUBIC)
+	tw.set_ease(Tween.EASE_OUT)
+	tw.tween_property(pan, "offset_left", 28.0, 0.60)
+	tw.parallel().tween_property(pan, "offset_right", 390.0, 0.60)
+	tw.tween_interval(2.5)
+	tw.tween_property(pan, "offset_left", -520.0, 0.55)
+	tw.parallel().tween_property(pan, "offset_right", -20.0, 0.55)
 
-func _process(delta: float) -> void:
-	if not _active or _ended:
-		return
-	_elapsed += delta
-	_anim_t += delta
-	if _hit_invuln > 0.0:
-		_hit_invuln = maxf(_hit_invuln - delta, 0.0)
-	if _progress_bar:
-		_progress_bar.value = _elapsed
 
-	# 1. Mouse lateral steering (A/D or Left/Right) + Jump (Space)
-	var steer := 0.0
-	if Input.is_action_pressed("move_left") or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-		steer -= 1.0
-	if Input.is_action_pressed("move_right") or Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-		steer += 1.0
-	_mouse_x = clampf(_mouse_x + steer * 5.2 * delta, SIDEWALK_MIN_X, MAX_X)
-
-	if _mouse_y <= 0.001 and (Input.is_action_just_pressed("jump") or Input.is_key_pressed(KEY_SPACE)):
-		_mouse_vy = 7.6
-	_mouse_vy -= 21.0 * delta
-	_mouse_y = maxf(_mouse_y + _mouse_vy * delta, 0.0)
-	if _mouse_y <= 0.0:
-		_mouse_vy = 0.0
-
-	# Instant death if Mouse steps into the Car Lane!
-	if _mouse_x >= CAR_LANE_X:
-		_finish_lost("ENDING_4_NO_RETURN")
-		return
-
-	# 2. Scroll looping sidewalk tiles
-	for seg in _tiles:
-		seg.position.z += RUN_SPEED * delta
-		if seg.position.z > 18.0:
-			seg.position.z -= 96.0
-
-	# 3. Spawn & scroll sidewalk obstacles + zooming street cars
-	_obs_spawn_timer -= delta
-	if _obs_spawn_timer <= 0.0:
-		_obs_spawn_timer = randf_range(0.75, 1.35)
-		_spawn_obstacle()
-
-	_car_spawn_timer -= delta
-	if _car_spawn_timer <= 0.0:
-		_car_spawn_timer = randf_range(0.95, 1.85)
-		_spawn_street_car()
-
-	for i in range(_obstacles.size() - 1, -1, -1):
-		var ob := _obstacles[i]
-		ob.position.z += RUN_SPEED * delta
-		if absf(ob.position.z) < 0.45 and absf(ob.position.x - _mouse_x) < 0.48 and _mouse_y < 0.52 and _hit_invuln <= 0.0:
-			_hit_invuln = 0.9
-			_chef_dist -= 1.55
+func _enter_phase(next_phase: ChasePhase) -> void:
+	_phase = next_phase
+	_phase_t = 0.0
+	match _phase:
+		ChasePhase.CHEF_APPEAR:
+			# Lock Mouse & CameraRig, swing camera behind Mouse to reveal Chef sliding out!
+			_mouse.velocity = Vector3.ZERO
+			_mouse.treadmill_drift_z = 0.0
+			_mouse.set_physics_process(false)
+			if _mouse.camera_rig:
+				_saved_cam_yaw = _mouse.camera_rig._yaw
+				_mouse.camera_rig.set_process_input(false)
+				if _mouse.camera_rig.has_method("add_trauma"):
+					_mouse.camera_rig.add_trauma(0.42)
+			if _chef_sprite:
+				_chef_sprite.visible = true
+				_chef_x = clampf(_mouse.position.x, -1.35, 1.15)
+				_chef_z = _mouse.position.z + 8.5
+				_chef_sprite.position = Vector3(_chef_x, 1.05, _chef_z)
+				_chef_sprite.frame_coords = Vector2i(0, 0)
+				_chef_sprite.modulate = Color(1.0, 1.0, 1.0, 1.0)
+			if _center_shout_lbl:
+				_center_shout_lbl.text = "HEYYY!!"
+				_center_shout_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.55, 1.0))
+				_center_shout_lbl.visible = true
+			if _hint_lbl:
+				_hint_lbl.text = "ĐẦU BẾP ĐÃ PHÁT HIỆN RA BẠN!!"
+			_play_chef_hey_voice()
+		ChasePhase.RUN_FLASH:
+			# Red strobe + giant "RUN!!" + whip camera forward and unlock Mouse!
+			if _center_shout_lbl:
+				_center_shout_lbl.text = "RUN!!"
+				_center_shout_lbl.add_theme_color_override("font_color", Color(1.0, 0.16, 0.14, 1.0))
+				_center_shout_lbl.visible = true
+			if _hint_lbl:
+				_hint_lbl.text = "🏃 CHẠY NGAY!!  [W] + [Ctrl] Nước rút  •  [Space] Nhảy qua vật cản  •  TRÁNH LÀN XE!"
+			if _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+				_mouse.camera_rig.add_trauma(0.55)
 			var sfx := get_node_or_null("/root/ProceduralAudio")
 			if sfx and sfx.has_method("play_sfx"):
-				sfx.play_sfx("prop_crash", Vector3.ZERO, -2.0)
-			if _chef_dist <= 0.78:
-				_finish_lost("ENDING_4_NO_RETURN")
-				return
-		if ob.position.z > 8.0:
-			ob.queue_free()
-			_obstacles.remove_at(i)
+				sfx.play_sfx("alert_sting", _mouse.global_position, 0.0)
+		ChasePhase.GRACE_RUN:
+			# Unlock full Mouse control + 5.0s head-start grace period!
+			if _run_flash_rect:
+				_run_flash_rect.color.a = 0.0
+			if _center_shout_lbl:
+				_center_shout_lbl.visible = false
+			if _progress_bar:
+				_progress_bar.visible = true
+			_mouse.set_physics_process(true)
+			if _mouse.camera_rig:
+				_mouse.camera_rig._yaw = 0.0
+				_mouse.camera_rig.set_process_input(true)
+			_obs_spawn_timer = 1.6
+		ChasePhase.ACTIVE_CHASE:
+			if _hint_lbl:
+				_hint_lbl.text = "🏃 ĐẦU BẾP ĐANG ĐUỔI SÁT LƯNG!!  [W/A/S/D] Chạy  •  [Ctrl] Nước rút  •  [Space] Nhảy  •  TRÁNH LÀN XE!"
 
+
+func _physics_process(delta: float) -> void:
+	if not _active or _ended or not is_instance_valid(_mouse):
+		return
+
+	_anim_t += delta
+	_phase_t += delta
+	if _hit_invuln > 0.0:
+		_hit_invuln = maxf(_hit_invuln - delta, 0.0)
+
+	# Keep Mouse bounded cleanly inside the sidewalk zone
+	if _mouse.position.x < SIDEWALK_MIN_X:
+		_mouse.position.x = SIDEWALK_MIN_X
+	if _mouse.position.z < MOUSE_MIN_Z:
+		_mouse.position.z = MOUSE_MIN_Z
+		if _mouse.velocity.z < 0.0:
+			_mouse.velocity.z = 0.0
+	if _mouse.position.z > MOUSE_MAX_Z:
+		_mouse.position.z = MOUSE_MAX_Z
+
+	# Ambient Parisian traffic drives by in EVERY phase!
+	_car_spawn_timer -= delta
+	if _car_spawn_timer <= 0.0:
+		_car_spawn_timer = randf_range(0.90, 1.75)
+		_spawn_vintage_car()
 	for j in range(_cars.size() - 1, -1, -1):
 		var c := _cars[j]
-		c.position.z += (RUN_SPEED + 15.0) * delta
-		if c.position.z > 12.0:
+		if not is_instance_valid(c):
+			_cars.remove_at(j)
+			continue
+		var c_speed := float(c.get_meta("car_speed", 18.0))
+		c.position.z += c_speed * delta
+		if _phase == ChasePhase.GRACE_RUN or _phase == ChasePhase.ACTIVE_CHASE:
+			var car_dz := absf(_mouse.position.z - c.position.z)
+			var car_dx := absf(_mouse.position.x - c.position.x)
+			if car_dz < 2.15 and car_dx < 1.15 and _mouse.position.x >= CAR_LANE_X:
+				_play_car_hit_sfx()
+				_finish_lost("ENDING_4_NO_RETURN")
+				return
+			elif car_dz < 1.8 and car_dx < 2.2 and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+				_mouse.camera_rig.add_trauma(0.05 * delta * 60.0)
+		if c.position.z > 24.0 or c.position.z < -76.0:
 			c.queue_free()
 			_cars.remove_at(j)
 
-	# 4. Update runner visuals & scripted Chef recovery
-	_chef_dist = minf(_chef_dist + delta * 0.24, 3.25)
-	if _mouse_sprite:
-		_mouse_sprite.position = Vector3(_mouse_x, 0.34 + _mouse_y, 0.0)
-		_mouse_sprite.frame_coords = Vector2i(int(_anim_t * 14.0) % 4, 4)
+	# === PHASE 1: 5.0s FREE ORIENTATION ===
+	if _phase == ChasePhase.PREP_FREE:
+		_mouse.treadmill_drift_z = 0.0
+		if _mouse.position.x >= CAR_LANE_X - 0.12:
+			_mouse.position.x = CAR_LANE_X - 0.12
+		if _phase_t >= PREP_DURATION:
+			_enter_phase(ChasePhase.CHEF_APPEAR)
+		return
+
+	# === PHASE 2: LOCK CAMERA BEHIND MOUSE -> CHEF SLIDES OUT YELLING "HEYYY!!" ===
+	if _phase == ChasePhase.CHEF_APPEAR:
+		var t := clampf(_phase_t / CHEF_APPEAR_DURATION, 0.0, 1.0)
+		if _mouse.camera_rig:
+			_mouse.camera_rig._yaw = lerp_angle(_mouse.camera_rig._yaw, PI, minf(delta * 9.5, 1.0))
+			_mouse.camera_rig._pitch = lerpf(_mouse.camera_rig._pitch, deg_to_rad(-10.0), minf(delta * 7.0, 1.0))
+		if _chef_sprite:
+			# Slide out aggressively from Z + 8.5 -> Z + 3.6 with braking ease-out!
+			var ease_slide := 1.0 - pow(1.0 - minf(t / 0.55, 1.0), 3.0)
+			_chef_z = lerpf(_mouse.position.z + 8.5, _mouse.position.z + 3.6, ease_slide)
+			_chef_sprite.position = Vector3(_chef_x, 1.05, _chef_z)
+			_chef_sprite.frame_coords = Vector2i(int(_anim_t * 10.0) % 4, 0)
+		if _phase_t >= CHEF_APPEAR_DURATION:
+			_enter_phase(ChasePhase.RUN_FLASH)
+		return
+
+	# === PHASE 3: RED STROBE "RUN!!" + WHIP CAMERA FORWARD ===
+	if _phase == ChasePhase.RUN_FLASH:
+		var t_r := clampf(_phase_t / RUN_FLASH_DURATION, 0.0, 1.0)
+		if _mouse.camera_rig:
+			_mouse.camera_rig._yaw = lerp_angle(_mouse.camera_rig._yaw, 0.0, minf(delta * 14.0, 1.0))
+			_mouse.camera_rig._pitch = lerpf(_mouse.camera_rig._pitch, deg_to_rad(_mouse.camera_rig.fixed_pitch_deg), minf(delta * 12.0, 1.0))
+		if _run_flash_rect:
+			var strobe := 0.42 if int(_phase_t * 14.0) % 2 == 0 else 0.10
+			_run_flash_rect.color.a = strobe * (1.0 - t_r * 0.4)
+		if _phase_t >= RUN_FLASH_DURATION:
+			_enter_phase(ChasePhase.GRACE_RUN)
+		return
+
+	# === PHASE 4 (5.0s GRACE RUN) & PHASE 5 (ACTIVE 26.0s CHASE) ===
+	var is_grace := (_phase == ChasePhase.GRACE_RUN)
+	var scroll_speed := BASE_SCROLL_SPEED
+	if is_grace:
+		var ramp := clampf(_phase_t / GRACE_RUN_DURATION, 0.0, 1.0)
+		scroll_speed = lerpf(1.8, BASE_SCROLL_SPEED, ramp)
+		_mouse.treadmill_drift_z = lerpf(0.0, BASE_TREADMILL_DRIFT, ramp * ramp)
+		if _hint_lbl:
+			var left_s := maxi(ceili(GRACE_RUN_DURATION - _phase_t), 1)
+			_hint_lbl.text = "🏃 CHẠY ĐI!! (%ds chuẩn bị)  [W] + [Ctrl] Nước rút  •  [Space] Nhảy  •  TRÁNH LÀN XE!" % left_s
+		if _phase_t >= GRACE_RUN_DURATION:
+			_enter_phase(ChasePhase.ACTIVE_CHASE)
+	else:
+		_elapsed += delta
+		if _progress_bar:
+			_progress_bar.value = _elapsed
+		var progress_ratio := clampf(_elapsed / RUN_DURATION, 0.0, 1.0)
+		scroll_speed = lerpf(BASE_SCROLL_SPEED, MAX_SCROLL_SPEED, progress_ratio)
+		_mouse.treadmill_drift_z = lerpf(BASE_TREADMILL_DRIFT, MAX_TREADMILL_DRIFT, progress_ratio)
+
+	# 1. Stepping deep into the Car Lane = Instant hit!
+	if _mouse.position.x >= INSTANT_TRAFFIC_X:
+		_play_car_hit_sfx()
+		_finish_lost("ENDING_4_NO_RETURN")
+		return
+
+	# 2. Scroll looping Parisian street segments
+	for seg in _tiles:
+		seg.position.z += scroll_speed * delta
+		if seg.position.z > 18.0:
+			seg.position.z -= 96.0
+
+	# 3. Spawn & scroll real-mesh sidewalk obstacles
+	_obs_spawn_timer -= delta
+	if _obs_spawn_timer <= 0.0:
+		_obs_spawn_timer = randf_range(1.15, 1.85) if is_grace else randf_range(0.95, 1.60)
+		_spawn_obstacle()
+
+	for i in range(_obstacles.size() - 1, -1, -1):
+		var ob := _obstacles[i]
+		if not is_instance_valid(ob):
+			_obstacles.remove_at(i)
+			continue
+		ob.position.z += scroll_speed * delta
+		var dz := _mouse.position.z - ob.position.z
+		var dx := absf(_mouse.position.x - ob.position.x)
+		var ob_h := float(ob.get_meta("obs_height", 0.55))
+		var ob_r := float(ob.get_meta("obs_radius", 0.42))
+		if absf(dz) < ob_r + 0.14 and dx < ob_r + 0.10 and _mouse.position.y < ob_h - 0.08:
+			_mouse.position.z += scroll_speed * delta * 0.85
+			if _hit_invuln <= 0.0:
+				_hit_invuln = 0.65
+				if not is_grace:
+					_chef_z = maxf(_chef_z - 0.65, _mouse.position.z + 0.55)
+				if _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+					_mouse.camera_rig.add_trauma(0.32)
+				var sfx := get_node_or_null("/root/ProceduralAudio")
+				if sfx and sfx.has_method("play_sfx"):
+					sfx.play_sfx("prop_crash", _mouse.global_position, -3.0)
+		if ob.position.z > 10.0:
+			ob.queue_free()
+			_obstacles.remove_at(i)
+
+	# 4. Update Scripted Chasing Chef (runs BEHIND Mouse & CameraRig -> never blocks front view!)
+	var desired_chef_z := clampf(_mouse.position.z + 2.85, 1.85, 5.40)
+	if is_grace:
+		# During 5s grace period, Chef stays at safe tension distance (>= 1.85m behind Mouse!)
+		_chef_z = move_toward(_chef_z, maxf(desired_chef_z, _mouse.position.z + 2.15), delta * 2.0)
+	elif _mouse.position.z > 1.55:
+		_chef_z = move_toward(_chef_z, _mouse.position.z + 0.45, delta * 1.95)
+	else:
+		_chef_z = move_toward(_chef_z, desired_chef_z, delta * 1.15)
+	_chef_x = lerpf(_chef_x, clampf(_mouse.position.x, -1.55, 1.35), delta * 4.5)
+
+	var gap := _chef_z - _mouse.position.z
+	if not is_grace and gap <= 0.72:
+		_finish_lost("ENDING_4_NO_RETURN")
+		return
+
 	if _chef_sprite:
-		_chef_sprite.position = Vector3(lerpf(_chef_sprite.position.x, _mouse_x, delta * 5.0), 1.15, _chef_dist)
-		_chef_sprite.frame_coords = Vector2i(int(_anim_t * 10.0) % 4, 4)
-	if _cam:
-		_cam.position.x = lerpf(_cam.position.x, _mouse_x * 0.55 + 0.25, delta * 6.0)
+		_chef_sprite.position = Vector3(_chef_x, 1.05 + absf(sin(_anim_t * 11.0)) * 0.05, _chef_z)
+		var cam := _mouse.camera_rig.camera if _mouse.camera_rig else null
+		if cam:
+			var cam_local_z := to_local(cam.global_position).z
+			var row := 0 if cam_local_z < _chef_z else 4
+			_chef_sprite.frame_coords = Vector2i(int(_anim_t * 11.0) % 4, row)
+			var cam_dist := cam.global_position.distance_to(_chef_sprite.global_position)
+			var alpha := clampf((cam_dist - 0.65) / 0.85, 0.12, 1.0)
+			_chef_sprite.modulate = Color(1.0, 1.0, 1.0, alpha)
+
+	_footstep_timer -= delta
+	if _footstep_timer <= 0.0:
+		_footstep_timer = 0.28
+		var sfx_f := get_node_or_null("/root/ProceduralAudio")
+		if sfx_f and sfx_f.has_method("play_sfx") and _chef_sprite:
+			sfx_f.play_sfx("chef_step", _chef_sprite.global_position, clampf(-12.0 + (3.0 - gap) * 3.0, -14.0, -2.0))
+
+	if _danger_vignette:
+		var danger := 0.0 if is_grace else clampf((1.85 - gap) / 1.15, 0.0, 1.0)
+		_danger_vignette.color.a = danger * (0.18 + 0.08 * sin(_anim_t * 14.0))
 
 	# 5. Victory at end of street!
 	if _elapsed >= RUN_DURATION:
@@ -307,39 +757,158 @@ func _process(delta: float) -> void:
 
 
 func _spawn_obstacle() -> void:
-	var lane_xs := [-1.15, -0.05, 1.05]
+	var lane_xs: Array[float] = [-1.25, -0.15, 0.92]
 	var ox: float = lane_xs[randi() % lane_xs.size()]
-	var ob := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.68, 0.52, 0.56)
-	ob.mesh = bm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.54, 0.34, 0.16) if (randi() % 2 == 0) else Color(0.28, 0.34, 0.38)
-	ob.material_override = m
-	ob.position = Vector3(ox, 0.26, -54.0)
+	var kind := randi() % 5
+
+	var ob := StaticBody3D.new()
+	ob.collision_layer = 1
+	ob.collision_mask = 0
+	ob.position = Vector3(ox, 0.0, -56.0)
 	add_child(ob)
+
+	var col := CollisionShape3D.new()
+	var cbox := BoxShape3D.new()
+
+	match kind:
+		0:
+			# Real KayKit Wooden Crate (jumpable!)
+			_attach_gltf(ob, "res://assets/models/kaykit_restaurant/crate.gltf", 0.62, Vector3(0.0, randf_range(-20.0, 20.0), 0.0))
+			cbox.size = Vector3(0.62, 0.44, 0.62)
+			col.position = Vector3(0.0, 0.22, 0.0)
+			ob.set_meta("obs_height", 0.44)
+			ob.set_meta("obs_radius", 0.36)
+		1:
+			# Real KayKit Chair Stool tipped over on sidewalk (low jumpable!)
+			_attach_gltf(ob, "res://assets/models/kaykit_restaurant/chair_stool.gltf", 0.78, Vector3(72.0, randf_range(-40.0, 40.0), 0.0), Vector3(0.0, 0.22, 0.0))
+			cbox.size = Vector3(0.54, 0.36, 0.54)
+			col.position = Vector3(0.0, 0.18, 0.0)
+			ob.set_meta("obs_height", 0.36)
+			ob.set_meta("obs_radius", 0.32)
+		2:
+			# Alley Metal Trash Can + Lid + Glossy Black Trash Bag
+			_add_vcyl(ob, Vector3(0.0, 0.24, 0.0), 0.28, 0.24, 0.48, _mat_trash_can)
+			_add_vcyl(ob, Vector3(0.0, 0.50, 0.0), 0.31, 0.31, 0.04, _mat_cast_iron)
+			var bag := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.22
+			sm.height = 0.34
+			bag.mesh = sm
+			bag.position = Vector3(0.32, 0.16, 0.12)
+			bag.material_override = _mat_trash_bag
+			ob.add_child(bag)
+			cbox.size = Vector3(0.60, 0.52, 0.58)
+			col.position = Vector3(0.05, 0.26, 0.0)
+			ob.set_meta("obs_height", 0.52)
+			ob.set_meta("obs_radius", 0.36)
+		3:
+			# Low-Poly Terracotta Potted Plant (frustum pot + foliage crown)
+			_add_vcyl(ob, Vector3(0.0, 0.19, 0.0), 0.24, 0.16, 0.38, _mat_terracotta)
+			for loff: Vector3 in [Vector3(0.0, 0.48, 0.0), Vector3(0.14, 0.42, 0.08), Vector3(-0.14, 0.43, -0.06)]:
+				var leaf := MeshInstance3D.new()
+				var lm := SphereMesh.new()
+				lm.radius = 0.19
+				lm.height = 0.34
+				lm.radial_segments = 8
+				lm.rings = 5
+				leaf.mesh = lm
+				leaf.position = loff
+				leaf.material_override = _mat_leaf
+				ob.add_child(leaf)
+			cbox.size = Vector3(0.50, 0.54, 0.50)
+			col.position = Vector3(0.0, 0.27, 0.0)
+			ob.set_meta("obs_height", 0.54)
+			ob.set_meta("obs_radius", 0.32)
+		_:
+			# Vintage Wooden Barrel with Cast-Iron Hoops
+			_add_vcyl(ob, Vector3(0.0, 0.30, 0.0), 0.30, 0.28, 0.60, _mat_wood_dark)
+			_add_vcyl(ob, Vector3(0.0, 0.16, 0.0), 0.315, 0.315, 0.05, _mat_cast_iron)
+			_add_vcyl(ob, Vector3(0.0, 0.46, 0.0), 0.315, 0.315, 0.05, _mat_cast_iron)
+			cbox.size = Vector3(0.62, 0.60, 0.62)
+			col.position = Vector3(0.0, 0.30, 0.0)
+			ob.set_meta("obs_height", 0.60)
+			ob.set_meta("obs_radius", 0.36)
+
+	col.shape = cbox
+	ob.add_child(col)
 	_obstacles.append(ob)
 
 
-func _spawn_street_car() -> void:
+func _attach_gltf(parent: Node3D, res_path: String, scale_val: float, rot_deg: Vector3 = Vector3.ZERO, offset: Vector3 = Vector3.ZERO) -> void:
+	if ResourceLoader.exists(res_path):
+		var ps := load(res_path) as PackedScene
+		if ps:
+			var inst := ps.instantiate() as Node3D
+			if inst:
+				inst.scale = Vector3(scale_val, scale_val, scale_val)
+				inst.rotation_degrees = rot_deg
+				inst.position = offset
+				parent.add_child(inst)
+				return
+	# Fallback crate if gltf missing
+	_add_vbox(parent, Vector3(0.0, 0.22, 0.0), Vector3(0.56, 0.44, 0.56), _mat_wood_warm)
+
+
+func _spawn_vintage_car() -> void:
 	var car := Node3D.new()
-	car.position = Vector3(3.15, 0.55, -62.0)
+	var near_lane := (randi() % 100) < 62
+	var lane_x := 3.45 if near_lane else 7.25
+	var start_z := -64.0 if near_lane else 18.0
+	var speed := randf_range(17.5, 23.0) if near_lane else randf_range(-19.0, -14.0)
+	car.position = Vector3(lane_x, -0.05, start_z)
+	if not near_lane:
+		car.rotation_degrees.y = 180.0
+	car.set_meta("car_speed", speed)
 	add_child(car)
-	var body := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(1.65, 1.05, 3.4)
-	body.mesh = bm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.18, 0.22, 0.32)
-	body.material_override = m
-	car.add_child(body)
-	var hl := OmniLight3D.new()
-	hl.position = Vector3(0.0, 0.0, 1.9)
-	hl.light_color = Color(1.0, 0.94, 0.72)
-	hl.light_energy = 4.5
-	hl.omni_range = 8.0
-	car.add_child(hl)
+
+	var paint_palette: Array[Color] = [
+		Color(0.14, 0.22, 0.38), # Midnight Navy
+		Color(0.48, 0.13, 0.14), # Parisian Burgundy
+		Color(0.76, 0.72, 0.60), # Vintage Cream
+		Color(0.16, 0.30, 0.22), # Classic Forest Green
+		Color(0.28, 0.30, 0.34), # Charcoal Slate
+	]
+	var mat_paint := _make_mat(paint_palette[randi() % paint_palette.size()], 0.35, 0.35)
+
+	# Lower chassis body
+	_add_vbox(car, Vector3(0.0, 0.52, 0.0), Vector3(1.72, 0.62, 3.85), mat_paint)
+	# Upper passenger cabin + reflective windows
+	_add_vbox(car, Vector3(0.0, 1.06, -0.18), Vector3(1.48, 0.54, 1.95), mat_paint)
+	_add_vbox(car, Vector3(0.0, 1.06, -0.18), Vector3(1.52, 0.40, 1.72), _mat_glass)
+	_add_vbox(car, Vector3(0.0, 1.06, -0.18), Vector3(1.34, 0.40, 1.99), _mat_glass)
+	# Front & Rear chrome bumpers
+	_add_vbox(car, Vector3(0.0, 0.28, 1.96), Vector3(1.78, 0.14, 0.12), _mat_hubcap)
+	_add_vbox(car, Vector3(0.0, 0.28, -1.96), Vector3(1.78, 0.14, 0.12), _mat_hubcap)
+
+	# 4 Wheels + Silver Hubcaps
+	for wx: float in [-0.84, 0.84]:
+		for wz: float in [-1.18, 1.18]:
+			_add_vcyl(car, Vector3(wx, 0.30, wz), 0.30, 0.30, 0.22, _mat_tire, Vector3(0.0, 0.0, 90.0))
+			_add_vcyl(car, Vector3(wx + (0.11 if wx > 0.0 else -0.11), 0.30, wz), 0.16, 0.16, 0.04, _mat_hubcap, Vector3(0.0, 0.0, 90.0))
+
+	# 2 Glowing Round Headlights (+Z front) + 2 Red Taillights (-Z rear)
+	for lx: float in [-0.58, 0.58]:
+		_add_vcyl(car, Vector3(lx, 0.56, 1.93), 0.11, 0.11, 0.08, _mat_headlight, Vector3(90.0, 0.0, 0.0))
+		_add_vbox(car, Vector3(lx, 0.54, -1.93), Vector3(0.24, 0.12, 0.06), _mat_taillight)
+
+	# Working SpotLight3D headlight beam lighting up the asphalt ahead of the car!
+	var beam := SpotLight3D.new()
+	beam.position = Vector3(0.0, 0.58, 1.98)
+	beam.rotation_degrees = Vector3(-12.0, 180.0, 0.0)
+	beam.light_color = Color(1.0, 0.94, 0.72)
+	beam.light_energy = 6.5
+	beam.spot_range = 16.0
+	beam.spot_angle = 48.0
+	beam.shadow_enabled = false
+	car.add_child(beam)
+
 	_cars.append(car)
+
+
+func _play_car_hit_sfx() -> void:
+	var sfx := get_node_or_null("/root/ProceduralAudio")
+	if sfx and sfx.has_method("play_sfx") and is_instance_valid(_mouse):
+		sfx.play_sfx("prop_crash", _mouse.global_position, 0.0)
 
 
 func _finish_lost(reason: String) -> void:
