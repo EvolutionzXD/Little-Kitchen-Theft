@@ -1520,6 +1520,36 @@
           "duration": 4.0
         }
       ]
+    },
+    "act2_street_prep": {
+      "one_shot": false,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Không khí ngoài phố dễ thở thật... khoan đã. Bạn có nghe thấy tiếng bước chân phía sau không?",
+          "voice_en": "Fresh air at last... wait. Do you hear footsteps behind us?",
+          "audio": "res://assets/audio/voice/subconscious_act2_prep.mp3",
+          "rate": "-10%",
+          "pitch": "+0Hz",
+          "duration": 4.2
+        }
+      ]
+    },
+    "act2_chef_behind": {
+      "one_shot": false,
+      "priority": 4,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Thôi xong... ổng thấy tụi mình rồi! CHẠY NGAY!!",
+          "voice_en": "Oh no... he saw us! RUN!!",
+          "audio": "res://assets/audio/voice/subconscious_act2_behind.mp3",
+          "rate": "+4%",
+          "pitch": "+2Hz",
+          "duration": 2.4
+        }
+      ]
     }
   },
   "chef_mutters": {

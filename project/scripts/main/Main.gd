@@ -388,6 +388,15 @@ func _launch_temple_run_chase(victory_ending_id: String, stats: Dictionary) -> v
 		chef_ai.set_ai_active(false)
 	if prototype_hud:
 		prototype_hud.visible = false
+	for a_node in get_tree().get_nodes_in_group("alley_intro_sequence"):
+		if a_node and a_node.has_method("_set_alley_crickets_active"):
+			a_node.call("_set_alley_crickets_active", false)
+	var alley_fallback := get_node_or_null("Kitchen_Greybox/AlleyIntroSequence")
+	if alley_fallback and alley_fallback.has_method("_set_alley_crickets_active"):
+		alley_fallback.call("_set_alley_crickets_active", false)
+	var bgm_idx := AudioServer.get_bus_index("BGM")
+	if bgm_idx >= 0:
+		AudioServer.set_bus_mute(bgm_idx, false)
 
 	var chase := STREET_CHASE_SCENE.instantiate()
 	chase.name = "ActiveStreetChaseRun"
