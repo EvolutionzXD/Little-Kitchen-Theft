@@ -57,6 +57,8 @@ var _subconscious_voice: Node = null
 var _stood_on_barrel: bool = false
 var _jumped_from_barrel: bool = false
 var _barrel_fail_count: int = 0
+var _alley_idle_barrel_timer: float = 0.0
+var _barrel_idle_hint_played: bool = false
 var _first_pebble_praised: bool = false
 var _tiny_can_roasted: bool = false
 
@@ -208,6 +210,8 @@ func reset_intro() -> void:
 	_stood_on_barrel = false
 	_jumped_from_barrel = false
 	_barrel_fail_count = 0
+	_alley_idle_barrel_timer = 0.0
+	_barrel_idle_hint_played = false
 	_first_pebble_praised = false
 	_tiny_can_roasted = false
 	_sub_bar_swiped_up = false
@@ -379,6 +383,7 @@ func _process(delta: float) -> void:
 		IntroPhase.OUTSIDE_LOCKED:
 			_update_paint_can_prompt()
 			_update_parkour_miss_hint()
+			_update_barrel_idle_hint(delta)
 			_check_tiny_can_near_vent()
 		IntroPhase.PAINT_CAN_FALLING:
 			_step_paint_can_fall(delta)
@@ -575,6 +580,18 @@ func _update_subtitle_swipe_layout() -> void:
 	_sub_bar_tween.set_ease(Tween.EASE_OUT)
 	_sub_bar_tween.tween_property(_cutscene_sub_bar, "offset_top", target_top, 0.24)
 	_sub_bar_tween.tween_property(_cutscene_sub_bar, "offset_bottom", target_bot, 0.24)
+
+
+func _update_barrel_idle_hint(delta: float) -> void:
+	if _barrel_idle_hint_played or _stood_on_barrel or _mouse == null or not is_instance_valid(_mouse):
+		return
+	if not _mouse.is_physics_processing():
+		return
+	_alley_idle_barrel_timer += delta
+	# After 2.5 minutes (150s) wandering in the alley without ever climbing the barrel -> playful hint!
+	if _alley_idle_barrel_timer >= 150.0:
+		_barrel_idle_hint_played = true
+		_play_voice("alley_barrel_idle_hint", true)
 
 
 func _update_parkour_miss_hint() -> void:

@@ -1487,6 +1487,39 @@
           "duration": 2.8
         }
       ]
+    },
+    "alley_barrel_idle_hint": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Thử tìm một lối leo lên xem nào.",
+          "voice_en": "Try to find a path.",
+          "audio": "res://assets/audio/voice/subconscious_barrel_idle_1.mp3",
+          "rate": "-6%",
+          "pitch": "+0Hz",
+          "duration": 2.5
+        },
+        {
+          "speaker": "auto",
+          "text": "Thấy cái thùng tròn ở cuối hẻm kia không?",
+          "voice_en": "See the barrel at the end of the alley?",
+          "audio": "res://assets/audio/voice/subconscious_barrel_idle_2.mp3",
+          "rate": "-6%",
+          "pitch": "+1Hz",
+          "duration": 3.0
+        },
+        {
+          "speaker": "auto",
+          "text": "Tui là tiềm thức chứ không phải giáo viên mầm non đâu nhé, bạn hiền!",
+          "voice_en": "I am your subconscious, not your kindergarten teacher, mate!",
+          "audio": "res://assets/audio/voice/subconscious_barrel_idle_3.mp3",
+          "rate": "-4%",
+          "pitch": "+2Hz",
+          "duration": 4.0
+        }
+      ]
     }
   },
   "chef_mutters": {

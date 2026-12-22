@@ -16,9 +16,10 @@ extends Node3D
 signal act0_finished
 
 const EYELID_SHADER := preload("res://shaders/eyelid_wakeup.gdshader")
-const LOOSE_VENT_POS := Vector3(-2.0, 0.34, -12.75)
-const SPAWN_SCENT_END := Vector3(5.2, 0.34, -14.50)
-const SCENT_PUFF_COUNT: int = 22
+const LOOSE_VENT_POS := Vector3(-2.0, 0.36, -12.75)
+const ALLEY_BEND_POS := Vector3(-2.0, 0.42, -14.50)
+const SPAWN_SCENT_END := Vector3(5.2, 0.36, -14.50)
+const THREAD_SEGMENTS: int = 56
 
 var _mouse: MouseController = null
 var _voice: Node = null
@@ -41,9 +42,10 @@ var _paws_rect: TextureRect = null
 var _act_banner: PanelContainer = null
 var _skip_lbl: Label = null
 
-# Dynamic Vent-to-Mouse wavy golden cheese scent ribbon!
-var _scent_root: Node3D = null
-var _scent_puffs: Array[Sprite3D] = []
+# Dynamic Vent -> Alley Bend -> Spawn thin thread-like golden cheese scent ribbon!
+var _scent_mesh_inst: MeshInstance3D = null
+var _scent_imm: ImmediateMesh = null
+var _scent_mat: StandardMaterial3D = null
 var _scent_time: float = 0.0
 var _scent_alpha: float = 0.0
 var _scent_target_alpha: float = 0.0
@@ -90,22 +92,22 @@ func _build_act0_overlay_ui() -> void:
 	_eyelid_rect.material = _eyelid_mat
 	_ui_layer.add_child(_eyelid_rect)
 
-	# 2. Enlarged Close-Up First-Person Mouse Paws Overlay (closer to center, palm-focused!)
+	# 2. Full-Frame Zoomed Pixelated Mouse Paws Overlay (fits screen width cleanly!)
 	_paws_rect = TextureRect.new()
 	_paws_rect.name = "MouseFirstPersonPaws"
-	_paws_rect.anchor_left = 0.08
-	_paws_rect.anchor_right = 0.92
-	_paws_rect.anchor_top = 0.06
-	_paws_rect.anchor_bottom = 1.12
-	_paws_rect.offset_top = 520.0
-	_paws_rect.offset_bottom = 520.0
+	_paws_rect.anchor_left = 0.0
+	_paws_rect.anchor_right = 1.0
+	_paws_rect.anchor_top = 0.0
+	_paws_rect.anchor_bottom = 1.0
+	_paws_rect.offset_top = 560.0
+	_paws_rect.offset_bottom = 560.0
 	_paws_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_paws_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_paws_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_paws_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Ultra-subtle pixelation shader for crisp stylized indie feel on the 1st-person mouse paws!
+	# Crisp retro pixelation shader (160x90) for stylized indie feel on the 1st-person mouse paws!
 	var pix_sh := Shader.new()
 	pix_sh.code = """shader_type canvas_item;
-uniform vec2 pixel_grid = vec2(420.0, 236.0);
+uniform vec2 pixel_grid = vec2(160.0, 90.0);
 void fragment() {
 	vec2 q_uv = floor(UV * pixel_grid) / pixel_grid;
 	COLOR = texture(TEXTURE, q_uv);
@@ -171,29 +173,47 @@ func _reload_paws_texture() -> void:
 
 
 func _build_vent_to_mouse_scent_ribbon() -> void:
-	# Continuous wavy golden smoke trail connecting LOOSE_VENT_POS directly to Mouse's nose!
-	_scent_root = Node3D.new()
-	_scent_root.name = "CheeseScentRibbonToMouse"
-	add_child(_scent_root)
+	# Ultra-thin delicate golden incense-smoke thread following VENT -> (-2.0, -14.5) -> SPAWN!
+	_scent_imm = ImmediateMesh.new()
+	_scent_mat = StandardMaterial3D.new()
+	_scent_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_scent_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_scent_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_scent_mat.vertex_color_use_as_albedo = true
+	_scent_mat.albedo_color = Color(1.0, 0.90, 0.45, 0.85)
+	_scent_mat.emission_enabled = true
+	_scent_mat.emission = Color(1.0, 0.84, 0.32)
+	_scent_mat.emission_energy_multiplier = 0.65
 
-	var puff_img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	for y in 64:
-		for x in 64:
-			var d := Vector2((float(x) - 31.5) / 31.5, (float(y) - 31.5) / 31.5).length()
-			var a := clampf(pow(maxf(1.0 - d, 0.0), 1.9), 0.0, 1.0)
-			puff_img.set_pixel(x, y, Color(1.0, 0.90, 0.45, a))
-	var puff_tex := ImageTexture.create_from_image(puff_img)
+	_scent_mesh_inst = MeshInstance3D.new()
+	_scent_mesh_inst.name = "CheeseScentThreadMesh"
+	_scent_mesh_inst.mesh = _scent_imm
+	_scent_mesh_inst.material_override = _scent_mat
+	_scent_mesh_inst.visible = false
+	add_child(_scent_mesh_inst)
 
-	_scent_puffs.clear()
-	for i in SCENT_PUFF_COUNT:
-		var sp := Sprite3D.new()
-		sp.texture = puff_tex
-		sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		sp.pixel_size = 0.0085
-		sp.modulate = Color(1.0, 0.88, 0.36, 0.0)
-		sp.visible = false
-		_scent_root.add_child(sp)
-		_scent_puffs.append(sp)
+
+func _sample_scent_path(u: float) -> Vector3:
+	# Smoothly curved 2-segment route matching user's sketch:
+	# 0.00..0.22: VENT (-2.0, -12.75) -> ALLEY_BEND (-2.0, -14.50)
+	# 0.22..1.00: ALLEY_BEND (-2.0, -14.50) -> SPAWN (5.2, -14.50)
+	var split := 0.22
+	var base_p: Vector3
+	if u < split:
+		var t1 := u / split
+		base_p = LOOSE_VENT_POS.lerp(ALLEY_BEND_POS, t1)
+	else:
+		var t2 := (u - split) / (1.0 - split)
+		base_p = ALLEY_BEND_POS.lerp(SPAWN_SCENT_END, t2)
+	# Soft corner rounding around the 90-degree bend + delicate wispy thread wave
+	var bend_dist := absf(u - split)
+	if bend_dist < 0.08:
+		var corner_u := 1.0 - (bend_dist / 0.08)
+		base_p.x += corner_u * 0.28
+		base_p.z += corner_u * 0.22
+	var wave_y := sin(u * TAU * 3.5 - _scent_time * 2.4) * 0.055 + sin(u * PI) * 0.06
+	var wave_z := cos(u * TAU * 2.5 - _scent_time * 1.9) * 0.045
+	return base_p + Vector3(0.0, wave_y, wave_z)
 
 
 func start_act0() -> void:
@@ -297,36 +317,32 @@ func _update_vent_to_mouse_scent_ribbon(delta: float) -> void:
 					_smell_source_played = true
 					_play_cue("act0_smell_source")
 
-	_scent_alpha = move_toward(_scent_alpha, _scent_target_alpha, delta * 0.85)
+	_scent_alpha = move_toward(_scent_alpha, _scent_target_alpha, delta * 0.90)
+	if _scent_mesh_inst == null or _scent_imm == null:
+		return
 	if _scent_alpha <= 0.005:
-		for sp in _scent_puffs:
-			if sp.visible:
-				sp.visible = false
+		_scent_mesh_inst.visible = false
 		return
 
 	_scent_time += delta
-	# Fixed golden aroma route stretching from Loose Vent (-2.0, -12.75) to Spawn (5.2, -14.5) for Mouse to follow!
-	var line_vec := SPAWN_SCENT_END - LOOSE_VENT_POS
-	var side_dir := line_vec.cross(Vector3.UP).normalized()
-	if side_dir.length_squared() < 0.01:
-		side_dir = Vector3(0.0, 0.0, 1.0)
+	_scent_mesh_inst.visible = true
+	_scent_imm.clear_surfaces()
+	_scent_imm.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 
-	var mouse_pos := _mouse.global_position if (_mouse and is_instance_valid(_mouse)) else SPAWN_SCENT_END
-	for i in _scent_puffs.size():
-		var sp := _scent_puffs[i]
-		var u := fmod(float(i) / float(SCENT_PUFF_COUNT) + _scent_time * 0.18, 1.0)
-		var base_p := LOOSE_VENT_POS.lerp(SPAWN_SCENT_END, u)
-		var wave_y := sin(u * TAU * 2.2 - _scent_time * 2.6) * 0.14 + sin(u * PI) * 0.20
-		var wave_s := cos(u * TAU * 1.6 - _scent_time * 2.2) * 0.14
-		var final_p := base_p + Vector3(0.0, wave_y, 0.0) + side_dir * wave_s
-		sp.global_position = final_p
-		# Smoothly dissolve puffs as Mouse walks right through/past them along the trail!
-		var d_mouse := Vector2(final_p.x - mouse_pos.x, final_p.z - mouse_pos.z).length()
-		var prox_fade := clampf((d_mouse - 0.55) / 1.15, 0.0, 1.0) if not _playing else 1.0
-		var edge_fade := sin(u * PI)
-		sp.visible = true
-		sp.scale = Vector3.ONE * lerpf(0.70, 1.38, edge_fade)
-		sp.modulate = Color(1.0, 0.88, 0.36, 0.44 * edge_fade * prox_fade * _scent_alpha)
+	# Delicate thin thread (~4cm wide) with gentle traveling shimmer pulses from Vent -> Spawn!
+	var half_w := 0.022
+	for i in range(THREAD_SEGMENTS + 1):
+		var u := float(i) / float(THREAD_SEGMENTS)
+		var p := _sample_scent_path(u)
+		var edge_a := sin(u * PI)
+		var shimmer := 0.55 + 0.45 * sin(u * TAU * 4.0 - _scent_time * 3.2)
+		var a := clampf(0.72 * edge_a * shimmer * _scent_alpha, 0.0, 0.85)
+		var col := Color(1.0, 0.90, 0.46, a)
+		_scent_imm.surface_set_color(col)
+		_scent_imm.surface_add_vertex(p + Vector3(0.0, half_w, 0.0))
+		_scent_imm.surface_set_color(col)
+		_scent_imm.surface_add_vertex(p + Vector3(0.0, -half_w, 0.0))
+	_scent_imm.surface_end()
 
 
 func _step_eyelid_animation() -> void:
@@ -367,9 +383,9 @@ func _step_camera_and_paws(delta: float) -> void:
 		_fp_cam.rotation.y = lerp_angle(_fp_cam.rotation.y, _cam_target_yaw, 1.0 - exp(-2.6 * delta))
 		_fp_cam.rotation.x = lerpf(_fp_cam.rotation.x, _cam_target_pitch, 1.0 - exp(-2.6 * delta))
 	if _paws_rect:
-		# Smooth steady rise + ultra-gentle breathing sine bob (3.5px, slow 1.8 rad/s) when raised!
+		# Smooth steady rise + ultra-faint breathing sine bob (1.5px, slow 1.4 rad/s) when raised!
 		var cur_y := lerpf(_paws_rect.offset_top, _paws_target_y, 1.0 - exp(-4.5 * delta))
-		var gentle_sin := sin(_t * 1.8) * 3.5 if _paws_target_y < 100.0 else 0.0
+		var gentle_sin := sin(_t * 1.4) * 1.5 if _paws_target_y < 100.0 else 0.0
 		_paws_rect.offset_top = cur_y + gentle_sin
 		_paws_rect.offset_bottom = cur_y + gentle_sin
 
