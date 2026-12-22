@@ -21,6 +21,40 @@ var _is_mouse_near: bool = false
 var _tiny_prompt_lbl: Label3D = null
 var _shared_outline_mat: ShaderMaterial = null
 
+# Global single-closest [E] prompt arbitration (only ONE closest [E] shows & triggers at a time!)
+static var _arb_frame: int = -1
+static var _best_candidate: Object = null
+static var _best_dist: float = 99999.0
+static var _prev_best_candidate: Object = null
+
+
+static func report_prompt_candidate(candidate: Object, dist: float) -> bool:
+	var f := Engine.get_process_frames()
+	if f != _arb_frame:
+		_prev_best_candidate = _best_candidate
+		_best_candidate = null
+		_best_dist = 99999.0
+		_arb_frame = f
+	if dist < _best_dist:
+		_best_dist = dist
+		_best_candidate = candidate
+	# Winner from previous completed frame (or current if first candidate) -> zero flicker!
+	if _prev_best_candidate != null and is_instance_valid(_prev_best_candidate):
+		return _prev_best_candidate == candidate
+	return _best_candidate == candidate
+
+
+static func is_best_prompt_candidate(candidate: Object) -> bool:
+	if _prev_best_candidate != null and is_instance_valid(_prev_best_candidate):
+		return _prev_best_candidate == candidate
+	return _best_candidate == candidate
+
+
+func get_mouse_dist_xz() -> float:
+	if _mouse == null or not is_instance_valid(_mouse):
+		return 99999.0
+	return Vector2(_mouse.global_position.x - global_position.x, _mouse.global_position.z - global_position.z).length()
+
 
 func bind_mouse(mouse: MouseController) -> void:
 	_mouse = mouse

@@ -28,7 +28,8 @@ func _process(_delta: float) -> void:
 		set_tiny_prompt_visible(false)
 		_is_mouse_near = false
 		return
-	var now_near := is_mouse_in_range()
+	var in_rng := is_mouse_in_range()
+	var now_near := in_rng and InteractableBase.report_prompt_candidate(self, get_mouse_dist_xz())
 	set_tiny_prompt_visible(now_near, tiny_prompt_text)
 	_is_mouse_near = now_near
 

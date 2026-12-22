@@ -28,6 +28,7 @@ var _identity_unlocked: bool = false
 
 
 func _ready() -> void:
+	add_to_group("subconscious_voice")
 	_ensure_voice_bus()
 	_player = AudioStreamPlayer.new()
 	_player.name = "SubconsciousVoicePlayer"
@@ -50,6 +51,10 @@ func is_subtitle_visible() -> bool:
 
 func is_playing_voice() -> bool:
 	return (_active_line_idx >= 0) or (_player != null and _player.playing)
+
+
+func unlock_identity() -> void:
+	_identity_unlocked = true
 
 
 func _ensure_voice_bus() -> void:
@@ -110,6 +115,10 @@ func reset_cues() -> void:
 		_player.stop()
 	if _ui_layer:
 		_ui_layer.visible = false
+
+
+func play_event(cue_id: String, force_one_shot: bool = false) -> void:
+	play_cue(cue_id, force_one_shot)
 
 
 func play_cue(cue_id: String, force_one_shot: bool = false) -> void:

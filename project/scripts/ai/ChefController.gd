@@ -279,6 +279,13 @@ var _cross_room_total_timer: float = 0.0
 var _cross_scan_base_facing: float = 0.0
 var _cross_point_hide_rolled: bool = false
 
+# Hello Neighbor "GASP!" sting & Hotpot Nausea WC Smash state
+var _gasp_cooldown: float = 0.0
+var _gasp_player: AudioStreamPlayer = null
+var _nausea_active: bool = false
+var _nausea_stage: int = 0
+var _nausea_timer: float = 0.0
+
 
 func _ready() -> void:
 	_grid_pathfinder = ChefGridPathfinder.new()
@@ -555,6 +562,7 @@ func transition_to(new_state: AIState) -> void:
 				if _prediction_skill_tree and _mouse != null:
 					_prediction_skill_tree.record_detection_position(_mouse.global_position)
 				last_known_player_pos = _last_chase_target
+				_trigger_hello_neighbor_gasp()
 		AIState.SEARCH:
 			_arrived_at_search = false
 			_search_timer = 0.0
@@ -639,6 +647,8 @@ func set_ai_active(active: bool) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _gasp_cooldown > 0.0:
+		_gasp_cooldown = maxf(_gasp_cooldown - delta, 0.0)
 	if not ai_active:
 		velocity = Vector3.ZERO
 		actual_horizontal_speed = 0.0
@@ -646,12 +656,106 @@ func _physics_process(delta: float) -> void:
 			billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
 		return
 	_sync_sensor_pivot()
+	if _update_hotpot_nausea(delta):
+		_update_footstep_rumble(delta)
+		return
 	evaluate_vision(delta)
 	_step_annoyance_tracking(delta)
 	tick_ai(delta)
 	_update_footstep_rumble(delta)
 	_update_chase_fear()
 	_update_ambient_chef_mutters(delta)
+
+
+func add_annoyance_delta(amount: float, _reason: String = "") -> void:
+	if _annoyance_system == null:
+		return
+	if _annoyance_system.has_method("add_annoyance"):
+		_annoyance_system.call("add_annoyance", amount)
+	elif "raw_annoyance" in _annoyance_system:
+		_annoyance_system.raw_annoyance += amount
+
+
+func _trigger_hello_neighbor_gasp() -> void:
+	if _gasp_cooldown > 0.0:
+		return
+	_gasp_cooldown = 4.0
+	if _gasp_player == null:
+		_gasp_player = AudioStreamPlayer.new()
+		_gasp_player.name = "ChefGaspStingPlayer"
+		_gasp_player.volume_db = -1.5
+		add_child(_gasp_player)
+		var abs_path := ProjectSettings.globalize_path("res://assets/audio/sfx/chef_caught_gasp.wav")
+		if FileAccess.file_exists(abs_path):
+			_gasp_player.stream = AudioStreamWAV.load_from_file(abs_path)
+	if _gasp_player != null and _gasp_player.stream != null:
+		_gasp_player.play()
+	if _mouse != null and is_instance_valid(_mouse) and _mouse.camera_rig != null and _mouse.camera_rig.has_method("trigger_gasp_punch"):
+		_mouse.camera_rig.trigger_gasp_punch()
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_method("hit_stop"):
+		gm.hit_stop(0.05, 0.08)
+
+
+func _update_hotpot_nausea(delta: float) -> bool:
+	if not is_inside_tree() or get_tree() == null:
+		return false
+	if not _nausea_active:
+		# Only taste hotpot when calmly patrolling/standing near Kitchen stove
+		if current_state != AIState.PATROL:
+			return false
+		var hotpot := get_tree().get_first_node_in_group("kitchen_hotpot") as Node3D
+		if hotpot == null or not is_instance_valid(hotpot):
+			return false
+		if not hotpot.has_method("is_sabotaged") or not bool(hotpot.call("is_sabotaged")):
+			return false
+		var dist_xz := Vector2(global_position.x - hotpot.global_position.x, global_position.z - hotpot.global_position.z).length()
+		if dist_xz <= 2.35:
+			hotpot.call("consume_sabotage_after_taste")
+			_nausea_active = true
+			_nausea_stage = 0
+			_nausea_timer = 0.0
+			add_annoyance_delta(2.0, "Nồi lẩu bị bỏ rác")
+			var hud := get_tree().get_first_node_in_group("hud")
+			if hud and hud.has_method("show_notification"):
+				hud.call("show_notification", "Đầu bếp: ỌE!! Cái nồi lẩu có vị gì thế này?! Nhà vệ sinh đâu?!", 3.5)
+			return true
+		return false
+
+	# Stage 0: Sprint to jammed Men's WC door (6.9, 0.0, 5.2)
+	if _nausea_stage == 0:
+		var wc_front := Vector3(6.9, 0.0, 5.2)
+		var d_front := Vector2(global_position.x - wc_front.x, global_position.z - wc_front.z).length()
+		move_toward_target(wc_front, run_speed * 1.15, delta, ChefBillboard.AnimState.RUN, false)
+		if d_front <= 1.25:
+			for d in get_tree().get_nodes_in_group("room_doors"):
+				if is_instance_valid(d) and d.name == "Door_Restroom_Right" and d.has_method("smash_door_open"):
+					d.call("smash_door_open")
+			if _mouse and is_instance_valid(_mouse) and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+				_mouse.camera_rig.add_trauma(0.48)
+			_nausea_stage = 1
+			_nausea_timer = 0.0
+		return true
+
+	# Stage 1: Rush inside Men's WC & retch for 3.5s
+	if _nausea_stage == 1:
+		var wc_inside := Vector3(6.9, 0.0, 8.2)
+		var d_in := Vector2(global_position.x - wc_inside.x, global_position.z - wc_inside.z).length()
+		if d_in > 0.65:
+			move_toward_target(wc_inside, run_speed * 0.95, delta, ChefBillboard.AnimState.RUN, false)
+		else:
+			velocity = Vector3.ZERO
+			actual_horizontal_speed = 0.0
+			if billboard:
+				billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
+			_nausea_timer += delta
+			if _nausea_timer >= 3.5:
+				_nausea_active = false
+				_nausea_stage = 0
+				_nausea_timer = 0.0
+				transition_to(AIState.PATROL)
+		return true
+	return false
 
 
 func _step_annoyance_tracking(delta: float) -> void:

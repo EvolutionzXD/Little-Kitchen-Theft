@@ -98,6 +98,16 @@ var _last_fail_was_empty: bool = true
 var _kitchen_banter_timer: float = 420.0
 var _kitchen_banter_bag: Array[String] = []
 
+# Storage 15s sarcastic hint, 1st-time Kitchen crouch hint, & Chef<->Boss phone call eavesdrop
+var _storage_wait_timer: float = 0.0
+var _storage_hint_played: bool = false
+var _kitchen_entered_once: bool = false
+var _phone_call_delay_timer: float = -1.0
+var _phone_call_active: bool = false
+var _phone_call_idx: int = 0
+var _phone_call_line_timer: float = 0.0
+var _phone_call_lines: Array = []
+
 var _alley_cutscene_chef: Sprite3D = null
 var _alley_chef_anger_lbl: Label3D = null
 var _alley_hide_zone_beacon: Node3D = null
@@ -184,6 +194,14 @@ func reset_intro() -> void:
 	_last_fail_was_empty = true
 	_kitchen_banter_timer = randf_range(360.0, 600.0)
 	_kitchen_banter_bag.clear()
+	_storage_wait_timer = 0.0
+	_storage_hint_played = false
+	_kitchen_entered_once = false
+	_phone_call_delay_timer = -1.0
+	_phone_call_active = false
+	_phone_call_idx = 0
+	_phone_call_line_timer = 0.0
+	_phone_call_lines.clear()
 	_tutorial_lost_triggered = false
 	_indoor_caught_triggered = false
 	_door_slammed_in_cutscene = false
@@ -379,7 +397,93 @@ func _process(delta: float) -> void:
 			_step_chef_vent_cutscene(delta)
 		IntroPhase.SEALED_DONE:
 			_update_dynamic_dining_lights()
+			_step_kitchen_milestones(delta)
 			_step_kitchen_banter(delta)
+
+
+func _step_kitchen_milestones(delta: float) -> void:
+	if _mouse == null or not is_instance_valid(_mouse):
+		return
+	var mp := _mouse.global_position
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and int(gm.get("current_state")) != 0:
+		return
+
+	# 1. 15s Sarcastic Storage Door Hint (Mouse inside Storage while Chef is NOT in Storage!)
+	if not _storage_hint_played:
+		var mouse_in_storage := mp.x >= 2.0 and mp.x <= 15.8 and mp.z >= -12.4 and mp.z <= -6.5
+		var chef_in_storage := false
+		if _chef and is_instance_valid(_chef):
+			var cp := _chef.global_position
+			chef_in_storage = cp.x >= 2.0 and cp.x <= 15.8 and cp.z >= -12.4 and cp.z <= -6.5
+		if mouse_in_storage and not chef_in_storage:
+			_storage_wait_timer += delta
+			if _storage_wait_timer >= 15.0:
+				_storage_hint_played = true
+				_play_voice("storage_door_hint", true)
+		else:
+			_storage_wait_timer = maxf(_storage_wait_timer - delta * 0.5, 0.0)
+
+	# 2. First-Time Main Kitchen Entry -> Auto-Unlock "You", play crouch hint, & queue Boss Phone Call!
+	if not _kitchen_entered_once:
+		var mouse_in_kitchen := mp.x >= 2.2 and mp.x <= 15.8 and mp.z >= -6.2 and mp.z <= 3.6
+		if mouse_in_kitchen:
+			_kitchen_entered_once = true
+			if _subconscious_voice and is_instance_valid(_subconscious_voice) and _subconscious_voice.has_method("unlock_identity"):
+				_subconscious_voice.call("unlock_identity")
+			_play_voice("kitchen_crouch_hint", true)
+			_phone_call_delay_timer = 7.0
+
+	# 3. Eavesdrop Chef <-> Boss Phone Call (8 two-way lines hinting Men's WC mouse hole & stuck door!)
+	if _phone_call_delay_timer > 0.0:
+		_phone_call_delay_timer -= delta
+		if _phone_call_delay_timer <= 0.0:
+			_start_boss_phone_call()
+	elif _phone_call_active:
+		_step_boss_phone_call(delta)
+
+
+func _start_boss_phone_call() -> void:
+	_phone_call_lines.clear()
+	if FileAccess.file_exists("res://data/dialogues.json"):
+		var f := FileAccess.open("res://data/dialogues.json", FileAccess.READ)
+		if f != null:
+			var parsed = JSON.parse_string(f.get_as_text())
+			if typeof(parsed) == TYPE_DICTIONARY:
+				var cues: Dictionary = parsed.get("cues", {})
+				if cues.has("chef_boss_phone_call"):
+					_phone_call_lines = cues["chef_boss_phone_call"].get("lines", [])
+	if _phone_call_lines.is_empty():
+		return
+	_phone_call_active = true
+	_phone_call_idx = 0
+	_phone_call_line_timer = 0.0
+	_show_phone_call_line(0)
+
+
+func _show_phone_call_line(idx: int) -> void:
+	if idx < 0 or idx >= _phone_call_lines.size():
+		_phone_call_active = false
+		if _cutscene_ui:
+			_cutscene_ui.visible = false
+		return
+	var entry: Dictionary = _phone_call_lines[idx]
+	var speaker := str(entry.get("speaker", "Đầu bếp (Điện thoại)"))
+	var txt := str(entry.get("text", ""))
+	if _cutscene_ui:
+		_cutscene_ui.visible = true
+	if _cutscene_speaker_lbl:
+		_cutscene_speaker_lbl.text = speaker
+	if _cutscene_sub_lbl:
+		_cutscene_sub_lbl.text = txt
+	_phone_call_line_timer = float(entry.get("duration", 3.2))
+
+
+func _step_boss_phone_call(delta: float) -> void:
+	_phone_call_line_timer -= delta
+	if _phone_call_line_timer <= 0.0:
+		_phone_call_idx += 1
+		_show_phone_call_line(_phone_call_idx)
 
 
 func _step_kitchen_banter(delta: float) -> void:
@@ -445,7 +549,8 @@ func _update_paint_can_prompt() -> void:
 	var dist_xz := Vector2(_mouse.global_position.x - _paint_can_root.global_position.x, _mouse.global_position.z - _paint_can_root.global_position.z).length()
 	var dy := _mouse.global_position.y - _paint_can_root.global_position.y
 	# Must stand right beside the Paint Can on the ledge (NOT on the upper shelf above it!)
-	var now_in_range := dist_xz <= 0.78 and dy >= -0.35 and dy <= 0.24
+	var in_rng := dist_xz <= 0.78 and dy >= -0.35 and dy <= 0.24
+	var now_in_range := in_rng and InteractableBase.report_prompt_candidate(self, dist_xz)
 	if _paint_can_prompt_lbl:
 		_paint_can_prompt_lbl.visible = now_in_range
 	_can_in_range = now_in_range
@@ -515,7 +620,7 @@ func _update_parkour_miss_hint() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if phase != IntroPhase.OUTSIDE_LOCKED or not _can_in_range:
 		return
-	if event.is_action_pressed("interact"):
+	if event.is_action_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
 		_trigger_paint_can_push()
 		get_viewport().set_input_as_handled()
 
@@ -1015,6 +1120,8 @@ func skip_to_janitor_closet_checkpoint() -> void:
 	_seal_vent_physically()
 	if _mouse and is_instance_valid(_mouse):
 		_mouse.global_position = Vector3(-1.4, 0.15, -11.0)
+	if _subconscious_voice and is_instance_valid(_subconscious_voice) and _subconscious_voice.has_method("unlock_identity"):
+		_subconscious_voice.call("unlock_identity")
 	_finish_cutscene_and_start_game()
 
 
@@ -1345,7 +1452,7 @@ func _build_loose_vent() -> void:
 	_vent_inspect_prop.name = "VentInspectable"
 	_vent_inspect_prop.position = Vector3(0.0, 0.0, -0.22)
 	_vent_inspect_prop.set("dialogue_id", "vent_inspect")
-	_vent_inspect_prop.set("interact_radius", 1.45)
+	_vent_inspect_prop.set("interact_radius", 0.85)
 	_vent_inspect_prop.set("tiny_prompt_height", 0.56)
 	if _mouse and _vent_inspect_prop.has_method("bind_mouse"):
 		_vent_inspect_prop.call("bind_mouse", _mouse)
@@ -1555,7 +1662,7 @@ func _build_sealed_plate() -> void:
 	_sealed_vent_inspect_prop.name = "SealedVentInspectable"
 	_sealed_vent_inspect_prop.position = Vector3(0.0, 0.0, 0.34)
 	_sealed_vent_inspect_prop.set("dialogue_id", "vent_sealed_inspect")
-	_sealed_vent_inspect_prop.set("interact_radius", 1.45)
+	_sealed_vent_inspect_prop.set("interact_radius", 0.85)
 	_sealed_vent_inspect_prop.set("tiny_prompt_height", 0.56)
 	_sealed_vent_inspect_prop.set("active_enabled", false)
 	if _mouse and _sealed_vent_inspect_prop.has_method("bind_mouse"):

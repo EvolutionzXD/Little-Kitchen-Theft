@@ -227,20 +227,20 @@
         {
           "speaker": "auto",
           "text": "Thôi xong!",
-          "voice_en": "Well... that's it, we're trapped!",
+          "voice_en": "Well... that is it, we are trapped!",
           "audio": "res://assets/audio/voice/subconscious_vent_sealed_1.mp3",
           "rate": "+10%",
           "pitch": "+2Hz",
-          "duration": 2.4
+          "duration": 2.3
         },
         {
           "speaker": "auto",
-          "text": "Mà kệ đi, kiếm gì ăn cái đã.",
-          "voice_en": "Oh well, never mind... let's go find something to eat first.",
+          "text": "Tìm cách thoát ra đã.",
+          "voice_en": "Let us find a way out of here first.",
           "audio": "res://assets/audio/voice/subconscious_vent_sealed_2.mp3",
           "rate": "+10%",
           "pitch": "+1Hz",
-          "duration": 3.4
+          "duration": 2.8
         }
       ]
     },
@@ -1158,6 +1158,193 @@
           "audio": "res://assets/audio/voice/subconscious_vent_broken.mp3",
           "rate": "+12%",
           "pitch": "+3Hz",
+          "duration": 2.6
+        }
+      ]
+    },
+    "storage_door_hint": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Ừ thì ta cũng quan sát rồi đấy...",
+          "voice_en": "Yeah, I observed...",
+          "audio": "res://assets/audio/voice/subconscious_storage_hint_1.mp3",
+          "rate": "+10%",
+          "pitch": "+1Hz",
+          "duration": 2.2
+        },
+        {
+          "speaker": "auto",
+          "text": "Chúng ta chẳng làm gì được để mở cái cửa đó đâu.",
+          "voice_en": "We cannot do anything to open that door.",
+          "audio": "res://assets/audio/voice/subconscious_storage_hint_2.mp3",
+          "rate": "+10%",
+          "pitch": "+0Hz",
+          "duration": 3.0
+        },
+        {
+          "speaker": "auto",
+          "text": "Thôi đành ngồi chờ phép màu nào đó xảy ra vậy...",
+          "voice_en": "Might as well wait for some miracle to happen...",
+          "audio": "res://assets/audio/voice/subconscious_storage_hint_3.mp3",
+          "rate": "+10%",
+          "pitch": "+2Hz",
+          "duration": 3.2
+        },
+        {
+          "speaker": "auto",
+          "text": "Ồ kìa... CÁI GÃ ĐÓ.",
+          "voice_en": "Oh look... THAT guy.",
+          "audio": "res://assets/audio/voice/subconscious_storage_hint_4.mp3",
+          "rate": "+10%",
+          "pitch": "-1Hz",
+          "duration": 2.2
+        }
+      ]
+    },
+    "trash_tip_1": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Lỡ tay thôi mà... Hy vọng anh chàng tốt bụng đó không để ý.",
+          "voice_en": "Mistakes happen. Hope the nice guy does not notice.",
+          "audio": "res://assets/audio/voice/subconscious_trash_tip_1.mp3",
+          "rate": "+10%",
+          "pitch": "+1Hz",
+          "duration": 3.3
+        }
+      ]
+    },
+    "trash_tip_2": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Lại nữa rồi, xả rác bừa bãi quá đấy.",
+          "voice_en": "We have done it again. Littering.",
+          "audio": "res://assets/audio/voice/subconscious_trash_tip_2.mp3",
+          "rate": "+10%",
+          "pitch": "+0Hz",
+          "duration": 2.8
+        }
+      ]
+    },
+    "trash_tip_3": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Đúng là một con chuột hư mà.",
+          "voice_en": "You are such a bad mouse.",
+          "audio": "res://assets/audio/voice/subconscious_trash_tip_3.mp3",
+          "rate": "+10%",
+          "pitch": "+2Hz",
+          "duration": 2.4
+        }
+      ]
+    },
+    "plant_break_1": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Chậu đó tốn tiền đấy... hy vọng anh chàng tốt bụng kia không thấy.",
+          "voice_en": "That is going to cost. Hope the nice guy does not notice.",
+          "audio": "res://assets/audio/voice/subconscious_plant_break_1.mp3",
+          "rate": "+10%",
+          "pitch": "+1Hz",
+          "duration": 3.5
+        }
+      ]
+    },
+    "key_first_pickup": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Ồôô, thứ gì lấp lánh thế này!",
+          "voice_en": "Ooh, shiny thing!",
+          "audio": "res://assets/audio/voice/subconscious_key_shiny.mp3",
+          "rate": "+10%",
+          "pitch": "+3Hz",
+          "duration": 2.0
+        }
+      ]
+    },
+    "kitchen_crouch_hint": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "auto",
+          "text": "Có lẽ bạn nên cúi thấp xuống một chút [Shift].",
+          "voice_en": "You may have to crouch a little.",
+          "audio": "res://assets/audio/voice/subconscious_kitchen_crouch_1.mp3",
+          "rate": "+10%",
+          "pitch": "+1Hz",
+          "duration": 2.6
+        },
+        {
+          "speaker": "auto",
+          "text": "Lẻn dưới gầm bàn sẽ dễ dàng hơn nhiều đấy.",
+          "voice_en": "It is easier to sneak under the tables.",
+          "audio": "res://assets/audio/voice/subconscious_kitchen_crouch_2.mp3",
+          "rate": "+10%",
+          "pitch": "+0Hz",
+          "duration": 2.8
+        }
+      ]
+    },
+    "chef_boss_phone_call": {
+      "one_shot": true,
+      "priority": 2,
+      "lines": [
+        {
+          "speaker": "Đầu bếp (Điện thoại)",
+          "text": "Dạ, thưa sếp?",
+          "duration": 2.4
+        },
+        {
+          "speaker": "Sếp (Loa ngoài)",
+          "text": "Cậu đã sửa cái lỗ trong nhà vệ sinh cạnh văn phòng tôi chưa?",
+          "duration": 3.6
+        },
+        {
+          "speaker": "Đầu bếp (Điện thoại)",
+          "text": "Tôi đang lên kế hoạch cho việc đó rồi ạ.",
+          "duration": 2.8
+        },
+        {
+          "speaker": "Sếp (Loa ngoài)",
+          "text": "Mùi hôi thối lắm, cái lỗ to bằng cả con chuột đó!",
+          "duration": 3.6
+        },
+        {
+          "speaker": "Đầu bếp (Điện thoại)",
+          "text": "...",
+          "duration": 1.8
+        },
+        {
+          "speaker": "Sếp (Loa ngoài)",
+          "text": "Cái nhà vệ sinh nam đó vẫn bị kẹt cửa hả? Mau khắc phục đi!",
+          "duration": 3.8
+        },
+        {
+          "speaker": "Đầu bếp (Điện thoại)",
+          "text": "Vâng thưa sếp...",
+          "duration": 2.2
+        },
+        {
+          "speaker": "Đầu bếp (Lẩm bẩm)",
+          "text": "Lão sếp chết tiệt!",
           "duration": 2.6
         }
       ]

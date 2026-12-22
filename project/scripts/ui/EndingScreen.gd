@@ -43,12 +43,12 @@ func _ready() -> void:
 func _build_ending_swipe_banner() -> void:
 	_ending_banner = PanelContainer.new()
 	_ending_banner.name = "EndingSwipeBanner"
-	_ending_banner.anchor_left = 1.0
-	_ending_banner.anchor_right = 1.0
+	_ending_banner.anchor_left = 0.0
+	_ending_banner.anchor_right = 0.0
 	_ending_banner.anchor_top = 1.0
 	_ending_banner.anchor_bottom = 1.0
-	_ending_banner.offset_left = 20.0
-	_ending_banner.offset_right = 440.0
+	_ending_banner.offset_left = -460.0
+	_ending_banner.offset_right = -20.0
 	_ending_banner.offset_top = -92.0
 	_ending_banner.offset_bottom = -32.0
 	var sb := StyleBoxFlat.new()
@@ -61,7 +61,7 @@ func _build_ending_swipe_banner() -> void:
 	add_child(_ending_banner)
 
 	_ending_banner_lbl = Label.new()
-	_ending_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_ending_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_ending_banner_lbl.add_theme_font_size_override("font_size", 24)
 	_ending_banner_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90, 1.0))
 	_ending_banner.add_child(_ending_banner_lbl)
@@ -71,16 +71,16 @@ func _play_banner_swipe(text: String) -> void:
 	if _ending_banner == null or _ending_banner_lbl == null:
 		return
 	_ending_banner_lbl.text = text
-	_ending_banner.offset_left = 20.0
-	_ending_banner.offset_right = 440.0
+	_ending_banner.offset_left = -460.0
+	_ending_banner.offset_right = -20.0
 	if _banner_tween and _banner_tween.is_valid():
 		_banner_tween.kill()
 	_banner_tween = create_tween()
 	_banner_tween.set_parallel(true)
 	_banner_tween.set_trans(Tween.TRANS_CUBIC)
 	_banner_tween.set_ease(Tween.EASE_OUT)
-	_banner_tween.tween_property(_ending_banner, "offset_left", -420.0, 0.55)
-	_banner_tween.tween_property(_ending_banner, "offset_right", -24.0, 0.55)
+	_banner_tween.tween_property(_ending_banner, "offset_left", 24.0, 0.55)
+	_banner_tween.tween_property(_ending_banner, "offset_right", 440.0, 0.55)
 
 
 func _ensure_cinematic_backdrop() -> void:

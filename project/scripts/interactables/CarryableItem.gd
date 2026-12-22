@@ -45,6 +45,7 @@ func bind_paint_can_receiver(receiver: Node) -> void:
 func _ready() -> void:
 	tiny_prompt_text = "[E] Grab"
 	super._ready()
+	add_to_group("carryable_items")
 	_original_parent = get_parent()
 	_spawn_pos = global_position
 	_build_item_visual()
@@ -59,7 +60,8 @@ func _process(delta: float) -> void:
 	match carry_state:
 		CarryState.ON_GROUND:
 			var can_grab := (_currently_carried == null or not is_instance_valid(_currently_carried))
-			var now_near := can_grab and is_mouse_in_range()
+			var in_rng := can_grab and is_mouse_in_range()
+			var now_near := in_rng and InteractableBase.report_prompt_candidate(self, get_mouse_dist_xz())
 			set_tiny_prompt_visible(now_near, "[E] Grab")
 			_is_mouse_near = now_near
 			_on_ground_tick(delta)

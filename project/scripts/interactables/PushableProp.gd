@@ -83,7 +83,8 @@ func _process(delta: float) -> void:
 	var dy := _mouse.global_position.y - global_position.y
 	var effective_radius := push_interact_radius if is_step_crate else minf(push_interact_radius, 0.62)
 	# Show prompt ONLY when standing right beside the prop (not perched on top of it!)
-	var now_near := dist_xz <= effective_radius and dist_xz >= 0.14 and dy < 0.28 and dy > -0.55
+	var in_rng := dist_xz <= effective_radius and dist_xz >= 0.14 and dy < 0.28 and dy > -0.55
+	var now_near := in_rng and InteractableBase.report_prompt_candidate(self, dist_xz)
 	_is_mouse_near = now_near
 	if _prompt_lbl:
 		_prompt_lbl.visible = now_near

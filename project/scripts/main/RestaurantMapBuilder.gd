@@ -483,9 +483,17 @@ func _build_storage_room() -> void:
 	root.name = "Room_Storage"
 	add_child(root)
 
-	# White-Grey industrial interior wall liners for Storage (X: +2..+16, Z: -12.5..-6.5)
+	# White-Grey industrial interior wall liners on ALL 4 sides of Storage (X: +2..+16, Z: -12.5..-6.5)!
 	_add_visual_box(root, Vector3(9.0, 2.0, -12.47), Vector3(13.8, 3.9, 0.05), _mat_storage_wall)
 	_add_visual_box(root, Vector3(15.97, 2.0, -9.5), Vector3(0.05, 3.9, 5.9), _mat_storage_wall)
+	# South Storage wall liner (Z = -6.68, split around Door_Storage_Kitchen at X = 12.0!)
+	_add_visual_box(root, Vector3(6.65, 2.0, -6.68), Vector3(9.10, 3.9, 0.05), _mat_storage_wall)
+	_add_visual_box(root, Vector3(14.35, 2.0, -6.68), Vector3(3.15, 3.9, 0.05), _mat_storage_wall)
+	_add_visual_box(root, Vector3(12.0, 3.25, -6.68), Vector3(1.56, 1.40, 0.05), _mat_storage_wall)
+	# West Storage wall liner (X = +2.18, split around Door_Janitor_Storage at Z = -11.0 & High Vent at Z = -9.88!)
+	_add_visual_box(root, Vector3(2.18, 2.0, -7.95), Vector3(0.05, 3.9, 2.55), _mat_storage_wall)
+	_add_visual_box(root, Vector3(2.18, 1.10, -9.80), Vector3(0.05, 2.20, 1.15), _mat_storage_wall)
+	_add_visual_box(root, Vector3(2.18, 3.35, -10.45), Vector3(0.05, 1.25, 2.40), _mat_storage_wall)
 
 	# Shifted 2 North Storage Racks to the RIGHT so Door_Janitor_Storage (X=2.0, Z=-11.0) is wide open!
 	# (Fridge REMOVED from Storage per blueprint!)
@@ -509,10 +517,10 @@ func _build_storage_room() -> void:
 	_build_lowpoly_chemical_drum(root, Vector3(15.25, 0.0, -11.90), 0.34, 0.84)
 	_build_lowpoly_chemical_drum(root, Vector3(14.50, 0.0, -11.95), 0.32, 0.76)
 	_build_lowpoly_broom(root, Vector3(13.95, 0.0, -12.18), Vector3(6.0, 12.0, -7.0))
-	# Landing shelf on Storage side below the High Parkour Vent (X=2.0, Z=-9.88, Y=2.25) so Mouse steps down safely!
+	# Landing shelf & industrial grey steel crate on Storage side below High Parkour Vent (X=2.0, Z=-9.88, Y=2.25)
 	_add_solid_box(root, Vector3(2.60, 2.08, -9.88), Vector3(0.92, 0.08, 0.72), _mat_storage_shelf)
-	_spawn_kaykit_model(root, "crate.gltf", Vector3(2.85, 0.0, -8.70), 14.0, 0.72, true)
-	_add_solid_box(root, Vector3(2.85, 1.02, -8.70), Vector3(0.72, 0.08, 0.72), _mat_storage_shelf)
+	_add_solid_box(root, Vector3(2.85, 0.50, -8.70), Vector3(0.76, 1.00, 0.76), _mat_storage_shelf)
+	_add_solid_box(root, Vector3(2.85, 1.02, -8.70), Vector3(0.80, 0.06, 0.80), _mat_cast_iron)
 
 	# =========================================================================
 	# NEW ROOM: JANITOR CLOSET ("Kho chứa đồ lau nhà", X: -4.8..+2.0, Z: -12.5..-9.5, White-Grey!)
@@ -772,6 +780,10 @@ func _build_kitchen_room() -> void:
 
 	# Decorative Low-Poly Fridge on Kitchen East Wall (below Storage Door) with automatic solid hitbox!
 	_spawn_kaykit_model(root, "fridge_A.gltf", Vector3(14.95, 0.0, -4.2), -90.0, 1.05, true)
+	# Eye-level Diegetic "PLAN TODAY" Note pinned onto the Kitchen Fridge (Y = 1.72m — right at Chef's eye level!)
+	_add_eye_level_note(root, Vector3(14.32, 1.72, -4.2), Vector3(0.0, -90.0, 0.0), "PLAN TODAY:\n1. Check Storage\n2. Cook & 'taste'\n3. Find Boss's Key\n(Spare Breaker Key\nin Boss's Office)")
+	# Framed Diffusion Portrait Painting of the Proud Chef on Kitchen West-North Wall!
+	_add_framed_decal(root, "res://assets/decals/chef_portrait_frame.jpg", Vector3(2.22, 2.25, -5.2), Vector3(0.0, 90.0, 0.0), Vector2(0.88, 1.15))
 
 	_add_solid_box(root, Vector3(15.35, 0.65, -0.6), Vector3(1.0, 0.70, 4.2), _mat_wood_honey, Vector3.ZERO, true)
 	_add_solid_box(root, Vector3(15.35, 0.15, -2.5), Vector3(1.0, 0.30, 0.2), _mat_cast_iron)
@@ -833,16 +845,27 @@ func _build_restrooms_and_office() -> void:
 		_add_visual_box(root, Vector3(tx, 1.00, 11.92), Vector3(0.50, 0.04, 0.25), _mat_ceramic)
 		_add_visual_box(root, Vector3(tx + 0.25, 0.86, 11.88), Vector3(0.08, 0.03, 0.03), _mat_brass)
 
-	_add_solid_box(root, Vector3(14.2, 0.65, 11.0), Vector3(2.6, 0.70, 0.95), _mat_wood_dark, Vector3.ZERO, true)
-	_add_solid_box(root, Vector3(15.25, 0.65, 9.6), Vector3(0.95, 0.70, 1.9), _mat_wood_dark, Vector3.ZERO, true)
-	_add_hide_zone(root, Vector3(14.0, 0.14, 11.0), "Gầm bàn Quản lý (MNG Office)")
-	_add_visual_cyl(root, Vector3(15.30, 1.18, 9.25), 0.05, 0.12, 0.32, _mat_brass)
-	_add_visual_cyl(root, Vector3(15.30, 1.38, 9.25), 0.14, 0.18, 0.16, _mat_bulb_glow)
-	_add_solid_box(root, Vector3(13.8, 1.05, 11.0), Vector3(0.32, 0.10, 0.24), _mat_carpet_red)
-	_add_solid_box(root, Vector3(13.8, 1.13, 11.02), Vector3(0.28, 0.06, 0.22), _mat_ceramic)
-
-	_add_solid_box(root, Vector3(9.05, 1.05, 9.8), Vector3(0.65, 2.1, 2.2), _mat_wood_dark, Vector3.ZERO, true)
-
+	# Redesigned Manager Office (MNG Office, X: +8.5..+16.0, Z: +6.0..+12.5) — spacious executive layout + Leather Chair!
+	# 1) Executive Manager Desk facing North doorway at (12.2, 0.65, 10.6)
+	_add_solid_box(root, Vector3(12.2, 0.68, 10.6), Vector3(2.4, 0.68, 0.96), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(root, Vector3(12.2, 1.04, 10.6), Vector3(2.5, 0.06, 1.04), _mat_wood_warm)
+	_add_hide_zone(root, Vector3(12.2, 0.14, 10.6), "Gầm bàn Giám đốc (MNG Office)")
+	_add_visual_cyl(root, Vector3(13.05, 1.22, 10.45), 0.05, 0.12, 0.30, _mat_brass)
+	_add_visual_cyl(root, Vector3(13.05, 1.40, 10.45), 0.14, 0.18, 0.16, _mat_bulb_glow)
+	_add_solid_box(root, Vector3(11.6, 1.10, 10.6), Vector3(0.34, 0.08, 0.24), _mat_carpet_red)
+	_add_solid_box(root, Vector3(11.6, 1.16, 10.62), Vector3(0.28, 0.05, 0.20), _mat_ceramic)
+	# 2) Low-Poly Executive Leather Swivel Chair behind Manager Desk at (12.2, 0.0, 11.55)!
+	_add_solid_cyl(root, Vector3(12.2, 0.06, 11.55), 0.34, 0.08, _mat_cast_iron)
+	_add_solid_cyl(root, Vector3(12.2, 0.26, 11.55), 0.06, 0.36, _mat_cast_iron)
+	_add_solid_box(root, Vector3(12.2, 0.48, 11.55), Vector3(0.68, 0.12, 0.66), _mat_carpet_red)
+	_add_solid_box(root, Vector3(12.2, 0.96, 11.84), Vector3(0.66, 0.90, 0.12), _mat_carpet_red)
+	_add_solid_box(root, Vector3(11.86, 0.68, 11.52), Vector3(0.08, 0.32, 0.56), _mat_wood_dark)
+	_add_solid_box(root, Vector3(12.54, 0.68, 11.52), Vector3(0.08, 0.32, 0.56), _mat_wood_dark)
+	# 3) Tall Filing Cabinet in SW corner (X=9.3, Z=11.6 — strictly CLEAR of Mouse Hole at Z=9.8!)
+	_add_solid_box(root, Vector3(9.25, 1.05, 11.65), Vector3(0.75, 2.1, 1.15), _mat_wood_dark, Vector3.ZERO, true)
+	# 4) Framed Chef Portrait on MNG Office South Wall behind Manager Desk
+	_add_framed_decal(root, "res://assets/decals/chef_portrait_frame.jpg", Vector3(12.2, 2.25, 12.38), Vector3(0.0, 180.0, 0.0), Vector2(0.95, 1.25))
+	# 5) Staff Coffee Bar in NE corner of MNG Office (X=15.2, Z=7.4)
 	_add_solid_box(root, Vector3(15.2, 0.65, 7.4), Vector3(0.90, 0.70, 1.6), _mat_wood_honey, Vector3.ZERO, true)
 	_add_hide_zone(root, Vector3(15.2, 0.14, 7.4), "Gầm quầy cà phê Nhân viên")
 	_add_solid_cyl(root, Vector3(15.2, 1.11, 7.4), 0.12, 0.22, _mat_copper)
@@ -867,15 +890,19 @@ func _build_fastfood_dining_and_counter() -> void:
 		_add_visual_box(root, Vector3(1.82, 2.75, mz), Vector3(0.08, 0.72, 1.05), _mat_brass)
 		_add_visual_box(root, Vector3(1.77, 2.75, mz), Vector3(0.04, 0.58, 0.92), _mat_bulb_glow)
 
-	_add_solid_box(root, Vector3(-5.8, 0.62, 0.5), Vector3(1.35, 0.68, 3.0), _mat_wood_warm, Vector3.ZERO, true)
-	_add_solid_box(root, Vector3(-5.8, 0.99, 0.5), Vector3(1.42, 0.06, 3.08), _mat_ceramic)
-	_add_solid_box(root, Vector3(-5.8, 0.14, -0.85), Vector3(1.35, 0.28, 0.20), _mat_cast_iron)
-	_add_solid_box(root, Vector3(-5.8, 0.14, 1.85), Vector3(1.35, 0.28, 0.20), _mat_cast_iron)
-	_add_hide_zone(root, Vector3(-5.8, 0.14, 0.5), "Gầm quầy Nước ngọt tự phục vụ")
-	for sz in [-0.2, 0.8]:
-		_add_solid_box(root, Vector3(-5.8, 1.28, sz), Vector3(0.48, 0.52, 0.58), _mat_cast_iron)
-		_add_visual_cyl(root, Vector3(-5.55, 1.22, sz - 0.12), 0.04, 0.04, 0.14, _mat_brass)
-		_add_visual_cyl(root, Vector3(-5.55, 1.22, sz + 0.12), 0.04, 0.04, 0.14, _mat_copper)
+	# Moved Water Dispenser / Drink Barrel to SW Corner of Dining Hall (X = -14.8, Z = +11.4 per blueprint!)
+	_add_solid_box(root, Vector3(-14.8, 0.62, 11.4), Vector3(1.50, 0.68, 1.35), _mat_wood_warm, Vector3.ZERO, true)
+	_add_solid_box(root, Vector3(-14.8, 0.99, 11.4), Vector3(1.56, 0.06, 1.42), _mat_ceramic)
+	_add_hide_zone(root, Vector3(-14.8, 0.14, 11.4), "Gầm thùng nước góc Tây-Nam")
+	_add_solid_cyl(root, Vector3(-14.8, 1.32, 11.4), 0.34, 0.62, _mat_brass)
+	_add_visual_cyl(root, Vector3(-14.8, 1.66, 11.4), 0.30, 0.30, 0.08, _mat_wood_dark)
+
+	# Main Restaurant Guest Entrance Double Glass Door on West Wall (X = -15.92, Z = 0.5)
+	_add_visual_box(root, Vector3(-15.92, 1.35, 0.5), Vector3(0.14, 2.70, 2.40), _mat_wood_dark)
+	_add_visual_box(root, Vector3(-15.86, 1.45, -0.05), Vector3(0.06, 1.95, 0.92), _mat_glass_amber)
+	_add_visual_box(root, Vector3(-15.86, 1.45, 1.05), Vector3(0.06, 1.95, 0.92), _mat_glass_amber)
+	_add_visual_box(root, Vector3(-15.80, 1.15, 0.38), Vector3(0.08, 0.42, 0.06), _mat_brass)
+	_add_visual_box(root, Vector3(-15.80, 1.15, 0.62), Vector3(0.08, 0.42, 0.06), _mat_brass)
 
 	_add_visual_box(root, Vector3(-2.5, 0.012, 0.5), Vector3(3.2, 0.008, 4.6), _mat_carpet_red)
 	_add_visual_box(root, Vector3(-11.5, 0.012, 0.5), Vector3(7.6, 0.008, 2.2), _mat_carpet_red)
@@ -1325,3 +1352,57 @@ func _build_lighting_and_beams() -> void:
 			omni.add_to_group("dining_hall_lights")
 			omni.visible = false
 		root.add_child(omni)
+
+
+func _add_eye_level_note(parent: Node3D, pos: Vector3, rot_deg: Vector3, note_text: String) -> void:
+	## Diegetic vintage paper note pinned at Chef's eye level (no interaction popup — read directly in 3D!).
+	var holder := Node3D.new()
+	holder.name = "EyeLevelNote"
+	holder.position = pos
+	holder.rotation_degrees = rot_deg
+	parent.add_child(holder)
+
+	var mat_paper := _make_mat(Color(0.97, 0.94, 0.84), 0.85, 0.0, true)
+	var mat_pin := _make_mat(Color(0.78, 0.16, 0.14), 0.35, 0.25, false)
+	_add_visual_box(holder, Vector3.ZERO, Vector3(0.56, 0.42, 0.012), mat_paper)
+	_add_visual_cyl(holder, Vector3(0.0, 0.17, 0.012), 0.024, 0.024, 0.018, mat_pin, Vector3(90.0, 0.0, 0.0))
+
+	var lbl := Label3D.new()
+	lbl.position = Vector3(0.0, -0.01, 0.010)
+	lbl.text = note_text
+	lbl.font_size = 24
+	lbl.pixel_size = 0.0022
+	lbl.modulate = Color(0.14, 0.11, 0.09, 1.0)
+	lbl.outline_size = 0
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.width = 230.0
+	holder.add_child(lbl)
+
+
+func _add_framed_decal(parent: Node3D, res_path: String, pos: Vector3, rot_deg: Vector3, size_2d: Vector2) -> void:
+	## Vintage framed painting/portrait decal loaded dynamically at runtime via _load_texture_safe().
+	var holder := Node3D.new()
+	holder.name = "FramedPortrait"
+	holder.position = pos
+	holder.rotation_degrees = rot_deg
+	parent.add_child(holder)
+
+	_add_visual_box(holder, Vector3.ZERO, Vector3(size_2d.x + 0.12, size_2d.y + 0.12, 0.06), _mat_wood_dark)
+	_add_visual_box(holder, Vector3(0.0, 0.0, 0.012), Vector3(size_2d.x + 0.04, size_2d.y + 0.04, 0.05), _mat_brass)
+
+	var tex := _load_texture_safe(res_path)
+	if tex != null:
+		var mi := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = size_2d
+		mi.mesh = qm
+		mi.position = Vector3(0.0, 0.0, 0.042)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = tex
+		mat.roughness = 0.72
+		mi.material_override = mat
+		holder.add_child(mi)
+	else:
+		_add_visual_box(holder, Vector3(0.0, 0.0, 0.036), Vector3(size_2d.x, size_2d.y, 0.02), _mat_wood_honey)

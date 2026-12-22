@@ -14,12 +14,12 @@ const RANDOM_CHEESE_SPAWN_POOL: Array[Dictionary] = [
 	{ "label": "Kệ Kho Tây", "pos": Vector3(6.8, 1.10, -11.95) },
 	{ "label": "Kệ Kho Đông", "pos": Vector3(15.35, 1.14, -9.2) },
 	{ "label": "Quầy Order Thu Ngân", "pos": Vector3(0.8, 1.05, 1.4) },
-	{ "label": "Quầy Nước Ngọt", "pos": Vector3(-5.8, 1.05, -0.75) },
+	{ "label": "Trạm Nước Góc Tây-Nam", "pos": Vector3(-14.8, 1.05, 11.4) },
 	{ "label": "Bàn Ăn Bắc Tây", "pos": Vector3(-12.2, 0.88, -9.6) },
 	{ "label": "Bàn Ăn Bắc Đông", "pos": Vector3(-7.0, 0.88, -5.2) },
 	{ "label": "Bàn Ăn Nam Tây", "pos": Vector3(-12.2, 0.88, 9.8) },
 	{ "label": "Bàn Ăn Nam Đông", "pos": Vector3(-7.0, 0.88, 5.8) },
-	{ "label": "Bàn Quản Lý", "pos": Vector3(14.8, 1.05, 10.6) },
+	{ "label": "Bàn Quản Lý", "pos": Vector3(12.2, 1.08, 10.6) },
 	{ "label": "Quầy Cà Phê Nhân Viên", "pos": Vector3(15.2, 1.05, 6.95) },
 	{ "label": "Bồn Rửa Nhà Vệ Sinh", "pos": Vector3(2.48, 1.06, 8.4) },
 ]
@@ -31,13 +31,6 @@ const OUTER_EXIT_SPAWN_POOL: Array[Dictionary] = [
 		"exit_pos": Vector3(15.72, 0.25, 4.75),
 		"stash_pos": Vector3(14.35, 0.25, 4.75),
 		"light_offset": Vector3(-0.15, 0.0, 0.0),
-	},
-	{
-		"id": "south_main_door",
-		"exit_name": "Khe cửa chính Sảnh Nam",
-		"exit_pos": Vector3(-2.5, 0.25, 12.22),
-		"stash_pos": Vector3(-2.5, 0.25, 10.85),
-		"light_offset": Vector3(0.0, 0.0, -0.15),
 	},
 ]
 
@@ -81,7 +74,7 @@ func _build_restaurant_gameplay_props() -> void:
 	add_child(timers_root)
 	for sp in [
 		{ "name": "Timer_KitchenEast", "label": "Đồng hồ Quầy Bếp Đông", "pos": Vector3(15.20, 1.01, -2.50) },
-		{ "name": "Timer_DrinkStation", "label": "Đồng hồ Quầy Nước Ngọt", "pos": Vector3(-5.80, 1.04, 1.55) },
+		{ "name": "Timer_DrinkStation", "label": "Đồng hồ Trạm Nước", "pos": Vector3(-14.80, 1.04, 11.05) },
 	]:
 		var t := KitchenTimer.new()
 		t.name = sp["name"]
@@ -133,10 +126,10 @@ func _build_restaurant_gameplay_props() -> void:
 			"name": "Note_OfficeKeyHint",
 			"id": "note_office_key",
 			"title": "Mở Két Sắt Sếp",
-			"pos": Vector3(13.65, 1.01, 10.75),
+			"pos": Vector3(12.85, 1.08, 10.55),
 			"mode": NoteItem.PlacementMode.ON_TABLE,
 			"yaw": 18.0,
-			"body": "1) Ngắt Cầu Dao ở Kho\n2) Tìm Chìa Đồng\n3) Mở Két Sắt lấy\nPhô Mai Hoàng Gia!",
+			"body": "1) Lấy Chìa Cầu Dao ở đây\n2) Mở & gạt Cầu Dao ở Kho\n3) Tìm Chìa Sếp trong thùng rác\n4) Mở Két Sắt Phô Mai!",
 		},
 	]:
 		var note := NoteItem.new()

@@ -114,6 +114,13 @@ func add_trauma(amount: float) -> void:
 	_trauma = clampf(_trauma + maxf(amount, 0.0), 0.0, 1.0)
 
 
+func trigger_gasp_punch() -> void:
+	## Hello Neighbor "GASP!" camera zoom punch + sharp jolt when Chef spots Mouse red-handed!
+	add_trauma(0.55)
+	if camera:
+		camera.fov = maxf(_base_fov - 16.0, 56.0)
+
+
 func trigger_shake(intensity: float = 0.08, _duration: float = 0.2) -> void:
 	# Backward-compatible wrapper mapping legacy linear shake into Trauma²
 	add_trauma(clampf(intensity * 5.0, 0.15, 0.95))

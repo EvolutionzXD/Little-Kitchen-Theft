@@ -35,6 +35,9 @@ signal door_state_changed(is_open: bool)
 @export var door_sound_radius: float = 12.0
 @export var door_sound_loudness: float = 2.0
 @export var chef_only: bool = true
+@export var is_jammed: bool = false
+
+var is_smashed: bool = false
 
 @onready var hinge_left: Node3D = $HingePivotLeft
 @onready var hinge_right: Node3D = $HingePivotRight
@@ -60,6 +63,8 @@ var _active_tween: Tween = null
 
 
 func _ready() -> void:
+	if name == "Door_Restroom_Right":
+		is_jammed = true
 	_apply_door_style()
 	if front_detector:
 		front_detector.body_entered.connect(_on_front_body_entered)
@@ -72,10 +77,74 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_prune_invalid(_front_bodies)
 	_prune_invalid(_back_bodies)
-	if is_open and _front_bodies.is_empty() and _back_bodies.is_empty():
+	if is_open and not is_smashed and _front_bodies.is_empty() and _back_bodies.is_empty():
 		_close_timer -= delta
 		if _close_timer <= 0.0:
 			_close_door()
+
+
+func smash_door_open() -> void:
+	# Violently shatters a jammed door into flying wooden splinters (used when nauseous Chef busts Men's WC!)
+	if is_smashed:
+		return
+	is_jammed = false
+	is_smashed = true
+	is_open = true
+	if leaf_left:
+		leaf_left.visible = false
+		leaf_left.collision_layer = 0
+		leaf_left.collision_mask = 0
+	if leaf_right:
+		leaf_right.visible = false
+		leaf_right.collision_layer = 0
+		leaf_right.collision_mask = 0
+	if left_collision:
+		left_collision.disabled = true
+	if right_collision:
+		right_collision.disabled = true
+
+	# Jagged broken wood stubs left clinging to the doorframe
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_color = Color(0.42, 0.25, 0.12)
+	wood_mat.roughness = 0.85
+	var stubs := [
+		{ "pos": Vector3(-door_width * 0.44, 0.45, 0.0), "sz": Vector3(0.24, 0.35, 0.08), "rot": Vector3(0, 0, -14) },
+		{ "pos": Vector3(-door_width * 0.46, 1.55, 0.0), "sz": Vector3(0.18, 0.42, 0.08), "rot": Vector3(0, 0, 18) },
+		{ "pos": Vector3(door_width * 0.44, 1.10, 0.0),  "sz": Vector3(0.22, 0.38, 0.08), "rot": Vector3(0, 0, -22) },
+	]
+	for st in stubs:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = st["sz"] as Vector3
+		mi.mesh = bm
+		mi.position = st["pos"] as Vector3
+		mi.rotation_degrees = st["rot"] as Vector3
+		mi.material_override = wood_mat
+		add_child(mi)
+
+	# Burst of flying wooden planks & dust particles!
+	var p := CPUParticles3D.new()
+	p.position = Vector3(0.0, 1.2, 0.0)
+	p.one_shot = true
+	p.explosiveness = 0.96
+	p.amount = 22
+	p.lifetime = 1.15
+	p.direction = Vector3(0.0, 0.35, 1.0)
+	p.spread = 58.0
+	p.initial_velocity_min = 3.0
+	p.initial_velocity_max = 6.5
+	p.gravity = Vector3(0.0, -9.8, 0.0)
+	var shard_m := BoxMesh.new()
+	shard_m.size = Vector3(0.22, 0.06, 0.08)
+	shard_m.material = wood_mat
+	p.mesh = shard_m
+	add_child(p)
+	p.emitting = true
+
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("prop_crash", global_position, 22.0, 4.0, 0.05, 0.72)
+	door_state_changed.emit(true)
 
 
 func _apply_door_style() -> void:
@@ -232,7 +301,7 @@ func _clear_all_pass_exceptions() -> void:
 
 
 func _on_front_body_entered(body: Node3D) -> void:
-	if not _is_valid_opener(body):
+	if is_jammed or is_smashed or not _is_valid_opener(body):
 		return
 	if not _front_bodies.has(body):
 		_front_bodies.append(body)
@@ -252,7 +321,7 @@ func _on_front_body_exited(body: Node3D) -> void:
 
 
 func _on_back_body_entered(body: Node3D) -> void:
-	if not _is_valid_opener(body):
+	if is_jammed or is_smashed or not _is_valid_opener(body):
 		return
 	if not _back_bodies.has(body):
 		_back_bodies.append(body)

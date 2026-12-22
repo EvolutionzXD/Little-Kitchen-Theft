@@ -103,7 +103,11 @@ var _continue_button: Button = null
 
 var _cutscene_active: bool = false
 var _is_dream_ending: bool = false
-var _cutscene_phase: int = -1 # -1 = horror jumpscare, 0 = toss anim, 1 = black screen dialogue, 2 = Ending 1 Just a dream
+var _is_non_capture_ending: bool = false
+var _non_capture_art_path: String = ""
+var _non_capture_banner_text: String = ""
+var _non_capture_banner_fired: bool = false
+var _cutscene_phase: int = -1 # -1 = horror jumpscare, 0 = toss anim, 1 = black screen dialogue, 2 = Ending 1 Just a dream, 3 = Black fade -> Non-capture Ending (e.g. Ending 5: Yummy)
 var _cutscene_time: float = 0.0
 var _active_dialogue: Array = []
 var _dialogue_idx: int = 0
@@ -167,15 +171,15 @@ func _build_cinematic_overlay() -> void:
 	_dream_art.visible = false
 	_cinematic_root.add_child(_dream_art)
 
-	# Bottom-Right Black Swipe-In Banner ("Ending 1: Just a dream")
+	# Bottom-Left Black Swipe-In Banner (swipes LEFT -> RIGHT on ALL endings!)
 	_ending_banner = PanelContainer.new()
 	_ending_banner.name = "EndingSwipeBanner"
-	_ending_banner.anchor_left = 1.0
-	_ending_banner.anchor_right = 1.0
+	_ending_banner.anchor_left = 0.0
+	_ending_banner.anchor_right = 0.0
 	_ending_banner.anchor_top = 1.0
 	_ending_banner.anchor_bottom = 1.0
-	_ending_banner.offset_left = 20.0
-	_ending_banner.offset_right = 440.0
+	_ending_banner.offset_left = -460.0
+	_ending_banner.offset_right = -20.0
 	_ending_banner.offset_top = -98.0
 	_ending_banner.offset_bottom = -36.0
 	var bsb := StyleBoxFlat.new()
@@ -189,7 +193,7 @@ func _build_cinematic_overlay() -> void:
 	_cinematic_root.add_child(_ending_banner)
 
 	_ending_banner_lbl = Label.new()
-	_ending_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_ending_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_ending_banner_lbl.add_theme_font_size_override("font_size", 24)
 	_ending_banner_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90, 1.0))
 	_ending_banner.add_child(_ending_banner_lbl)
@@ -280,16 +284,16 @@ func _play_ending_banner_swipe(banner_text: String) -> void:
 		return
 	_ending_banner_lbl.text = banner_text
 	_ending_banner.visible = true
-	_ending_banner.offset_left = 20.0
-	_ending_banner.offset_right = 440.0
+	_ending_banner.offset_left = -460.0
+	_ending_banner.offset_right = -20.0
 	if _ending_banner_tween and _ending_banner_tween.is_valid():
 		_ending_banner_tween.kill()
 	_ending_banner_tween = create_tween()
 	_ending_banner_tween.set_parallel(true)
 	_ending_banner_tween.set_trans(Tween.TRANS_CUBIC)
 	_ending_banner_tween.set_ease(Tween.EASE_OUT)
-	_ending_banner_tween.tween_property(_ending_banner, "offset_left", -420.0, 0.58)
-	_ending_banner_tween.tween_property(_ending_banner, "offset_right", -24.0, 0.58)
+	_ending_banner_tween.tween_property(_ending_banner, "offset_left", 24.0, 0.58)
+	_ending_banner_tween.tween_property(_ending_banner, "offset_right", 440.0, 0.58)
 
 
 func _load_jumpscare_hand_texture() -> Texture2D:
@@ -371,6 +375,24 @@ func _process(delta: float) -> void:
 			else:
 				_cutscene_phase = 0
 				_cutscene_time = 0.0
+	elif _cutscene_phase == 3:
+		# Non-capture death (Ending 5: Yummy / Poison / OOB): 0.45s pitch-black screen -> fade into Diffusion Ending art!
+		if _cutscene_time >= 0.45:
+			if not _non_capture_banner_fired:
+				_non_capture_banner_fired = true
+				if _dream_art:
+					_dream_art.texture = _load_ui_tex_safe(_non_capture_art_path, TRASH_ILLUST)
+					_dream_art.visible = true
+					_dream_art.modulate.a = 0.0
+				_play_ending_banner_swipe(_non_capture_banner_text)
+			if _dream_art:
+				_dream_art.modulate.a = clampf((_cutscene_time - 0.45) / 0.60, 0.0, 1.0)
+		if _cutscene_time >= 2.0 and _continue_button:
+			_subtitle_box.visible = true
+			_speaker_label.text = ""
+			_vi_label.text = ""
+			_en_label.text = ""
+			_continue_button.visible = true
 	elif _cutscene_phase == 2:
 		# Ending 1: Just a dream — Mouse jolts awake in the alley!
 		if _dream_art:
@@ -417,8 +439,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.physical_keycode == KEY_SPACE or event.physical_keycode == KEY_ENTER:
 			if _cutscene_phase == -1:
 				return
-			if _cutscene_phase == 2:
-				if _cutscene_time >= 1.0:
+			if _cutscene_phase == 2 or _cutscene_phase == 3:
+				if _cutscene_time >= 1.2:
 					_finish_cutscene_and_wake_in_alley()
 				get_viewport().set_input_as_handled()
 				return
@@ -494,11 +516,20 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 		if _cinematic_root:
 			_cinematic_root.visible = true
 			_is_dream_ending = (reason == "ENDING_1_DREAM")
+			var r_low := reason.to_lower()
+			_is_non_capture_ending = (reason == "ENDING_5_YUMMY") or r_low.contains("độc") or r_low.contains("poison") or r_low.contains("rơi") or r_low.contains("oob")
+			_non_capture_banner_fired = false
+			if reason == "ENDING_5_YUMMY":
+				_non_capture_art_path = "res://assets/ui/ending_yummy_hotpot.jpg"
+				_non_capture_banner_text = "Ending 5: Yummy"
+			else:
+				_non_capture_art_path = "res://assets/ui/ending_bad.jpg"
+				_non_capture_banner_text = "Ending 4: Bad Luck"
 			_chef_art.texture = _load_ui_tex_safe("res://assets/ui/bad_ending_carry.jpg", CARRY_ILLUST)
 			_mouse_art.texture = _load_ui_tex_safe("res://assets/ui/ending_bad.jpg", TRASH_ILLUST)
-			_chef_art.visible = not _is_dream_ending
+			_chef_art.visible = (not _is_dream_ending) and (not _is_non_capture_ending)
 			_chef_art.modulate.a = 1.0
-			_mouse_art.visible = not _is_dream_ending
+			_mouse_art.visible = (not _is_dream_ending) and (not _is_non_capture_ending)
 			_mouse_art.modulate.a = 0.0
 			if _dream_art:
 				_dream_art.visible = false
@@ -508,20 +539,29 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 			_black_bg.color = Color(0.01, 0.01, 0.01, 1.0)
 			_subtitle_box.visible = false
 			_continue_button.visible = false
-			if _scare_flash_rect:
-				_scare_flash_rect.visible = true
-				_scare_flash_rect.color = Color(0.84, 0.04, 0.04, 1.0)
-			if _scare_hand_rect:
-				_scare_hand_rect.visible = true
-				_scare_hand_rect.scale = Vector2(0.22, 0.22)
-				_scare_hand_rect.rotation_degrees = 0.0
-			var gm := get_node_or_null("/root/GameManager")
-			var d_idx := maxi(int(gm.get("death_count")) - 1, 0) if gm else 0
-			_active_dialogue = CLUE_DIALOGUES[d_idx % CLUE_DIALOGUES.size()]
-			_cutscene_phase = -1
-			_cutscene_time = 0.0
-			_cutscene_active = true
-			_play_jumpscare_sting()
+			if _is_non_capture_ending:
+				if _scare_flash_rect:
+					_scare_flash_rect.visible = false
+				if _scare_hand_rect:
+					_scare_hand_rect.visible = false
+				_cutscene_phase = 3
+				_cutscene_time = 0.0
+				_cutscene_active = true
+			else:
+				if _scare_flash_rect:
+					_scare_flash_rect.visible = true
+					_scare_flash_rect.color = Color(0.84, 0.04, 0.04, 1.0)
+				if _scare_hand_rect:
+					_scare_hand_rect.visible = true
+					_scare_hand_rect.scale = Vector2(0.22, 0.22)
+					_scare_hand_rect.rotation_degrees = 0.0
+				var gm := get_node_or_null("/root/GameManager")
+				var d_idx := maxi(int(gm.get("death_count")) - 1, 0) if gm else 0
+				_active_dialogue = CLUE_DIALOGUES[d_idx % CLUE_DIALOGUES.size()]
+				_cutscene_phase = -1
+				_cutscene_time = 0.0
+				_cutscene_active = true
+				_play_jumpscare_sting()
 
 
 func request_reset_confirmation() -> void:

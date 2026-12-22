@@ -13,38 +13,44 @@ signal heavy_cheese_spawned(item: HeavyFoodItem)
 signal inventory_item_picked(icon: String, label: String)
 signal inventory_item_consumed(label_substring: String)
 
+const POTTED_PLANT_SCRIPT := preload("res://scripts/interactables/PottedPlantProp.gd")
+const TRASH_BIN_SCRIPT := preload("res://scripts/interactables/TippingTrashBinProp.gd")
+const HOTPOT_SCRIPT := preload("res://scripts/interactables/HotpotProp.gd")
+
 var _mouse: MouseController = null
 var _chef: ChefController = null
 
 # Puzzle state
+var breaker_locked: bool = true
+var has_breaker_key: bool = false
 var power_cut: bool = false
 var has_brass_key: bool = false
 var vault_opened: bool = false
 var blackout_count: int = 0
+var _first_key_voice_played: bool = false
 var _chef_restore_timer: float = 0.0
 var _chef_recall_cooldown: float = 0.0
 
 # Interactive world anchors (aligned with RestaurantMapBuilder floor plan)
 @export var breaker_interact_reach: float = 2.0
 const KEY_SPAWN_POOL: Array[Dictionary] = [
-	{ "label": "Bàn Quản lý (MNG Office)", "pos": Vector3(14.2, 1.08, 11.0) },
-	{ "label": "Quầy Cà phê Nhân viên", "pos": Vector3(15.2, 1.08, 6.95) },
-	{ "label": "Quầy Order Thu ngân", "pos": Vector3(0.8, 1.06, -1.2) },
-	{ "label": "Quầy Nước ngọt tự phục vụ", "pos": Vector3(-5.8, 1.06, 1.2) },
-	{ "label": "Kệ Kho nguyên liệu Tây", "pos": Vector3(5.8, 1.14, -11.95) },
-	{ "label": "Bàn Ăn nhanh Bắc", "pos": Vector3(-12.2, 0.92, -9.6) },
-	{ "label": "Bàn Ăn nhanh Nam", "pos": Vector3(-7.0, 0.92, 9.8) },
-	{ "label": "Bồn rửa Nhà vệ sinh", "pos": Vector3(8.02, 1.10, 8.4) },
+	{ "label": "Thùng rác Bàn Ăn Bắc Tây", "pos": Vector3(-10.8, 0.10, -9.6) },
+	{ "label": "Thùng rác Bàn Ăn Bắc Đông", "pos": Vector3(-5.6, 0.10, -5.2) },
+	{ "label": "Thùng rác Bàn Ăn Nam Tây", "pos": Vector3(-10.8, 0.10, 5.8) },
+	{ "label": "Thùng rác Bàn Ăn Nam Đông", "pos": Vector3(-5.6, 0.10, 9.8) },
 ]
 
 var _breaker_pos: Vector3 = Vector3(13.4, 1.05, -12.35)
 var _breaker_stand_pos: Vector3 = Vector3(13.4, 0.0, -10.75)
-var _key_pos: Vector3 = Vector3(14.2, 1.08, 11.0)
-var _key_location_label: String = "Bàn Quản lý (MNG Office)"
-var _vault_pos: Vector3 = Vector3(14.85, 0.0, 10.85)
+var _breaker_key_pos: Vector3 = Vector3(12.2, 1.12, 10.6)
+var _key_pos: Vector3 = Vector3(-10.8, 0.10, -9.6)
+var _key_location_label: String = "Thùng rác Phòng Khách"
+var _vault_pos: Vector3 = Vector3(15.1, 0.0, 9.6)
 
 # Visual refs updated dynamically
 var _breaker_lever: Node3D = null
+var _breaker_door_pivot: Node3D = null
+var _breaker_padlock: Node3D = null
 var _breaker_led_mat: StandardMaterial3D = null
 var _wire_mat: StandardMaterial3D = null
 var _vault_power_led_mat: StandardMaterial3D = null
@@ -52,6 +58,11 @@ var _vault_key_led_mat: StandardMaterial3D = null
 var _vault_cage_bars: Node3D = null
 var _vault_cheese: Node3D = null
 var _key_node: Node3D = null
+var _breaker_key_node: Node3D = null
+var _dining_trash_bins: Array[Node] = []
+var _all_trash_bins: Array[Node] = []
+var _all_potted_plants: Array[Node] = []
+var _hotpot_node: Node = null
 var spawned_royal_cheese: HeavyFoodItem = null
 
 var _active_prompt: String = ""
@@ -65,6 +76,12 @@ func bind_mouse(mouse: MouseController) -> void:
 		for child in props_root.get_children():
 			if child.has_method("bind_mouse"):
 				child.call("bind_mouse", _mouse)
+	for b in _all_trash_bins:
+		if is_instance_valid(b) and b.has_method("bind_mouse"):
+			b.call("bind_mouse", _mouse)
+	for p in _all_potted_plants:
+		if is_instance_valid(p) and p.has_method("bind_mouse"):
+			p.call("bind_mouse", _mouse)
 
 
 func bind_chef(chef: ChefController) -> void:
@@ -72,33 +89,50 @@ func bind_chef(chef: ChefController) -> void:
 
 
 func _ready() -> void:
-	randomize_key_location()
+	add_to_group("puzzle_system")
 	_spawn_pushable_props()
+	_spawn_kitchen_puzzle_props()
 	_build_power_breaker()
 	_build_visual_power_wire()
 	_build_brass_key()
+	_build_breaker_spare_key()
 	_build_royal_cheese_vault()
+	randomize_key_location()
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_puzzle_state):
 		gm.run_reset.connect(reset_puzzle_state)
 
 
 func randomize_key_location(custom_seed: int = -1) -> Vector3:
-	if KEY_SPAWN_POOL.is_empty():
+	if _dining_trash_bins.is_empty():
 		return _key_pos
 	var rng := RandomNumberGenerator.new()
 	if custom_seed >= 0:
 		rng.seed = custom_seed
 	else:
 		rng.randomize()
-	var idx := rng.randi_range(0, KEY_SPAWN_POOL.size() - 1)
-	var chosen: Dictionary = KEY_SPAWN_POOL[idx]
-	_key_pos = chosen["pos"] as Vector3
-	_key_location_label = str(chosen["label"])
+	var chosen_idx := rng.randi_range(0, _dining_trash_bins.size() - 1)
+	for i in _dining_trash_bins.size():
+		var bin := _dining_trash_bins[i]
+		if is_instance_valid(bin) and bin.has_method("reset_bin"):
+			bin.call("reset_bin", i == chosen_idx)
+	var chosen_bin := _dining_trash_bins[chosen_idx] as Node3D
+	if chosen_bin != null:
+		_key_pos = chosen_bin.position + Vector3(0.0, 0.12, 0.0)
+		_key_location_label = "Thùng rác Phòng Khách"
 	if _key_node and is_instance_valid(_key_node):
+		_key_node.visible = false
 		_key_node.position = _key_pos
-	call_deferred("_snap_key_to_physical_surface")
 	return _key_pos
+
+
+func spawn_spilled_boss_key(world_pos: Vector3) -> void:
+	if has_brass_key:
+		return
+	_key_pos = world_pos
+	if _key_node and is_instance_valid(_key_node):
+		_key_node.global_position = world_pos
+		_key_node.visible = true
 
 
 func _snap_key_to_physical_surface() -> void:
@@ -121,13 +155,35 @@ func _snap_key_to_physical_surface() -> void:
 
 
 func reset_puzzle_state() -> void:
+	breaker_locked = true
+	has_breaker_key = false
 	power_cut = false
 	has_brass_key = false
 	vault_opened = false
 	blackout_count = 0
+	_first_key_voice_played = false
 	_chef_restore_timer = 0.0
 	_chef_recall_cooldown = 0.0
+	POTTED_PLANT_SCRIPT.reset_global_counter()
+	TRASH_BIN_SCRIPT.reset_global_counter()
+	for p in _all_potted_plants:
+		if is_instance_valid(p) and p.has_method("reset_plant"):
+			p.call("reset_plant")
+	for b in _all_trash_bins:
+		if is_instance_valid(b) and b.has_method("reset_bin"):
+			b.call("reset_bin", false)
+	if is_instance_valid(_hotpot_node) and _hotpot_node.has_method("reset_hotpot"):
+		_hotpot_node.call("reset_hotpot")
 	randomize_key_location()
+	if _breaker_door_pivot:
+		_breaker_door_pivot.rotation_degrees.y = 0.0
+	if _breaker_padlock:
+		_breaker_padlock.visible = true
+	if _breaker_lever:
+		_breaker_lever.rotation_degrees.x = -38.0
+	if _breaker_key_node:
+		_breaker_key_node.visible = true
+		_breaker_key_node.position = _breaker_key_pos
 	if is_instance_valid(spawned_royal_cheese):
 		spawned_royal_cheese.queue_free()
 	spawned_royal_cheese = null
@@ -136,7 +192,7 @@ func reset_puzzle_state() -> void:
 	if _vault_cheese:
 		_vault_cheese.visible = true
 	if _key_node:
-		_key_node.visible = true
+		_key_node.visible = false
 
 
 func _process(delta: float) -> void:
@@ -144,6 +200,9 @@ func _process(delta: float) -> void:
 	if _key_node and _key_node.visible:
 		_key_node.rotation.y = _spin_time * 2.2
 		_key_node.position.y = _key_pos.y + sin(_spin_time * 3.5) * 0.04
+	if _breaker_key_node and _breaker_key_node.visible:
+		_breaker_key_node.rotation.y = -_spin_time * 2.0
+		_breaker_key_node.position.y = _breaker_key_pos.y + sin(_spin_time * 3.2) * 0.035
 	if _vault_cheese and _vault_cheese.visible:
 		_vault_cheese.rotation.y = _spin_time * 1.1
 
@@ -193,41 +252,102 @@ func _evaluate_interactions() -> void:
 	var mpos := _mouse.global_position
 	var new_prompt := ""
 
-	# 1. Wall Power Breaker (MUST be INSIDE Storage, NEVER reachable through exterior alley wall!)
+	# 1. Wall Power Breaker (2-State Lockable Box — MUST be INSIDE Storage!)
 	var inside_storage := mpos.z > -12.45
-	if not power_cut and inside_storage and mpos.distance_to(_breaker_pos) <= 1.05 and _has_clear_los_to_breaker(mpos):
-		if mpos.y < 0.30:
-			new_prompt = "[Too High]"
-		else:
-			new_prompt = "[E] Flip Breaker"
-			if Input.is_action_just_pressed("interact"):
-				_trigger_cut_power()
+	var dist_breaker := mpos.distance_to(_breaker_pos)
+	if not power_cut and inside_storage and dist_breaker <= 1.05 and _has_clear_los_to_breaker(mpos):
+		if InteractableBase.report_prompt_candidate(self, dist_breaker):
+			if mpos.y < 0.30:
+				new_prompt = "[Too High]"
+			elif breaker_locked:
+				if has_breaker_key:
+					new_prompt = "[E] Unlock Breaker"
+					if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
+						_trigger_unlock_breaker()
+						return
+				else:
+					new_prompt = "[Locked: Breaker Key]"
+			else:
+				new_prompt = "[E] Flip Breaker"
+				if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
+					_trigger_cut_power()
+					return
+
+	# 2. Spare Breaker Key on MNG Office Executive Desk
+	elif not has_breaker_key and _breaker_key_node and _breaker_key_node.visible and mpos.distance_to(_breaker_key_pos) <= 0.95:
+		var dist_bk := mpos.distance_to(_breaker_key_pos)
+		if InteractableBase.report_prompt_candidate(self, dist_bk):
+			new_prompt = "[E] Grab Breaker Key"
+			if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
+				_trigger_pickup_breaker_key()
 				return
 
-	# 2. Brass Key
+	# 3. Brass Boss Key (spilled from the randomly assigned Dining Hall Trash Bin)
 	elif not has_brass_key and _key_node and _key_node.visible and mpos.distance_to(_key_pos) <= 0.95:
-		new_prompt = "[E] Grab Key"
-		if Input.is_action_just_pressed("interact"):
-			_trigger_pickup_key()
-			return
-
-	# 3. 2-Layer Locked Royal Cheese Safe
-	elif not vault_opened and mpos.distance_to(_vault_pos) <= 1.15:
-		if not power_cut and not has_brass_key:
-			new_prompt = "[Locked: Power + Key]"
-		elif not power_cut:
-			new_prompt = "[Locked: Power]"
-		elif not has_brass_key:
-			new_prompt = "[Locked: Key]"
-		else:
-			new_prompt = "[E] Open Safe"
-			if Input.is_action_just_pressed("interact"):
-				_trigger_open_vault()
+		var dist_k := mpos.distance_to(_key_pos)
+		if InteractableBase.report_prompt_candidate(self, dist_k):
+			new_prompt = "[E] Grab Key"
+			if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
+				_trigger_pickup_key()
 				return
+
+	# 4. 2-Layer Locked Royal Cheese Safe (separated East wall of MNG Office)
+	elif not vault_opened and mpos.distance_to(_vault_pos) <= 1.15:
+		var dist_v := mpos.distance_to(_vault_pos)
+		if InteractableBase.report_prompt_candidate(self, dist_v):
+			if not power_cut and not has_brass_key:
+				new_prompt = "[Locked: Power + Key]"
+			elif not power_cut:
+				new_prompt = "[Locked: Power]"
+			elif not has_brass_key:
+				new_prompt = "[Locked: Key]"
+			else:
+				new_prompt = "[E] Open Safe"
+				if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
+					_trigger_open_vault()
+					return
 
 	if new_prompt != _active_prompt:
 		_active_prompt = new_prompt
 		prompt_requested.emit(new_prompt, 0.0)
+
+
+func _play_first_key_voice() -> void:
+	if _first_key_voice_played:
+		return
+	_first_key_voice_played = true
+	var voice := get_node_or_null("/root/SubconsciousVoiceSystem")
+	if voice == null and is_inside_tree() and get_tree() != null:
+		voice = get_tree().get_first_node_in_group("subconscious_voice")
+	if voice and voice.has_method("play_cue"):
+		voice.call("play_cue", "key_first_pickup", true)
+
+
+func _trigger_pickup_breaker_key() -> void:
+	has_breaker_key = true
+	if _breaker_key_node:
+		_breaker_key_node.visible = false
+	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+		_mouse.camera_rig.add_trauma(0.14)
+	_play_first_key_voice()
+	_active_prompt = ""
+	inventory_item_picked.emit("🗝️", "Chìa Khóa Cầu Dao (Mở tủ điện)")
+	prompt_requested.emit("", 0.0)
+
+
+func _trigger_unlock_breaker() -> void:
+	breaker_locked = false
+	if _breaker_padlock:
+		_breaker_padlock.visible = false
+	if _breaker_door_pivot:
+		var tw := create_tween()
+		tw.tween_property(_breaker_door_pivot, "rotation_degrees:y", -115.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var sfx := get_node_or_null("/root/ProceduralAudio")
+	if sfx and sfx.has_method("play_sfx"):
+		sfx.play_sfx("pebble_drop", _breaker_pos, -2.0)
+	_active_prompt = ""
+	inventory_item_consumed.emit("Chìa Khóa Cầu Dao")
+	prompt_requested.emit("", 0.0)
 
 
 func _has_clear_los_to_breaker(mpos: Vector3) -> bool:
@@ -318,6 +438,7 @@ func _trigger_pickup_key() -> void:
 		_vault_key_led_mat.emission = Color(0.20, 0.95, 0.40)
 	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 		_mouse.camera_rig.add_trauma(0.18)
+	_play_first_key_voice()
 
 	_active_prompt = ""
 	inventory_item_picked.emit("🔑", "Chìa Khóa Đồng (Mở Két Sắt)")
@@ -362,12 +483,12 @@ func _spawn_pushable_props() -> void:
 	props_root.name = "PushableProps"
 	add_child(props_root)
 
-	# 1) Pushable Wooden Step Crates (mouse pushes them to walls/counters & jumps on top!)
+	# 1) Pushable Step Crates (Storage crate uses cool industrial grey!)
 	var crates := [
-		{ "name": "Thùng gỗ tập đẩy (Bãi Rác)",     "pos": Vector3(6.2, 0.24, -14.8),  "size": Vector3(0.46, 0.44, 0.46) },
-		{ "name": "Thùng gỗ kê chân (Kho Cầu Dao)", "pos": Vector3(12.35, 0.24, -10.15), "size": Vector3(0.46, 0.44, 0.46) },
-		{ "name": "Thùng gỗ kê chân (Đảo Bếp)",     "pos": Vector3(10.8, 0.24, 0.5),   "size": Vector3(0.46, 0.44, 0.46) },
-		{ "name": "Hộp gỗ nhỏ (Quầy Order)",        "pos": Vector3(-3.2, 0.22, -0.5),  "size": Vector3(0.42, 0.40, 0.42) },
+		{ "name": "Thùng gỗ tập đẩy (Bãi Rác)",     "pos": Vector3(6.2, 0.24, -14.8),   "size": Vector3(0.46, 0.44, 0.46), "col": Color(0.56, 0.35, 0.14) },
+		{ "name": "Thùng kê chân (Kho Cầu Dao)",    "pos": Vector3(12.35, 0.24, -10.15), "size": Vector3(0.46, 0.44, 0.46), "col": Color(0.52, 0.55, 0.58) },
+		{ "name": "Thùng gỗ kê chân (Đảo Bếp)",     "pos": Vector3(10.8, 0.24, 0.5),    "size": Vector3(0.46, 0.44, 0.46), "col": Color(0.56, 0.35, 0.14) },
+		{ "name": "Hộp gỗ nhỏ (Quầy Order)",        "pos": Vector3(-3.2, 0.22, -0.5),   "size": Vector3(0.42, 0.40, 0.42), "col": Color(0.56, 0.35, 0.14) },
 	]
 	for c in crates:
 		_create_box_prop(
@@ -375,7 +496,7 @@ func _spawn_pushable_props() -> void:
 			str(c["name"]),
 			c["pos"] as Vector3,
 			c["size"] as Vector3,
-			Color(0.56, 0.35, 0.14),
+			c["col"] as Color,
 			1.25,
 			true
 		)
@@ -610,35 +731,111 @@ func _on_prop_crashed(_world_pos: Vector3, _prop_name: String) -> void:
 		_mouse.camera_rig.add_trauma(0.16)
 
 
+func _spawn_kitchen_puzzle_props() -> void:
+	var props_root := Node3D.new()
+	props_root.name = "KitchenPuzzleProps"
+	add_child(props_root)
+
+	# 1) Low-poly Potted Plants (Dining Hall corners + Service Hallway — 1 BoxShape3D each!)
+	var plant_spots := [
+		{ "name": "Plant_DiningNW", "pos": Vector3(-14.6, 0.0, -11.4) },
+		{ "name": "Plant_DiningSW", "pos": Vector3(-14.6, 0.0, 9.2) },
+		{ "name": "Plant_DiningNE", "pos": Vector3(-3.2, 0.0, -11.4) },
+		{ "name": "Plant_DiningSE", "pos": Vector3(-3.2, 0.0, 11.4) },
+		{ "name": "Plant_DiningMid", "pos": Vector3(-1.2, 0.0, -6.5) },
+		{ "name": "Plant_HallwayW", "pos": Vector3(3.4, 0.0, 4.9) },
+		{ "name": "Plant_HallwayE", "pos": Vector3(11.8, 0.0, 4.9) },
+	]
+	for ps in plant_spots:
+		var plant := POTTED_PLANT_SCRIPT.new() as Node3D
+		plant.name = str(ps["name"])
+		plant.position = ps["pos"] as Vector3
+		props_root.add_child(plant)
+		if _mouse != null and plant.has_method("bind_mouse"):
+			plant.call("bind_mouse", _mouse)
+		_all_potted_plants.append(plant)
+
+	# 2) Tipping Trash Bins beside Dining Hall tables (ONE randomly holds the Boss Key!)
+	var dining_bins := [
+		{ "id": "bin_dining_nw", "pos": Vector3(-10.8, 0.0, -9.6) },
+		{ "id": "bin_dining_ne", "pos": Vector3(-5.6, 0.0, -5.2) },
+		{ "id": "bin_dining_sw", "pos": Vector3(-10.8, 0.0, 5.8) },
+		{ "id": "bin_dining_se", "pos": Vector3(-5.6, 0.0, 9.8) },
+	]
+	for db in dining_bins:
+		var bin := TRASH_BIN_SCRIPT.new() as Node3D
+		bin.name = str(db["id"])
+		bin.set("bin_id", str(db["id"]))
+		bin.position = db["pos"] as Vector3
+		props_root.add_child(bin)
+		if _mouse != null and bin.has_method("bind_mouse"):
+			bin.call("bind_mouse", _mouse)
+		_dining_trash_bins.append(bin)
+		_all_trash_bins.append(bin)
+
+	# 3) Kitchen Trash Bin beside Stove (auto-refills every 35s so mouse always has trash for Hotpot!)
+	var kbin := TRASH_BIN_SCRIPT.new() as Node3D
+	kbin.name = "bin_kitchen_stove"
+	kbin.set("bin_id", "bin_kitchen_stove")
+	kbin.set("auto_refill_seconds", 35.0)
+	kbin.position = Vector3(3.6, 0.0, -5.6)
+	props_root.add_child(kbin)
+	if _mouse != null and kbin.has_method("bind_mouse"):
+		kbin.call("bind_mouse", _mouse)
+	_all_trash_bins.append(kbin)
+
+	# 4) Boiling Copper Hotpot on Kitchen Stove Counter (sabotage with any trash + Ending 5: Yummy!)
+	var hotpot := HOTPOT_SCRIPT.new() as Node3D
+	hotpot.name = "KitchenHotpot"
+	hotpot.position = Vector3(6.35, 1.00, -5.85)
+	props_root.add_child(hotpot)
+	_hotpot_node = hotpot
+
+
 func _build_power_breaker() -> void:
 	var root := Node3D.new()
 	root.name = "PuzzlePowerBreaker"
 	root.position = _breaker_pos
 	add_child(root)
 
-	# Heavy vintage brass/iron fuse box mounted on North Kitchen Wall
+	# Cool Industrial Steel Electric Breaker Box (2-state: Locked door + padlock -> Open swinging door!)
+	var box_mat := StandardMaterial3D.new()
+	box_mat.albedo_color = Color(0.42, 0.46, 0.50)
+	box_mat.metallic = 0.65
+	box_mat.roughness = 0.42
+	_attach_ink_outline(box_mat)
+
+	var dark_in_mat := StandardMaterial3D.new()
+	dark_in_mat.albedo_color = Color(0.14, 0.16, 0.19)
+	dark_in_mat.metallic = 0.55
+	dark_in_mat.roughness = 0.50
+
 	var box_mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(0.42, 0.54, 0.16)
+	bm.size = Vector3(0.46, 0.58, 0.18)
 	box_mi.mesh = bm
-	var box_mat := StandardMaterial3D.new()
-	box_mat.albedo_color = Color(0.24, 0.15, 0.07)
-	box_mat.metallic = 0.65
-	box_mat.roughness = 0.45
 	box_mi.material_override = box_mat
 	root.add_child(box_mi)
 
-	# Lever pivot
+	var inner_mi := MeshInstance3D.new()
+	var im := BoxMesh.new()
+	im.size = Vector3(0.38, 0.48, 0.04)
+	inner_mi.mesh = im
+	inner_mi.position = Vector3(0.0, 0.0, 0.08)
+	inner_mi.material_override = dark_in_mat
+	root.add_child(inner_mi)
+
+	# Lever pivot inside box
 	_breaker_lever = Node3D.new()
-	_breaker_lever.position = Vector3(0.0, 0.0, 0.09)
+	_breaker_lever.position = Vector3(0.0, -0.02, 0.10)
 	_breaker_lever.rotation_degrees.x = -38.0
 	root.add_child(_breaker_lever)
 
 	var handle := MeshInstance3D.new()
 	var hm := BoxMesh.new()
-	hm.size = Vector3(0.06, 0.26, 0.06)
+	hm.size = Vector3(0.06, 0.24, 0.06)
 	handle.mesh = hm
-	handle.position = Vector3(0.0, 0.11, 0.04)
+	handle.position = Vector3(0.0, 0.10, 0.04)
 	var hmat := StandardMaterial3D.new()
 	hmat.albedo_color = Color(0.95, 0.72, 0.20)
 	hmat.metallic = 0.85
@@ -646,13 +843,47 @@ func _build_power_breaker() -> void:
 	handle.material_override = hmat
 	_breaker_lever.add_child(handle)
 
-	# Glowing Red/Green Status LED on Breaker
+	# Hinged Steel Front Door (swings open -115 deg when unlocked with Spare Breaker Key!)
+	_breaker_door_pivot = Node3D.new()
+	_breaker_door_pivot.name = "BreakerDoorPivot"
+	_breaker_door_pivot.position = Vector3(-0.22, 0.0, 0.10)
+	root.add_child(_breaker_door_pivot)
+
+	var door_mi := MeshInstance3D.new()
+	var dm := BoxMesh.new()
+	dm.size = Vector3(0.44, 0.54, 0.03)
+	door_mi.mesh = dm
+	door_mi.position = Vector3(0.22, 0.0, 0.015)
+	door_mi.material_override = box_mat
+	_breaker_door_pivot.add_child(door_mi)
+
+	var bolt_lbl := Label3D.new()
+	bolt_lbl.text = "⚡"
+	bolt_lbl.position = Vector3(0.22, 0.04, 0.038)
+	bolt_lbl.font_size = 56
+	bolt_lbl.pixel_size = 0.004
+	bolt_lbl.modulate = Color(1.0, 0.85, 0.16, 1.0)
+	_breaker_door_pivot.add_child(bolt_lbl)
+
+	# Brass Padlock on door latch (hidden when unlocked!)
+	_breaker_padlock = Node3D.new()
+	_breaker_padlock.name = "BreakerPadlock"
+	_breaker_padlock.position = Vector3(0.42, -0.02, 0.05)
+	_breaker_door_pivot.add_child(_breaker_padlock)
+	var lock_body := MeshInstance3D.new()
+	var lbm := BoxMesh.new()
+	lbm.size = Vector3(0.09, 0.10, 0.05)
+	lock_body.mesh = lbm
+	lock_body.material_override = hmat
+	_breaker_padlock.add_child(lock_body)
+
+	# Glowing Red/Green Status LED on top of Breaker
 	var led := MeshInstance3D.new()
 	var lm := SphereMesh.new()
 	lm.radius = 0.055
 	lm.height = 0.11
 	led.mesh = lm
-	led.position = Vector3(0.0, 0.19, 0.09)
+	led.position = Vector3(0.0, 0.31, 0.06)
 	_breaker_led_mat = StandardMaterial3D.new()
 	_breaker_led_mat.albedo_color = Color(1.0, 0.22, 0.12)
 	_breaker_led_mat.emission_enabled = true
@@ -662,7 +893,7 @@ func _build_power_breaker() -> void:
 	root.add_child(led)
 
 	var beacon := OmniLight3D.new()
-	beacon.position = Vector3(0.0, 0.15, 0.25)
+	beacon.position = Vector3(0.0, 0.15, 0.28)
 	beacon.light_color = Color(1.0, 0.65, 0.18)
 	beacon.light_energy = 0.7
 	beacon.omni_range = 2.2
@@ -673,6 +904,52 @@ func _build_power_breaker() -> void:
 	stand_marker.position = _breaker_stand_pos
 	stand_marker.add_to_group("breaker_stand_points")
 	add_child(stand_marker)
+
+
+func _build_breaker_spare_key() -> void:
+	_breaker_key_node = Node3D.new()
+	_breaker_key_node.name = "PuzzleSpareBreakerKey"
+	_breaker_key_node.position = _breaker_key_pos
+	add_child(_breaker_key_node)
+
+	var kmat := StandardMaterial3D.new()
+	kmat.albedo_color = Color(0.56, 0.86, 1.0)
+	kmat.metallic = 0.88
+	kmat.roughness = 0.22
+	kmat.emission_enabled = true
+	kmat.emission = Color(0.42, 0.78, 1.0)
+	kmat.emission_energy_multiplier = 1.4
+
+	var bow := MeshInstance3D.new()
+	var bm := TorusMesh.new()
+	bm.inner_radius = 0.042
+	bm.outer_radius = 0.075
+	bow.mesh = bm
+	bow.position = Vector3(0.0, 0.0, -0.09)
+	bow.material_override = kmat
+	_breaker_key_node.add_child(bow)
+
+	var shaft := MeshInstance3D.new()
+	var sm := BoxMesh.new()
+	sm.size = Vector3(0.028, 0.028, 0.20)
+	shaft.mesh = sm
+	shaft.position = Vector3(0.0, 0.0, 0.04)
+	shaft.material_override = kmat
+	_breaker_key_node.add_child(shaft)
+
+	var tooth := MeshInstance3D.new()
+	var tm := BoxMesh.new()
+	tm.size = Vector3(0.065, 0.028, 0.055)
+	tooth.mesh = tm
+	tooth.position = Vector3(0.036, 0.0, 0.11)
+	tooth.material_override = kmat
+	_breaker_key_node.add_child(tooth)
+
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(0.50, 0.82, 1.0)
+	glow.light_energy = 0.85
+	glow.omni_range = 2.2
+	_breaker_key_node.add_child(glow)
 
 
 func _build_visual_power_wire() -> void:
