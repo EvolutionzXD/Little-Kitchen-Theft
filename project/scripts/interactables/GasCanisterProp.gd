@@ -10,19 +10,23 @@ extends "res://scripts/interactables/InteractableBase.gd"
 ## ============================================================================
 
 signal back_door_busted(method: String)
+signal storage_door_busted()
 
 const BACK_DOOR_POS := Vector3(15.72, 0.0, 4.75)
+const STORAGE_DOOR_POS := Vector3(12.0, 0.0, -6.5)
 const RESTOCK_DELAY_SEC: float = 30.0
 
 var _origin_pos: Vector3 = Vector3(10.85, 0.0, -5.85)
 var _exploded: bool = false
 var _fuse_active: bool = false
 var _fuse_timer: float = 0.0
+var _fuse_target: String = "" # "storage_door" or "back_door"
 var _restock_timer: float = 0.0
 var _needs_chef_restock: bool = false
 var _slide_vel: Vector3 = Vector3.ZERO
 var _visual_root: Node3D = null
 var _spark_light: OmniLight3D = null
+var _scorch_marks: Array[Node3D] = []
 
 
 func _ready() -> void:
@@ -136,8 +140,35 @@ func restock_by_chef() -> void:
 		hud.call("show_notification", "🛢️ Đầu bếp vừa đem bình gas mới đặt lại cạnh bếp!", 3.5)
 
 
+func _get_storage_door() -> Node:
+	if not is_inside_tree() or get_tree() == null:
+		return null
+	for d in get_tree().get_nodes_in_group("room_doors"):
+		if is_instance_valid(d) and d.name == "Door_Storage_Kitchen":
+			return d
+	return null
+
+
+func _is_near_storage_door() -> bool:
+	var dist := Vector2(global_position.x - STORAGE_DOOR_POS.x, global_position.z - STORAGE_DOOR_POS.z).length()
+	if dist > 1.20:
+		return false
+	var door := _get_storage_door()
+	if door != null and "is_smashed" in door and bool(door.is_smashed):
+		return false
+	return true
+
+
 func _is_near_back_door() -> bool:
 	return Vector2(global_position.x - BACK_DOOR_POS.x, global_position.z - BACK_DOOR_POS.z).length() <= 1.95
+
+
+func _get_detonate_target() -> String:
+	if _is_near_back_door():
+		return "back_door"
+	if _is_near_storage_door():
+		return "storage_door"
+	return ""
 
 
 func _process(delta: float) -> void:
@@ -169,7 +200,7 @@ func _process(delta: float) -> void:
 		else:
 			var next_p := position + step
 			next_p.x = clampf(next_p.x, 2.4, 15.35)
-			next_p.z = clampf(next_p.z, -6.0, 5.5)
+			next_p.z = clampf(next_p.z, -6.15, 5.5)
 			position = next_p
 			_slide_vel = _slide_vel.move_toward(Vector3.ZERO, delta * 7.5)
 
@@ -194,19 +225,27 @@ func _process(delta: float) -> void:
 	var in_rng := dist_xz <= interact_radius and dy <= max_height_diff
 	var now_near := in_rng and InteractableBase.report_prompt_candidate(self, dist_xz)
 	_is_mouse_near = now_near
-	var prompt_str := "[E] Spark & BOOM!" if _is_near_back_door() else "[E] Push Gas"
+	var am_k := get_node_or_null("/root/AudioManager")
+	var key_s: String = am_k.get_action_key_label("interact") if (am_k and am_k.has_method("get_action_key_label")) else "E"
+	var target := _get_detonate_target()
+	var prompt_str := "[%s] Push Gas" % key_s
+	if target == "back_door":
+		prompt_str = "[%s] Châm lửa NỔ TUNG Cửa Hậu!" % key_s
+	elif target == "storage_door":
+		prompt_str = "[%s] Châm lửa NỔ TUNG Cửa Kho!" % key_s
 	set_tiny_prompt_visible(now_near, prompt_str)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _exploded or _fuse_active or not _is_mouse_near:
 		return
-	if event.is_action_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
+	if InputMap.has_action("interact") and event.is_action_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
 		var vp := get_viewport()
 		if vp:
 			vp.set_input_as_handled()
-		if _is_near_back_door():
-			_start_fuse()
+		var target := _get_detonate_target()
+		if not target.is_empty():
+			_start_fuse(target)
 		else:
 			_push_from_mouse()
 
@@ -221,12 +260,14 @@ func _push_from_mouse() -> void:
 	_slide_vel = dir.normalized() * 4.4
 
 
-func _start_fuse() -> void:
+func _start_fuse(target: String = "back_door") -> void:
 	_fuse_active = true
+	_fuse_target = target
 	_fuse_timer = 3.0
 	var hud := get_tree().get_first_node_in_group("hud") if is_inside_tree() else null
 	if hud and hud.has_method("show_notification"):
-		hud.call("show_notification", "🛢️ Bình gas đang xì tia lửa... CHẠY LÙI NGAY (3s)!", 3.0)
+		var tgt_name := "Cửa Kho" if target == "storage_door" else "Cửa Hậu"
+		hud.call("show_notification", "🔥 Bình gas đang xì tia lửa ngay %s... CHẠY LÙI NGAY (3s)!" % tgt_name, 3.0)
 
 
 func _detonate() -> void:
@@ -234,22 +275,166 @@ func _detonate() -> void:
 	_exploded = true
 	_restock_timer = RESTOCK_DELAY_SEC
 	_needs_chef_restock = false
+	var blast_pos := global_position
+	var blast_target := _fuse_target if not _fuse_target.is_empty() else _get_detonate_target()
 	if _visual_root:
 		_visual_root.visible = false
+	_spawn_explosion_vfx(blast_pos, blast_target == "storage_door")
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_3d"):
-		am.play_sfx_3d("prop_crash", global_position, 22.0, 4.0, 0.05, 0.68)
+		am.play_sfx_3d("prop_crash", blast_pos, 26.0, 5.5, 0.05, 0.62)
 	var bus := get_node_or_null("/root/SoundEventBus")
 	if bus and bus.has_method("emit_sound"):
-		bus.emit_sound(global_position, 28.0, 4.0, "gas_explosion")
+		bus.emit_sound(blast_pos, 28.0, 4.0, "gas_explosion")
 	if _mouse and is_instance_valid(_mouse) and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
-		_mouse.camera_rig.add_trauma(0.75)
-	back_door_busted.emit("gas_boom")
+		_mouse.camera_rig.add_trauma(0.90)
+
+	var hud := get_tree().get_first_node_in_group("hud") if is_inside_tree() and get_tree() != null else null
+	if blast_target == "storage_door":
+		var door := _get_storage_door()
+		if door != null and door.has_method("smash_door_open"):
+			door.call("smash_door_open")
+		if hud and hud.has_method("show_notification"):
+			hud.call("show_notification", "💥 BÙM!! Bình gas nổ tanh bành Cửa Kho Nguyên Liệu!", 4.5)
+		storage_door_busted.emit()
+	else:
+		if hud and hud.has_method("show_notification"):
+			hud.call("show_notification", "💥 BÙM!! Bình gas thổi bay Cửa Hậu Phía Đông!", 4.5)
+		back_door_busted.emit("gas_boom")
+
+
+func _spawn_explosion_vfx(world_pos: Vector3, is_wood_door: bool) -> void:
+	var parent_node := get_parent()
+	if parent_node == null or not is_inside_tree():
+		return
+
+	# 1. Persistent scorch mark on the floor (cleaned up on reset_canister)
+	var scorch := MeshInstance3D.new()
+	scorch.name = "GasExplosionScorch"
+	var sc_mesh := CylinderMesh.new()
+	sc_mesh.top_radius = 1.15
+	sc_mesh.bottom_radius = 1.25
+	sc_mesh.height = 0.014
+	sc_mesh.radial_segments = 16
+	scorch.mesh = sc_mesh
+	var sc_mat := StandardMaterial3D.new()
+	sc_mat.albedo_color = Color(0.05, 0.04, 0.04, 0.88)
+	sc_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sc_mat.roughness = 0.96
+	scorch.material_override = sc_mat
+	scorch.position = Vector3(world_pos.x, 0.01, world_pos.z)
+	parent_node.add_child(scorch)
+	_scorch_marks.append(scorch)
+
+	# 2. Temporary VFX root (fireball + shockwave + flash + flying debris + smoke)
+	var vfx := Node3D.new()
+	vfx.name = "GasExplosionVFX"
+	vfx.position = world_pos + Vector3(0.0, 0.45, 0.0)
+	parent_node.add_child(vfx)
+
+	# Expanding glowing fireball sphere
+	var fireball := MeshInstance3D.new()
+	var fb_mesh := SphereMesh.new()
+	fb_mesh.radius = 0.35
+	fb_mesh.height = 0.70
+	fb_mesh.radial_segments = 14
+	fb_mesh.rings = 8
+	fireball.mesh = fb_mesh
+	var fb_mat := StandardMaterial3D.new()
+	fb_mat.albedo_color = Color(1.0, 0.55, 0.12, 0.92)
+	fb_mat.emission_enabled = true
+	fb_mat.emission = Color(1.0, 0.42, 0.05)
+	fb_mat.emission_energy_multiplier = 4.2
+	fb_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fireball.material_override = fb_mat
+	vfx.add_child(fireball)
+
+	# Expanding shockwave ring
+	var ring := MeshInstance3D.new()
+	var rm := TorusMesh.new()
+	rm.inner_radius = 0.25
+	rm.outer_radius = 0.42
+	ring.mesh = rm
+	var r_mat := StandardMaterial3D.new()
+	r_mat.albedo_color = Color(1.0, 0.78, 0.32, 0.85)
+	r_mat.emission_enabled = true
+	r_mat.emission = Color(1.0, 0.65, 0.18)
+	r_mat.emission_energy_multiplier = 2.6
+	r_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring.material_override = r_mat
+	vfx.add_child(ring)
+
+	# Blinding orange flash light
+	var flash := OmniLight3D.new()
+	flash.light_color = Color(1.0, 0.58, 0.18)
+	flash.light_energy = 14.0
+	flash.omni_range = 13.0
+	vfx.add_child(flash)
+
+	# 36 flying wood/metal door splinters & canister shrapnel!
+	var debris := CPUParticles3D.new()
+	debris.one_shot = true
+	debris.explosiveness = 0.96
+	debris.amount = 36
+	debris.lifetime = 1.45
+	debris.direction = Vector3(0.0, 0.65, -0.4 if is_wood_door else 0.0)
+	debris.spread = 82.0
+	debris.initial_velocity_min = 4.2
+	debris.initial_velocity_max = 9.5
+	debris.gravity = Vector3(0.0, -11.5, 0.0)
+	var d_mesh := BoxMesh.new()
+	d_mesh.size = Vector3(0.24, 0.08, 0.10) if is_wood_door else Vector3(0.18, 0.12, 0.06)
+	var d_mat := StandardMaterial3D.new()
+	d_mat.albedo_color = Color(0.45, 0.26, 0.12) if is_wood_door else Color(0.32, 0.34, 0.38)
+	d_mat.metallic = 0.15 if is_wood_door else 0.75
+	d_mat.roughness = 0.82 if is_wood_door else 0.38
+	d_mesh.material = d_mat
+	debris.mesh = d_mesh
+	vfx.add_child(debris)
+	debris.emitting = true
+
+	# Dense rising black explosion smoke cloud
+	var smoke := CPUParticles3D.new()
+	smoke.one_shot = true
+	smoke.explosiveness = 0.78
+	smoke.amount = 24
+	smoke.lifetime = 2.2
+	smoke.direction = Vector3(0.0, 1.0, 0.0)
+	smoke.spread = 48.0
+	smoke.initial_velocity_min = 1.2
+	smoke.initial_velocity_max = 3.2
+	smoke.gravity = Vector3(0.0, 0.45, 0.0)
+	var sm_mesh := SphereMesh.new()
+	sm_mesh.radius = 0.26
+	sm_mesh.height = 0.52
+	sm_mesh.radial_segments = 8
+	sm_mesh.rings = 5
+	var sm_mat := StandardMaterial3D.new()
+	sm_mat.albedo_color = Color(0.14, 0.12, 0.11, 0.72)
+	sm_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm_mat.roughness = 0.95
+	sm_mesh.material = sm_mat
+	smoke.mesh = sm_mesh
+	vfx.add_child(smoke)
+	smoke.emitting = true
+
+	# Animate fireball expansion, shockwave burst & light fadeout, then auto-cleanup
+	var tw := vfx.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(fireball, "scale", Vector3.ONE * 4.8, 0.42).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_EXPO)
+	tw.tween_property(fb_mat, "albedo_color:a", 0.0, 0.48)
+	tw.tween_property(ring, "scale", Vector3(6.2, 1.4, 6.2), 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(r_mat, "albedo_color:a", 0.0, 0.45)
+	tw.tween_property(flash, "light_energy", 0.0, 0.55)
+	tw.set_parallel(false)
+	tw.tween_interval(2.0)
+	tw.tween_callback(vfx.queue_free)
 
 
 func reset_canister() -> void:
 	_exploded = false
 	_fuse_active = false
+	_fuse_target = ""
 	_fuse_timer = 0.0
 	_restock_timer = 0.0
 	_needs_chef_restock = false
@@ -259,3 +444,7 @@ func reset_canister() -> void:
 		_visual_root.visible = true
 	if _spark_light:
 		_spark_light.light_energy = 0.0
+	for sc in _scorch_marks:
+		if is_instance_valid(sc):
+			sc.queue_free()
+	_scorch_marks.clear()

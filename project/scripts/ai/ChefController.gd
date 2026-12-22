@@ -758,15 +758,20 @@ func _update_hotpot_nausea(delta: float) -> bool:
 
 	_nausea_stage_elapsed += delta
 
-	# Stage 0: Sprint to jammed Men's WC door (6.9, 0.0, 5.2) and smash it open
+	# Stage 0: Sprint to jammed Men's WC door (6.9, 0.0, 5.15) and smash it open
 	if _nausea_stage == 0:
-		var wc_front := Vector3(6.9, 0.0, 5.2)
+		var wc_front := Vector3(6.9, 0.0, 5.15)
 		var d_front := Vector2(global_position.x - wc_front.x, global_position.z - wc_front.z).length()
 		move_toward_target(wc_front, run_speed * 1.15, delta, ChefBillboard.AnimState.RUN, false)
-		if d_front <= 1.35 or _nausea_stage_elapsed >= 8.0:
+		if d_front <= 1.20 or _nausea_stage_elapsed >= 10.0:
+			if d_front > 1.35:
+				# Guarantee Chef is directly in front of Men's WC (Room Right) before smashing, never Room Left!
+				global_position = wc_front
 			for d in get_tree().get_nodes_in_group("room_doors"):
 				if is_instance_valid(d) and d.name == "Door_Restroom_Right" and d.has_method("smash_door_open"):
 					d.call("smash_door_open")
+			_cached_2d_path.clear()
+			_cached_2d_path_idx = 0
 			if _mouse and is_instance_valid(_mouse) and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 				_mouse.camera_rig.add_trauma(0.48)
 			_nausea_stage = 1
@@ -774,14 +779,22 @@ func _update_hotpot_nausea(delta: float) -> bool:
 			_nausea_stage_elapsed = 0.0
 		return true
 
-	# Stage 1: Rush to Men's WC toilet & vomit for 30s (with approach timeout so Chef never stalls)
+	# Stage 1: Rush STRAIGHT through smashed Door_Restroom_Right (X=6.9) to Men's WC toilet & vomit for 30s
 	if _nausea_stage == 1:
 		var wc_toilet := Vector3(6.85, 0.0, 10.35)
 		var d_in := Vector2(global_position.x - wc_toilet.x, global_position.z - wc_toilet.z).length()
-		var reached_vomit_spot := (d_in <= 0.85) or (global_position.z >= 7.6 and _nausea_stage_elapsed >= 4.0) or (_nausea_stage_elapsed >= 7.0)
+		var in_right_wc_lane := global_position.x >= 5.55 and global_position.x <= 8.20
+		var reached_vomit_spot := (d_in <= 0.85 and in_right_wc_lane) or (in_right_wc_lane and global_position.z >= 7.6 and _nausea_stage_elapsed >= 4.0) or (_nausea_stage_elapsed >= 7.0)
 		if not reached_vomit_spot:
-			move_toward_target(wc_toilet, run_speed * 0.95, delta, ChefBillboard.AnimState.RUN, false)
+			if in_right_wc_lane and global_position.z >= 4.4:
+				# Drive directly through smashed Door_Restroom_Right corridor so A* never detours into Door_Restroom_Left!
+				var waypoint := Vector3(6.9, 0.0, 6.9) if global_position.z < 6.6 else wc_toilet
+				_move_direct_wc_corridor(waypoint, run_speed * 0.95, delta, ChefBillboard.AnimState.RUN)
+			else:
+				move_toward_target(Vector3(6.9, 0.0, 5.15), run_speed * 1.05, delta, ChefBillboard.AnimState.RUN, false)
 		else:
+			if not in_right_wc_lane:
+				global_position = wc_toilet
 			velocity = Vector3.ZERO
 			actual_horizontal_speed = 0.0
 			_ensure_vomit_sprite()
@@ -800,11 +813,14 @@ func _update_hotpot_nausea(delta: float) -> bool:
 				_nausea_stage_elapsed = 0.0
 		return true
 
-	# Stage 2: Explicitly walk back OUT of Men's WC into the hallway so Chef NEVER gets trapped inside!
+	# Stage 2: Explicitly walk STRAIGHT back OUT through Door_Restroom_Right (X=6.9) into the hallway!
 	if _nausea_stage == 2:
 		var wc_exit := Vector3(6.9, 0.0, 4.9)
 		if global_position.z > 5.45 and _nausea_stage_elapsed < 4.5:
-			move_toward_target(wc_exit, walk_speed * 1.15, delta, ChefBillboard.AnimState.WALK, false)
+			if global_position.x >= 5.55 and global_position.x <= 8.20:
+				_move_direct_wc_corridor(wc_exit, walk_speed * 1.15, delta, ChefBillboard.AnimState.WALK)
+			else:
+				move_toward_target(wc_exit, walk_speed * 1.15, delta, ChefBillboard.AnimState.WALK, false)
 		else:
 			if global_position.z > 5.45:
 				global_position = wc_exit
@@ -821,6 +837,24 @@ func _update_hotpot_nausea(delta: float) -> bool:
 			transition_to(AIState.PATROL)
 		return true
 	return false
+
+
+func _move_direct_wc_corridor(target_pos: Vector3, speed: float, delta: float, anim_state: ChefBillboard.AnimState) -> void:
+	var to_t := Vector3(target_pos.x - global_position.x, 0.0, target_pos.z - global_position.z)
+	if to_t.length_squared() < 0.0025:
+		velocity = Vector3.ZERO
+		actual_horizontal_speed = 0.0
+		return
+	var dir := to_t.normalized()
+	if billboard:
+		var target_ang := get_facing_to_position(target_pos)
+		_set_facing_angle(lerp_angle(billboard.facing_angle_rad, target_ang, minf(turn_speed * delta, 1.0)))
+		billboard.set_anim_state(anim_state)
+	velocity = Vector3(dir.x * speed, 0.0, dir.z * speed)
+	if not is_on_floor():
+		velocity.y -= 18.0 * delta
+	move_and_slide()
+	actual_horizontal_speed = Vector2(velocity.x, velocity.z).length()
 
 
 func _get_json_dialogue_str(key: String, fallback: String) -> String:

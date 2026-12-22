@@ -17,7 +17,7 @@ signal debug_vision_toggled(on: bool)
 signal debug_minimap_toggled(on: bool)
 
 const BLUR_SHADER: Shader = preload("res://shaders/ui_blur_dark.gdshader")
-const UI_TO_CAM_MODE: Array[int] = [0, 4, 1] # 0=Free Mouse(ORBIT), 1=Auto Lock(MOUSE_LOCK), 2=No Mouse(SMOOTH_TURN)
+const UI_TO_CAM_MODE: Array[int] = [4, 0, 1] # 0=Auto Lock(MOUSE_LOCK), 1=Free Mouse(ORBIT), 2=No Mouse(SMOOTH_TURN)
 
 # Public controls (kept directly wired to real UI nodes for run_all_tests.gd & Main.gd!)
 var camera_option: OptionButton = null
@@ -70,6 +70,8 @@ var _shake_slider: HSlider = null
 var _shake_val: Label = null
 var _dev_debug_btn: CheckButton = null
 var _dev_debug_box: VBoxContainer = null
+var _keybind_buttons: Dictionary = {}
+var _listening_action: String = ""
 
 # Cached runtime values
 var _voice_volume: float = 1.0
@@ -110,7 +112,7 @@ func apply_saved_settings(camera_rig: CameraRig) -> void:
 		return
 	var cfg: Dictionary = am.get_cached_settings()
 	var sens := clampf(float(cfg.get("mouse_sensitivity", 0.0025)), 0.001, 0.006)
-	var cam_mode := clampi(int(cfg.get("camera_mode", 1)), 0, 4)
+	var cam_mode := clampi(int(cfg.get("camera_mode", 4)), 0, 4)
 	_voice_volume = clampf(float(cfg.get("voice_volume", 1.0)), 0.0, 1.0)
 	_graphics_preset = clampi(int(cfg.get("graphics_preset", 2)), 0, 2)
 	_render_distance = clampf(float(cfg.get("render_distance", 55.0)), 15.0, 80.0)
@@ -195,6 +197,7 @@ func open_settings_only() -> void:
 func close_pause() -> void:
 	if not is_open:
 		return
+	_cancel_keybind_listen()
 	is_open = false
 	visible = false
 	_save_current_settings()
@@ -213,6 +216,28 @@ func close_pause() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_open and not _listening_action.is_empty():
+		if event is InputEventKey and event.pressed and not event.echo:
+			var kb_ev := event as InputEventKey
+			var vp_kb := get_viewport()
+			if vp_kb:
+				vp_kb.set_input_as_handled()
+			if kb_ev.physical_keycode == KEY_ESCAPE:
+				_cancel_keybind_listen()
+				return
+			var kc := int(kb_ev.physical_keycode) if kb_ev.physical_keycode != KEY_NONE else int(kb_ev.keycode)
+			if kc > 0:
+				var am_kb := get_node_or_null("/root/AudioManager")
+				if am_kb and am_kb.has_method("set_action_key"):
+					am_kb.set_action_key(_listening_action, kc)
+				_play_click()
+			_listening_action = ""
+			_refresh_keybind_buttons()
+			return
+		elif event is InputEventMouseButton and event.pressed:
+			_cancel_keybind_listen()
+			return
+
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k := event as InputEventKey
 		if k.physical_keycode == KEY_F11 or (k.physical_keycode == KEY_ENTER and k.alt_pressed):
@@ -497,8 +522,8 @@ func _build_gameplay_page(parent: VBoxContainer) -> void:
 	var page := _make_page("gameplay", parent)
 
 	camera_option = _add_option_row(page, "Mouse Control Mode", [
+		"Auto Lock Mouse (Mặc định — Xoay không cần đè chuột)",
 		"Free Mouse — Right-Click to Lock",
-		"Auto Lock Mouse",
 		"No Mouse (Auto-Follow)",
 	])
 	camera_option.selected = 0
@@ -571,6 +596,121 @@ func _build_gameplay_page(parent: VBoxContainer) -> void:
 	_dev_debug_btn.toggled.connect(func(on: bool):
 		_dev_debug_box.visible = on
 	)
+
+	# Keybindings customization section
+	var kb_sep := ColorRect.new()
+	kb_sep.custom_minimum_size = Vector2(0, 1)
+	kb_sep.color = Color(1.0, 1.0, 1.0, 0.14)
+	page.add_child(kb_sep)
+
+	var kb_header_row := HBoxContainer.new()
+	kb_header_row.add_theme_constant_override("separation", 12)
+	page.add_child(kb_header_row)
+
+	var kb_title := Label.new()
+	kb_title.text = "KEYBINDINGS (TÙY BIẾN PHÍM)"
+	kb_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kb_title.add_theme_font_size_override("font_size", 16)
+	kb_title.add_theme_color_override("font_color", Color(0.98, 0.84, 0.45, 0.96))
+	kb_header_row.add_child(kb_title)
+
+	var reset_kb_btn := Button.new()
+	reset_kb_btn.name = "ResetKeybindsBtn"
+	reset_kb_btn.text = "Mặc định / Reset"
+	reset_kb_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	reset_kb_btn.add_theme_font_size_override("font_size", 13)
+	var reset_sb := StyleBoxFlat.new()
+	reset_sb.bg_color = Color(1.0, 1.0, 1.0, 0.08)
+	reset_sb.corner_radius_top_left = 4
+	reset_sb.corner_radius_top_right = 4
+	reset_sb.corner_radius_bottom_left = 4
+	reset_sb.corner_radius_bottom_right = 4
+	reset_sb.content_margin_left = 10.0
+	reset_sb.content_margin_right = 10.0
+	reset_sb.content_margin_top = 4.0
+	reset_sb.content_margin_bottom = 4.0
+	reset_kb_btn.add_theme_stylebox_override("normal", reset_sb)
+	reset_kb_btn.add_theme_stylebox_override("hover", reset_sb)
+	reset_kb_btn.pressed.connect(func():
+		_play_click()
+		_cancel_keybind_listen()
+		var am_r := get_node_or_null("/root/AudioManager")
+		if am_r and am_r.has_method("reset_keybindings_to_default"):
+			am_r.reset_keybindings_to_default()
+		_refresh_keybind_buttons()
+	)
+	kb_header_row.add_child(reset_kb_btn)
+
+	var am_init := get_node_or_null("/root/AudioManager")
+	var actions_list: Array = am_init.KEYBIND_ACTIONS if (am_init and "KEYBIND_ACTIONS" in am_init) else ["move_forward", "move_back", "move_left", "move_right", "jump", "crouch", "sprint", "interact", "env_interact", "climb_wire"]
+	var labels_map: Dictionary = am_init.KEYBIND_LABELS if (am_init and "KEYBIND_LABELS" in am_init) else {}
+	for act_raw in actions_list:
+		var act := str(act_raw)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 16)
+		page.add_child(row)
+
+		var lbl := Label.new()
+		lbl.text = str(labels_map.get(act, act))
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.add_theme_font_size_override("font_size", 15)
+		lbl.add_theme_color_override("font_color", Color(0.90, 0.90, 0.94, 0.90))
+		row.add_child(lbl)
+
+		var btn := Button.new()
+		btn.name = "KeybindBtn_" + act
+		btn.custom_minimum_size = Vector2(150, 32)
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		btn.add_theme_font_size_override("font_size", 14)
+		var btn_sb := StyleBoxFlat.new()
+		btn_sb.bg_color = Color(1.0, 1.0, 1.0, 0.08)
+		btn_sb.border_color = Color(1.0, 1.0, 1.0, 0.16)
+		btn_sb.border_width_left = 1
+		btn_sb.border_width_right = 1
+		btn_sb.border_width_top = 1
+		btn_sb.border_width_bottom = 1
+		btn_sb.corner_radius_top_left = 4
+		btn_sb.corner_radius_top_right = 4
+		btn_sb.corner_radius_bottom_left = 4
+		btn_sb.corner_radius_bottom_right = 4
+		btn.add_theme_stylebox_override("normal", btn_sb)
+		btn.add_theme_stylebox_override("hover", btn_sb)
+		btn.pressed.connect(func():
+			_play_click()
+			_begin_keybind_listen(act)
+		)
+		row.add_child(btn)
+		_keybind_buttons[act] = btn
+
+	_refresh_keybind_buttons()
+
+
+func _begin_keybind_listen(action_name: String) -> void:
+	_listening_action = action_name
+	_refresh_keybind_buttons()
+
+
+func _cancel_keybind_listen() -> void:
+	if _listening_action.is_empty():
+		return
+	_listening_action = ""
+	_refresh_keybind_buttons()
+
+
+func _refresh_keybind_buttons() -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	for act_key in _keybind_buttons.keys():
+		var act := str(act_key)
+		var btn := _keybind_buttons[act_key] as Button
+		if btn == null or not is_instance_valid(btn):
+			continue
+		if _listening_action == act:
+			btn.text = "Nhấn phím bất kỳ... [ESC]"
+			btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.30, 1.0))
+		else:
+			var key_txt: String = str(am.get_action_key_label(act)) if (am and am.has_method("get_action_key_label")) else "?"
+			btn.text = "[ %s ]" % key_txt
+			btn.add_theme_color_override("font_color", Color(0.95, 0.95, 0.97, 0.96))
 
 
 func _build_menu_page(parent: VBoxContainer) -> void:
@@ -846,6 +986,7 @@ func _refresh_all_ui_from_manager() -> void:
 	if _fov_val: _fov_val.text = "%d°" % int(round(_camera_fov))
 	if _shake_slider: _shake_slider.set_value_no_signal(_camera_shake)
 	if _shake_val: _shake_val.text = "%d%%" % int(round(_camera_shake * 100.0))
+	_refresh_keybind_buttons()
 	_syncing_ui = false
 
 

@@ -10,6 +10,47 @@ const SAMPLE_RATE := 22050
 const SFX_POOL_3D_SIZE := 16
 const SFX_POOL_2D_SIZE := 8
 
+const KEYBIND_ACTIONS: Array[String] = [
+	"move_forward",
+	"move_back",
+	"move_left",
+	"move_right",
+	"jump",
+	"crouch",
+	"sprint",
+	"interact",
+	"env_interact",
+	"climb_wire",
+]
+
+const DEFAULT_KEYBINDINGS: Dictionary = {
+	"move_forward": KEY_W,
+	"move_back": KEY_S,
+	"move_left": KEY_A,
+	"move_right": KEY_D,
+	"jump": KEY_SPACE,
+	"crouch": KEY_SHIFT,
+	"sprint": KEY_CTRL,
+	"interact": KEY_E,
+	"env_interact": KEY_Q,
+	"climb_wire": KEY_F,
+}
+
+const KEYBIND_LABELS: Dictionary = {
+	"move_forward": "Tiến lên (Move Forward)",
+	"move_back": "Lùi lại (Move Back)",
+	"move_left": "Sang trái (Move Left)",
+	"move_right": "Sang phải (Move Right)",
+	"jump": "Nhảy (Jump)",
+	"crouch": "Cúi thấp (Crouch)",
+	"sprint": "Chạy nhanh (Sprint)",
+	"interact": "Tương tác / Nhặt (Interact)",
+	"env_interact": "Thả đồ / Kéo / Đọc",
+	"climb_wire": "Leo dây (Climb Wire)",
+}
+
+var _current_keybindings: Dictionary = {}
+
 var _stream_cache: Dictionary = {}
 var _pool_3d: Array[AudioStreamPlayer3D] = []
 var _pool_2d: Array[AudioStreamPlayer] = []
@@ -182,6 +223,10 @@ func save_settings(controls_dict: Dictionary = {}) -> void:
 		cfg.set_value("graphics", "glow", bool(controls_dict["glow"]))
 	if controls_dict.has("vsync"):
 		cfg.set_value("graphics", "vsync", bool(controls_dict["vsync"]))
+	if not _current_keybindings.is_empty():
+		for act in KEYBIND_ACTIONS:
+			if _current_keybindings.has(act):
+				cfg.set_value("keybindings", act, int(_current_keybindings[act]))
 	cfg.save(SETTINGS_PATH)
 	_cached_settings = _read_cfg_dict(cfg)
 
@@ -211,8 +256,76 @@ func load_settings() -> Dictionary:
 		if cfg.has_section_key("graphics", "vsync") and DisplayServer.get_name() != "headless":
 			var vs := bool(cfg.get_value("graphics", "vsync", true))
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vs else DisplayServer.VSYNC_DISABLED)
+	var loaded_kb: Dictionary = DEFAULT_KEYBINDINGS.duplicate(true)
+	if err == OK and cfg.has_section("keybindings"):
+		for act in KEYBIND_ACTIONS:
+			if cfg.has_section_key("keybindings", act):
+				var kc := int(cfg.get_value("keybindings", act, DEFAULT_KEYBINDINGS[act]))
+				if kc > 0:
+					loaded_kb[act] = kc
+	apply_keybindings(loaded_kb)
 	_cached_settings = _read_cfg_dict(cfg)
 	return _cached_settings.duplicate(true)
+
+
+func apply_keybindings(bindings: Dictionary) -> void:
+	_current_keybindings = DEFAULT_KEYBINDINGS.duplicate(true)
+	for act in KEYBIND_ACTIONS:
+		var kc := int(bindings.get(act, DEFAULT_KEYBINDINGS[act]))
+		if kc <= 0:
+			kc = int(DEFAULT_KEYBINDINGS[act])
+		_current_keybindings[act] = kc
+		_apply_single_action_key(act, kc)
+
+
+func _apply_single_action_key(action_name: String, physical_keycode: int) -> void:
+	if not InputMap.has_action(action_name):
+		InputMap.add_action(action_name)
+	var existing := InputMap.action_get_events(action_name)
+	for ev in existing:
+		if ev is InputEventKey:
+			InputMap.action_erase_event(action_name, ev)
+	var kev := InputEventKey.new()
+	kev.physical_keycode = physical_keycode as Key
+	InputMap.action_add_event(action_name, kev)
+	# Keep secondary C key for crouch when default Shift is bound
+	if action_name == "crouch" and physical_keycode == KEY_SHIFT:
+		var alt_c := InputEventKey.new()
+		alt_c.physical_keycode = KEY_C
+		InputMap.action_add_event(action_name, alt_c)
+
+
+func set_action_key(action_name: String, physical_keycode: int) -> void:
+	if not DEFAULT_KEYBINDINGS.has(action_name) or physical_keycode <= 0:
+		return
+	var prev_kc := int(_current_keybindings.get(action_name, DEFAULT_KEYBINDINGS[action_name]))
+	# Swap if another rebindable action already uses this key so no control becomes unbound!
+	for other_act in KEYBIND_ACTIONS:
+		if other_act != action_name and int(_current_keybindings.get(other_act, 0)) == physical_keycode:
+			_current_keybindings[other_act] = prev_kc
+			_apply_single_action_key(other_act, prev_kc)
+	_current_keybindings[action_name] = physical_keycode
+	_apply_single_action_key(action_name, physical_keycode)
+	save_settings()
+
+
+func reset_keybindings_to_default() -> void:
+	apply_keybindings(DEFAULT_KEYBINDINGS)
+	save_settings()
+
+
+func get_keybindings() -> Dictionary:
+	if _current_keybindings.is_empty():
+		_current_keybindings = DEFAULT_KEYBINDINGS.duplicate(true)
+	return _current_keybindings.duplicate(true)
+
+
+func get_action_key_label(action_name: String) -> String:
+	var kc := int(_current_keybindings.get(action_name, DEFAULT_KEYBINDINGS.get(action_name, 0)))
+	if kc <= 0:
+		return "?"
+	var s := OS.get_keycode_string(kc as Key)
+	return s if not s.is_empty() else str(kc)
 
 
 func _read_cfg_dict(cfg: ConfigFile) -> Dictionary:
@@ -225,7 +338,7 @@ func _read_cfg_dict(cfg: ConfigFile) -> Dictionary:
 		"sfx_muted": bool(cfg.get_value("audio", "sfx_muted", false)),
 		"bgm_muted": bool(cfg.get_value("audio", "bgm_muted", false)),
 		"mouse_sensitivity": float(cfg.get_value("controls", "mouse_sensitivity", 0.0025)),
-		"camera_mode": int(cfg.get_value("controls", "camera_mode", 1)),
+		"camera_mode": int(cfg.get_value("controls", "camera_mode", 4)),
 		"camera_fov": float(cfg.get_value("controls", "camera_fov", 82.0)),
 		"camera_shake": float(cfg.get_value("controls", "camera_shake", 1.0)),
 		"fullscreen": bool(cfg.get_value("display", "fullscreen", true)),

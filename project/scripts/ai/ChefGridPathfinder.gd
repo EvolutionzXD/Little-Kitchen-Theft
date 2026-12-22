@@ -118,9 +118,9 @@ func carve_door(door: RoomDoor) -> void:
 		through_dir = Vector3(0.0, 0.0, 1.0)
 	if width_dir.length_squared() < 0.01:
 		width_dir = Vector3(1.0, 0.0, 0.0)
-	var half_w := clampf(door.door_width * 0.24, 0.25, 0.45)
-	for t_off: float in [-0.70, -0.35, 0.0, 0.35, 0.70]:
-		for w_off: float in [-half_w, 0.0, half_w]:
+	var half_w := clampf(door.door_width * 0.34, 0.32, 0.55)
+	for t_off: float in [-1.25, -0.95, -0.65, -0.35, 0.0, 0.35, 0.65, 0.95, 1.25]:
+		for w_off: float in [-half_w, -half_w * 0.5, 0.0, half_w * 0.5, half_w]:
 			var sample_p: Vector3 = pos + through_dir * t_off + width_dir * w_off
 			var c := world_to_grid(sample_p)
 			if c.x >= 0 and c.y >= 0 and c.x < _grid_size.x and c.y < _grid_size.y:

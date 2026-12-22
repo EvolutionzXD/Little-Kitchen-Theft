@@ -62,14 +62,18 @@ func _process(delta: float) -> void:
 			var can_grab := (_currently_carried == null or not is_instance_valid(_currently_carried))
 			var in_rng := can_grab and is_mouse_in_range()
 			var now_near := in_rng and InteractableBase.report_prompt_candidate(self, get_mouse_dist_xz())
-			set_tiny_prompt_visible(now_near, "[E] Grab")
+			var am_g := get_node_or_null("/root/AudioManager")
+			var grab_k: String = am_g.get_action_key_label("interact") if (am_g and am_g.has_method("get_action_key_label")) else "E"
+			set_tiny_prompt_visible(now_near, "[%s] Grab" % grab_k)
 			_is_mouse_near = now_near
 			_on_ground_tick(delta)
 		CarryState.CARRIED:
 			if _mouse and is_instance_valid(_mouse):
 				var fwd := _get_mouse_forward_xz()
 				global_position = _mouse.global_position + fwd * 0.24 + Vector3(0.0, 0.14, 0.0)
-				set_tiny_prompt_visible(true, "[Q] Drop")
+				var am_d := get_node_or_null("/root/AudioManager")
+				var drop_k: String = am_d.get_action_key_label("env_interact") if (am_d and am_d.has_method("get_action_key_label")) else "Q"
+				set_tiny_prompt_visible(true, "[%s] Drop" % drop_k)
 			else:
 				drop_from_mouse()
 		CarryState.FALLING:
@@ -91,7 +95,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey):
 		return
 	if carry_state == CarryState.CARRIED:
-		var pressed_drop: bool = event.pressed and not event.echo and event.physical_keycode == KEY_Q
+		var pressed_drop: bool = (InputMap.has_action("env_interact") and event.is_action_pressed("env_interact")) or (event.pressed and not event.echo and event.physical_keycode == KEY_Q and not InputMap.has_action("env_interact"))
 		if pressed_drop:
 			var vp := get_viewport()
 			if vp:

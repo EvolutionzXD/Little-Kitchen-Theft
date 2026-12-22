@@ -570,6 +570,11 @@ func _spawn_pushable_props() -> void:
 		{ "name": "Chai dầu ô-liu",      "pos": Vector3(15.1, 1.18, -1.2),  "r": 0.07, "h": 0.30, "col": Color(0.72, 0.52, 0.16), "mass": 0.50 },
 		# On Dining Table near spawn so player can immediately push & test physics!
 		{ "name": "Chai rượu Bàn Ăn",    "pos": Vector3(-7.0, 1.02, 5.8),   "r": 0.07, "h": 0.28, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
+		# Extra distraction props around Storage, Kitchen Counter, Service Hallway & Dining Hall
+		{ "name": "Hũ đồ hộp Kho (Kệ Đông)", "pos": Vector3(15.25, 1.22, -9.60), "r": 0.09, "h": 0.22, "col": Color(0.82, 0.58, 0.24), "mass": 0.50 },
+		{ "name": "Chai giấm Táo (Quầy Bếp)", "pos": Vector3(8.2, 1.14, -5.55),  "r": 0.07, "h": 0.26, "col": Color(0.76, 0.48, 0.18), "mass": 0.45 },
+		{ "name": "Bình gốm Hành Lang",      "pos": Vector3(11.6, 0.14, 4.45),   "r": 0.10, "h": 0.28, "col": Color(0.72, 0.36, 0.22), "mass": 0.55 },
+		{ "name": "Chai rượu vang Đỏ",       "pos": Vector3(-4.8, 1.02, -4.4),   "r": 0.07, "h": 0.28, "col": Color(0.68, 0.16, 0.18), "mass": 0.45 },
 		# In North Trash Alley Tutorial + Foyer so player can test pushing right away!
 		{ "name": "Lon thiếc Bãi Rác",   "pos": Vector3(3.8, 0.12, -14.2),  "r": 0.09, "h": 0.22, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
 		{ "name": "Lon thiếc cũ",        "pos": Vector3(-4.6, 0.12, -1.4),  "r": 0.09, "h": 0.22, "col": Color(0.78, 0.56, 0.22), "mass": 0.45 },
@@ -842,10 +847,10 @@ func _spawn_kitchen_puzzle_props() -> void:
 		kbin.call("bind_mouse", _mouse)
 	_all_trash_bins.append(kbin)
 
-	# 4) Boiling Copper Hotpot on Kitchen Stove Counter (sabotage with any trash + Ending 5: Yummy!)
+	# 4) Single functional Boiling Copper Hotpot directly on Kitchen Stove burner (sabotage + Ending 5: Yummy!)
 	var hotpot := HOTPOT_SCRIPT.new() as Node3D
 	hotpot.name = "KitchenHotpot"
-	hotpot.position = Vector3(6.35, 1.00, -5.85)
+	hotpot.position = Vector3(5.15, 1.10, -5.85)
 	props_root.add_child(hotpot)
 	_hotpot_node = hotpot
 

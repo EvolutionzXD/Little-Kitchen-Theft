@@ -44,7 +44,7 @@ signal camera_mode_changed(mode_name: String)
 @onready var spring_arm: SpringArm3D = $SpringArm3D
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
 
-var current_mode: CameraMode = CameraMode.MOUSE_ORBIT
+var current_mode: CameraMode = CameraMode.MOUSE_LOCK
 
 var _yaw: float = 0.0
 var _pitch: float = deg_to_rad(-18.0)
@@ -171,8 +171,12 @@ func _can_capture_mouse() -> bool:
 	if get_tree().current_scene != null:
 		for ui_name in ["MainMenu", "PauseMenu", "NoteViewerUI", "DeathMenu", "EndingScreen"]:
 			var ui := get_tree().current_scene.find_child(ui_name, true, false)
-			if ui != null and ui is CanvasItem and (ui as CanvasItem).visible:
-				return false
+			if ui != null:
+				if (ui is CanvasItem and (ui as CanvasItem).visible) or (ui is CanvasLayer and (ui as CanvasLayer).visible):
+					return false
+	for intro in get_tree().get_nodes_in_group("act0_intro"):
+		if is_instance_valid(intro):
+			return false
 	return true
 
 

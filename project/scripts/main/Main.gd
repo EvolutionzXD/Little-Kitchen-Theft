@@ -86,8 +86,8 @@ func _ready() -> void:
 				mouse_player.camera_rig.mouse_sensitivity = val
 			)
 			prototype_hud.settings_closed.connect(func():
-				if DisplayServer.get_name() != "headless":
-					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+				if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
+					mouse_player.camera_rig.sync_mouse_capture_state()
 			)
 		prototype_hud.settings_restart_requested.connect(func():
 			var gm_r := get_node_or_null("/root/GameManager")
