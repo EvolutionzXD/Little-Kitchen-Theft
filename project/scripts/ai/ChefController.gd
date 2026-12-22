@@ -288,9 +288,10 @@ var _nausea_timer: float = 0.0
 var _vomit_sprite: Sprite3D = null
 var _broom_sprite: Sprite3D = null
 var _broom_anim_t: float = 0.0
+var _carried_gas_visual: Node3D = null
 var _flashlight: SpotLight3D = null
 
-# Mess cleanup chore state (type: "", "plant_broom", "trash_bend", "gas_return")
+# Mess cleanup chore state (type: "", "plant_broom", "trash_bend", "gas_return", "gas_restock")
 var _cleanup_type: String = ""
 var _cleanup_stage: int = 0
 var _cleanup_timer: float = 0.0
@@ -377,6 +378,7 @@ func _on_game_run_reset() -> void:
 		_vomit_sprite.visible = false
 	if _broom_sprite and is_instance_valid(_broom_sprite):
 		_broom_sprite.visible = false
+	_set_carried_gas_visual(false)
 	if billboard:
 		billboard.visible = true
 	is_blackout_active = false
@@ -877,6 +879,49 @@ func _clear_broom_visual() -> void:
 		billboard.visible = true
 
 
+func _set_carried_gas_visual(show_can: bool) -> void:
+	if not show_can:
+		if _carried_gas_visual and is_instance_valid(_carried_gas_visual):
+			_carried_gas_visual.visible = false
+		return
+	if _carried_gas_visual == null or not is_instance_valid(_carried_gas_visual):
+		_carried_gas_visual = Node3D.new()
+		_carried_gas_visual.name = "ChefCarriedGasCanister"
+		_carried_gas_visual.position = Vector3(0.0, 1.05, 0.48)
+		var body := MeshInstance3D.new()
+		var bcyl := CylinderMesh.new()
+		bcyl.top_radius = 0.19
+		bcyl.bottom_radius = 0.19
+		bcyl.height = 0.56
+		bcyl.radial_segments = 12
+		body.mesh = bcyl
+		var mat_red := StandardMaterial3D.new()
+		mat_red.albedo_color = Color(0.84, 0.16, 0.14)
+		mat_red.roughness = 0.36
+		mat_red.metallic = 0.35
+		body.material_override = mat_red
+		_carried_gas_visual.add_child(body)
+		var collar := MeshInstance3D.new()
+		var ccyl := CylinderMesh.new()
+		ccyl.top_radius = 0.14
+		ccyl.bottom_radius = 0.16
+		ccyl.height = 0.10
+		ccyl.radial_segments = 10
+		collar.mesh = ccyl
+		collar.position = Vector3(0.0, 0.31, 0.0)
+		var mat_metal := StandardMaterial3D.new()
+		mat_metal.albedo_color = Color(0.75, 0.72, 0.65)
+		mat_metal.roughness = 0.30
+		mat_metal.metallic = 0.80
+		collar.material_override = mat_metal
+		_carried_gas_visual.add_child(collar)
+		if sensor_pivot != null:
+			sensor_pivot.add_child(_carried_gas_visual)
+		else:
+			add_child(_carried_gas_visual)
+	_carried_gas_visual.visible = true
+
+
 func _sync_blackout_flashlight() -> void:
 	if _flashlight == null:
 		_flashlight = SpotLight3D.new()
@@ -904,6 +949,7 @@ func _update_mess_cleanup(delta: float) -> bool:
 			_cleanup_type = ""
 			_cleanup_target_node = null
 			_clear_broom_visual()
+			_set_carried_gas_visual(false)
 		return false
 
 	if _cleanup_type.is_empty():
@@ -943,12 +989,21 @@ func _update_mess_cleanup(delta: float) -> bool:
 					_cleanup_timer = 0.0
 					_cleanup_target_node = g as Node3D
 					return true
+		# 4. Restock exploded Gas Canister after 30s -> fetch a spare from Storage & place beside Stove!
+		for g in get_tree().get_nodes_in_group("gas_canisters"):
+			if is_instance_valid(g) and g is Node3D and g.has_method("needs_chef_restock") and bool(g.call("needs_chef_restock")):
+				_cleanup_type = "gas_restock"
+				_cleanup_stage = 0
+				_cleanup_timer = 0.0
+				_cleanup_target_node = g as Node3D
+				return true
 		return false
 
 	# Active cleanup chore execution
 	if _cleanup_target_node == null or not is_instance_valid(_cleanup_target_node):
 		_cleanup_type = ""
 		_clear_broom_visual()
+		_set_carried_gas_visual(false)
 		return false
 
 	if _cleanup_type == "plant_broom":
@@ -1010,6 +1065,40 @@ func _update_mess_cleanup(delta: float) -> bool:
 				_cleanup_target_node.call("return_to_stove_by_chef")
 			_cleanup_type = ""
 			_cleanup_target_node = null
+		return true
+
+	if _cleanup_type == "gas_restock":
+		if _cleanup_stage == 0:
+			# Walk to Storage room to pick up a spare gas canister
+			var storage_pt := Vector3(12.6, 0.0, -8.8)
+			if Vector2(global_position.x - storage_pt.x, global_position.z - storage_pt.z).length() > 1.25:
+				move_toward_target(storage_pt, walk_speed * 1.1, delta, ChefBillboard.AnimState.WALK, false)
+			else:
+				velocity = Vector3.ZERO
+				actual_horizontal_speed = 0.0
+				_cleanup_timer += delta
+				if _cleanup_timer >= 0.6:
+					_set_carried_gas_visual(true)
+					_cleanup_stage = 1
+					_cleanup_timer = 0.0
+		elif _cleanup_stage == 1:
+			# Carry the new gas canister back to its original spot beside the Stove
+			var origin_pt: Vector3 = Vector3(10.85, 0.0, -5.85)
+			if _cleanup_target_node.has_method("get_origin_pos"):
+				origin_pt = _cleanup_target_node.call("get_origin_pos") as Vector3
+			_set_carried_gas_visual(true)
+			if Vector2(global_position.x - origin_pt.x, global_position.z - origin_pt.z).length() > 1.35:
+				move_toward_target(origin_pt, walk_speed * 1.0, delta, ChefBillboard.AnimState.WALK, false)
+			else:
+				velocity = Vector3.ZERO
+				actual_horizontal_speed = 0.0
+				_cleanup_timer += delta
+				if _cleanup_timer >= 0.4:
+					_set_carried_gas_visual(false)
+					if _cleanup_target_node.has_method("restock_by_chef"):
+						_cleanup_target_node.call("restock_by_chef")
+					_cleanup_type = ""
+					_cleanup_target_node = null
 		return true
 	return false
 

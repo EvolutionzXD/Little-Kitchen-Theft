@@ -197,9 +197,19 @@ func reset_puzzle_state() -> void:
 		_rogue_vacuum.call("reset_robot")
 	if is_inside_tree() and get_tree() != null:
 		for blk in get_tree().get_nodes_in_group("back_door_blockers"):
-			if is_instance_valid(blk) and blk is StaticBody3D:
+			if not is_instance_valid(blk):
+				continue
+			if blk is CSGShape3D:
+				(blk as CSGShape3D).visible = true
+				(blk as CSGShape3D).use_collision = true
+			elif blk is StaticBody3D:
 				(blk as StaticBody3D).visible = true
 				(blk as StaticBody3D).collision_layer = 1
+		var root_r := get_tree().current_scene
+		if root_r != null:
+			var back_exit_r := root_r.find_child("Escape_BackDoor", true, false)
+			if back_exit_r != null:
+				back_exit_r.set("is_unlocked", false)
 	randomize_key_location()
 	if _breaker_door_pivot:
 		_breaker_door_pivot.rotation_degrees.y = 0.0
@@ -852,7 +862,12 @@ func _on_back_door_busted(method: String) -> void:
 	back_door_unlocked = true
 	if is_inside_tree() and get_tree() != null:
 		for blk in get_tree().get_nodes_in_group("back_door_blockers"):
-			if is_instance_valid(blk) and blk is StaticBody3D:
+			if not is_instance_valid(blk):
+				continue
+			if blk is CSGShape3D:
+				(blk as CSGShape3D).visible = false
+				(blk as CSGShape3D).use_collision = false
+			elif blk is StaticBody3D:
 				(blk as StaticBody3D).visible = false
 				(blk as StaticBody3D).collision_layer = 0
 		var root := get_tree().current_scene

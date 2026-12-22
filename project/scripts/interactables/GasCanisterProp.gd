@@ -12,11 +12,14 @@ extends "res://scripts/interactables/InteractableBase.gd"
 signal back_door_busted(method: String)
 
 const BACK_DOOR_POS := Vector3(15.72, 0.0, 4.75)
+const RESTOCK_DELAY_SEC: float = 30.0
 
 var _origin_pos: Vector3 = Vector3(10.85, 0.0, -5.85)
 var _exploded: bool = false
 var _fuse_active: bool = false
 var _fuse_timer: float = 0.0
+var _restock_timer: float = 0.0
+var _needs_chef_restock: bool = false
 var _slide_vel: Vector3 = Vector3.ZERO
 var _visual_root: Node3D = null
 var _spark_light: OmniLight3D = null
@@ -105,6 +108,34 @@ func return_to_stove_by_chef() -> void:
 	position = _origin_pos
 
 
+func needs_chef_restock() -> bool:
+	return _exploded and _needs_chef_restock
+
+
+func get_origin_pos() -> Vector3:
+	return _origin_pos
+
+
+func restock_by_chef() -> void:
+	_exploded = false
+	_fuse_active = false
+	_fuse_timer = 0.0
+	_restock_timer = 0.0
+	_needs_chef_restock = false
+	_slide_vel = Vector3.ZERO
+	position = _origin_pos
+	if _visual_root:
+		_visual_root.visible = true
+	if _spark_light:
+		_spark_light.light_energy = 0.0
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("prop_push", global_position, 10.0, -6.0, 0.05, 0.92)
+	var hud := get_tree().get_first_node_in_group("hud") if is_inside_tree() and get_tree() != null else null
+	if hud and hud.has_method("show_notification"):
+		hud.call("show_notification", "🛢️ Đầu bếp vừa đem bình gas mới đặt lại cạnh bếp!", 3.5)
+
+
 func _is_near_back_door() -> bool:
 	return Vector2(global_position.x - BACK_DOOR_POS.x, global_position.z - BACK_DOOR_POS.z).length() <= 1.95
 
@@ -113,6 +144,11 @@ func _process(delta: float) -> void:
 	if _exploded:
 		_is_mouse_near = false
 		set_tiny_prompt_visible(false)
+		if not _needs_chef_restock:
+			_restock_timer -= delta
+			if _restock_timer <= 0.0:
+				_restock_timer = 0.0
+				_needs_chef_restock = true
 		return
 
 	# Smooth sliding physics with Layer-1 wall/island raycast + world clamp inside Kitchen/Hallway
@@ -196,6 +232,8 @@ func _start_fuse() -> void:
 func _detonate() -> void:
 	_fuse_active = false
 	_exploded = true
+	_restock_timer = RESTOCK_DELAY_SEC
+	_needs_chef_restock = false
 	if _visual_root:
 		_visual_root.visible = false
 	var am := get_node_or_null("/root/AudioManager")
@@ -213,6 +251,8 @@ func reset_canister() -> void:
 	_exploded = false
 	_fuse_active = false
 	_fuse_timer = 0.0
+	_restock_timer = 0.0
+	_needs_chef_restock = false
 	_slide_vel = Vector3.ZERO
 	position = _origin_pos
 	if _visual_root:
