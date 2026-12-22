@@ -453,6 +453,7 @@ func _on_struggle_escaped() -> void:
 		struggle_overlay.hide_overlay()
 	if prototype_hud:
 		prototype_hud.set_caught_banner_visible(false)
+		prototype_hud.set_prompt_text("", 0.0)
 
 
 func _on_player_died(reason: String) -> void:
@@ -510,6 +511,7 @@ func _on_run_reset() -> void:
 		note_viewer_ui.close_note()
 	if prototype_hud:
 		prototype_hud.set_caught_banner_visible(false)
+		prototype_hud.set_prompt_text("", 0.0)
 		prototype_hud.set_food_count(0, 0.0)
 		prototype_hud.set_chase_fear(0.0)
 		prototype_hud.set_chew_progress(0.0)
@@ -523,7 +525,7 @@ func _on_game_state_changed(new_state: int) -> void:
 		return
 	if new_state == gm.GameState.STRUGGLING:
 		prototype_hud.set_prompt_text("BỊ TÓM! Nhấn W/A/S/D liên tục để thoát!")
-	elif new_state == gm.GameState.DEAD:
+	elif new_state in [gm.GameState.PLAYING, gm.GameState.DEAD, gm.GameState.ESCAPED]:
 		prototype_hud.set_prompt_text("", 0.0)
 
 

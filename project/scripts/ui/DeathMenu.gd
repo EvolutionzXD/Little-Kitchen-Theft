@@ -174,44 +174,66 @@ func _build_cinematic_overlay() -> void:
 	_dream_art.visible = false
 	_cinematic_root.add_child(_dream_art)
 
-	# Bottom-Left 2x-Sized Black Swipe-In Banner (swipes LEFT -> RIGHT on ALL endings!)
+	# Top-Left Sleek Swipe-In Banner (NEVER overlaps bottom subtitles or buttons!)
 	_ending_banner = PanelContainer.new()
 	_ending_banner.name = "EndingSwipeBanner"
+	_ending_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ending_banner.anchor_left = 0.0
 	_ending_banner.anchor_right = 0.0
-	_ending_banner.anchor_top = 1.0
-	_ending_banner.anchor_bottom = 1.0
-	_ending_banner.offset_left = -820.0
+	_ending_banner.anchor_top = 0.0
+	_ending_banner.anchor_bottom = 0.0
+	_ending_banner.offset_left = -760.0
 	_ending_banner.offset_right = -20.0
-	_ending_banner.offset_top = -148.0
-	_ending_banner.offset_bottom = -38.0
+	_ending_banner.offset_top = 26.0
+	_ending_banner.offset_bottom = 102.0
 	var bsb := StyleBoxFlat.new()
-	bsb.bg_color = Color(0.02, 0.02, 0.02, 0.94)
-	bsb.content_margin_left = 44.0
-	bsb.content_margin_right = 48.0
-	bsb.content_margin_top = 18.0
-	bsb.content_margin_bottom = 18.0
+	bsb.bg_color = Color(0.03, 0.03, 0.04, 0.90)
+	bsb.border_color = Color(0.95, 0.72, 0.24, 0.95)
+	bsb.border_width_left = 6
+	bsb.set_corner_radius_all(6)
+	bsb.content_margin_left = 26.0
+	bsb.content_margin_right = 32.0
+	bsb.content_margin_top = 14.0
+	bsb.content_margin_bottom = 14.0
 	_ending_banner.add_theme_stylebox_override("panel", bsb)
 	_ending_banner.visible = false
 	_cinematic_root.add_child(_ending_banner)
 
 	_ending_banner_lbl = Label.new()
 	_ending_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_ending_banner_lbl.add_theme_font_size_override("font_size", 46)
+	_ending_banner_lbl.add_theme_font_size_override("font_size", 34)
 	_ending_banner_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90, 1.0))
 	_ending_banner.add_child(_ending_banner_lbl)
 
-	# Bilingual Subtitle Box at bottom of black screen
+	# Bottom Subtitle + Button Container with readable dark backdrop (always clear of top banner!)
+	var sub_panel := PanelContainer.new()
+	sub_panel.name = "SubtitleBackdropPanel"
+	sub_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	sub_panel.offset_left = 96
+	sub_panel.offset_right = -96
+	sub_panel.offset_top = -182
+	sub_panel.offset_bottom = -22
+	var sub_sb := StyleBoxFlat.new()
+	sub_sb.bg_color = Color(0.03, 0.03, 0.05, 0.86)
+	sub_sb.border_color = Color(0.95, 0.74, 0.28, 0.38)
+	sub_sb.set_border_width_all(1)
+	sub_sb.set_corner_radius_all(10)
+	sub_sb.content_margin_left = 28.0
+	sub_sb.content_margin_right = 28.0
+	sub_sb.content_margin_top = 14.0
+	sub_sb.content_margin_bottom = 14.0
+	sub_panel.add_theme_stylebox_override("panel", sub_sb)
+	sub_panel.visible = false
+	_cinematic_root.add_child(sub_panel)
+
 	_subtitle_box = VBoxContainer.new()
-	_subtitle_box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_subtitle_box.offset_left = 80
-	_subtitle_box.offset_right = -80
-	_subtitle_box.offset_top = -190
-	_subtitle_box.offset_bottom = -34
 	_subtitle_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_subtitle_box.add_theme_constant_override("separation", 8)
 	_subtitle_box.visible = false
-	_cinematic_root.add_child(_subtitle_box)
+	_subtitle_box.visibility_changed.connect(func():
+		sub_panel.visible = _subtitle_box.visible
+	)
+	sub_panel.add_child(_subtitle_box)
 
 	_speaker_label = Label.new()
 	_speaker_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -222,14 +244,14 @@ func _build_cinematic_overlay() -> void:
 	_vi_label = Label.new()
 	_vi_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_vi_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_vi_label.add_theme_font_size_override("font_size", 22)
+	_vi_label.add_theme_font_size_override("font_size", 21)
 	_vi_label.add_theme_color_override("font_color", Color(0.98, 0.93, 0.80))
 	_subtitle_box.add_child(_vi_label)
 
 	_en_label = Label.new()
 	_en_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_en_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_en_label.add_theme_font_size_override("font_size", 16)
+	_en_label.add_theme_font_size_override("font_size", 15)
 	_en_label.add_theme_color_override("font_color", Color(0.76, 0.66, 0.48))
 	_subtitle_box.add_child(_en_label)
 
@@ -239,15 +261,34 @@ func _build_cinematic_overlay() -> void:
 	_button_row.visible = false
 	_subtitle_box.add_child(_button_row)
 
+	var btn_norm := StyleBoxFlat.new()
+	btn_norm.bg_color = Color(0.14, 0.12, 0.10, 0.95)
+	btn_norm.border_color = Color(0.92, 0.70, 0.26, 0.85)
+	btn_norm.set_border_width_all(2)
+	btn_norm.set_corner_radius_all(6)
+	var btn_hov := StyleBoxFlat.new()
+	btn_hov.bg_color = Color(0.24, 0.19, 0.12, 0.98)
+	btn_hov.border_color = Color(1.0, 0.85, 0.42, 1.0)
+	btn_hov.set_border_width_all(2)
+	btn_hov.set_corner_radius_all(6)
+
 	_continue_button = Button.new()
 	_continue_button.text = "Chơi lại / Retry  [Space]"
 	_continue_button.custom_minimum_size = Vector2(260, 42)
+	_continue_button.add_theme_stylebox_override("normal", btn_norm)
+	_continue_button.add_theme_stylebox_override("hover", btn_hov)
+	_continue_button.add_theme_stylebox_override("pressed", btn_hov)
+	_continue_button.add_theme_color_override("font_color", Color(0.98, 0.94, 0.84))
 	_continue_button.pressed.connect(_finish_cutscene_and_wake_in_alley)
 	_button_row.add_child(_continue_button)
 
 	_main_menu_button = Button.new()
 	_main_menu_button.text = "Về Màn Hình Chính / Main Menu  [M]"
 	_main_menu_button.custom_minimum_size = Vector2(300, 42)
+	_main_menu_button.add_theme_stylebox_override("normal", btn_norm)
+	_main_menu_button.add_theme_stylebox_override("hover", btn_hov)
+	_main_menu_button.add_theme_stylebox_override("pressed", btn_hov)
+	_main_menu_button.add_theme_color_override("font_color", Color(0.98, 0.94, 0.84))
 	_main_menu_button.pressed.connect(_return_to_main_menu)
 	_button_row.add_child(_main_menu_button)
 
@@ -297,17 +338,18 @@ func _play_ending_banner_swipe(banner_text: String) -> void:
 		return
 	_ending_banner_lbl.text = banner_text
 	_ending_banner.visible = true
-	_ending_banner.move_to_front()
-	_ending_banner.offset_left = -820.0
-	_ending_banner.offset_right = -20.0
+	_ending_banner.reset_size()
+	var target_w := maxf(_ending_banner.get_combined_minimum_size().x, 360.0)
+	_ending_banner.offset_left = -target_w - 40.0
+	_ending_banner.offset_right = -40.0
 	if _ending_banner_tween and _ending_banner_tween.is_valid():
 		_ending_banner_tween.kill()
 	_ending_banner_tween = create_tween()
 	_ending_banner_tween.set_parallel(true)
 	_ending_banner_tween.set_trans(Tween.TRANS_CUBIC)
 	_ending_banner_tween.set_ease(Tween.EASE_OUT)
-	_ending_banner_tween.tween_property(_ending_banner, "offset_left", 28.0, 0.60)
-	_ending_banner_tween.tween_property(_ending_banner, "offset_right", 780.0, 0.60)
+	_ending_banner_tween.tween_property(_ending_banner, "offset_left", 28.0, 0.55)
+	_ending_banner_tween.tween_property(_ending_banner, "offset_right", 28.0 + target_w, 0.55)
 
 
 func _load_jumpscare_hand_texture() -> Texture2D:
@@ -404,9 +446,9 @@ func _process(delta: float) -> void:
 				_dream_art.modulate.a = clampf((_cutscene_time - 0.45) / 0.60, 0.0, 1.0)
 		if _cutscene_time >= 2.0 and _button_row:
 			_subtitle_box.visible = true
-			_speaker_label.text = ""
-			_vi_label.text = ""
-			_en_label.text = ""
+			_speaker_label.visible = false
+			_vi_label.visible = false
+			_en_label.visible = false
 			_button_row.visible = true
 	elif _cutscene_phase == 2:
 		# Ending 1: Just a dream — Mouse jolts awake in the alley!
@@ -414,9 +456,9 @@ func _process(delta: float) -> void:
 			_dream_art.modulate.a = clampf(_cutscene_time / 0.55, 0.0, 1.0)
 		if _cutscene_time >= 1.8 and _button_row:
 			_subtitle_box.visible = true
-			_speaker_label.text = ""
-			_vi_label.text = ""
-			_en_label.text = ""
+			_speaker_label.visible = false
+			_vi_label.visible = false
+			_en_label.visible = false
 			_button_row.visible = true
 	elif _cutscene_phase == 0:
 		# Phase 0 (0.0 - 3.4s):
@@ -484,6 +526,9 @@ func _enter_dialogue_phase() -> void:
 	_chef_art.visible = false
 	_mouse_art.visible = false
 	_black_bg.color = Color(0.01, 0.01, 0.01, 1.0)
+	_speaker_label.visible = true
+	_vi_label.visible = true
+	_en_label.visible = true
 	_subtitle_box.visible = true
 	_dialogue_idx = 0
 	_dialogue_timer = 0.0
