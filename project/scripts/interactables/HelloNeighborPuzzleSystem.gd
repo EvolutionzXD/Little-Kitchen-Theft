@@ -736,15 +736,13 @@ func _spawn_kitchen_puzzle_props() -> void:
 	props_root.name = "KitchenPuzzleProps"
 	add_child(props_root)
 
-	# 1) Low-poly Potted Plants (Dining Hall corners + Service Hallway — 1 BoxShape3D each!)
+	# 1) Low-poly Potted Plants (Dining Hall corners ONLY — clean Service Hallway & Janitor Closet!)
 	var plant_spots := [
 		{ "name": "Plant_DiningNW", "pos": Vector3(-14.6, 0.0, -11.4) },
 		{ "name": "Plant_DiningSW", "pos": Vector3(-14.6, 0.0, 9.2) },
-		{ "name": "Plant_DiningNE", "pos": Vector3(-3.2, 0.0, -11.4) },
+		{ "name": "Plant_DiningNE", "pos": Vector3(-5.0, 0.0, -11.6) },
 		{ "name": "Plant_DiningSE", "pos": Vector3(-3.2, 0.0, 11.4) },
 		{ "name": "Plant_DiningMid", "pos": Vector3(-1.2, 0.0, -6.5) },
-		{ "name": "Plant_HallwayW", "pos": Vector3(3.4, 0.0, 4.9) },
-		{ "name": "Plant_HallwayE", "pos": Vector3(11.8, 0.0, 4.9) },
 	]
 	for ps in plant_spots:
 		var plant := POTTED_PLANT_SCRIPT.new() as Node3D

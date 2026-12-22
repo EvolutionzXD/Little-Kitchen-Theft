@@ -6,8 +6,8 @@ class_name ChefGridPathfinder
 @export var bounds_min: Vector2 = Vector2(-16.5, -13.0)
 @export var bounds_max: Vector2 = Vector2(16.5, 13.0)
 @export var cell_size: float = 0.5
-@export var chef_clearance_radius: float = 0.40
-@export var sample_height_y: float = 1.50
+@export var chef_clearance_radius: float = 0.36
+@export var sample_height_y: float = 1.15
 
 var _astar: AStarGrid2D = AStarGrid2D.new()
 var _grid_size: Vector2i = Vector2i.ZERO
@@ -63,7 +63,7 @@ func build_grid(world_3d: World3D) -> void:
 
 	var probe_shape := CylinderShape3D.new()
 	probe_shape.radius = chef_clearance_radius
-	probe_shape.height = 2.6
+	probe_shape.height = 1.85
 
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = probe_shape
@@ -97,24 +97,34 @@ func build_grid(world_3d: World3D) -> void:
 func _carve_unlocked_doors() -> void:
 	if get_tree() == null:
 		return
-	var search_root := get_tree().current_scene
-	if search_root == null:
-		search_root = get_tree().root
-	if search_root == null:
-		return
-	for node in search_root.find_children("*", "RoomDoor", true, false):
+	# Use "room_doors" group (Godot 4 find_children() does NOT match GDScript class_name!)
+	for node in get_tree().get_nodes_in_group("room_doors"):
 		var door := node as RoomDoor
-		if door == null:
+		if door == null or not is_instance_valid(door):
 			continue
-		var center_cell := world_to_grid(door.global_position)
-		var door_along_z := absf(door.global_transform.basis.z.z) > 0.5
-		var dx_range := [0] if door_along_z else [-1, 0, 1]
-		var dz_range := [-1, 0, 1] if door_along_z else [0]
-		for dx in dx_range:
-			for dz in dz_range:
-				var c := Vector2i(center_cell.x + dx, center_cell.y + dz)
-				if c.x >= 0 and c.y >= 0 and c.x < _grid_size.x and c.y < _grid_size.y:
-					_astar.set_point_solid(c, false)
+		if door.is_jammed:
+			continue
+		carve_door(door)
+
+
+func carve_door(door: RoomDoor) -> void:
+	if door == null or not is_instance_valid(door):
+		return
+	var pos := door.global_position
+	# basis.z points through the doorway; basis.x runs along the doorway width
+	var through_dir := Vector3(door.global_transform.basis.z.x, 0.0, door.global_transform.basis.z.z).normalized()
+	var width_dir := Vector3(door.global_transform.basis.x.x, 0.0, door.global_transform.basis.x.z).normalized()
+	if through_dir.length_squared() < 0.01:
+		through_dir = Vector3(0.0, 0.0, 1.0)
+	if width_dir.length_squared() < 0.01:
+		width_dir = Vector3(1.0, 0.0, 0.0)
+	var half_w := clampf(door.door_width * 0.24, 0.25, 0.45)
+	for t_off: float in [-0.70, -0.35, 0.0, 0.35, 0.70]:
+		for w_off: float in [-half_w, 0.0, half_w]:
+			var sample_p: Vector3 = pos + through_dir * t_off + width_dir * w_off
+			var c := world_to_grid(sample_p)
+			if c.x >= 0 and c.y >= 0 and c.x < _grid_size.x and c.y < _grid_size.y:
+				_astar.set_point_solid(c, false)
 
 
 func _carve_breaker_stand_points() -> void:
@@ -217,6 +227,6 @@ func _is_unlocked_door_collider(col: Object) -> bool:
 		if cur == null:
 			break
 		if cur is RoomDoor:
-			return true
+			return not (cur as RoomDoor).is_jammed
 		cur = cur.get_parent()
 	return false

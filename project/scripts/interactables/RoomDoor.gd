@@ -63,6 +63,7 @@ var _active_tween: Tween = null
 
 
 func _ready() -> void:
+	add_to_group("room_doors")
 	if name == "Door_Restroom_Right":
 		is_jammed = true
 	_apply_door_style()
@@ -102,6 +103,12 @@ func smash_door_open() -> void:
 		left_collision.disabled = true
 	if right_collision:
 		right_collision.disabled = true
+
+	# Immediately carve this smashed doorway open on Chef's 2D A* pathfinder grid!
+	if is_inside_tree() and get_tree() != null:
+		var chef := get_tree().get_first_node_in_group("chef")
+		if chef != null and "_grid_pathfinder" in chef and chef._grid_pathfinder != null and chef._grid_pathfinder.has_method("carve_door"):
+			chef._grid_pathfinder.carve_door(self)
 
 	# Jagged broken wood stubs left clinging to the doorframe
 	var wood_mat := StandardMaterial3D.new()

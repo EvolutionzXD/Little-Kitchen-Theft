@@ -39,16 +39,16 @@ func _ready() -> void:
 
 
 func _build_visuals_and_collider() -> void:
-	# Strictly ONE BoxShape3D collision box per potted plant
+	# Strictly ONE BoxShape3D collision box tightly matching ONLY the pot height (0.33m), NOT the soft leaves!
 	_solid_body = StaticBody3D.new()
 	_solid_body.name = "PlantCollider"
 	_solid_body.collision_layer = 1
 	_solid_body.collision_mask = 0
 	_solid_col = CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.42, 0.62, 0.42)
+	box.size = Vector3(0.32, 0.33, 0.32)
 	_solid_col.shape = box
-	_solid_col.position = Vector3(0.0, 0.31, 0.0)
+	_solid_col.position = Vector3(0.0, 0.165, 0.0)
 	_solid_body.add_child(_solid_col)
 	add_child(_solid_body)
 

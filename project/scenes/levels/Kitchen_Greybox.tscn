@@ -3,7 +3,6 @@
 [ext_resource type="Script" uid="uid://cehydk6kdis20" path="res://scripts/interactables/RoomZone.gd" id="1_rzone"]
 [ext_resource type="Script" uid="uid://bw4grne48gtgt" path="res://scripts/main/RestaurantMapBuilder.gd" id="2_restaurant"]
 [ext_resource type="Script" uid="uid://ct7l4wep13fbc" path="res://scripts/main/LevelExpansionBuilder.gd" id="3_expansion"]
-[ext_resource type="NavigationMesh" uid="uid://2ch5gmtkfmrh" path="res://resources/nav/Kitchen_2x_NavMesh.tres" id="4_navmesh2x"]
 [ext_resource type="Shader" path="res://shaders/night_sky_vintage.gdshader" id="5_nightsky"]
 
 [sub_resource type="ShaderMaterial" id="SkyMat_HouseOfMouse"]
@@ -260,9 +259,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.2, 0, 4.75)
 
 [node name="ChefPoint_MngOffice" type="Marker3D" parent="ChefSchedulePoints" unique_id=1995160754]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.2, 0, 9.2)
-
-[node name="KitchenNavRegion" type="NavigationRegion3D" parent="." unique_id=827917166]
-navigation_mesh = ExtResource("4_navmesh2x")
 
 [node name="LevelExpansionBuilder" type="Node3D" parent="." unique_id=2088214715]
 script = ExtResource("3_expansion")

@@ -1172,16 +1172,14 @@ func _build_outdoor_trash_alley() -> void:
 		var u := float(step_i + 1) / 6.0
 		_add_solid_box(alley, Vector3(-9.85, lerpf(0.12, 1.22, u), lerpf(-15.10, -15.86, u)), Vector3(0.66, 0.08, 0.24), _mat_wood_honey)
 
-	# 3. Decorative window sill at X = -7.50, Y = 1.67 + Flowerpot sitting naturally right on it!
-	_add_solid_cyl(alley, Vector3(-7.35, 1.85, -16.60), 0.18, 0.24, mat_terracotta)
-	_add_visual_cyl(alley, Vector3(-7.35, 2.00, -16.60), 0.20, 0.09, 0.15, mat_leaf)
+	# 3. Decorative window sill at X = -7.50, Y = 1.67 + Low-Poly Potted Plant sitting naturally on it!
+	_build_lowpoly_alley_pot(alley, Vector3(-7.35, 1.73, -16.60), mat_terracotta, mat_leaf)
 
-	# 4. Middle Shelf ("Cái kệ") + Terracotta Flowerpots at X = -5.50
+	# 4. Middle Shelf ("Cái kệ") + Low-Poly Potted Plant at X = -5.50
 	_add_solid_box(alley, Vector3(-5.55, 1.76, -16.60), Vector3(1.85, 0.10, 0.68), _mat_wood_warm)
 	for sbx in [-6.25, -4.85]:
 		_add_visual_box(alley, Vector3(sbx, 1.62, -16.84), Vector3(0.08, 0.24, 0.14), _mat_cast_iron)
-	_add_solid_cyl(alley, Vector3(-5.55, 1.94, -16.58), 0.18, 0.24, mat_terracotta)
-	_add_visual_cyl(alley, Vector3(-5.55, 2.09, -16.58), 0.20, 0.09, 0.15, mat_leaf)
+	_build_lowpoly_alley_pot(alley, Vector3(-5.55, 1.81, -16.58), mat_terracotta, mat_leaf)
 
 	# 5. Decorative window sill at X = -3.50, Y = 1.86 (built above in window loop!)
 	# 6. Natural Vintage Copper Wall-Mounted Exhaust Box / Pipe Ledge above the Paint Can (X = -2.00, Y = 1.96)
@@ -1406,3 +1404,59 @@ func _add_framed_decal(parent: Node3D, res_path: String, pos: Vector3, rot_deg: 
 		holder.add_child(mi)
 	else:
 		_add_visual_box(holder, Vector3(0.0, 0.0, 0.036), Vector3(size_2d.x, size_2d.y, 0.02), _mat_wood_honey)
+
+
+func _build_lowpoly_alley_pot(parent: Node3D, base_pos: Vector3, mat_pot: Material, mat_leaf: Material) -> void:
+	## Sculpted low-poly terracotta flowerpot + fanned leaves for North Alley parkour ledges (pot height 0.24m).
+	var root := Node3D.new()
+	root.position = base_pos
+	parent.add_child(root)
+
+	# Single tight BoxShape3D matching ONLY the terracotta pot body (0.24m tall) for clean parkour jumps!
+	var sb := StaticBody3D.new()
+	sb.collision_layer = 1
+	sb.collision_mask = 0
+	var col := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(0.28, 0.24, 0.28)
+	col.shape = bs
+	col.position = Vector3(0.0, 0.12, 0.0)
+	sb.add_child(col)
+	root.add_child(sb)
+
+	# Faceted inverted-frustum terracotta pot + rim + soil
+	var pot := MeshInstance3D.new()
+	var pcyl := CylinderMesh.new()
+	pcyl.top_radius = 0.17
+	pcyl.bottom_radius = 0.11
+	pcyl.height = 0.24
+	pcyl.radial_segments = 8
+	pot.mesh = pcyl
+	pot.position = Vector3(0.0, 0.12, 0.0)
+	pot.material_override = mat_pot
+	root.add_child(pot)
+
+	var rim := MeshInstance3D.new()
+	var rcyl := CylinderMesh.new()
+	rcyl.top_radius = 0.19
+	rcyl.bottom_radius = 0.18
+	rcyl.height = 0.045
+	rcyl.radial_segments = 8
+	rim.mesh = rcyl
+	rim.position = Vector3(0.0, 0.23, 0.0)
+	rim.material_override = mat_pot
+	root.add_child(rim)
+
+	var mat_soil := _make_mat(Color(0.22, 0.15, 0.10), 0.95, 0.0, false)
+	_add_visual_cyl(root, Vector3(0.0, 0.24, 0.0), 0.15, 0.15, 0.03, mat_soil)
+
+	# Fanned low-poly leaves (visual only — zero invisible collision above pot rim!)
+	for i in 6:
+		var ang_deg := float(i) * 60.0 + 15.0
+		var tilt := 26.0 + float(i % 2) * 14.0
+		var h_len := 0.24 + float(i % 3) * 0.06
+		var pivot := Node3D.new()
+		pivot.position = Vector3(0.0, 0.24, 0.0)
+		pivot.rotation_degrees = Vector3(tilt, ang_deg, 0.0)
+		root.add_child(pivot)
+		_add_visual_box(pivot, Vector3(0.0, h_len * 0.5, 0.0), Vector3(0.09, h_len, 0.022), mat_leaf)

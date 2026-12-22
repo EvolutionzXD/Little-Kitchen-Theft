@@ -117,7 +117,7 @@ func _build_restaurant_gameplay_props() -> void:
 			"name": "Note_StorageBreaker",
 			"id": "note_storage_breaker",
 			"title": "Cầu Dao Két Sắt",
-			"pos": Vector3(12.35, 1.05, -12.42),
+			"pos": Vector3(12.35, 1.05, -12.40),
 			"mode": NoteItem.PlacementMode.ON_WALL,
 			"yaw": 0.0,
 			"body": "Cầu dao này cấp điện\nkhóa Két Sắt Văn Phòng.\nGạt để ngắt điện!",
