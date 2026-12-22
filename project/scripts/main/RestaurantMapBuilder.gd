@@ -13,6 +13,12 @@ class_name RestaurantMapBuilder
 const DOOR_SCENE := preload("res://scenes/props/RoomDoor.tscn")
 const HIDE_SCENE := preload("res://scenes/props/HideZone.tscn")
 
+@export var rebuild_in_editor: bool = false:
+	set(v):
+		rebuild_in_editor = false
+		if is_node_ready():
+			_rebuild_restaurant()
+
 var _mat_wall_cream: StandardMaterial3D
 var _mat_wood_dark: StandardMaterial3D
 var _mat_wood_warm: StandardMaterial3D
@@ -477,6 +483,13 @@ func _build_interior_walls_and_doors() -> void:
 	_add_visual_box(walls, Vector3(14.85, 2.86, -6.50), Vector3(0.86, 0.05, 0.36), _mat_brass)
 	_add_visual_box(walls, Vector3(14.44, 2.50, -6.50), Vector3(0.05, 0.72, 0.36), _mat_brass)
 	_add_visual_box(walls, Vector3(15.26, 2.50, -6.50), Vector3(0.05, 0.72, 0.36), _mat_brass)
+	var parkour_vent_glow := OmniLight3D.new()
+	parkour_vent_glow.name = "FridgeParkourVentGlow"
+	parkour_vent_glow.position = Vector3(14.85, 2.52, -6.50)
+	parkour_vent_glow.light_color = Color(0.82, 0.94, 1.0)
+	parkour_vent_glow.light_energy = 0.65
+	parkour_vent_glow.omni_range = 2.6
+	walls.add_child(parkour_vent_glow)
 
 	# 3. Kitchen <-> Service Hallway Wall at Z = +3.5 (X: +2.0..+16.0)
 	_add_solid_box(walls, Vector3(3.13, 2.0, 3.5), Vector3(2.26, 4.0, 0.3), _mat_wood_warm, Vector3.ZERO, true)

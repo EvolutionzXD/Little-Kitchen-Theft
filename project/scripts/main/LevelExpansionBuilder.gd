@@ -258,10 +258,10 @@ func _build_high_vent_and_access_routes(exits_root: Node3D) -> void:
 
 	_add_solid_platform_box(route_root, "StepCrate_Low", Vector3(14.55, 0.17, 1.95), Vector3(0.55, 0.34, 0.55), _mat_wood_warm)
 	_add_solid_platform_box(route_root, "StepCrate_EastCounter", Vector3(14.55, 0.34, 1.35), Vector3(0.58, 0.68, 0.58), _mat_wood_warm)
-	_add_solid_platform_box(route_root, "MidShelf_Low", Vector3(15.35, 1.30, -2.55), Vector3(0.90, 0.08, 0.65), _mat_wood_warm)
-	_add_solid_platform_box(route_root, "MidShelf_FridgeStep", Vector3(15.35, 1.64, -3.15), Vector3(0.95, 0.08, 0.65), _mat_wood_warm)
-	_add_solid_platform_box(route_root, "MidShelf_Upper", Vector3(15.35, 1.94, -3.50), Vector3(0.90, 0.08, 0.50), _mat_wood_warm)
-	for bz in [-3.40, -2.65]:
+	_add_solid_platform_box(route_root, "MidShelf_Low", Vector3(15.35, 1.30, -2.05), Vector3(0.90, 0.08, 0.62), _mat_wood_warm)
+	_add_solid_platform_box(route_root, "MidShelf_FridgeStep", Vector3(15.35, 1.64, -2.55), Vector3(0.90, 0.08, 0.56), _mat_wood_warm)
+	_add_solid_platform_box(route_root, "MidShelf_Upper", Vector3(15.35, 1.94, -2.95), Vector3(0.90, 0.08, 0.42), _mat_wood_warm)
+	for bz in [-2.90, -2.10]:
 		var brk := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = Vector3(0.42, 0.16, 0.06)
@@ -270,10 +270,10 @@ func _build_high_vent_and_access_routes(exits_root: Node3D) -> void:
 		brk.material_override = _mat_brass
 		route_root.add_child(brk)
 
-	# 4. Route B — Climbable Electrical Wire [F] on West face of Fridge (X=14.44, Z=-4.20)
+	# 4. Route B — Climbable Electrical Wire [F] on West face of Fridge (X=14.42, Z=-3.90)
 	var wire := ClimbableWire.new()
 	wire.name = "FridgeVentClimbWire"
-	wire.position = Vector3(14.44, 1.14, -4.20)
+	wire.position = Vector3(14.42, 1.14, -3.90)
 	wire.collision_layer = 8
 	wire.collision_mask = 2
 	wire.wire_bottom_y = 0.05
