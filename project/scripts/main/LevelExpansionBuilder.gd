@@ -27,10 +27,10 @@ const RANDOM_CHEESE_SPAWN_POOL: Array[Dictionary] = [
 const OUTER_EXIT_SPAWN_POOL: Array[Dictionary] = [
 	{
 		"id": "east_back_door",
-		"exit_name": "Khe cửa hậu hành lang Đông",
-		"exit_pos": Vector3(15.72, 0.25, 4.75),
+		"exit_name": "Vỉa hè phố đêm ngoài Cửa Hậu",
+		"exit_pos": Vector3(17.50, 0.25, 0.80),
 		"stash_pos": Vector3(14.35, 0.25, 4.75),
-		"light_offset": Vector3(-0.15, 0.0, 0.0),
+		"light_offset": Vector3(0.0, 0.35, 0.0),
 	},
 ]
 

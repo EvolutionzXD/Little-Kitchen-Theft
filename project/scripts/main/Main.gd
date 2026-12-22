@@ -15,6 +15,7 @@ const BANANA_PEEL_SCRIPT := preload("res://scripts/interactables/BananaPeelProp.
 const PEBBLE_ITEM_SCRIPT := preload("res://scripts/interactables/PebbleItem.gd")
 const SUBCONSCIOUS_VOICE_SCRIPT := preload("res://scripts/audio/SubconsciousVoiceSystem.gd")
 const STREET_CHASE_SCENE := preload("res://scenes/levels/StreetChaseRun.tscn")
+const ACT0_INTRO_SCRIPT := preload("res://scripts/main/Act0IntroSequence.gd")
 
 @onready var mouse_player: MouseController = $MousePlayer
 @onready var chef_ai: ChefController = $ChefAI
@@ -40,6 +41,7 @@ var _subconscious_voice: Node = null
 var _initial_mouse_spawn: Vector3 = Vector3(-1.5, 0.12, 4.5)
 var _active_poison_auras: Dictionary = {}
 var _active_chase_node: Node = null
+var _act0_intro: Node = null
 
 
 func _ready() -> void:
@@ -585,15 +587,31 @@ func _setup_menus_and_settings() -> void:
 				if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
 					mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
 			)
-		main_menu.play_requested.connect(func():
+		_act0_intro = ACT0_INTRO_SCRIPT.new()
+		_act0_intro.name = "Act0IntroSequence"
+		add_child(_act0_intro)
+		if _act0_intro.has_method("bind_targets"):
+			_act0_intro.call("bind_targets", mouse_player, _subconscious_voice)
+		_act0_intro.connect("act0_finished", func():
 			if prototype_hud:
 				prototype_hud.visible = true
+			if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
+				mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
+		)
+		main_menu.play_requested.connect(func():
 			if _alley_intro and _alley_intro.has_method("reset_intro"):
 				_alley_intro.reset_intro()
 			if mouse_player and is_instance_valid(mouse_player):
 				mouse_player.global_position = _initial_mouse_spawn
-			if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
-				mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
+			if _act0_intro and _act0_intro.has_method("start_act0") and DisplayServer.get_name() != "headless":
+				if prototype_hud:
+					prototype_hud.visible = false
+				_act0_intro.call("start_act0")
+			else:
+				if prototype_hud:
+					prototype_hud.visible = true
+				if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
+					mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
 		)
 		main_menu.settings_requested.connect(func():
 			if pause_menu:

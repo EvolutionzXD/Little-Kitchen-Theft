@@ -195,6 +195,11 @@ func reset_puzzle_state() -> void:
 		_office_pc.call("reset_computer")
 	if is_instance_valid(_rogue_vacuum) and _rogue_vacuum.has_method("reset_robot"):
 		_rogue_vacuum.call("reset_robot")
+	if is_inside_tree() and get_tree() != null:
+		for blk in get_tree().get_nodes_in_group("back_door_blockers"):
+			if is_instance_valid(blk) and blk is StaticBody3D:
+				(blk as StaticBody3D).visible = true
+				(blk as StaticBody3D).collision_layer = 1
 	randomize_key_location()
 	if _breaker_door_pivot:
 		_breaker_door_pivot.rotation_degrees.y = 0.0
@@ -847,6 +852,10 @@ func _spawn_kitchen_puzzle_props() -> void:
 func _on_back_door_busted(method: String) -> void:
 	back_door_unlocked = true
 	if is_inside_tree() and get_tree() != null:
+		for blk in get_tree().get_nodes_in_group("back_door_blockers"):
+			if is_instance_valid(blk) and blk is StaticBody3D:
+				(blk as StaticBody3D).visible = false
+				(blk as StaticBody3D).collision_layer = 0
 		var root := get_tree().current_scene
 		if root != null:
 			var back_exit := root.find_child("Escape_BackDoor", true, false)

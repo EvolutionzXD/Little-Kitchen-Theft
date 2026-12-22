@@ -392,13 +392,20 @@ func _build_floors_and_outer_shell() -> void:
 	_add_visual_box(root, Vector3(-2.0, 0.52, -12.65), Vector3(0.82, 0.06, 0.36), _mat_brass)
 	_add_solid_box(root, Vector3(0.0, 2.0, 12.65), Vector3(32.6, 4.0, 0.3), _mat_wall_cream, Vector3.ZERO, true)
 	_add_solid_box(root, Vector3(-16.15, 2.0, 0.0), Vector3(0.3, 4.0, 25.6), _mat_wood_dark, Vector3.ZERO, true)
-	_add_solid_box(root, Vector3(16.15, 2.0, 0.0), Vector3(0.3, 4.0, 25.6), _mat_wood_dark, Vector3.ZERO, true)
+	# East Outer Wall split cleanly around the physical Back Door at Z = 4.75 (Z: +4.00..+5.50) leading onto the East Sidewalk!
+	_add_solid_box(root, Vector3(16.15, 2.0, -4.40), Vector3(0.3, 4.0, 16.80), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(root, Vector3(16.15, 2.0, 9.15), Vector3(0.3, 4.0, 7.30), _mat_wood_dark, Vector3.ZERO, true)
+	_add_solid_box(root, Vector3(16.15, 3.25, 4.75), Vector3(0.3, 1.50, 1.50), _mat_wood_dark, Vector3.ZERO, true)
+	var back_door_blocker := _add_solid_box(root, Vector3(16.15, 1.25, 4.75), Vector3(0.24, 2.50, 1.48), _mat_cast_iron, Vector3.ZERO, true)
+	back_door_blocker.name = "BackDoorPhysicalBlocker"
+	back_door_blocker.add_to_group("back_door_blockers")
 
 	# Natural architectural wall details: wooden wainscoting baseboards (split around North Vent at X = -2.0) + vertical timber pillars every 4m!
 	_add_visual_box(root, Vector3(-9.2, 0.52, -12.46), Vector3(13.6, 1.04, 0.07), _mat_wood_dark)
 	_add_visual_box(root, Vector3(7.2, 0.52, -12.46), Vector3(17.6, 1.04, 0.07), _mat_wood_dark)
 	_add_visual_box(root, Vector3(0.0, 0.52, 12.46), Vector3(32.0, 1.04, 0.07), _mat_wood_dark)
-	_add_visual_box(root, Vector3(15.96, 0.52, 0.0), Vector3(0.07, 1.04, 25.0), _mat_wood_dark)
+	_add_visual_box(root, Vector3(15.96, 0.52, -4.25), Vector3(0.07, 1.04, 16.5), _mat_wood_dark)
+	_add_visual_box(root, Vector3(15.96, 0.52, 9.0), Vector3(0.07, 1.04, 7.0), _mat_wood_dark)
 	for px in range(-14, 16, 4):
 		if px == -2:
 			continue

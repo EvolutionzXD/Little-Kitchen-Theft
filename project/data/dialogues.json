@@ -7,23 +7,13 @@
       "priority": 2,
       "lines": [
         {
-          "speaker": "???",
-          "text": "Nếu thấy quá khó thì thử chạy bằng [Ctrl] xem! ...Sao? Không biết tui là ai hả?",
-          "voice_en": "If that jump feels a bit too tricky... try holding Control to sprint. Wait, what? You don't know who I am?",
-          "audio": "res://assets/audio/voice/subconscious_parkour_fail_p1.mp3",
+          "speaker": "auto",
+          "text": "Nếu thấy hơi khó thì thử giữ [Ctrl] chạy lấy đà xem nào!",
+          "voice_en": "If that jump feels a bit tricky... try holding Control to sprint!",
+          "audio": "res://assets/audio/voice/subconscious_parkour_fail_1.mp3",
           "rate": "+6%",
-          "pitch": "+2Hz",
-          "duration": 5.2
-        },
-        {
-          "speaker": "You",
-          "unlocks_identity": true,
-          "text": "Tiềm thức của bạn đó! Jooo bạn đồng hành!",
-          "voice_en": "I'm your subconscious, mate... Yooo, partner!",
-          "audio": "res://assets/audio/voice/subconscious_parkour_fail_p2.mp3",
-          "rate": "+4%",
-          "pitch": "+4Hz",
-          "duration": 3.0
+          "pitch": "+1Hz",
+          "duration": 3.4
         }
       ]
     },
@@ -122,23 +112,22 @@
       "priority": 2,
       "lines": [
         {
-          "speaker": "???",
+          "speaker": "auto",
           "text": "Whoa nhìn kìa! Siêu Game thủ! ...À ý tui là làm tốt lắm!",
           "voice_en": "Whoa, look at that! A true gamer... Um, I mean, good job!",
-          "audio": "res://assets/audio/voice/subconscious_parkour_win_p1.mp3",
-          "rate": "+8%",
-          "pitch": "+3Hz",
-          "duration": 4.0
+          "audio": "res://assets/audio/voice/subconscious_parkour_ok_1.mp3",
+          "rate": "+6%",
+          "pitch": "+2Hz",
+          "duration": 3.6
         },
         {
-          "speaker": "You",
-          "unlocks_identity": true,
-          "text": "Thân ái... Tiềm thức của bạn đó!",
-          "voice_en": "Sincerely... your subconscious!",
-          "audio": "res://assets/audio/voice/subconscious_parkour_win_p2.mp3",
-          "rate": "+5%",
-          "pitch": "+3Hz",
-          "duration": 3.2
+          "speaker": "auto",
+          "text": "Cú nhảy quá mượt luôn, bạn đồng hành!",
+          "voice_en": "Clean jump, partner!",
+          "audio": "res://assets/audio/voice/subconscious_parkour_ok_2.mp3",
+          "rate": "+6%",
+          "pitch": "+1Hz",
+          "duration": 2.0
         }
       ]
     },
@@ -1346,6 +1335,141 @@
           "speaker": "Đầu bếp (Lẩm bẩm)",
           "text": "Lão sếp chết tiệt!",
           "duration": 2.6
+        }
+      ]
+    },
+    "act0_awake": {
+      "one_shot": false,
+      "priority": 5,
+      "lines": [
+        {
+          "speaker": "???",
+          "text": "À... bạn thức rồi.",
+          "voice_en": "Ah... you are finally awake.",
+          "audio": "res://assets/audio/voice/subconscious_act0_awake.mp3",
+          "rate": "+3%",
+          "pitch": "-1Hz",
+          "duration": 2.4
+        }
+      ]
+    },
+    "act0_confused": {
+      "one_shot": false,
+      "priority": 5,
+      "lines": [
+        {
+          "speaker": "???",
+          "text": "Bạn đang bối rối hả? Tại sao xung quanh lại rộng lớn thế?",
+          "voice_en": "Confused, are you? Why is everything around here so massive?",
+          "audio": "res://assets/audio/voice/subconscious_act0_confused.mp3",
+          "rate": "+5%",
+          "pitch": "+0Hz",
+          "duration": 3.8
+        }
+      ]
+    },
+    "act0_mouse_realize": {
+      "one_shot": false,
+      "priority": 5,
+      "lines": [
+        {
+          "speaker": "???",
+          "text": "Rồi bạn nhận ra... bạn là một chú chuột.",
+          "voice_en": "And then it hits you... you are a mouse.",
+          "audio": "res://assets/audio/voice/subconscious_act0_mouse_realize.mp3",
+          "rate": "+4%",
+          "pitch": "+1Hz",
+          "duration": 3.0
+        }
+      ]
+    },
+    "act0_always": {
+      "one_shot": false,
+      "priority": 5,
+      "lines": [
+        {
+          "speaker": "???",
+          "text": "Trước giờ vẫn vậy mà.",
+          "voice_en": "Always have been.",
+          "audio": "res://assets/audio/voice/subconscious_act0_always.mp3",
+          "rate": "+4%",
+          "pitch": "-1Hz",
+          "duration": 2.0
+        }
+      ]
+    },
+    "act0_who_am_i": {
+      "one_shot": false,
+      "priority": 5,
+      "lines": [
+        {
+          "speaker": "???",
+          "text": "Bạn biết tôi là ai chứ?",
+          "voice_en": "You know who I am, do you not?",
+          "audio": "res://assets/audio/voice/subconscious_act0_who_am_i.mp3",
+          "rate": "+4%",
+          "pitch": "+0Hz",
+          "duration": 2.2
+        }
+      ]
+    },
+    "act0_subconscious": {
+      "one_shot": false,
+      "priority": 5,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Tiềm thức của bạn.",
+          "voice_en": "Your subconscious.",
+          "audio": "res://assets/audio/voice/subconscious_act0_subconscious.mp3",
+          "rate": "+3%",
+          "pitch": "-2Hz",
+          "duration": 2.0
+        }
+      ]
+    },
+    "act0_house_left": {
+      "one_shot": false,
+      "priority": 5,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Nhìn thấy căn nhà bên trái chứ?",
+          "voice_en": "See that restaurant over on the left?",
+          "audio": "res://assets/audio/voice/subconscious_act0_house_left.mp3",
+          "rate": "+5%",
+          "pitch": "+1Hz",
+          "duration": 2.4
+        }
+      ]
+    },
+    "act0_scent": {
+      "one_shot": false,
+      "priority": 5,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Bạn nhìn thấy mùi hương đang dẫn dụ chúng ta chứ?",
+          "voice_en": "See that golden scent luring us in?",
+          "audio": "res://assets/audio/voice/subconscious_act0_scent.mp3",
+          "rate": "+4%",
+          "pitch": "+1Hz",
+          "duration": 2.9
+        }
+      ]
+    },
+    "act0_hungry_cheese": {
+      "one_shot": false,
+      "priority": 5,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Tôi biết bạn đang rất đói. Tôi là bạn, và chúng ta là chuột... Và chuột thì thích ăn phô mai.",
+          "voice_en": "I know you are starving. I am you, and we are a mouse... And mice... love cheese.",
+          "audio": "res://assets/audio/voice/subconscious_act0_hungry_cheese.mp3",
+          "rate": "+5%",
+          "pitch": "+2Hz",
+          "duration": 5.2
         }
       ]
     }

@@ -930,14 +930,14 @@ func _update_mess_cleanup(delta: float) -> bool:
 		if _cleanup_stage == 0:
 			# Walk to Janitor Closet to fetch broom!
 			var janitor_pt := Vector3(1.2, 0.0, -11.0)
-			move_toward_target(janitor_pt, patrol_speed * 1.1, delta, ChefBillboard.AnimState.WALK, false)
+			move_toward_target(janitor_pt, walk_speed * 1.1, delta, ChefBillboard.AnimState.WALK, false)
 			if Vector2(global_position.x - janitor_pt.x, global_position.z - janitor_pt.z).length() <= 1.2:
 				_cleanup_stage = 1
 				_cleanup_timer = 0.0
 		elif _cleanup_stage == 1:
 			# Walk back to broken plant carrying 8-dir Diffusion broom!
 			var tpos := _cleanup_target_node.global_position
-			move_toward_target(tpos, patrol_speed * 1.05, delta, ChefBillboard.AnimState.WALK, false)
+			move_toward_target(tpos, walk_speed * 1.05, delta, ChefBillboard.AnimState.WALK, false)
 			_update_broom_8dir_anim(delta)
 			if Vector2(global_position.x - tpos.x, global_position.z - tpos.z).length() <= 1.15:
 				_cleanup_stage = 2
@@ -958,7 +958,7 @@ func _update_mess_cleanup(delta: float) -> bool:
 	if _cleanup_type == "trash_bend":
 		var tpos := _cleanup_target_node.global_position
 		if _cleanup_stage == 0:
-			move_toward_target(tpos, patrol_speed * 1.05, delta, ChefBillboard.AnimState.WALK, false)
+			move_toward_target(tpos, walk_speed * 1.05, delta, ChefBillboard.AnimState.WALK, false)
 			if Vector2(global_position.x - tpos.x, global_position.z - tpos.z).length() <= 1.15:
 				_cleanup_stage = 1
 				_cleanup_timer = 0.0
@@ -979,7 +979,7 @@ func _update_mess_cleanup(delta: float) -> bool:
 
 	if _cleanup_type == "gas_return":
 		var tpos := _cleanup_target_node.global_position
-		move_toward_target(tpos, patrol_speed * 1.1, delta, ChefBillboard.AnimState.WALK, false)
+		move_toward_target(tpos, walk_speed * 1.1, delta, ChefBillboard.AnimState.WALK, false)
 		if Vector2(global_position.x - tpos.x, global_position.z - tpos.z).length() <= 1.2:
 			if _cleanup_target_node.has_method("return_to_stove_by_chef"):
 				_cleanup_target_node.call("return_to_stove_by_chef")
