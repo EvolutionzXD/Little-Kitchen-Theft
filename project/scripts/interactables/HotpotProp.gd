@@ -117,7 +117,7 @@ func _process(delta: float) -> void:
 	for item in get_tree().get_nodes_in_group("carryable_items"):
 		if not is_instance_valid(item) or not (item is Node3D):
 			continue
-		if "carry_state" in item and int(item.carry_state) == 1:
+		if "carry_state" in item and int(item.carry_state) in [1, 3, 4]:
 			continue
 		var ipos: Vector3 = (item as Node3D).global_position
 		var dist_xz := Vector2(ipos.x - global_position.x, ipos.z - global_position.z).length()
@@ -141,10 +141,13 @@ func _process(delta: float) -> void:
 
 func _consume_trash_into_hotpot(item: Node) -> void:
 	if is_instance_valid(item):
-		item.queue_free()
-	var sfx := get_node_or_null("/root/ProceduralAudio")
-	if sfx and sfx.has_method("play_sfx"):
-		sfx.play_sfx("pebble_drop", global_position, -1.0)
+		if item.has_method("consume_item"):
+			item.call("consume_item")
+		else:
+			item.queue_free()
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("prop_push", global_position, 8.0, -2.0, 0.05, 0.85)
 	if not hotpot_sabotaged:
 		hotpot_sabotaged = true
 		if _broth_mat != null:

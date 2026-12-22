@@ -31,7 +31,7 @@ static var _prev_best_candidate: Object = null
 static func report_prompt_candidate(candidate: Object, dist: float) -> bool:
 	var f := Engine.get_process_frames()
 	if f != _arb_frame:
-		_prev_best_candidate = _best_candidate
+		_prev_best_candidate = _best_candidate if (f - _arb_frame) <= 1 else null
 		_best_candidate = null
 		_best_dist = 99999.0
 		_arb_frame = f
@@ -42,6 +42,13 @@ static func report_prompt_candidate(candidate: Object, dist: float) -> bool:
 	if _prev_best_candidate != null and is_instance_valid(_prev_best_candidate):
 		return _prev_best_candidate == candidate
 	return _best_candidate == candidate
+
+
+static func reset_arbitration() -> void:
+	_arb_frame = -1
+	_best_candidate = null
+	_best_dist = 99999.0
+	_prev_best_candidate = null
 
 
 static func is_best_prompt_candidate(candidate: Object) -> bool:

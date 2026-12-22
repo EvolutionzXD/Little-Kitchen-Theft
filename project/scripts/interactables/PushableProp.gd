@@ -94,8 +94,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _is_mouse_near or _push_cooldown > 0.0 or _mouse == null or not is_instance_valid(_mouse):
 		return
 	if event.is_action_pressed("interact"):
+		var vp := get_viewport()
+		if vp:
+			vp.set_input_as_handled()
 		push_from_mouse(_mouse.global_position)
-		get_viewport().set_input_as_handled()
 
 
 func push_from_mouse(mouse_world_pos: Vector3) -> void:

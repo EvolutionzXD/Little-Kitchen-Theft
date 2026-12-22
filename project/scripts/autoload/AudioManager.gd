@@ -513,3 +513,19 @@ func _build_noise_loop(dur: float, amp: float) -> AudioStreamWAV:
 	wav.loop_end = n
 	wav.data = data
 	return wav
+
+
+func _exit_tree() -> void:
+	for p in _bgm_players.values():
+		if p and is_instance_valid(p):
+			p.stop()
+			p.stream = null
+	for p in _pool_2d:
+		if p and is_instance_valid(p):
+			p.stop()
+			p.stream = null
+	for p in _pool_3d:
+		if p and is_instance_valid(p):
+			p.stop()
+			p.stream = null
+	_stream_cache.clear()

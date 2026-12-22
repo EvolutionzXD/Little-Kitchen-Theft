@@ -87,8 +87,12 @@ var _alt_cursor_free: bool = false
 
 func _ready() -> void:
 	top_level = true
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if spring_arm:
+		spring_arm.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		spring_arm.collision_mask = 1
+	if camera:
+		camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_target_height = standing_height
 	_yaw = _facing_to_camera_yaw(_mouse_facing_rad)
 	_pitch = deg_to_rad(fixed_pitch_deg)
@@ -208,7 +212,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and current_mode != CameraMode.MOUSE_LOCK:
 		if event.pressed:
 			_is_right_dragging = true
-			_drag_start_mouse_pos = get_viewport().get_mouse_position()
+			var vp := get_viewport()
+			if vp:
+				_drag_start_mouse_pos = vp.get_mouse_position()
 			if DisplayServer.get_name() != "headless":
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		else:
@@ -240,7 +246,9 @@ func _stop_right_drag() -> void:
 	_is_right_dragging = false
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		get_viewport().warp_mouse(_drag_start_mouse_pos)
+		var vp := get_viewport()
+		if vp:
+			vp.warp_mouse(_drag_start_mouse_pos)
 
 
 func set_camera_mode(mode: CameraMode) -> void:

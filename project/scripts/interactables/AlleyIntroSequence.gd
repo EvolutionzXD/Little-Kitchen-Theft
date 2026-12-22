@@ -638,8 +638,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if phase != IntroPhase.OUTSIDE_LOCKED or not _can_in_range:
 		return
 	if event.is_action_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
+		var vp := get_viewport()
+		if vp:
+			vp.set_input_as_handled()
 		_trigger_paint_can_push()
-		get_viewport().set_input_as_handled()
 
 
 func _trigger_paint_can_push() -> void:
@@ -1170,7 +1172,8 @@ func _update_alley_cutscene_chef_8dir(facing_rad: float, is_walking: bool, is_be
 	_alley_cutscene_chef.modulate = Color.WHITE
 	if _alley_chef_anger_lbl:
 		_alley_chef_anger_lbl.visible = false
-	var cam := get_viewport().get_camera_3d()
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp else null
 	var sector := 0
 	if cam != null:
 		var cam_fwd := -cam.global_transform.basis.z
@@ -1212,7 +1215,8 @@ func _update_alley_cutscene_chef_8dir(facing_rad: float, is_walking: bool, is_be
 func _update_alley_cutscene_chef_scold_8dir(facing_rad: float) -> void:
 	if _alley_cutscene_chef == null:
 		return
-	var cam := get_viewport().get_camera_3d()
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp else null
 	var sector := 4 # Default to back view if camera unavailable
 	if cam != null:
 		var cam_fwd := -cam.global_transform.basis.z
@@ -1282,16 +1286,16 @@ func _setup_alley_crickets_ambience() -> void:
 
 	var ogg_path := "res://assets/audio/sfx/alley_night_ambience.ogg"
 	var stream: AudioStream = null
-	if FileAccess.file_exists(ogg_path):
-		var ogg := AudioStreamOggVorbis.load_from_file(ogg_path)
-		if ogg != null:
-			ogg.loop = true
-			stream = ogg
-	if stream == null and ResourceLoader.exists(ogg_path):
+	if ResourceLoader.exists(ogg_path):
 		var loaded := load(ogg_path) as AudioStream
 		if loaded is AudioStreamOggVorbis:
 			(loaded as AudioStreamOggVorbis).loop = true
 		stream = loaded
+	if stream == null and FileAccess.file_exists(ogg_path):
+		var ogg := AudioStreamOggVorbis.load_from_file(ogg_path)
+		if ogg != null:
+			ogg.loop = true
+			stream = ogg
 	if stream != null:
 		_crickets_player.stream = stream
 
@@ -1304,7 +1308,7 @@ func _set_alley_crickets_active(active: bool) -> void:
 	if _crickets_player == null or _crickets_player.stream == null:
 		return
 	if active:
-		if not _crickets_player.playing:
+		if DisplayServer.get_name() != "headless" and not _crickets_player.playing:
 			_crickets_player.play()
 	else:
 		_crickets_player.stop()
@@ -1862,3 +1866,9 @@ func _update_passing_cars(delta: float) -> void:
 		_active_car.position.z = -35.0 if _car_dir > 0.0 else 19.0
 		_active_car.position.x = 21.4 if _car_dir > 0.0 else 24.2
 		_active_car.rotation_degrees.y = 0.0 if _car_dir > 0.0 else 180.0
+
+
+func _exit_tree() -> void:
+	if _crickets_player and is_instance_valid(_crickets_player):
+		_crickets_player.stop()
+		_crickets_player.stream = null

@@ -198,6 +198,7 @@ func bind_orbit_backdrop(player_cam: Camera3D, chef_node: Node3D = null) -> void
 	if _orbit_cam == null:
 		_orbit_cam = Camera3D.new()
 		_orbit_cam.name = "MainMenuKitchenCam"
+		_orbit_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		_orbit_cam.fov = 54.0
 		_orbit_cam.current = false
 		add_child(_orbit_cam)

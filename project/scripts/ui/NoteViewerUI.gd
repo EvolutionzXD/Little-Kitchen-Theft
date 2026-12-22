@@ -51,9 +51,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if Engine.get_process_frames() <= _opened_frame:
 		return
 	if event.is_action_pressed("env_interact") or event.is_action_pressed("pause"):
+		var vp := get_viewport()
+		if vp:
+			vp.set_input_as_handled()
 		close_note()
-		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_Q or event.physical_keycode == KEY_ESCAPE:
+			var vp := get_viewport()
+			if vp:
+				vp.set_input_as_handled()
 			close_note()
-			get_viewport().set_input_as_handled()

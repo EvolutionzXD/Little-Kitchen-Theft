@@ -368,9 +368,9 @@ func _trigger_unlock_breaker() -> void:
 	if _breaker_door_pivot:
 		var tw := create_tween()
 		tw.tween_property(_breaker_door_pivot, "rotation_degrees:y", -115.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	var sfx := get_node_or_null("/root/ProceduralAudio")
-	if sfx and sfx.has_method("play_sfx"):
-		sfx.play_sfx("pebble_drop", _breaker_pos, -2.0)
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("breaker_clack", _breaker_pos, 10.0, -2.0, 0.05, 1.15)
 	_active_prompt = ""
 	inventory_item_consumed.emit("Chìa Khóa Cầu Dao")
 	prompt_requested.emit("", 0.0)
@@ -483,12 +483,11 @@ func _trigger_open_vault() -> void:
 	# Put Royal Cheese DIRECTLY into Mouse's Inventory (NO heavy dragging, NO red alarm, Chef doesn't know!)
 	var gm := get_node_or_null("/root/GameManager")
 	if gm:
-		if gm.has_method("add_food"):
-			gm.call("add_food", 3, 0.0)
-		if gm.has_method("mark_royal_cheese_stashed"):
-			gm.call("mark_royal_cheese_stashed")
-		else:
-			gm.set("royal_cheese_stashed", true)
+		if gm.has_method("secure_royal_cheese"):
+			gm.call("secure_royal_cheese", 0.0, 3)
+		elif gm.has_method("add_food"):
+			gm.call("add_food", 0.0, 3)
+			gm.set("royal_cheese_secured", true)
 		if gm.has_method("hit_stop"):
 			gm.hit_stop(0.045, 0.06)
 

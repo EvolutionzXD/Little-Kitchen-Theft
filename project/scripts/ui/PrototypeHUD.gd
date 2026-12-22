@@ -81,6 +81,7 @@ var _poison_time: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group("hud")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if debug_panel:
 		debug_panel.visible = false
@@ -473,6 +474,10 @@ func _refresh_top_alert_badge() -> void:
 func set_camera_mode_text(mode_text: String) -> void:
 	if camera_mode_label:
 		camera_mode_label.text = "Camera: " + mode_text
+
+
+func show_notification(msg: String, duration: float = 3.5) -> void:
+	set_prompt_text(msg, duration)
 
 
 func set_prompt_text(text: String, auto_hide_after: float = 0.0) -> void:

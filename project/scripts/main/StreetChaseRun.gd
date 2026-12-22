@@ -78,6 +78,7 @@ func _build_chase_environment() -> void:
 
 	_cam = Camera3D.new()
 	_cam.name = "ChaseCamera"
+	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_cam.position = Vector3(0.25, 2.35, 5.2)
 	_cam.rotation_degrees = Vector3(-16.0, 0.0, 0.0)
 	_cam.fov = 76.0
@@ -271,9 +272,9 @@ func _process(delta: float) -> void:
 		if absf(ob.position.z) < 0.45 and absf(ob.position.x - _mouse_x) < 0.48 and _mouse_y < 0.52 and _hit_invuln <= 0.0:
 			_hit_invuln = 0.9
 			_chef_dist -= 1.55
-			var sfx := get_node_or_null("/root/ProceduralAudio")
-			if sfx and sfx.has_method("play_sfx"):
-				sfx.play_sfx("prop_crash", Vector3.ZERO, -2.0)
+			var am := get_node_or_null("/root/AudioManager")
+			if am and am.has_method("play_sfx_2d"):
+				am.play_sfx_2d("prop_crash", -2.0, 0.95)
 			if _chef_dist <= 0.78:
 				_finish_lost("ENDING_4_NO_RETURN")
 				return

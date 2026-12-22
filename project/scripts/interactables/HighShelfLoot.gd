@@ -77,8 +77,10 @@ func interact() -> String:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _player_in_range and not is_consumed and event.is_action_pressed("interact"):
+		var vp := get_viewport()
+		if vp:
+			vp.set_input_as_handled()
 		interact()
-		get_viewport().set_input_as_handled()
 
 
 func _update_visuals() -> void:

@@ -38,6 +38,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not active_enabled or not _is_mouse_near:
 		return
 	if event.is_action_pressed("interact"):
+		var vp := get_viewport()
+		if vp:
+			vp.set_input_as_handled()
 		if _voice_system and is_instance_valid(_voice_system) and _voice_system.has_method("play_cue"):
 			_voice_system.call("play_cue", dialogue_id, one_shot_per_run)
-		get_viewport().set_input_as_handled()

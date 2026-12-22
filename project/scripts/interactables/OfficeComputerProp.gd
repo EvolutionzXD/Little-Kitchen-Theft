@@ -159,17 +159,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _hacked or not _is_mouse_near:
 		return
 	if event.is_action_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
+		var vp := get_viewport()
+		if vp:
+			vp.set_input_as_handled()
 		_register_key_mash()
-		get_viewport().set_input_as_handled()
 
 
 func _register_key_mash() -> void:
 	if _hacked:
 		return
 	_key_jumps += 1
-	var sfx := get_node_or_null("/root/ProceduralAudio")
-	if sfx and sfx.has_method("play_sfx"):
-		sfx.play_sfx("pebble_drop", global_position, -4.0)
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("breaker_clack", global_position, 8.0, -4.0, 0.03, randf_range(1.25, 1.55))
 	var gibberish := ["aksjdhf!", "qweoiu!!", "BẾP BẨN!", "SẾP ƠI!!", "EMAIL SENT!"]
 	if _screen_lbl:
 		_screen_lbl.text = gibberish[clampi(_key_jumps - 1, 0, gibberish.size() - 1)]

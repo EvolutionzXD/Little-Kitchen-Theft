@@ -135,9 +135,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _active or _finished or not _is_mouse_near:
 		return
 	if event.is_action_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
+		var vp := get_viewport()
+		if vp:
+			vp.set_input_as_handled()
 		if _has_battery():
 			_start_rampage()
-		get_viewport().set_input_as_handled()
 
 
 func _start_rampage() -> void:
@@ -175,9 +177,9 @@ func _step_rampage(delta: float) -> void:
 func _finish_ram_back_door() -> void:
 	_active = false
 	_finished = true
-	var sfx := get_node_or_null("/root/ProceduralAudio")
-	if sfx and sfx.has_method("play_sfx"):
-		sfx.play_sfx("prop_crash", global_position, 3.0)
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("prop_crash", global_position, 20.0, 3.0, 0.05, 0.82)
 	var bus := get_node_or_null("/root/SoundEventBus")
 	if bus and bus.has_method("emit_sound"):
 		bus.emit_sound(global_position, 26.0, 3.8, "robot_smashed_back_door")

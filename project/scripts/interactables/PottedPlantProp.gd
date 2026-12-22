@@ -213,8 +213,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if is_broken or not _is_mouse_near:
 		return
 	if event.is_action_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
+		var vp := get_viewport()
+		if vp:
+			vp.set_input_as_handled()
 		shatter_plant()
-		get_viewport().set_input_as_handled()
 
 
 func shatter_plant() -> void:
@@ -230,9 +232,9 @@ func shatter_plant() -> void:
 	if _solid_col:
 		_solid_col.disabled = true
 
-	var sfx := get_node_or_null("/root/ProceduralAudio")
-	if sfx and sfx.has_method("play_sfx"):
-		sfx.play_sfx("prop_crash", global_position, -2.0)
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("prop_crash", global_position, 14.0, -2.0, 0.05, 1.12)
 
 	var bus := get_node_or_null("/root/SoundEventBus")
 	if bus and bus.has_method("emit_sound"):

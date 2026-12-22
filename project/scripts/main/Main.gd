@@ -365,8 +365,8 @@ func _on_game_escaped(ending_id: String, stats: Dictionary) -> void:
 		times_detected = int(chef_ai._annoyance_system.detection_count)
 	var grabs := int(stats.get("grab_count", 0))
 
-	# STEALTH REWARD: Never spotted from start to finish -> Skip chase -> Ending 6: Perfect Crime!
-	if times_detected == 0 and grabs == 0:
+	# STEALTH REWARD: Never spotted from start to finish AND secured Royal Cheese -> Ending 6: Perfect Crime!
+	if times_detected == 0 and grabs == 0 and bool(stats.get("royal_cheese_secured", false)):
 		if ending_screen:
 			ending_screen.show_ending("PERFECT_CRIME", stats)
 		return
@@ -479,6 +479,9 @@ func _on_player_died(reason: String) -> void:
 func _on_run_reset() -> void:
 	_active_poison_auras.clear()
 	_regular_cheese_eaten = 0
+	if is_instance_valid(_active_chase_node):
+		_cleanup_temple_run_chase()
+	InteractableBase.reset_arbitration()
 	if prototype_hud and prototype_hud.has_method("set_poison_warning"):
 		prototype_hud.set_poison_warning(0.0, false)
 	if _oob_deadzone:
@@ -804,6 +807,7 @@ func _setup_out_of_bounds_deadzone() -> void:
 func _setup_debug_tools() -> void:
 	_debug_overview_cam = Camera3D.new()
 	_debug_overview_cam.name = "DebugOverviewCamera"
+	_debug_overview_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_debug_overview_cam.fov = 66.0
 	_debug_overview_cam.position = Vector3(0.0, 23.5, 16.5)
 	_debug_overview_cam.rotation_degrees = Vector3(-56.0, 0.0, 0.0)

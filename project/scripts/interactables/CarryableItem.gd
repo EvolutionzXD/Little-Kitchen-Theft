@@ -88,14 +88,21 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _mouse == null or not is_instance_valid(_mouse):
 		return
+	if not (event is InputEventKey or event is InputEventMouseButton):
+		return
 	if carry_state == CarryState.CARRIED:
-		if event.is_action_pressed("drag_action") or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_Q):
+		var pressed_drop: bool = (InputMap.has_action("drag") and event.is_action_pressed("drag")) or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_Q)
+		if pressed_drop:
+			var vp := get_viewport()
+			if vp:
+				vp.set_input_as_handled()
 			drop_from_mouse()
-			get_viewport().set_input_as_handled()
 	elif carry_state == CarryState.ON_GROUND and _is_mouse_near:
-		if event.is_action_pressed("interact"):
+		if InputMap.has_action("interact") and event.is_action_pressed("interact"):
+			var vp := get_viewport()
+			if vp:
+				vp.set_input_as_handled()
 			pickup_by_mouse()
-			get_viewport().set_input_as_handled()
 
 
 func pickup_by_mouse() -> void:

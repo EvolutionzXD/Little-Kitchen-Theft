@@ -366,6 +366,19 @@ func _init_oop_ai_modules() -> void:
 
 func _on_game_run_reset() -> void:
 	cutscene_anim_override = false
+	_nausea_active = false
+	_nausea_stage = 0
+	_nausea_timer = 0.0
+	_cleanup_type = ""
+	_cleanup_stage = 0
+	_cleanup_timer = 0.0
+	_cleanup_target_node = null
+	if _vomit_sprite and is_instance_valid(_vomit_sprite):
+		_vomit_sprite.visible = false
+	if _broom_sprite and is_instance_valid(_broom_sprite):
+		_broom_sprite.visible = false
+	if billboard:
+		billboard.visible = true
 	is_blackout_active = false
 	is_blackout_mode = false
 	_pending_breaker_restore = false
@@ -670,10 +683,10 @@ func _physics_process(delta: float) -> void:
 	if _update_hotpot_nausea(delta):
 		_update_footstep_rumble(delta)
 		return
+	evaluate_vision(delta)
 	if _update_mess_cleanup(delta):
 		_update_footstep_rumble(delta)
 		return
-	evaluate_vision(delta)
 	_step_annoyance_tracking(delta)
 	tick_ai(delta)
 	_update_footstep_rumble(delta)
@@ -828,7 +841,8 @@ func _update_broom_8dir_anim(delta: float) -> void:
 	var facing := billboard.facing_angle_rad if billboard else 0.0
 	var row := 0
 	var flip := false
-	var cam := get_viewport().get_camera_3d()
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp else null
 	if cam != null:
 		var cam_fwd := -cam.global_transform.basis.z
 		cam_fwd.y = 0.0
@@ -966,7 +980,7 @@ func _update_mess_cleanup(delta: float) -> bool:
 			velocity = Vector3.ZERO
 			actual_horizontal_speed = 0.0
 			if billboard:
-				billboard.set_posture_pose("BEND")
+				billboard.set_posture_pose("HIDE_TELEGRAPH")
 			_cleanup_timer += delta
 			if _cleanup_timer >= 2.2:
 				if billboard:
@@ -2164,7 +2178,8 @@ func get_raised_hand_world_pos() -> Vector3:
 
 func _get_raised_hand_world_pos() -> Vector3:
 	var desired_pos: Vector3
-	var cam := get_viewport().get_camera_3d()
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp else null
 	if cam == null:
 		desired_pos = global_position + Vector3(-1.12, 2.55, 0.12)
 	else:

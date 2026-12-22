@@ -187,11 +187,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		var gs := int(gm.get("current_state"))
 		if gs == gm.GameState.DEAD or gs == gm.GameState.ESCAPED:
 			return
+	var vp := get_viewport()
+	if vp:
+		vp.set_input_as_handled()
 	if is_open:
 		close_pause()
 	else:
 		open_pause()
-	get_viewport().set_input_as_handled()
 
 
 func _populate_camera_options() -> void:

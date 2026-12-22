@@ -176,7 +176,8 @@ func _process(delta: float) -> void:
 
 
 func _compute_8dir_sector() -> int:
-	var cam := get_viewport().get_camera_3d()
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp else null
 	if cam == null:
 		return 0
 

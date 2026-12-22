@@ -115,13 +115,27 @@ func _process(delta: float) -> void:
 		set_tiny_prompt_visible(false)
 		return
 
-	# Smooth sliding physics with world clamp inside Kitchen/Hallway
+	# Smooth sliding physics with Layer-1 wall/island raycast + world clamp inside Kitchen/Hallway
 	if _slide_vel.length_squared() > 0.001:
-		var next_p := position + _slide_vel * delta
-		next_p.x = clampf(next_p.x, 2.4, 15.35)
-		next_p.z = clampf(next_p.z, -6.0, 5.5)
-		position = next_p
-		_slide_vel = _slide_vel.move_toward(Vector3.ZERO, delta * 7.5)
+		var step := _slide_vel * delta
+		var blocked := false
+		if is_inside_tree() and get_world_3d() != null and get_world_3d().direct_space_state != null:
+			var sdir := step.normalized()
+			var from_p := global_position + Vector3(0.0, 0.25, 0.0)
+			var to_p := from_p + step + sdir * 0.20
+			var q := PhysicsRayQueryParameters3D.create(from_p, to_p, 1)
+			q.collide_with_areas = false
+			var hit := get_world_3d().direct_space_state.intersect_ray(q)
+			if not hit.is_empty():
+				blocked = true
+		if blocked:
+			_slide_vel = Vector3.ZERO
+		else:
+			var next_p := position + step
+			next_p.x = clampf(next_p.x, 2.4, 15.35)
+			next_p.z = clampf(next_p.z, -6.0, 5.5)
+			position = next_p
+			_slide_vel = _slide_vel.move_toward(Vector3.ZERO, delta * 7.5)
 
 	if _fuse_active:
 		_is_mouse_near = false
@@ -152,11 +166,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _exploded or _fuse_active or not _is_mouse_near:
 		return
 	if event.is_action_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
+		var vp := get_viewport()
+		if vp:
+			vp.set_input_as_handled()
 		if _is_near_back_door():
 			_start_fuse()
 		else:
 			_push_from_mouse()
-		get_viewport().set_input_as_handled()
 
 
 func _push_from_mouse() -> void:
@@ -182,9 +198,9 @@ func _detonate() -> void:
 	_exploded = true
 	if _visual_root:
 		_visual_root.visible = false
-	var sfx := get_node_or_null("/root/ProceduralAudio")
-	if sfx and sfx.has_method("play_sfx"):
-		sfx.play_sfx("prop_crash", global_position, 4.0)
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("prop_crash", global_position, 22.0, 4.0, 0.05, 0.68)
 	var bus := get_node_or_null("/root/SoundEventBus")
 	if bus and bus.has_method("emit_sound"):
 		bus.emit_sound(global_position, 28.0, 4.0, "gas_explosion")

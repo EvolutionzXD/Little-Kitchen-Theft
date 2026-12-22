@@ -62,11 +62,32 @@ func _ready() -> void:
 	_build_fp_camera()
 	_build_act0_overlay_ui()
 	_build_vent_to_mouse_scent_ribbon()
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_act0):
+		gm.run_reset.connect(reset_act0)
+
+
+func reset_act0() -> void:
+	_playing = false
+	_t = 0.0
+	_step = 0
+	_beat_wait = 0.0
+	_scent_dissolved = false
+	_smell_source_played = false
+	_scent_alpha = 0.0
+	_scent_target_alpha = 0.0
+	if _ui_layer:
+		_ui_layer.visible = false
+	if _scent_mesh_inst:
+		_scent_mesh_inst.visible = false
+	if _fp_cam:
+		_fp_cam.current = false
 
 
 func _build_fp_camera() -> void:
 	_fp_cam = Camera3D.new()
 	_fp_cam.name = "Act0FirstPersonCam"
+	_fp_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_fp_cam.fov = 72.0
 	_fp_cam.current = false
 	add_child(_fp_cam)
@@ -170,6 +191,9 @@ func _reload_paws_texture() -> void:
 		var img := Image.new()
 		if img.load(paws_abs) == OK:
 			_paws_rect.texture = ImageTexture.create_from_image(img)
+			return
+	if ResourceLoader.exists("res://assets/ui/mouse_fp_paws.png"):
+		_paws_rect.texture = load("res://assets/ui/mouse_fp_paws.png") as Texture2D
 
 
 func _build_vent_to_mouse_scent_ribbon() -> void:
@@ -287,10 +311,13 @@ func _enable_scent_trail() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not _playing:
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_SPACE or event.physical_keycode == KEY_ENTER:
-			_finish_act0(true)
-			get_viewport().set_input_as_handled()
+	if event is InputEventKey:
+		var vp := get_viewport()
+		if vp:
+			vp.set_input_as_handled()
+		if event.pressed and not event.echo:
+			if event.physical_keycode == KEY_SPACE or event.physical_keycode == KEY_ENTER:
+				_finish_act0(true)
 
 
 func _process(delta: float) -> void:

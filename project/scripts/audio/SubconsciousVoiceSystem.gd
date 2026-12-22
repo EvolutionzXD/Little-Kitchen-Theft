@@ -117,6 +117,12 @@ func reset_cues() -> void:
 		_ui_layer.visible = false
 
 
+func stop_current() -> void:
+	if _player:
+		_player.stop()
+	_finish_sequence()
+
+
 func play_event(cue_id: String, force_one_shot: bool = false) -> void:
 	play_cue(cue_id, force_one_shot)
 

@@ -435,14 +435,18 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not _cutscene_active:
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
+	if event is InputEventKey:
+		var vp := get_viewport()
+		if vp:
+			vp.set_input_as_handled()
+		if not event.pressed or event.echo:
+			return
 		if event.physical_keycode == KEY_SPACE or event.physical_keycode == KEY_ENTER:
 			if _cutscene_phase == -1:
 				return
 			if _cutscene_phase == 2 or _cutscene_phase == 3:
 				if _cutscene_time >= 1.2:
 					_finish_cutscene_and_wake_in_alley()
-				get_viewport().set_input_as_handled()
 				return
 			if _cutscene_phase == 0:
 				_enter_dialogue_phase()
@@ -452,7 +456,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				_show_current_dialogue_line()
 			else:
 				_finish_cutscene_and_wake_in_alley()
-			get_viewport().set_input_as_handled()
 
 
 func _enter_dialogue_phase() -> void:
@@ -481,9 +484,9 @@ func _show_current_dialogue_line() -> void:
 func _finish_cutscene_and_wake_in_alley() -> void:
 	_cutscene_active = false
 	visible = false
+	var gm := get_node_or_null("/root/GameManager") if is_inside_tree() else null
 	reset_confirmed.emit()
-	var gm := get_node_or_null("/root/GameManager")
-	if gm and gm.has_method("reset_run"):
+	if gm and is_instance_valid(gm) and gm.has_method("reset_run"):
 		gm.reset_run(DisplayServer.get_name() != "headless")
 
 
@@ -602,13 +605,15 @@ func confirm_pending_action(allow_os_quit: bool = true) -> void:
 	match action:
 		PendingAction.RESET:
 			visible = false
+			var gm := get_node_or_null("/root/GameManager") if is_inside_tree() else null
 			reset_confirmed.emit()
-			var gm := get_node_or_null("/root/GameManager")
-			if gm and gm.has_method("reset_run"):
+			if gm and is_instance_valid(gm) and gm.has_method("reset_run"):
 				gm.reset_run(DisplayServer.get_name() != "headless")
 		PendingAction.QUIT:
 			quit_requested = true
+			var tree := get_tree()
 			quit_confirmed_signal.emit()
-			get_tree().paused = false
-			if allow_os_quit and DisplayServer.get_name() != "headless":
-				get_tree().quit()
+			if tree:
+				tree.paused = false
+				if allow_os_quit and DisplayServer.get_name() != "headless":
+					tree.quit()

@@ -137,8 +137,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if is_tipped or not _is_mouse_near:
 		return
 	if event.is_action_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
+		var vp := get_viewport()
+		if vp:
+			vp.set_input_as_handled()
 		tip_over()
-		get_viewport().set_input_as_handled()
 
 
 func tip_over() -> void:
@@ -167,9 +169,9 @@ func tip_over() -> void:
 	if _solid_col != null:
 		_solid_col.disabled = true
 
-	var sfx := get_node_or_null("/root/ProceduralAudio")
-	if sfx and sfx.has_method("play_sfx"):
-		sfx.play_sfx("prop_crash", global_position, -3.5)
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("prop_crash", global_position, 13.0, -3.5, 0.05, 0.92)
 
 	var bus := get_node_or_null("/root/SoundEventBus")
 	if bus and bus.has_method("emit_sound"):
@@ -199,6 +201,13 @@ func _spill_garbage_items(tip_dir: Vector3) -> void:
 	var right_dir := tip_dir.cross(Vector3.UP).normalized()
 	var base_pos := global_position + tip_dir * 0.56
 
+	var hud := get_tree().get_first_node_in_group("hud") if is_inside_tree() and get_tree() != null else null
+	var chef_node: ChefController = null
+	if is_inside_tree() and get_tree() != null:
+		var search_root := get_tree().current_scene if get_tree().current_scene != null else get_tree().root
+		if search_root != null:
+			chef_node = search_root.find_child("ChefAI", true, false) as ChefController
+
 	# 1. Pebble
 	var pebble := PEBBLE_SCRIPT.new() as Node3D
 	pebble.name = "%s_Pebble_%d" % [bin_id, randi() % 1000]
@@ -206,13 +215,18 @@ func _spill_garbage_items(tip_dir: Vector3) -> void:
 	parent_node.add_child(pebble)
 	if _mouse != null and pebble.has_method("bind_mouse"):
 		pebble.bind_mouse(_mouse)
+	if hud:
+		if pebble.has_signal("item_picked_up") and hud.has_method("add_inventory_item"):
+			pebble.connect("item_picked_up", hud.add_inventory_item)
+		if pebble.has_signal("item_dropped") and hud.has_method("remove_inventory_item"):
+			pebble.connect("item_dropped", hud.remove_inventory_item)
 	_spawned_loot.append(pebble)
 
 	# 2. Crumpled Paper (generic CarryableItem trash)
 	var paper := CARRYABLE_SCRIPT.new() as Node3D
 	paper.name = "%s_Paper_%d" % [bin_id, randi() % 1000]
-	paper.set("item_display_name", "Giấy lộn")
-	paper.set("item_type", "paper")
+	paper.set("display_name", "Giấy lộn")
+	paper.set("hud_icon", "📄")
 	paper.position = base_pos + tip_dir * 0.16 + Vector3(0.0, 0.08, 0.0)
 	var pmesh := MeshInstance3D.new()
 	var psph := SphereMesh.new()
@@ -226,6 +240,11 @@ func _spill_garbage_items(tip_dir: Vector3) -> void:
 	parent_node.add_child(paper)
 	if _mouse != null and paper.has_method("bind_mouse"):
 		paper.bind_mouse(_mouse)
+	if hud:
+		if paper.has_signal("item_picked_up") and hud.has_method("add_inventory_item"):
+			paper.connect("item_picked_up", hud.add_inventory_item)
+		if paper.has_signal("item_dropped") and hud.has_method("remove_inventory_item"):
+			paper.connect("item_dropped", hud.remove_inventory_item)
 	_spawned_loot.append(paper)
 
 	# 3. Banana Peel
@@ -233,8 +252,15 @@ func _spill_garbage_items(tip_dir: Vector3) -> void:
 	banana.name = "%s_Banana_%d" % [bin_id, randi() % 1000]
 	banana.position = base_pos + right_dir * 0.24 + Vector3(0.0, 0.08, 0.0)
 	parent_node.add_child(banana)
-	if _mouse != null and banana.has_method("bind_mouse"):
+	if banana.has_method("bind_targets"):
+		banana.call("bind_targets", _mouse, chef_node)
+	elif _mouse != null and banana.has_method("bind_mouse"):
 		banana.bind_mouse(_mouse)
+	if hud:
+		if banana.has_signal("peel_picked_up") and hud.has_method("add_inventory_item"):
+			banana.connect("peel_picked_up", hud.add_inventory_item)
+		if banana.has_signal("peel_dropped") and hud.has_method("remove_inventory_item"):
+			banana.connect("peel_dropped", hud.remove_inventory_item)
 	_spawned_loot.append(banana)
 
 	# 4. Boss Key (ONLY if this bin was randomly assigned contains_boss_key!)
