@@ -158,12 +158,30 @@ func save_settings(controls_dict: Dictionary = {}) -> void:
 	for bus_name in ["Master", "SFX", "BGM"]:
 		cfg.set_value("audio", bus_name.to_lower() + "_volume", get_bus_volume(bus_name))
 		cfg.set_value("audio", bus_name.to_lower() + "_muted", is_bus_muted(bus_name))
+	if controls_dict.has("voice_volume"):
+		cfg.set_value("audio", "voice_volume", clampf(float(controls_dict["voice_volume"]), 0.0, 1.0))
 	if controls_dict.has("mouse_sensitivity"):
 		cfg.set_value("controls", "mouse_sensitivity", float(controls_dict["mouse_sensitivity"]))
 	if controls_dict.has("camera_mode"):
 		cfg.set_value("controls", "camera_mode", int(controls_dict["camera_mode"]))
+	if controls_dict.has("camera_fov"):
+		cfg.set_value("controls", "camera_fov", clampf(float(controls_dict["camera_fov"]), 70.0, 100.0))
+	if controls_dict.has("camera_shake"):
+		cfg.set_value("controls", "camera_shake", clampf(float(controls_dict["camera_shake"]), 0.0, 1.0))
 	if controls_dict.has("fullscreen"):
 		cfg.set_value("display", "fullscreen", bool(controls_dict["fullscreen"]))
+	if controls_dict.has("graphics_preset"):
+		cfg.set_value("graphics", "preset", clampi(int(controls_dict["graphics_preset"]), 0, 2))
+	if controls_dict.has("render_distance"):
+		cfg.set_value("graphics", "render_distance", clampf(float(controls_dict["render_distance"]), 15.0, 80.0))
+	if controls_dict.has("detailed_meshes"):
+		cfg.set_value("graphics", "detailed_meshes", bool(controls_dict["detailed_meshes"]))
+	if controls_dict.has("shadows"):
+		cfg.set_value("graphics", "shadows", bool(controls_dict["shadows"]))
+	if controls_dict.has("glow"):
+		cfg.set_value("graphics", "glow", bool(controls_dict["glow"]))
+	if controls_dict.has("vsync"):
+		cfg.set_value("graphics", "vsync", bool(controls_dict["vsync"]))
 	cfg.save(SETTINGS_PATH)
 	_cached_settings = _read_cfg_dict(cfg)
 
@@ -179,11 +197,20 @@ func load_settings() -> Dictionary:
 				set_bus_volume(bus_name, float(cfg.get_value("audio", key_v, 1.0)))
 			if cfg.has_section_key("audio", key_m):
 				set_bus_muted(bus_name, bool(cfg.get_value("audio", key_m, false)))
+		if cfg.has_section_key("audio", "voice_volume"):
+			var v_val := clampf(float(cfg.get_value("audio", "voice_volume", 1.0)), 0.0, 1.0)
+			var v_idx := AudioServer.get_bus_index("Voice")
+			if v_idx >= 0:
+				AudioServer.set_bus_mute(v_idx, v_val <= 0.001)
+				AudioServer.set_bus_volume_db(v_idx, linear_to_db(maxf(v_val, 0.0001)))
 		if cfg.has_section_key("display", "fullscreen") and DisplayServer.get_name() != "headless":
 			var args := OS.get_cmdline_args()
 			var forced_windowed := args.has("--windowed") or args.has("-w")
 			if not forced_windowed:
 				set_fullscreen(bool(cfg.get_value("display", "fullscreen", true)))
+		if cfg.has_section_key("graphics", "vsync") and DisplayServer.get_name() != "headless":
+			var vs := bool(cfg.get_value("graphics", "vsync", true))
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vs else DisplayServer.VSYNC_DISABLED)
 	_cached_settings = _read_cfg_dict(cfg)
 	return _cached_settings.duplicate(true)
 
@@ -193,12 +220,21 @@ func _read_cfg_dict(cfg: ConfigFile) -> Dictionary:
 		"master_volume": float(cfg.get_value("audio", "master_volume", 1.0)),
 		"sfx_volume": float(cfg.get_value("audio", "sfx_volume", 1.0)),
 		"bgm_volume": float(cfg.get_value("audio", "bgm_volume", 0.75)),
+		"voice_volume": float(cfg.get_value("audio", "voice_volume", 1.0)),
 		"master_muted": bool(cfg.get_value("audio", "master_muted", false)),
 		"sfx_muted": bool(cfg.get_value("audio", "sfx_muted", false)),
 		"bgm_muted": bool(cfg.get_value("audio", "bgm_muted", false)),
 		"mouse_sensitivity": float(cfg.get_value("controls", "mouse_sensitivity", 0.0025)),
 		"camera_mode": int(cfg.get_value("controls", "camera_mode", 1)),
+		"camera_fov": float(cfg.get_value("controls", "camera_fov", 82.0)),
+		"camera_shake": float(cfg.get_value("controls", "camera_shake", 1.0)),
 		"fullscreen": bool(cfg.get_value("display", "fullscreen", true)),
+		"graphics_preset": int(cfg.get_value("graphics", "preset", 2)),
+		"render_distance": float(cfg.get_value("graphics", "render_distance", 55.0)),
+		"detailed_meshes": bool(cfg.get_value("graphics", "detailed_meshes", true)),
+		"shadows": bool(cfg.get_value("graphics", "shadows", true)),
+		"glow": bool(cfg.get_value("graphics", "glow", true)),
+		"vsync": bool(cfg.get_value("graphics", "vsync", true)),
 	}
 
 
