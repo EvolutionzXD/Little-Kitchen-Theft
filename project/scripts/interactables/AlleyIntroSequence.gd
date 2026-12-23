@@ -1182,7 +1182,17 @@ func skip_to_janitor_closet_checkpoint() -> void:
 	_set_panic_intensity(0.0)
 	_seal_vent_physically()
 	if _mouse and is_instance_valid(_mouse):
-		_mouse.global_position = Vector3(-1.4, 0.15, -11.0)
+		if _mouse.has_method("teleport_safely"):
+			_mouse.teleport_safely(Vector3(-1.4, 0.22, -11.0), -PI * 0.5)
+		else:
+			_mouse.global_position = Vector3(-1.4, 0.22, -11.0)
+			_mouse.velocity = Vector3.ZERO
+	if _chef and is_instance_valid(_chef):
+		_chef.global_position = Vector3(6.2, 0.05, -4.4)
+		_chef.velocity = Vector3.ZERO
+		_chef.reset_physics_interpolation()
+		if _chef.get("_suspicion") != null and _chef.get("_suspicion").has_method("reset_all"):
+			_chef.get("_suspicion").call("reset_all")
 	if _subconscious_voice and is_instance_valid(_subconscious_voice) and _subconscious_voice.has_method("unlock_identity"):
 		_subconscious_voice.call("unlock_identity")
 	_finish_cutscene_and_start_game()
@@ -1192,6 +1202,8 @@ func _finish_cutscene_and_start_game() -> void:
 	phase = IntroPhase.SEALED_DONE
 	MainMenu.save_janitor_checkpoint(true)
 	if is_inside_tree() and get_tree() != null and get_tree().current_scene != null:
+		if get_tree().current_scene.has_method("notify_act1_started"):
+			get_tree().current_scene.call("notify_act1_started")
 		var act0 := get_tree().current_scene.get_node_or_null("Act0IntroSequence")
 		if act0 and act0.has_method("show_standalone_act_banner"):
 			act0.call("show_standalone_act_banner", "Act 1")

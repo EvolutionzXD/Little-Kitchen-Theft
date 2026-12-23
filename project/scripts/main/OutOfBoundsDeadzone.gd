@@ -15,6 +15,9 @@ var _triggered: bool = false
 
 func _ready() -> void:
 	_build_deadzone_areas()
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_deadzone):
+		gm.run_reset.connect(reset_deadzone)
 
 
 func _physics_process(_delta: float) -> void:

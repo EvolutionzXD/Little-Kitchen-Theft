@@ -201,12 +201,38 @@ func _on_game_run_reset() -> void:
 	stop_dragging_heavy(true)
 	_snare_hold_timer = 0.0
 	_snare_slow_timer = 0.0
+	escape_invuln_timer = 0.0
 	is_caught = false
 	is_struggling = false
 	is_dying_in_grip = false
+	is_climbing = false
+	_is_mantling = false
+	_holding_chef = null
+	_active_wire = null
+	velocity = Vector3.ZERO
+	collision_mask |= 1
+	if standing_collision:
+		standing_collision.disabled = false
+	if crouching_collision:
+		crouching_collision.disabled = true
+	_apply_crouch_state(false)
+	if billboard_sprite:
+		billboard_sprite.set_caught(false)
+	if blob_shadow:
+		blob_shadow.visible = true
+	_was_on_floor = true
+	_last_state_text = ""
+	_emit_state_text()
 
 
 func _physics_process(delta: float) -> void:
+	var gm_phys := get_node_or_null("/root/GameManager")
+	if gm_phys != null:
+		var gm_st := int(gm_phys.get("current_state"))
+		if gm_st == GameManager.GameState.DEAD or gm_st == GameManager.GameState.ESCAPED or gm_st == GameManager.GameState.PAUSED:
+			velocity = Vector3.ZERO
+			return
+
 	escape_invuln_timer = maxf(escape_invuln_timer - delta, 0.0)
 
 	if is_struggling:
@@ -377,6 +403,13 @@ func step_struggle(delta: float) -> void:
 			is_struggling = false
 			is_dying_in_grip = false
 			is_caught = false
+			velocity = Vector3.ZERO
+			collision_mask |= 1
+			if standing_collision:
+				standing_collision.disabled = false
+			if crouching_collision:
+				crouching_collision.disabled = true
+			_apply_crouch_state(false)
 			var gm := get_node_or_null("/root/GameManager")
 			if gm and gm.has_method("trigger_player_death"):
 				gm.trigger_player_death("Bị Lão Đầu Bếp tóm gọn!")
@@ -547,9 +580,42 @@ func force_cancel_interactions_for_death() -> void:
 		dragged_item = null
 	velocity = Vector3.ZERO
 	collision_mask = collision_mask | 1
+	if standing_collision:
+		standing_collision.disabled = false
+	if crouching_collision:
+		crouching_collision.disabled = true
+	_apply_crouch_state(false)
 	if billboard_sprite:
 		billboard_sprite.set_caught(false)
+	if blob_shadow:
+		blob_shadow.visible = true
 	_emit_state_text()
+
+
+func teleport_safely(target_pos: Vector3, facing_rad: float = NAN) -> void:
+	force_cancel_interactions_for_death()
+	var safe_pos := target_pos
+	safe_pos.y = maxf(safe_pos.y, 0.16)
+	if is_inside_tree() and get_world_3d() != null and get_world_3d().direct_space_state != null:
+		var q := PhysicsRayQueryParameters3D.create(
+			Vector3(safe_pos.x, safe_pos.y + 1.2, safe_pos.z),
+			Vector3(safe_pos.x, -1.0, safe_pos.z),
+			1,
+			[get_rid()]
+		)
+		var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			var floor_y := float((hit["position"] as Vector3).y)
+			safe_pos.y = maxf(safe_pos.y, floor_y + 0.14)
+	global_position = safe_pos
+	velocity = Vector3.ZERO
+	_was_on_floor = true
+	reset_physics_interpolation()
+	if not is_nan(facing_rad):
+		if billboard_sprite:
+			billboard_sprite.facing_angle_rad = facing_rad
+		if camera_rig and camera_rig.has_method("snap_behind_mouse"):
+			camera_rig.snap_behind_mouse(facing_rad)
 
 
 func _handle_crouch() -> void:

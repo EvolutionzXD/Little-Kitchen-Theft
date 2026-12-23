@@ -459,9 +459,20 @@ func _finish_cutscene_and_wake_in_alley() -> void:
 		gm.reset_run(DisplayServer.get_name() != "headless")
 
 
-func _return_to_main_menu() -> void:
+func force_reset_state() -> void:
 	_cutscene_active = false
+	_transition_done = false
+	_banner_fired = false
+	_cutscene_time = 0.0
+	_reveal_time = 0.0
+	pending_action = PendingAction.NONE
 	visible = false
+	if _ending_sfx_player and is_instance_valid(_ending_sfx_player):
+		_ending_sfx_player.stop()
+
+
+func _return_to_main_menu() -> void:
+	force_reset_state()
 	if get_tree():
 		get_tree().paused = false
 	main_menu_requested.emit()

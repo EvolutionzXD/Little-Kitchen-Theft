@@ -379,6 +379,14 @@ func _init_oop_ai_modules() -> void:
 
 func _on_game_run_reset() -> void:
 	cutscene_anim_override = false
+	_player_in_catch_area = false
+	_hold_timer = 0.0
+	_stun_timer = 0.0
+	_pause_timer = 0.0
+	_grab_miss_cooldown_timer = 0.0
+	_high_grab_miss_cooldown_timer = 0.0
+	velocity = Vector3.ZERO
+	actual_horizontal_speed = 0.0
 	_nausea_active = false
 	_nausea_stage = 0
 	_nausea_timer = 0.0
@@ -401,6 +409,9 @@ func _on_game_run_reset() -> void:
 	_set_carried_gas_visual(false)
 	if billboard:
 		billboard.visible = true
+		billboard.set_crushing(false)
+		billboard.set_posture_pose("NORMAL")
+		billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
 	is_blackout_active = false
 	is_blackout_mode = false
 	_pending_breaker_restore = false
@@ -418,7 +429,10 @@ func _on_game_run_reset() -> void:
 		billboard.modulate = Color.WHITE
 	if _virtual_mouse:
 		_virtual_mouse.deactivate()
+	global_position = Vector3(6.2, 0.05, -4.4)
+	reset_physics_interpolation()
 	transition_to(AIState.PATROL)
+	mouse_caught_finished.emit()
 
 
 func bind_references(mouse: MouseController, suspicion: ChefSuspicion) -> void:
@@ -694,6 +708,13 @@ func set_ai_active(active: bool) -> void:
 func _physics_process(delta: float) -> void:
 	if _gasp_cooldown > 0.0:
 		_gasp_cooldown = maxf(_gasp_cooldown - delta, 0.0)
+	var gm_ai := get_node_or_null("/root/GameManager")
+	if gm_ai != null:
+		var gm_st := int(gm_ai.get("current_state"))
+		if gm_st == GameManager.GameState.DEAD or gm_st == GameManager.GameState.ESCAPED or gm_st == GameManager.GameState.PAUSED:
+			velocity = Vector3.ZERO
+			actual_horizontal_speed = 0.0
+			return
 	if not ai_active:
 		velocity = Vector3.ZERO
 		actual_horizontal_speed = 0.0

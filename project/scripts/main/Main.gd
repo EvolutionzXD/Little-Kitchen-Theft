@@ -50,7 +50,11 @@ var _act0_intro: Node = null
 
 func _ready() -> void:
 	if mouse_player:
-		_initial_mouse_spawn = mouse_player.global_position
+		_initial_mouse_spawn = Vector3(
+			mouse_player.global_position.x,
+			maxf(mouse_player.global_position.y, 0.16),
+			mouse_player.global_position.z
+		)
 	_setup_atmosphere_particles()
 	_setup_darkness_controller()
 	_setup_puzzle_system()
@@ -391,12 +395,16 @@ func _load_act_progress() -> Dictionary:
 	}
 
 
+func notify_act1_started() -> void:
+	_save_act_progress(1, {}, "BAD_ENDING")
+
+
 func _restart_current_act() -> void:
 	_cleanup_temple_run_chase()
 	var gm := get_node_or_null("/root/GameManager")
 	if _current_act == 2:
-		if gm and gm.has_method("set_state"):
-			gm.set_state(gm.GameState.PLAYING)
+		if gm and gm.has_method("reset_run"):
+			gm.reset_run(false)
 		var saved := _load_act_progress()
 		var st := _act2_saved_stats if not _act2_saved_stats.is_empty() else saved
 		var eid := _act2_saved_ending_id if not _act2_saved_ending_id.is_empty() else str(saved.get("ending_id", "BAD_ENDING"))
@@ -410,9 +418,22 @@ func _restart_current_act() -> void:
 			_alley_intro.call("skip_to_janitor_closet_checkpoint")
 		if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
 			mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
+		_sync_act_audio()
 	else:
 		if gm and gm.has_method("reset_run"):
-			gm.reset_run(DisplayServer.get_name() != "headless")
+			gm.reset_run(false)
+		if _alley_intro and _alley_intro.has_method("reset_intro"):
+			_alley_intro.reset_intro()
+		if mouse_player and is_instance_valid(mouse_player):
+			if mouse_player.has_method("teleport_safely"):
+				mouse_player.teleport_safely(_initial_mouse_spawn, -PI * 0.5)
+			else:
+				mouse_player.global_position = _initial_mouse_spawn
+		if prototype_hud:
+			prototype_hud.visible = true
+		if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
+			mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
+		_sync_act_audio()
 
 
 func _sync_act_audio() -> void:
@@ -560,24 +581,35 @@ func _on_run_reset() -> void:
 	if _oob_deadzone:
 		_oob_deadzone.reset_deadzone()
 	if mouse_player and is_instance_valid(mouse_player):
-		if mouse_player.has_method("force_cancel_interactions_for_death"):
-			mouse_player.force_cancel_interactions_for_death()
-		mouse_player.global_position = _initial_mouse_spawn
+		if mouse_player.has_method("teleport_safely"):
+			mouse_player.teleport_safely(_initial_mouse_spawn, -PI * 0.5)
+		else:
+			if mouse_player.has_method("force_cancel_interactions_for_death"):
+				mouse_player.force_cancel_interactions_for_death()
+			mouse_player.global_position = _initial_mouse_spawn
 	if _alley_intro and is_instance_valid(_alley_intro):
 		_alley_intro.reset_intro()
 	CarryableItem.clear_carried_reference()
+	if is_inside_tree() and get_tree() != null:
+		for item in get_tree().get_nodes_in_group("carryable_items"):
+			if is_instance_valid(item) and not item.is_in_group("carryable_keys") and not item.is_in_group("lighter_items") and item.has_method("respawn_at_origin"):
+				item.call("respawn_at_origin")
 	for child in get_children():
 		if (child.name.begins_with("AlleyPebble_") or child.name.begins_with("BananaPeel_")) and child.has_method("respawn_at_origin"):
 			child.call("respawn_at_origin")
 	if struggle_overlay:
 		struggle_overlay.hide_overlay()
 	if death_menu:
-		death_menu.hide()
+		if death_menu.has_method("force_reset_state"):
+			death_menu.force_reset_state()
+		else:
+			death_menu.hide()
 	if ending_screen:
 		ending_screen.hide()
 	if note_viewer_ui and note_viewer_ui.is_open:
 		note_viewer_ui.close_note()
 	if prototype_hud:
+		prototype_hud.clear_inventory_items()
 		prototype_hud.set_caught_banner_visible(false)
 		prototype_hud.set_prompt_text("", 0.0)
 		prototype_hud.set_food_count(0, 0.0)
@@ -647,10 +679,17 @@ func _setup_menus_and_settings() -> void:
 	if death_menu and death_menu.has_signal("main_menu_requested"):
 		death_menu.main_menu_requested.connect(func():
 			_cleanup_temple_run_chase()
+			if struggle_overlay:
+				struggle_overlay.hide_overlay()
+			if mouse_player and is_instance_valid(mouse_player) and mouse_player.has_method("force_cancel_interactions_for_death"):
+				mouse_player.force_cancel_interactions_for_death()
+			if chef_ai and is_instance_valid(chef_ai) and chef_ai.has_method("cancel_hold_on_oob"):
+				chef_ai.cancel_hold_on_oob()
 			if prototype_hud:
 				prototype_hud.visible = false
 			if main_menu:
 				main_menu.open_menu()
+			_sync_act_audio()
 		)
 	if death_menu and death_menu.has_signal("retry_act_requested"):
 		death_menu.connect("retry_act_requested", func():
@@ -683,12 +722,18 @@ func _setup_menus_and_settings() -> void:
 		if main_menu.has_signal("act_selected"):
 			main_menu.connect("act_selected", func(act_idx: int):
 				_cleanup_temple_run_chase()
+				var gm_sel := get_node_or_null("/root/GameManager")
+				if gm_sel and gm_sel.has_method("reset_run"):
+					gm_sel.reset_run(false)
 				if act_idx == 0:
 					_save_act_progress(0, {}, "BAD_ENDING")
 					if _alley_intro and _alley_intro.has_method("reset_intro"):
 						_alley_intro.reset_intro()
 					if mouse_player and is_instance_valid(mouse_player):
-						mouse_player.global_position = _initial_mouse_spawn
+						if mouse_player.has_method("teleport_safely"):
+							mouse_player.teleport_safely(_initial_mouse_spawn, -PI * 0.5)
+						else:
+							mouse_player.global_position = _initial_mouse_spawn
 					if _act0_intro and _act0_intro.has_method("start_act0") and DisplayServer.get_name() != "headless":
 						if prototype_hud:
 							prototype_hud.visible = false
@@ -714,6 +759,9 @@ func _setup_menus_and_settings() -> void:
 		if main_menu.has_signal("continue_requested"):
 			main_menu.continue_requested.connect(func():
 				_cleanup_temple_run_chase()
+				var gm_cont := get_node_or_null("/root/GameManager")
+				if gm_cont and gm_cont.has_method("reset_run"):
+					gm_cont.reset_run(false)
 				var saved := _load_act_progress()
 				var saved_act := int(saved.get("current_act", 1))
 				if saved_act == 2:
@@ -723,7 +771,10 @@ func _setup_menus_and_settings() -> void:
 					if _alley_intro and _alley_intro.has_method("reset_intro"):
 						_alley_intro.reset_intro()
 					if mouse_player and is_instance_valid(mouse_player):
-						mouse_player.global_position = _initial_mouse_spawn
+						if mouse_player.has_method("teleport_safely"):
+							mouse_player.teleport_safely(_initial_mouse_spawn, -PI * 0.5)
+						else:
+							mouse_player.global_position = _initial_mouse_spawn
 					if prototype_hud:
 						prototype_hud.visible = true
 					if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
@@ -751,10 +802,18 @@ func _setup_menus_and_settings() -> void:
 				mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
 		)
 		main_menu.play_requested.connect(func():
+			_cleanup_temple_run_chase()
+			var gm_play := get_node_or_null("/root/GameManager")
+			if gm_play and gm_play.has_method("reset_run"):
+				gm_play.reset_run(false)
+			_save_act_progress(0, {}, "BAD_ENDING")
 			if _alley_intro and _alley_intro.has_method("reset_intro"):
 				_alley_intro.reset_intro()
 			if mouse_player and is_instance_valid(mouse_player):
-				mouse_player.global_position = _initial_mouse_spawn
+				if mouse_player.has_method("teleport_safely"):
+					mouse_player.teleport_safely(_initial_mouse_spawn, -PI * 0.5)
+				else:
+					mouse_player.global_position = _initial_mouse_spawn
 			if _act0_intro and _act0_intro.has_method("start_act0") and DisplayServer.get_name() != "headless":
 				if prototype_hud:
 					prototype_hud.visible = false
@@ -764,6 +823,7 @@ func _setup_menus_and_settings() -> void:
 					prototype_hud.visible = true
 				if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
 					mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
+			_sync_act_audio()
 		)
 		main_menu.settings_requested.connect(func():
 			if pause_menu:
