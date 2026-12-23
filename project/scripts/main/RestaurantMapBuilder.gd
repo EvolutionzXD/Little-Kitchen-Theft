@@ -1228,13 +1228,13 @@ func _build_outdoor_trash_alley() -> void:
 	mid_lamp.spot_angle = 70.0
 	alley.add_child(mid_lamp)
 
-	# Big Green Dumpster ("Thùng rác lớn") at X = +0.55, Z = -16.18
-	_add_solid_box(alley, Vector3(0.55, 0.47, -16.18), Vector3(2.35, 0.94, 1.24), mat_dumpster, Vector3.ZERO, true)
-	_add_solid_box(alley, Vector3(0.55, 0.97, -16.18), Vector3(2.44, 0.06, 1.32), _mat_cast_iron)
+	# Big Green Dumpster ("Thùng rác lớn") at X = +0.55, Z = -16.18 (raised to 1.18m so pushable box cannot bridge-skip!)
+	_add_solid_box(alley, Vector3(0.55, 0.59, -16.18), Vector3(2.35, 1.18, 1.24), mat_dumpster, Vector3.ZERO, true)
+	_add_solid_box(alley, Vector3(0.55, 1.21, -16.18), Vector3(2.44, 0.06, 1.32), _mat_cast_iron)
 
-	# Paint Can Wooden Crate Ledge at X = -2.0, Z = -16.28, top Y = 1.00m (directly opposite Loose Vent at X = -2.0, Z = -12.65!)
-	_add_solid_box(alley, Vector3(-2.0, 0.50, -16.28), Vector3(1.18, 1.00, 1.05), _mat_wood_warm, Vector3.ZERO, true)
-	_add_visual_box(alley, Vector3(-2.0, 1.01, -16.28), Vector3(1.22, 0.04, 1.09), _mat_wood_honey)
+	# Paint Can Wooden Crate Ledge at X = -2.0, Z = -16.28, top Y = 1.28m (tall enough to prevent pushable-crate skip!)
+	_add_solid_box(alley, Vector3(-2.0, 0.64, -16.28), Vector3(1.18, 1.28, 1.05), _mat_wood_warm, Vector3.ZERO, true)
+	_add_visual_box(alley, Vector3(-2.0, 1.29, -16.28), Vector3(1.22, 0.04, 1.09), _mat_wood_honey)
 
 	# === NW PARKOUR ROUTE PER SKETCH: Barrel + 60° Climb Ramp -> Window Sill -> Shelf + Flowerpots -> Drop Ledge ===
 	var mat_terracotta := _make_mat(Color(0.72, 0.34, 0.18), 0.78, 0.0, true)
@@ -1262,10 +1262,10 @@ func _build_outdoor_trash_alley() -> void:
 	_build_lowpoly_alley_pot(alley, Vector3(-5.55, 1.81, -16.58), mat_terracotta, mat_leaf)
 
 	# 5. Decorative window sill at X = -3.50, Y = 1.86 (built above in window loop!)
-	# 6. Natural Vintage Copper Wall-Mounted Exhaust Box / Pipe Ledge above the Paint Can (X = -2.00, Y = 1.96)
-	_add_solid_box(alley, Vector3(-2.00, 1.82, -16.62), Vector3(0.96, 0.36, 0.62), _mat_cast_iron)
-	_add_visual_box(alley, Vector3(-2.00, 1.82, -16.30), Vector3(0.76, 0.22, 0.04), _mat_brass) # Louvered grille front
-	_add_visual_cyl(alley, Vector3(-2.00, 2.55, -16.82), 0.10, 0.10, 1.35, _mat_copper)        # Vertical exhaust pipe rising to roof!
+	# 6. Natural Vintage Copper Wall-Mounted Exhaust Box / Pipe Ledge above the Paint Can (X = -2.00, top Y = 2.16)
+	_add_solid_box(alley, Vector3(-2.00, 1.98, -16.62), Vector3(0.96, 0.36, 0.62), _mat_cast_iron)
+	_add_visual_box(alley, Vector3(-2.00, 1.98, -16.30), Vector3(0.76, 0.22, 0.04), _mat_brass) # Louvered grille front
+	_add_visual_cyl(alley, Vector3(-2.00, 2.71, -16.82), 0.10, 0.10, 1.35, _mat_copper)        # Vertical exhaust pipe rising to roof!
 
 	# Alley Hide Zone matching the glowing Yellow Safe Hide Box (beside Back Stairs!)
 	_add_hide_zone(alley, Vector3(-8.8, 0.14, -14.75), "Vùng Trốn Gần Cầu Thang")

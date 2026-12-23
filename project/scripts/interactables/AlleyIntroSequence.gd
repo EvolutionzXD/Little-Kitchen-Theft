@@ -80,7 +80,7 @@ var _sub_bar_swiped_up: bool = false
 var _sub_bar_tween: Tween = null
 
 var _vent_pos: Vector3 = Vector3(-2.0, 0.25, -12.65)
-var _paint_can_start_pos: Vector3 = Vector3(-2.0, 1.18, -15.92)
+var _paint_can_start_pos: Vector3 = Vector3(-2.0, 1.45, -15.92)
 var _hide_cue_pos: Vector3 = Vector3(-4.05, 0.85, -11.75)
 
 var _loose_vent_root: Node3D = null
@@ -705,16 +705,16 @@ func _step_paint_can_fall(delta: float) -> void:
 	if _can_anim_t < 0.28:
 		var u := _can_anim_t / 0.28
 		var ease_u := u * u
-		_paint_can_root.position = _paint_can_start_pos.lerp(Vector3(-2.0, 1.14, -15.72), ease_u)
+		_paint_can_root.position = _paint_can_start_pos.lerp(Vector3(-2.0, 1.40, -15.72), ease_u)
 		_paint_can_root.rotation_degrees = Vector3(ease_u * 65.0, 0.0, 0.0)
 	elif _can_anim_t < 0.58:
 		var u := (_can_anim_t - 0.28) / 0.30
 		var accel := u * u
-		_paint_can_root.position = Vector3(-2.0, lerpf(1.14, 0.18, accel), lerpf(-15.72, -15.22, accel))
+		_paint_can_root.position = Vector3(-2.0, lerpf(1.40, 0.18, accel), lerpf(-15.72, -15.16, accel))
 		_paint_can_root.rotation_degrees = Vector3(65.0 + u * 210.0, 0.0, 0.0)
 	elif _can_anim_t < 0.90:
 		var u := (_can_anim_t - 0.58) / 0.32
-		_paint_can_root.position = Vector3(-2.0, 0.18 + sin(u * PI) * 0.09, lerpf(-15.22, -12.78, u))
+		_paint_can_root.position = Vector3(-2.0, 0.18 + sin(u * PI) * 0.09, lerpf(-15.16, -12.78, u))
 		_paint_can_root.rotation_degrees = Vector3(275.0 + u * 340.0, 0.0, 0.0)
 	else:
 		if _stored_weight >= REQUIRED_WEIGHT:
@@ -1531,20 +1531,20 @@ func _build_loose_vent() -> void:
 
 
 func _build_compact_steep_ramp_and_paint_can() -> void:
-	# Subtle, compact 65° steep ramp ("dốc đứng") tucked tightly against the crate ledge
+	# Subtle, compact 65° steep ramp ("dốc đứng") tucked tightly against the raised 1.28m crate ledge
 	var ramp := StaticBody3D.new()
 	ramp.name = "AlleySteepRamp"
 	ramp.collision_layer = 1
-	ramp.position = Vector3(-2.0, 0.51, -15.52)
+	ramp.position = Vector3(-2.0, 0.65, -15.46)
 	ramp.rotation_degrees = Vector3(65.0, 0.0, 0.0)
 	var rcol := CollisionShape3D.new()
 	var rbs := BoxShape3D.new()
-	rbs.size = Vector3(0.60, 0.06, 1.08)
+	rbs.size = Vector3(0.60, 0.06, 1.38)
 	rcol.shape = rbs
 	ramp.add_child(rcol)
 	var rmi := MeshInstance3D.new()
 	var rbm := BoxMesh.new()
-	rbm.size = Vector3(0.60, 0.06, 1.08)
+	rbm.size = Vector3(0.60, 0.06, 1.38)
 	rmi.mesh = rbm
 	var rmat := StandardMaterial3D.new()
 	rmat.albedo_color = Color(0.38, 0.26, 0.14)
