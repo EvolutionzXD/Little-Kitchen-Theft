@@ -282,8 +282,6 @@ func _build_hollow_crate_collider(inst: Node3D, local_aabb: AABB) -> void:
 
 func _compute_local_mesh_aabb(node: Node, parent_xform: Transform3D) -> AABB:
 	var xform := parent_xform
-	if node is Node3D and parent_xform != Transform3D.IDENTITY:
-		xform = parent_xform * (node as Node3D).transform
 	var result := AABB()
 	var has_aabb := false
 	if node is MeshInstance3D:
@@ -294,8 +292,8 @@ func _compute_local_mesh_aabb(node: Node, parent_xform: Transform3D) -> AABB:
 			has_aabb = true
 	for c in node.get_children():
 		var child_xform := xform
-		if node is Node3D and parent_xform == Transform3D.IDENTITY and c is Node3D:
-			child_xform = (c as Node3D).transform
+		if c is Node3D:
+			child_xform = xform * (c as Node3D).transform
 		var child_aabb := _compute_local_mesh_aabb(c, child_xform)
 		if child_aabb.size != Vector3.ZERO:
 			if has_aabb:
@@ -486,8 +484,8 @@ func _build_interior_walls_and_doors() -> void:
 	var parkour_vent_glow := OmniLight3D.new()
 	parkour_vent_glow.name = "FridgeParkourVentGlow"
 	parkour_vent_glow.position = Vector3(14.85, 3.38, -6.50)
-	parkour_vent_glow.light_color = Color(0.82, 0.94, 1.0)
-	parkour_vent_glow.light_energy = 0.65
+	parkour_vent_glow.light_color = Color(1.0, 0.88, 0.68)
+	parkour_vent_glow.light_energy = 0.45
 	parkour_vent_glow.omni_range = 2.6
 	walls.add_child(parkour_vent_glow)
 
@@ -573,6 +571,12 @@ func _build_storage_room() -> void:
 		_add_solid_box(root, p, sz, _mat_storage_shelf, Vector3.ZERO, true)
 		_add_hide_zone(root, Vector3(p.x, 0.14, p.z), "Gầm kệ Kho nguyên liệu")
 		_add_solid_box(root, Vector3(p.x, 2.0, p.z), Vector3(sz.x, 0.08, sz.z * 0.85), _mat_storage_shelf)
+		# Sturdy cast-iron vertical rack posts at all 4 corners (floor Y=0 -> Y=2.12, keeping under-shelf hide zone open!)
+		var hx := sz.x * 0.5 - 0.05
+		var hz := sz.z * 0.42 - 0.05
+		for sx in [-hx, hx]:
+			for sz_o in [-hz, hz]:
+				_add_visual_box(root, Vector3(p.x + sx, 1.06, p.z + sz_o), Vector3(0.06, 2.12, 0.06), _mat_cast_iron)
 
 	# Stylized low-poly storage cardboard boxes, KayKit crates & barrels in Storage (100% solid collision — clear of Chef A* paths!)
 	_build_lowpoly_cardboard_box(root, Vector3(4.9, 1.35, -11.95), Vector3(0.62, 0.50, 0.58), 6.0)
@@ -851,10 +855,10 @@ func _build_kitchen_room() -> void:
 	for i in 5:
 		_add_visual_cyl(root, Vector3(7.85, 1.02 + float(i) * 0.032, -5.82), 0.19, 0.14, 0.026, _mat_ceramic)
 
-	# Enlarged Low-Poly Restaurant Fridge on Kitchen East Wall (scale 0.66 -> ~2.90m tall, matching new High Ceiling Vent!)
-	_spawn_kaykit_model(root, "fridge_A.gltf", Vector3(15.18, 0.0, -4.10), -90.0, 0.66, true)
-	# Eye-level Diegetic "PLAN TODAY" Note pinned onto the enlarged Kitchen Fridge (Y = 1.78m)
-	_add_eye_level_note(root, Vector3(14.08, 1.78, -4.10), Vector3(0.0, -90.0, 0.0), "PLAN TODAY:\n1. Check Storage\n2. Cook & 'taste'\n3. Find Boss's Key\n(Spare Breaker Key\nin Boss's Office)")
+	# Enlarged Full-Size Vintage Retro Fridge on Kitchen East Wall (unscaled 2.50m * 1.12 = 2.80m tall right under High Ceiling Vent!)
+	_spawn_kaykit_model(root, "fridge_A.gltf", Vector3(14.96, 0.0, -4.15), -90.0, 1.12, true)
+	# Eye-level Diegetic "PLAN TODAY" Note pinned cleanly onto the Upper Fridge Door (zero clipping!)
+	_add_eye_level_note(root, Vector3(13.84, 1.88, -3.92), Vector3(0.0, -90.0, 0.0), "PLAN TODAY:\n1. Check Storage\n2. Cook & 'taste'\n3. Find Boss's Key\n(Spare Breaker Key\nin Boss's Office)")
 	# Framed Diffusion Portrait Painting of the Proud Chef on Kitchen West-North Wall!
 	_add_framed_decal(root, "res://assets/decals/chef_portrait_frame.jpg", Vector3(2.22, 2.25, -5.2), Vector3(0.0, 90.0, 0.0), Vector2(0.88, 1.15))
 
@@ -1437,17 +1441,18 @@ func _add_eye_level_note(parent: Node3D, pos: Vector3, rot_deg: Vector3, note_te
 
 	var mat_paper := _make_mat(Color(0.97, 0.94, 0.84), 0.85, 0.0, true)
 	var mat_pin := _make_mat(Color(0.78, 0.16, 0.14), 0.35, 0.25, false)
-	_add_visual_box(holder, Vector3.ZERO, Vector3(0.56, 0.42, 0.012), mat_paper)
-	_add_visual_cyl(holder, Vector3(0.0, 0.17, 0.012), 0.024, 0.024, 0.018, mat_pin, Vector3(90.0, 0.0, 0.0))
+	_add_visual_box(holder, Vector3.ZERO, Vector3(0.60, 0.46, 0.012), mat_paper)
+	_add_visual_cyl(holder, Vector3(0.0, 0.19, 0.012), 0.022, 0.022, 0.018, mat_pin, Vector3(90.0, 0.0, 0.0))
 
 	var lbl := Label3D.new()
-	lbl.position = Vector3(0.0, -0.01, 0.010)
+	lbl.position = Vector3(0.0, -0.02, 0.011)
 	lbl.text = note_text
-	lbl.font_size = 24
-	lbl.pixel_size = 0.0022
+	lbl.font_size = 20
+	lbl.pixel_size = 0.0020
+	lbl.width = 250.0
 	lbl.modulate = Color(0.14, 0.11, 0.09, 1.0)
 	lbl.outline_size = 0
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl.width = 230.0

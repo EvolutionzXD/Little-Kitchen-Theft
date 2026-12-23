@@ -262,11 +262,11 @@ func _build_minimalist_subtitle_ui() -> void:
 	_ui_layer.visible = false
 	add_child(_ui_layer)
 
-	# Transparent bottom container — NO fill, NO border, crisp white text + straight horizontal divider!
+	# Transparent bottom container positioned cleanly ABOVE CenterPrompt so subtitles & prompts NEVER overlap!
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	box.offset_top = -155.0
-	box.offset_bottom = -28.0
+	box.offset_top = -205.0
+	box.offset_bottom = -88.0
 	box.offset_left = 140.0
 	box.offset_right = -140.0
 	box.alignment = BoxContainer.ALIGNMENT_CENTER

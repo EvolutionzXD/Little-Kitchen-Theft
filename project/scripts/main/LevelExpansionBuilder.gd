@@ -230,20 +230,21 @@ func _build_high_vent_and_access_routes(exits_root: Node3D) -> void:
 	vent_glow.set_meta("residual_light_radius", 2.2)
 	vent_frame.add_child(vent_glow)
 
-	# 2. High Vent EscapeZone + Chewable mesh gate on top of the Kitchen Fridge (y = 2.20m)
+	# 2. High Vent EscapeZone + Chewable mesh gate tucked flush inside HighVentFrame on East Wall (y = 2.50m)
 	var vent_exit := EscapeZone.new()
 	vent_exit.name = "Escape_HighVent"
 	vent_exit.exit_type = EscapeZone.ExitType.HIGH_VENT_SECRET
 	vent_exit.exit_name = "Ống Thông Gió Bếp trên cao"
 	vent_exit.is_unlocked = false
-	vent_exit.position = Vector3(15.52, 2.34, -4.20)
+	vent_exit.position = Vector3(15.72, 2.50, -4.20)
 	exits_root.add_child(vent_exit)
 
 	var vent_chew := Chewable.new()
 	vent_chew.name = "VentChewable"
 	vent_chew.obstacle_name = "Lưới dây Ống Thông Gió"
 	vent_chew.chew_duration = 3.5
-	vent_chew.position = Vector3(15.62, 2.38, -4.20)
+	vent_chew.position = Vector3(15.82, 2.50, -4.20)
+	vent_chew.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 	vent_chew.bind_escape_zone(vent_exit)
 	exits_root.add_child(vent_chew)
 
@@ -268,10 +269,10 @@ func _build_high_vent_and_access_routes(exits_root: Node3D) -> void:
 		brk.material_override = _mat_brass
 		route_root.add_child(brk)
 
-	# 4. Route B — Climbable Electrical Wire [F] on West face of Fridge (X=14.42, Z=-3.90)
+	# 4. Route B — Climbable Electrical Wire [F] on West face of Fridge (X=13.95, Z=-3.55)
 	var wire := ClimbableWire.new()
 	wire.name = "FridgeVentClimbWire"
-	wire.position = Vector3(14.42, 1.14, -3.90)
+	wire.position = Vector3(13.95, 1.14, -3.55)
 	wire.collision_layer = 8
 	wire.collision_mask = 2
 	wire.wire_bottom_y = 0.05
