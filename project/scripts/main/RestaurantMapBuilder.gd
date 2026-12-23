@@ -548,9 +548,9 @@ func _build_storage_room() -> void:
 	# 5) Upper Ceiling Catwalk Shelf ("Kệ tầng 2 có lỗ") at Y = 2.94m running right to the High Ceiling Vent!
 	_add_parkour_platform(root, Vector3(15.45, 2.94, -9.75), Vector3(0.76, 0.08, 1.35), _mat_storage_shelf)
 	_add_parkour_platform(root, Vector3(15.20, 2.94, -7.45), Vector3(0.92, 0.08, 1.48), _mat_storage_shelf)
-	# 6) Interactive Carryable Screwdriver (placed on North Storage Shelf!) + 3-Step Screwed High Ceiling Vent!
+	# 6) Interactive Carryable Screwdriver (placed in bright open space on Right North Storage Table beside detergent!) + 3-Step Screwed High Ceiling Vent!
 	var screw_puzzle := ScrewdriverVentPuzzle.new()
-	screw_puzzle.screwdriver_pickup_pos = Vector3(6.25, 1.13, -11.75)
+	screw_puzzle.screwdriver_pickup_pos = Vector3(11.05, 1.14, -11.78)
 	screw_puzzle.vent_center_pos = Vector3(14.85, 3.38, -6.50)
 	root.add_child(screw_puzzle)
 	# West Storage wall liner (X = +2.18, split around Door_Janitor_Storage at Z = -11.0 & High Vent at Z = -9.88!)
@@ -587,6 +587,8 @@ func _build_storage_room() -> void:
 	_build_lowpoly_cardboard_box(root, Vector3(8.6, 2.30, -11.95), Vector3(0.62, 0.52, 0.54), -5.0)
 	_spawn_kaykit_model(root, "crate.gltf", Vector3(10.15, 2.04, -11.95), 10.0, 0.58, true)
 	_build_lowpoly_detergent_bottle(root, Vector3(10.55, 1.10, -11.95), Color(0.28, 0.56, 0.78))
+	# Small step crate beside Right North Storage Table so Mouse can easily hop up to grab the Screwdriver
+	_build_lowpoly_cardboard_box(root, Vector3(11.45, 0.27, -11.15), Vector3(0.58, 0.54, 0.54), 4.0)
 	_build_lowpoly_cardboard_box(root, Vector3(4.65, 0.34, -7.25), Vector3(0.72, 0.68, 0.68), 8.0)
 	_build_lowpoly_cardboard_box(root, Vector3(5.55, 0.28, -7.25), Vector3(0.62, 0.56, 0.60), -6.0)
 	_build_lowpoly_cardboard_box(root, Vector3(4.85, 0.90, -7.25), Vector3(0.52, 0.44, 0.50), -12.0)

@@ -22,7 +22,7 @@ func _ready() -> void:
 func _build_item_visual() -> void:
 	var visual := build_screwdriver_mesh()
 	visual.name = "ScrewdriverMesh"
-	visual.scale = Vector3(1.55, 1.55, 1.55)
+	visual.scale = Vector3(1.85, 1.85, 1.85)
 	add_child(visual)
 
 

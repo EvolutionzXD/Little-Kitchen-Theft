@@ -63,6 +63,7 @@ var _tiles: Array[Node3D] = []
 var _obstacles: Array[Node3D] = []
 var _cars: Array[Node3D] = []
 var _thrown_items: Array[Dictionary] = []
+var _smoke_puffs: Array[Dictionary] = []
 var _obs_spawn_timer: float = 1.15
 var _car_spawn_timer: float = 0.65
 var _throw_timer: float = 2.6
@@ -78,6 +79,8 @@ var _outro_fade_rect: ColorRect = null
 var _center_shout_lbl: Label = null
 var _voice_player: AudioStreamPlayer = null
 var _chase_bgm_player: AudioStreamPlayer = null
+var _impact_sfx_player: AudioStreamPlayer = null
+var _impact_sfx_stream: AudioStream = null
 var _outro_voice_fired: bool = false
 var _chef_run_cols: int = 4
 
@@ -418,8 +421,18 @@ func _build_real_mouse_and_chef() -> void:
 	_chase_bgm_player = AudioStreamPlayer.new()
 	_chase_bgm_player.name = "ChaseTenseBGMPlayer"
 	_chase_bgm_player.bus = &"BGM"
-	_chase_bgm_player.volume_db = -3.5
+	_chase_bgm_player.volume_db = -4.5
 	add_child(_chase_bgm_player)
+
+	_impact_sfx_player = AudioStreamPlayer.new()
+	_impact_sfx_player.name = "HeavyImpactSFXPlayer"
+	_impact_sfx_player.bus = &"SFX"
+	_impact_sfx_player.volume_db = 1.5
+	add_child(_impact_sfx_player)
+	var impact_ogg := "res://assets/audio/sfx/heavy_throw_impact.ogg"
+	if FileAccess.file_exists(impact_ogg):
+		_impact_sfx_stream = AudioStreamOggVorbis.load_from_file(ProjectSettings.globalize_path(impact_ogg))
+
 	call_deferred("_play_subconscious_cue", "act2_street_prep")
 
 
@@ -434,6 +447,14 @@ func _play_subconscious_cue(cue_id: String) -> void:
 func _start_chase_bgm() -> void:
 	if _chase_bgm_player == null or DisplayServer.get_name() == "headless":
 		return
+	var epic_mp3 := "res://assets/audio/bgm/chase_bgm_epic.mp3"
+	if FileAccess.file_exists(epic_mp3):
+		var mp3 := AudioStreamMP3.load_from_file(ProjectSettings.globalize_path(epic_mp3))
+		if mp3 != null:
+			mp3.loop = true
+			_chase_bgm_player.stream = mp3
+			_chase_bgm_player.play()
+			return
 	var wav_path := "res://assets/audio/bgm/chase_bgm_tense.wav"
 	if FileAccess.file_exists(wav_path):
 		var wav := AudioStreamWAV.load_from_file(ProjectSettings.globalize_path(wav_path))
@@ -443,6 +464,20 @@ func _start_chase_bgm() -> void:
 			wav.loop_end = int(wav.get_length() * float(wav.mix_rate))
 			_chase_bgm_player.stream = wav
 			_chase_bgm_player.play()
+
+
+func _play_heavy_impact_sfx(pitch: float = 1.0, vol_offset: float = 0.0) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if _impact_sfx_player != null and _impact_sfx_stream != null:
+		_impact_sfx_player.stream = _impact_sfx_stream
+		_impact_sfx_player.pitch_scale = pitch
+		_impact_sfx_player.volume_db = 1.5 + vol_offset
+		_impact_sfx_player.play()
+		return
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_2d"):
+		am.play_sfx_2d("prop_crash", -1.5 + vol_offset, pitch)
 
 
 func _play_chef_hey_voice() -> void:
@@ -856,9 +891,7 @@ func _physics_process(delta: float) -> void:
 					_chef_z = maxf(_chef_z - 0.65, _mouse.position.z + 0.55)
 				if _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 					_mouse.camera_rig.add_trauma(0.32)
-				var am := get_node_or_null("/root/AudioManager")
-				if am and am.has_method("play_sfx_2d"):
-					am.play_sfx_2d("prop_crash", -3.0, 0.95)
+				_play_heavy_impact_sfx(randf_range(0.88, 1.02), -2.5)
 		if ob.position.z > 10.0:
 			ob.queue_free()
 			_obstacles.remove_at(i)
@@ -910,14 +943,13 @@ func _physics_process(delta: float) -> void:
 
 
 func _spawn_chef_throw() -> void:
-	# Target ahead of Mouse on the sidewalk!
-	var tx := clampf(_mouse.position.x + randf_range(-0.35, 0.35), -1.35, 1.15)
-	var tz := clampf(_mouse.position.z - 2.1, -3.2, 1.2)
+	# Spawn flashing 8-Pointed Red Star "!" FAR ahead so it scrolls toward Mouse like an obstacle!
+	var tx := clampf(_mouse.position.x + randf_range(-0.55, 0.55), -1.35, 1.15)
+	var start_z := -24.0
 
-	# 1. Flashing 8-Pointed Red Star "!" Ground Telegraph
 	var star := Node3D.new()
 	star.name = "RedStarWarning"
-	star.position = Vector3(tx, 0.03, tz)
+	star.position = Vector3(tx, 0.03, start_z)
 	add_child(star)
 
 	var mat_star := StandardMaterial3D.new()
@@ -932,7 +964,7 @@ func _spawn_chef_throw() -> void:
 	for deg: float in [0.0, 45.0]:
 		var sq := MeshInstance3D.new()
 		var qm := BoxMesh.new()
-		qm.size = Vector3(0.86, 0.02, 0.86)
+		qm.size = Vector3(0.88, 0.02, 0.88)
 		sq.mesh = qm
 		sq.rotation_degrees = Vector3(0.0, deg, 0.0)
 		sq.material_override = mat_star
@@ -940,99 +972,184 @@ func _spawn_chef_throw() -> void:
 
 	var excl := Label3D.new()
 	excl.text = "!"
-	excl.position = Vector3(0.0, 0.42, 0.0)
+	excl.position = Vector3(0.0, 0.44, 0.0)
 	excl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	excl.font_size = 76
+	excl.font_size = 78
 	excl.outline_size = 12
 	excl.modulate = Color(1.0, 0.92, 0.22, 1.0)
 	excl.outline_modulate = Color(0.55, 0.02, 0.02, 1.0)
 	star.add_child(excl)
 
-	# 2. Spinning 3D Kitchen Projectile hurled from Chef!
-	var proj := Node3D.new()
-	proj.name = "ChefThrownProp"
-	var start_pos := Vector3(_chef_x, 1.65, _chef_z)
-	proj.position = start_pos
-	add_child(proj)
-	var pkind := randi() % 3
-	if pkind == 0:
-		_attach_gltf(proj, "res://assets/models/kaykit_restaurant/cuttingboard.gltf", 0.95)
-	elif pkind == 1:
-		_attach_gltf(proj, "res://assets/models/kaykit_restaurant/knife.gltf", 1.35)
-	else:
-		_add_vcyl(proj, Vector3.ZERO, 0.24, 0.24, 0.06, _mat_cast_iron)
-		_add_vbox(proj, Vector3(0.0, 0.0, 0.34), Vector3(0.06, 0.04, 0.34), _mat_wood_dark)
-
 	_thrown_items.append({
 		"star": star,
 		"star_mat": mat_star,
 		"excl": excl,
-		"proj": proj,
-		"start": start_pos,
-		"tx": tx,
-		"tz": tz,
-		"t": 0.0,
-		"dur": 1.25,
+		"proj": null,
+		"thrown": false,
+		"start": Vector3.ZERO,
+		"age": 0.0,
+		"fly_t": 0.0,
+		"fly_dur": 0.95,
 		"beeps": 0,
 	})
 
 
-func _update_thrown_items(delta: float, _scroll_speed: float) -> bool:
+func _spawn_projectile_mesh(start_pos: Vector3) -> Node3D:
+	var proj := Node3D.new()
+	proj.name = "ChefThrownProp"
+	proj.position = start_pos
+	add_child(proj)
+	var pkind := randi() % 3
+	if pkind == 0:
+		_attach_gltf(proj, "res://assets/models/kaykit_restaurant/cuttingboard.gltf", 0.98)
+	elif pkind == 1:
+		_attach_gltf(proj, "res://assets/models/kaykit_restaurant/knife.gltf", 1.38)
+	else:
+		_add_vcyl(proj, Vector3.ZERO, 0.25, 0.25, 0.06, _mat_cast_iron)
+		_add_vbox(proj, Vector3(0.0, 0.0, 0.34), Vector3(0.06, 0.04, 0.34), _mat_wood_dark)
+	return proj
+
+
+func _spawn_impact_smoke(origin: Vector3) -> void:
+	for _k in 14:
+		var puff := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = randf_range(0.11, 0.20)
+		sm.height = sm.radius * 2.0
+		sm.radial_segments = 8
+		sm.rings = 5
+		puff.mesh = sm
+
+		var shade := randf_range(0.66, 0.84)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(shade, shade * 0.98, shade * 0.94, 0.84)
+		mat.roughness = 0.96
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		puff.material_override = mat
+
+		var angle := randf() * TAU
+		var radial := randf_range(0.45, 1.55)
+		puff.position = origin + Vector3(cos(angle) * 0.14, randf_range(0.02, 0.12), sin(angle) * 0.14)
+		add_child(puff)
+
+		_smoke_puffs.append({
+			"node": puff,
+			"mat": mat,
+			"vel": Vector3(cos(angle) * radial, randf_range(1.15, 2.55), sin(angle) * radial),
+			"t": 0.0,
+			"dur": randf_range(0.65, 0.95),
+		})
+
+
+func _update_smoke_puffs(delta: float, scroll_speed: float) -> void:
+	for i in range(_smoke_puffs.size() - 1, -1, -1):
+		var p: Dictionary = _smoke_puffs[i]
+		var node := p["node"] as MeshInstance3D
+		if not is_instance_valid(node):
+			_smoke_puffs.remove_at(i)
+			continue
+		p["t"] = float(p["t"]) + delta
+		var u := clampf(float(p["t"]) / float(p["dur"]), 0.0, 1.0)
+		var vel: Vector3 = p["vel"]
+		node.position += vel * delta
+		node.position.z += scroll_speed * delta
+		p["vel"] = vel * maxf(1.0 - delta * 2.4, 0.0)
+		var sc := lerpf(0.75, 2.35, u)
+		node.scale = Vector3(sc, sc * 0.92, sc)
+		var mat := p["mat"] as StandardMaterial3D
+		if mat:
+			mat.albedo_color.a = 0.82 * (1.0 - u)
+		if u >= 1.0:
+			node.queue_free()
+			_smoke_puffs.remove_at(i)
+
+
+func _update_thrown_items(delta: float, scroll_speed: float) -> bool:
+	_update_smoke_puffs(delta, scroll_speed)
 	for i in range(_thrown_items.size() - 1, -1, -1):
 		var item: Dictionary = _thrown_items[i]
-		item["t"] = float(item["t"]) + delta
-		var t: float = float(item["t"])
-		var dur: float = float(item["dur"])
-		var u := clampf(t / dur, 0.0, 1.0)
-
 		var star := item["star"] as Node3D
 		var star_mat := item["star_mat"] as StandardMaterial3D
 		var excl := item["excl"] as Label3D
 		var proj := item["proj"] as Node3D
+		if not is_instance_valid(star):
+			if proj and is_instance_valid(proj): proj.queue_free()
+			_thrown_items.remove_at(i)
+			continue
 
-		# 3 ascending "pip - pip - pip" warning beeps!
+		# Scroll the red star "!" along +Z at treadmill speed just like an obstacle!
+		star.position.z += scroll_speed * delta
+		item["age"] = float(item["age"]) + delta
+		var age: float = float(item["age"])
+		var is_thrown: bool = bool(item["thrown"])
+
+		# Trigger Chef's throw ONLY once the scrolling star gets close (Z >= -10.5)!
+		if not is_thrown and star.position.z >= -10.5:
+			is_thrown = true
+			item["thrown"] = true
+			item["fly_t"] = 0.0
+			var target_land_z := clampf(_mouse.position.z + 0.35, -0.8, 1.2)
+			var dist_to_land := maxf(target_land_z - star.position.z, 5.2)
+			item["fly_dur"] = clampf(dist_to_land / maxf(scroll_speed, 4.5), 0.72, 1.15)
+			var start_pos := Vector3(_chef_x, 1.72, _chef_z)
+			item["start"] = start_pos
+			proj = _spawn_projectile_mesh(start_pos)
+			item["proj"] = proj
+
+		var fly_u := 0.0
+		if is_thrown:
+			item["fly_t"] = float(item["fly_t"]) + delta
+			fly_u = clampf(float(item["fly_t"]) / float(item["fly_dur"]), 0.0, 1.0)
+
+		var approach_u := clampf((star.position.z + 24.0) / 13.5, 0.0, 1.0) * 0.5 + fly_u * 0.5
+
+		# 3 ascending "pip - pip - pip" warning beeps as the star scrolls closer!
 		var beeps: int = int(item["beeps"])
-		if (beeps == 0 and u >= 0.02) or (beeps == 1 and u >= 0.36) or (beeps == 2 and u >= 0.68):
+		if (beeps == 0 and star.position.z >= -19.5) or (beeps == 1 and star.position.z >= -13.5) or (beeps == 2 and is_thrown and fly_u >= 0.45):
 			item["beeps"] = beeps + 1
 			var am_b := get_node_or_null("/root/AudioManager")
 			if am_b and am_b.has_method("play_sfx_2d"):
 				am_b.play_sfx_2d("timer_tick", -2.5, 1.05 + float(beeps) * 0.22)
 
 		# Rapid flashing ("chớp chớp chớp") on 8-point red star + "!"
-		var flash_hz := lerpf(10.0, 24.0, u)
-		var blink_on := sin(t * flash_hz) >= 0.0
+		var flash_hz := lerpf(9.0, 26.0, approach_u)
+		var blink_on := sin(age * flash_hz) >= 0.0
 		if star_mat:
-			star_mat.albedo_color.a = 0.92 if blink_on else 0.22
+			star_mat.albedo_color.a = 0.94 if blink_on else 0.22
 			star_mat.emission_energy_multiplier = 3.2 if blink_on else 0.6
 		if excl:
 			excl.visible = blink_on
-		if star:
-			var sc := lerpf(0.75, 1.12, u)
-			star.scale = Vector3(sc, 1.0, sc)
+		var sc := lerpf(0.78, 1.16, approach_u)
+		star.scale = Vector3(sc, 1.0, sc)
 
-		# Parabolic 3D throw trajectory with wild spin!
-		if proj:
+		# Parabolic 3D throw trajectory dynamically landing on the scrolling star's position!
+		if is_thrown and proj and is_instance_valid(proj):
 			var s_pos: Vector3 = item["start"]
-			var end_pos := Vector3(float(item["tx"]), 0.14, float(item["tz"]))
-			var p := s_pos.lerp(end_pos, u)
-			p.y += sin(u * PI) * 2.45
+			var end_pos := Vector3(star.position.x, 0.14, star.position.z)
+			var p := s_pos.lerp(end_pos, fly_u)
+			p.y += sin(fly_u * PI) * 2.55
 			proj.position = p
-			proj.rotation_degrees += Vector3(420.0, 310.0, 260.0) * delta
+			proj.rotation_degrees += Vector3(440.0, 320.0, 270.0) * delta
 
-		# Impact check!
-		if u >= 1.0:
-			var am_hit := get_node_or_null("/root/AudioManager")
-			if am_hit and am_hit.has_method("play_sfx_2d"):
-				am_hit.play_sfx_2d("prop_crash", -1.5, 1.05)
-			if _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
-				_mouse.camera_rig.add_trauma(0.35)
-			var hit_d := Vector2(_mouse.position.x - float(item["tx"]), _mouse.position.z - float(item["tz"])).length()
-			if star and is_instance_valid(star): star.queue_free()
-			if proj and is_instance_valid(proj): proj.queue_free()
+			# Impact check!
+			if fly_u >= 1.0:
+				var impact_pos := Vector3(star.position.x, 0.10, star.position.z)
+				_play_heavy_impact_sfx(randf_range(0.92, 1.08), 0.5)
+				_spawn_impact_smoke(impact_pos)
+				if _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+					_mouse.camera_rig.add_trauma(0.38)
+				var hit_d := Vector2(_mouse.position.x - impact_pos.x, _mouse.position.z - impact_pos.z).length()
+				star.queue_free()
+				proj.queue_free()
+				_thrown_items.remove_at(i)
+				if hit_d <= 0.68:
+					_finish_lost("ENDING_4_NO_RETURN")
+					return true
+				continue
+
+		if not is_thrown and star.position.z > 8.0:
+			star.queue_free()
 			_thrown_items.remove_at(i)
-			if hit_d <= 0.68:
-				_finish_lost("ENDING_4_NO_RETURN")
-				return true
 	return false
 
 
@@ -1214,9 +1331,7 @@ func _spawn_vintage_car() -> void:
 
 
 func _play_car_hit_sfx() -> void:
-	var am := get_node_or_null("/root/AudioManager")
-	if am and am.has_method("play_sfx_2d"):
-		am.play_sfx_2d("prop_crash", 0.0, 0.85)
+	_play_heavy_impact_sfx(0.75, 2.5)
 
 
 func _finish_lost(reason: String) -> void:
@@ -1232,3 +1347,7 @@ func _exit_tree() -> void:
 	if _chase_bgm_player and is_instance_valid(_chase_bgm_player):
 		_chase_bgm_player.stop()
 		_chase_bgm_player.stream = null
+	if _impact_sfx_player and is_instance_valid(_impact_sfx_player):
+		_impact_sfx_player.stop()
+		_impact_sfx_player.stream = null
+	_impact_sfx_stream = null
