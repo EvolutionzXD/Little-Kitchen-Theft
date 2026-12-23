@@ -533,12 +533,24 @@ func _build_storage_room() -> void:
 	_add_visual_box(root, Vector3(15.60, 2.0, -6.68), Vector3(0.70, 3.9, 0.05), _mat_storage_wall)
 
 	# Bidirectional High Parkour Route (Storage side -> Fridge High Vent at X=14.85, Y=2.16, Z=-6.5)
-	_add_parkour_platform(root, Vector3(14.85, 2.09, -7.02), Vector3(0.82, 0.10, 0.46), _mat_storage_shelf)
-	_add_parkour_platform(root, Vector3(15.32, 2.03, -7.48), Vector3(0.54, 0.10, 0.44), _mat_storage_shelf)
+	# Anchored cleanly with cast-iron brackets bolted into South & East Storage walls (no floating slabs!)
+	_add_parkour_platform(root, Vector3(15.10, 2.09, -7.02), Vector3(1.24, 0.10, 0.46), _mat_storage_shelf)
+	_add_visual_box(root, Vector3(14.70, 1.97, -6.88), Vector3(0.08, 0.16, 0.36), _mat_cast_iron)
+	_add_visual_box(root, Vector3(15.50, 1.97, -6.88), Vector3(0.08, 0.16, 0.36), _mat_cast_iron)
+
+	_add_parkour_platform(root, Vector3(15.42, 2.03, -7.48), Vector3(0.68, 0.10, 0.48), _mat_storage_shelf)
+	_add_visual_box(root, Vector3(15.62, 1.91, -7.48), Vector3(0.56, 0.14, 0.08), _mat_cast_iron)
+
 	_add_parkour_platform(root, Vector3(14.68, 0.18, -7.85), Vector3(0.46, 0.36, 0.46), _mat_wood_warm)
+	_add_visual_box(root, Vector3(14.68, 0.18, -7.85), Vector3(0.48, 0.05, 0.48), _mat_brass)
 	_add_parkour_platform(root, Vector3(14.68, 0.37, -8.45), Vector3(0.46, 0.74, 0.46), _mat_wood_warm)
+	_add_visual_box(root, Vector3(14.68, 0.56, -8.45), Vector3(0.48, 0.05, 0.48), _mat_brass)
+	_add_visual_box(root, Vector3(14.68, 0.18, -8.45), Vector3(0.48, 0.05, 0.48), _mat_brass)
+
 	_add_parkour_platform(root, Vector3(15.35, 1.39, -8.55), Vector3(0.75, 0.10, 0.60), _mat_storage_shelf)
+	_add_visual_box(root, Vector3(15.58, 1.28, -8.55), Vector3(0.66, 0.12, 0.08), _mat_cast_iron)
 	_add_parkour_platform(root, Vector3(15.35, 1.69, -7.95), Vector3(0.75, 0.10, 0.60), _mat_storage_shelf)
+	_add_visual_box(root, Vector3(15.58, 1.58, -7.95), Vector3(0.66, 0.12, 0.08), _mat_cast_iron)
 	# West Storage wall liner (X = +2.18, split around Door_Janitor_Storage at Z = -11.0 & High Vent at Z = -9.88!)
 	_add_visual_box(root, Vector3(2.18, 2.0, -7.95), Vector3(0.05, 3.9, 2.55), _mat_storage_wall)
 	_add_visual_box(root, Vector3(2.18, 1.10, -9.80), Vector3(0.05, 2.20, 1.15), _mat_storage_wall)
@@ -557,6 +569,12 @@ func _build_storage_room() -> void:
 		_add_solid_box(root, p, sz, _mat_storage_shelf, Vector3.ZERO, true)
 		_add_hide_zone(root, Vector3(p.x, 0.14, p.z), "Gầm kệ Kho nguyên liệu")
 		_add_solid_box(root, Vector3(p.x, 2.0, p.z), Vector3(sz.x, 0.08, sz.z * 0.85), _mat_storage_shelf)
+		# Sturdy cast-iron vertical rack posts at all 4 corners (floor Y=0 -> Y=2.12, keeping under-shelf hide zone open!)
+		var hx := sz.x * 0.5 - 0.05
+		var hz := sz.z * 0.42 - 0.05
+		for sx in [-hx, hx]:
+			for sz_o in [-hz, hz]:
+				_add_visual_box(root, Vector3(p.x + sx, 1.06, p.z + sz_o), Vector3(0.06, 2.12, 0.06), _mat_cast_iron)
 
 	# Stylized low-poly storage cardboard boxes & barrels on Storage shelves (100% solid collision — ZERO noclip!)
 	_build_lowpoly_cardboard_box(root, Vector3(4.9, 1.35, -11.95), Vector3(0.62, 0.50, 0.58), 6.0)

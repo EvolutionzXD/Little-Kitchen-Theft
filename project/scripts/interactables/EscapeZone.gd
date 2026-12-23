@@ -52,10 +52,12 @@ func _build_visuals() -> void:
 	var lbl := Label3D.new()
 	lbl.name = "ExitMarkerLabel"
 	lbl.text = "LỐI THOÁT" if exit_type == ExitType.BACK_DOOR_FLOOR else "ỐNG THÔNG GIÓ"
-	lbl.position = Vector3(0.0, 0.42, 0.0)
-	lbl.pixel_size = 0.005
+	lbl.position = Vector3(0.0, 0.44, 0.0)
+	lbl.font_size = 18
+	lbl.pixel_size = 0.0020
+	lbl.outline_size = 4
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lbl.modulate = Color(0.45, 1.0, 0.55, 0.95) if exit_type == ExitType.BACK_DOOR_FLOOR else Color(0.45, 0.90, 1.0, 0.95)
+	lbl.modulate = Color(0.45, 1.0, 0.55, 0.88) if exit_type == ExitType.BACK_DOOR_FLOOR else Color(0.55, 0.92, 1.0, 0.85)
 	add_child(lbl)
 
 

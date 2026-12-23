@@ -110,14 +110,15 @@ func smash_door_open() -> void:
 		if chef != null and "_grid_pathfinder" in chef and chef._grid_pathfinder != null and chef._grid_pathfinder.has_method("carve_door"):
 			chef._grid_pathfinder.carve_door(self)
 
-	# Jagged broken wood stubs left clinging to the doorframe
+	# Jagged broken wood stubs anchored directly into the left & right doorframe jambs (no floating planks!)
 	var wood_mat := StandardMaterial3D.new()
 	wood_mat.albedo_color = Color(0.42, 0.25, 0.12)
 	wood_mat.roughness = 0.85
+	var jamb_x := door_width * 0.50 - 0.06
 	var stubs := [
-		{ "pos": Vector3(-door_width * 0.44, 0.45, 0.0), "sz": Vector3(0.24, 0.35, 0.08), "rot": Vector3(0, 0, -14) },
-		{ "pos": Vector3(-door_width * 0.46, 1.55, 0.0), "sz": Vector3(0.18, 0.42, 0.08), "rot": Vector3(0, 0, 18) },
-		{ "pos": Vector3(door_width * 0.44, 1.10, 0.0),  "sz": Vector3(0.22, 0.38, 0.08), "rot": Vector3(0, 0, -22) },
+		{ "pos": Vector3(-jamb_x, 0.42, 0.0), "sz": Vector3(0.14, 0.34, 0.07), "rot": Vector3(0, 0, -6) },
+		{ "pos": Vector3(-jamb_x, 1.52, 0.0), "sz": Vector3(0.12, 0.30, 0.07), "rot": Vector3(0, 0, 8) },
+		{ "pos": Vector3(jamb_x, 1.05, 0.0),  "sz": Vector3(0.13, 0.32, 0.07), "rot": Vector3(0, 0, -9) },
 	]
 	for st in stubs:
 		var mi := MeshInstance3D.new()

@@ -84,12 +84,12 @@ func _build_visuals() -> void:
 	iron_mat.metallic = 0.75
 	iron_mat.roughness = 0.4
 
-	for bx in [-0.30, -0.10, 0.10, 0.30]:
+	for bx in [-0.21, -0.07, 0.07, 0.21]:
 		var bar := MeshInstance3D.new()
 		var bm := CylinderMesh.new()
-		bm.top_radius = 0.016
-		bm.bottom_radius = 0.016
-		bm.height = 0.65
+		bm.top_radius = 0.012
+		bm.bottom_radius = 0.012
+		bm.height = 0.44
 		bar.mesh = bm
 		bar.position = Vector3(bx, 0.0, 0.0)
 		bar.material_override = iron_mat
@@ -98,9 +98,9 @@ func _build_visuals() -> void:
 	# Rope tie holding the grate shut (what the mouse chews!)
 	var rope := MeshInstance3D.new()
 	var rm := BoxMesh.new()
-	rm.size = Vector3(0.76, 0.06, 0.06)
+	rm.size = Vector3(0.52, 0.045, 0.045)
 	rope.mesh = rm
-	rope.position = Vector3(0.0, -0.05, 0.03)
+	rope.position = Vector3(0.0, -0.04, 0.02)
 	rope.material_override = rope_mat
 	_bars_visual.add_child(rope)
 
