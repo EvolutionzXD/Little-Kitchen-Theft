@@ -15,6 +15,7 @@ const BANANA_PEEL_SCRIPT := preload("res://scripts/interactables/BananaPeelProp.
 const PEBBLE_ITEM_SCRIPT := preload("res://scripts/interactables/PebbleItem.gd")
 const SUBCONSCIOUS_VOICE_SCRIPT := preload("res://scripts/audio/SubconsciousVoiceSystem.gd")
 const STREET_CHASE_SCENE := preload("res://scenes/levels/StreetChaseRun.tscn")
+const ACT_SAVE_PATH := "user://act_save.cfg"
 const ACT0_INTRO_SCRIPT := preload("res://scripts/main/Act0IntroSequence.gd")
 
 @onready var mouse_player: MouseController = $MousePlayer
@@ -41,6 +42,9 @@ var _subconscious_voice: Node = null
 var _initial_mouse_spawn: Vector3 = Vector3(-1.5, 0.12, 4.5)
 var _active_poison_auras: Dictionary = {}
 var _active_chase_node: Node = null
+var _current_act: int = 0
+var _act2_saved_ending_id: String = "BAD_ENDING"
+var _act2_saved_stats: Dictionary = {}
 var _act0_intro: Node = null
 
 
@@ -378,7 +382,62 @@ func _on_game_escaped(ending_id: String, stats: Dictionary) -> void:
 	_launch_temple_run_chase(ending_id, stats)
 
 
+func _save_act_progress(act_idx: int, stats: Dictionary = {}, ending_id: String = "BAD_ENDING") -> void:
+	_current_act = act_idx
+	if act_idx == 2:
+		_act2_saved_ending_id = ending_id
+		_act2_saved_stats = stats.duplicate(true)
+	var cfg := ConfigFile.new()
+	cfg.load(ACT_SAVE_PATH)
+	cfg.set_value("progress", "current_act", act_idx)
+	cfg.set_value("progress", "ending_id", ending_id)
+	cfg.set_value("progress", "royal_cheese_secured", bool(stats.get("royal_cheese_secured", false)))
+	cfg.set_value("progress", "food_count", int(stats.get("food_count", 0)))
+	cfg.set_value("progress", "detection_count", int(stats.get("detection_count", 0)))
+	cfg.set_value("progress", "survival_time", float(stats.get("survival_time", 0.0)))
+	cfg.save(ACT_SAVE_PATH)
+
+
+func _load_act_progress() -> Dictionary:
+	var cfg := ConfigFile.new()
+	if cfg.load(ACT_SAVE_PATH) != OK:
+		return {"current_act": _current_act, "ending_id": "BAD_ENDING", "royal_cheese_secured": false, "food_count": 0, "detection_count": 1, "survival_time": 0.0}
+	return {
+		"current_act": int(cfg.get_value("progress", "current_act", 0)),
+		"ending_id": str(cfg.get_value("progress", "ending_id", "BAD_ENDING")),
+		"royal_cheese_secured": bool(cfg.get_value("progress", "royal_cheese_secured", false)),
+		"food_count": int(cfg.get_value("progress", "food_count", 0)),
+		"detection_count": int(cfg.get_value("progress", "detection_count", 1)),
+		"survival_time": float(cfg.get_value("progress", "survival_time", 0.0)),
+	}
+
+
+func _restart_current_act() -> void:
+	_cleanup_temple_run_chase()
+	var gm := get_node_or_null("/root/GameManager")
+	if _current_act == 2:
+		if gm and gm.has_method("set_state"):
+			gm.set_state(gm.GameState.PLAYING)
+		var saved := _load_act_progress()
+		var st := _act2_saved_stats if not _act2_saved_stats.is_empty() else saved
+		var eid := _act2_saved_ending_id if not _act2_saved_ending_id.is_empty() else str(saved.get("ending_id", "BAD_ENDING"))
+		_launch_temple_run_chase(eid, st)
+	elif _current_act == 1:
+		if gm and gm.has_method("reset_run"):
+			gm.reset_run(false)
+		if prototype_hud:
+			prototype_hud.visible = true
+		if _alley_intro and _alley_intro.has_method("skip_to_janitor_closet_checkpoint"):
+			_alley_intro.call("skip_to_janitor_closet_checkpoint")
+		if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
+			mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
+	else:
+		if gm and gm.has_method("reset_run"):
+			gm.reset_run(DisplayServer.get_name() != "headless")
+
+
 func _launch_temple_run_chase(victory_ending_id: String, stats: Dictionary) -> void:
+	_save_act_progress(2, stats, victory_ending_id)
 	if is_instance_valid(_active_chase_node):
 		_active_chase_node.queue_free()
 	if kitchen_level:
@@ -596,6 +655,22 @@ func _setup_menus_and_settings() -> void:
 			if main_menu:
 				main_menu.open_menu()
 		)
+	if death_menu and death_menu.has_signal("retry_act_requested"):
+		death_menu.connect("retry_act_requested", func():
+			_restart_current_act()
+		)
+	if ending_screen and ending_screen.has_signal("main_menu_requested"):
+		ending_screen.connect("main_menu_requested", func():
+			_cleanup_temple_run_chase()
+			if prototype_hud:
+				prototype_hud.visible = false
+			if main_menu:
+				main_menu.open_menu()
+		)
+	if ending_screen and ending_screen.has_signal("retry_act_requested"):
+		ending_screen.connect("retry_act_requested", func():
+			_restart_current_act()
+		)
 	if prototype_hud:
 		prototype_hud.pause_menu_requested.connect(func():
 			if pause_menu:
@@ -611,6 +686,7 @@ func _setup_menus_and_settings() -> void:
 		if main_menu.has_signal("act_selected"):
 			main_menu.connect("act_selected", func(act_idx: int):
 				if act_idx == 0:
+					_save_act_progress(0, {}, "BAD_ENDING")
 					if _alley_intro and _alley_intro.has_method("reset_intro"):
 						_alley_intro.reset_intro()
 					if mouse_player and is_instance_valid(mouse_player):
@@ -623,6 +699,7 @@ func _setup_menus_and_settings() -> void:
 						if prototype_hud:
 							prototype_hud.visible = true
 				elif act_idx == 1:
+					_save_act_progress(1, {}, "BAD_ENDING")
 					if prototype_hud:
 						prototype_hud.visible = true
 					if _alley_intro and _alley_intro.has_method("skip_to_janitor_closet_checkpoint"):
@@ -630,9 +707,9 @@ func _setup_menus_and_settings() -> void:
 					if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
 						mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
 				elif act_idx == 2:
-					var gm_s := get_node_or_null("/root/GameManager")
-					var st: Dictionary = gm_s.get_run_stats() if (gm_s and gm_s.has_method("get_run_stats")) else {}
-					_launch_temple_run_chase("GOOD_ENDING", st)
+					# Direct Act 2 launch defaults to NO Royal Cheese -> Empty Stomach Bad Ending on win!
+					var st := {"royal_cheese_secured": false, "food_count": 0, "detection_count": 1, "survival_time": 0.0}
+					_launch_temple_run_chase("BAD_ENDING", st)
 			)
 		if main_menu.has_signal("continue_requested"):
 			main_menu.continue_requested.connect(func():

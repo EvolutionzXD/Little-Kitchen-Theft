@@ -7,6 +7,8 @@ class_name EndingScreen
 
 signal restart_requested
 signal quit_requested
+signal main_menu_requested
+signal retry_act_requested
 
 const GOOD_ENDING_IMG := preload("res://assets/ui/ending_good.jpg")
 const BAD_ENDING_IMG := preload("res://assets/ui/ending_bad.jpg")
@@ -33,6 +35,7 @@ var _sfx_player: AudioStreamPlayer = null
 
 var _in_transition: bool = false
 var _trans_elapsed: float = 0.0
+var _reveal_elapsed: float = 0.0
 var _pending_banner_text: String = ""
 
 
@@ -122,13 +125,15 @@ func _ensure_cinematic_layers() -> void:
 	_skip_lbl.anchor_right = 1.0
 	_skip_lbl.anchor_top = 1.0
 	_skip_lbl.anchor_bottom = 1.0
-	_skip_lbl.offset_left = -280.0
-	_skip_lbl.offset_right = -28.0
-	_skip_lbl.offset_top = -52.0
+	_skip_lbl.offset_left = -520.0
+	_skip_lbl.offset_right = -32.0
+	_skip_lbl.offset_top = -54.0
 	_skip_lbl.offset_bottom = -20.0
 	_skip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_skip_lbl.add_theme_font_size_override("font_size", 16)
-	_skip_lbl.add_theme_color_override("font_color", Color(0.95, 0.94, 0.90, 0.72))
+	_skip_lbl.add_theme_font_size_override("font_size", 17)
+	_skip_lbl.add_theme_color_override("font_color", Color(0.95, 0.94, 0.90, 0.86))
+	_skip_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.95))
+	_skip_lbl.add_theme_constant_override("outline_size", 5)
 	_skip_lbl.visible = false
 	add_child(_skip_lbl)
 
@@ -204,26 +209,34 @@ func _play_banner_swipe(text: String) -> void:
 
 func _finish_transition_reveal() -> void:
 	_in_transition = false
+	_reveal_elapsed = 0.0
 	if _trans_tween and _trans_tween.is_valid():
 		_trans_tween.kill()
 	if _cheese_wipe: _cheese_wipe.visible = false
 	if _tape_top: _tape_top.visible = false
 	if _tape_bot: _tape_bot.visible = false
-	if _skip_lbl: _skip_lbl.visible = false
 	if _bg_art: _bg_art.modulate.a = 1.0
-	if _bg_tint: _bg_tint.modulate.a = 1.0
+	if _bg_tint: _bg_tint.modulate.a = 0.15
+	# Keep full-art cinematic view clean (NO legacy 2 buttons box!)
 	if center_container:
-		center_container.visible = true
-		center_container.modulate.a = 1.0
+		center_container.visible = false
 	_play_banner_swipe(_pending_banner_text)
+	if _skip_lbl:
+		_skip_lbl.text = "[R] Retry Act   •   Press any key for Main Menu"
+		_skip_lbl.visible = true
+		_skip_lbl.move_to_front()
 
 
 func _process(delta: float) -> void:
-	if not visible or not _in_transition:
+	if not visible:
 		return
-	_trans_elapsed += delta
-	if _skip_lbl and _trans_elapsed >= 0.45:
-		_skip_lbl.visible = true
+	if _in_transition:
+		_trans_elapsed += delta
+		if _skip_lbl and _trans_elapsed >= 0.45:
+			_skip_lbl.text = "Press any key to skip"
+			_skip_lbl.visible = true
+	else:
+		_reveal_elapsed += delta
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -233,8 +246,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		var vp := get_viewport()
 		if vp:
 			vp.set_input_as_handled()
-		if _in_transition and _trans_elapsed >= 0.45:
-			_finish_transition_reveal()
+		if _in_transition:
+			if _trans_elapsed >= 0.45:
+				_finish_transition_reveal()
+		elif _reveal_elapsed >= 0.55:
+			var k := event as InputEventKey
+			visible = false
+			if get_tree():
+				get_tree().paused = false
+			if k.physical_keycode == KEY_R:
+				retry_act_requested.emit()
+			else:
+				main_menu_requested.emit()
 
 
 func show_ending(ending_id: String, stats: Dictionary) -> void:
@@ -247,7 +270,7 @@ func show_ending(ending_id: String, stats: Dictionary) -> void:
 		elif is_good:
 			_bg_art.texture = _load_ui_tex_safe("res://assets/ui/ending_good.jpg", GOOD_ENDING_IMG)
 		else:
-			_bg_art.texture = _load_ui_tex_safe("res://assets/ui/ending_bad.jpg", BAD_ENDING_IMG)
+			_bg_art.texture = _load_ui_tex_safe("res://assets/ui/ending_empty_stomach.jpg", BAD_ENDING_IMG)
 		_bg_art.modulate.a = 0.0
 	if _bg_tint:
 		_bg_tint.modulate.a = 0.0

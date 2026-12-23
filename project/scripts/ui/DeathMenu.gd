@@ -25,6 +25,7 @@ enum EndingMode {
 signal reset_confirmed
 signal quit_confirmed_signal
 signal main_menu_requested
+signal retry_act_requested
 
 const TRASH_ILLUST := preload("res://assets/ui/ending_bad.jpg")
 const MOUSE_SPRITE_SHEET := preload("res://assets/sprites/mouse_8dir.png")
@@ -65,6 +66,7 @@ var _ending_sfx_player: AudioStreamPlayer = null
 var _cutscene_active: bool = false
 var _ending_mode: EndingMode = EndingMode.ENDING_2_CAUGHT
 var _cutscene_time: float = 0.0
+var _reveal_time: float = 0.0
 var _transition_done: bool = false
 var _banner_fired: bool = false
 var _final_banner_text: String = ""
@@ -220,7 +222,7 @@ func _build_cinematic_overlay() -> void:
 	_ending_banner_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90, 1.0))
 	_ending_banner.add_child(_ending_banner_lbl)
 
-	# Bottom-Right "Press any key to skip" hint during transition
+	# Bottom-Right minimalist text notification (NO buttons! Shows skip during transition, then Retry/Main Menu)
 	_skip_lbl = Label.new()
 	_skip_lbl.name = "SkipHintLabel"
 	_skip_lbl.text = "Press any key to skip"
@@ -228,39 +230,17 @@ func _build_cinematic_overlay() -> void:
 	_skip_lbl.anchor_right = 1.0
 	_skip_lbl.anchor_top = 1.0
 	_skip_lbl.anchor_bottom = 1.0
-	_skip_lbl.offset_left = -290.0
+	_skip_lbl.offset_left = -520.0
 	_skip_lbl.offset_right = -32.0
-	_skip_lbl.offset_top = -52.0
+	_skip_lbl.offset_top = -54.0
 	_skip_lbl.offset_bottom = -20.0
 	_skip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_skip_lbl.add_theme_font_size_override("font_size", 16)
-	_skip_lbl.add_theme_color_override("font_color", Color(0.95, 0.94, 0.90, 0.78))
+	_skip_lbl.add_theme_font_size_override("font_size", 17)
+	_skip_lbl.add_theme_color_override("font_color", Color(0.95, 0.94, 0.90, 0.86))
+	_skip_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.95))
+	_skip_lbl.add_theme_constant_override("outline_size", 5)
 	_skip_lbl.visible = false
 	_cinematic_root.add_child(_skip_lbl)
-
-	# Clean bottom-right action buttons (appear AFTER ending reveal — NO [Space] auto-reset, NO [M]!)
-	_button_row = HBoxContainer.new()
-	_button_row.name = "EndingActionButtons"
-	_button_row.anchor_left = 1.0
-	_button_row.anchor_right = 1.0
-	_button_row.anchor_top = 1.0
-	_button_row.anchor_bottom = 1.0
-	_button_row.offset_left = -480.0
-	_button_row.offset_right = -32.0
-	_button_row.offset_top = -98.0
-	_button_row.offset_bottom = -46.0
-	_button_row.alignment = BoxContainer.ALIGNMENT_END
-	_button_row.add_theme_constant_override("separation", 16)
-	_button_row.visible = false
-	_cinematic_root.add_child(_button_row)
-
-	_retry_button = _make_clean_btn("Chơi lại / Retry")
-	_retry_button.pressed.connect(_finish_cutscene_and_wake_in_alley)
-	_button_row.add_child(_retry_button)
-
-	_main_menu_button = _make_clean_btn("Về Màn Hình Chính")
-	_main_menu_button.pressed.connect(_return_to_main_menu)
-	_button_row.add_child(_main_menu_button)
 
 	_ending_sfx_player = AudioStreamPlayer.new()
 	_ending_sfx_player.name = "EndingSFXPlayer"
@@ -326,12 +306,12 @@ func _play_ending_banner_swipe(banner_text: String) -> void:
 
 func _reveal_final_ending_now() -> void:
 	_transition_done = true
+	_reveal_time = 0.0
 	if _mouse_silhouette: _mouse_silhouette.visible = false
 	if _scare_hand_rect: _scare_hand_rect.visible = false
 	if _ink_drip_rect: _ink_drip_rect.visible = false
 	if _bubbles_rect: _bubbles_rect.visible = false
 	if _flash_rect: _flash_rect.visible = false
-	if _skip_lbl: _skip_lbl.visible = false
 	if _bg_rect: _bg_rect.color = Color(0.01, 0.01, 0.01, 1.0)
 	if _final_art:
 		_final_art.texture = _load_ui_tex_safe(_final_art_path, TRASH_ILLUST)
@@ -340,16 +320,21 @@ func _reveal_final_ending_now() -> void:
 	if not _banner_fired:
 		_banner_fired = true
 		_play_ending_banner_swipe(_final_banner_text)
-	if _button_row:
-		_button_row.visible = true
-		_button_row.move_to_front()
+	if _skip_lbl:
+		_skip_lbl.text = "[R] Retry Act   •   Press any key for Main Menu"
+		_skip_lbl.visible = true
+		_skip_lbl.move_to_front()
 
 
 func _process(delta: float) -> void:
-	if not visible or not _cutscene_active or _transition_done:
+	if not visible or not _cutscene_active:
+		return
+	if _transition_done:
+		_reveal_time += delta
 		return
 	_cutscene_time += delta
 	if _skip_lbl and _cutscene_time >= 0.65:
+		_skip_lbl.text = "Press any key to skip"
 		_skip_lbl.visible = true
 
 	match _ending_mode:
@@ -395,26 +380,34 @@ func _process(delta: float) -> void:
 				_reveal_final_ending_now()
 
 		EndingMode.ENDING_4_NO_RETURN:
-			# 0.0-0.32s: Blinding white headlight flash
-			# 0.32-0.75s: Crimson RED screen
-			# 0.75-1.75s: Black ink splatter splashes in & drips downward -> reveals Graffiti art!
-			if _cutscene_time < 0.32:
+			# 0.0-0.28s: Blinding white flash
+			# 0.28-1.08s: Solid crimson RED + pure-black idle Mouse silhouette fading out!
+			# 1.08-2.05s: Black ink splatter splashes in & drips downward -> reveals Graffiti art!
+			if _cutscene_time < 0.28:
 				_flash_rect.visible = true
 				_flash_rect.color = Color(1.0, 0.98, 0.92, 1.0)
-			elif _cutscene_time < 0.75:
-				var u := (_cutscene_time - 0.32) / 0.43
+			elif _cutscene_time < 1.08:
+				var u := clampf((_cutscene_time - 0.28) / 0.80, 0.0, 1.0)
 				_bg_rect.color = Color(0.84, 0.04, 0.04, 1.0)
-				_flash_rect.color = Color(1.0, 0.98, 0.92, 1.0 - u)
-			elif _cutscene_time < 1.85:
+				_flash_rect.color = Color(1.0, 0.98, 0.92, clampf(1.0 - u * 3.2, 0.0, 1.0))
+				_mouse_silhouette.visible = true
+				_mouse_silhouette.position = Vector2(
+					_cinematic_root.size.x * 0.5 - 160.0,
+					_cinematic_root.size.y * 0.5 - 160.0
+				)
+				# Fade pure-black idle mouse silhouette smoothly down to 0
+				_mouse_silhouette.modulate = Color(0.0, 0.0, 0.0, clampf(1.0 - maxf(u - 0.18, 0.0) / 0.82, 0.0, 1.0))
+			elif _cutscene_time < 2.08:
 				_flash_rect.visible = false
+				_mouse_silhouette.visible = false
 				_bg_rect.color = Color(0.84, 0.04, 0.04, 1.0)
-				var d := clampf((_cutscene_time - 0.75) / 1.10, 0.0, 1.0)
+				var d := clampf((_cutscene_time - 1.08) / 1.00, 0.0, 1.0)
 				_ink_drip_rect.visible = true
 				_ink_drip_rect.modulate.a = clampf(d * 2.2, 0.0, 1.0)
 				_ink_drip_rect.offset_top = lerpf(-240.0, 30.0, d)
-				if d > 0.52:
+				if d > 0.50:
 					_final_art.visible = true
-					_final_art.modulate.a = clampf((d - 0.52) / 0.48, 0.0, 1.0)
+					_final_art.modulate.a = clampf((d - 0.50) / 0.50, 0.0, 1.0)
 			else:
 				_reveal_final_ending_now()
 
@@ -442,10 +435,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		var vp := get_viewport()
 		if vp:
 			vp.set_input_as_handled()
-		# Press ANY key after 0.65s skips transition cleanly to the final ending + buttons!
-		# NEVER auto-restarts to the beginning of the game on Space!
-		if not _transition_done and _cutscene_time >= 0.65:
-			_reveal_final_ending_now()
+		if not _transition_done:
+			if _cutscene_time >= 0.65:
+				_reveal_final_ending_now()
+		elif _reveal_time >= 0.55:
+			var k := event as InputEventKey
+			if k.physical_keycode == KEY_R:
+				_cutscene_active = false
+				visible = false
+				if get_tree():
+					get_tree().paused = false
+				retry_act_requested.emit()
+			else:
+				_return_to_main_menu()
 
 
 func _finish_cutscene_and_wake_in_alley() -> void:
@@ -512,6 +514,7 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 		_final_art.visible = false
 		_final_art.modulate.a = 0.0
 		_mouse_silhouette.visible = false
+		_mouse_silhouette.modulate = Color(0.0, 0.0, 0.0, 1.0)
 		_scare_hand_rect.visible = false
 		_scare_hand_rect.modulate = Color(0.0, 0.0, 0.0, 1.0)
 		_scare_hand_rect.scale = Vector2(0.28, 0.28)
@@ -522,7 +525,7 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 		_flash_rect.visible = false
 		_ending_banner.visible = false
 		_skip_lbl.visible = false
-		_button_row.visible = false
+		_skip_lbl.text = "Press any key to skip"
 
 	_cutscene_time = 0.0
 	_transition_done = false

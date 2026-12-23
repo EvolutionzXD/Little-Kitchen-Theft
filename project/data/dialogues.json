@@ -1598,6 +1598,30 @@
           "duration": 2.8
         }
       ]
+    },
+    "act2_chef_exhausted": {
+      "one_shot": false,
+      "priority": 4,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP / CHEF",
+          "text": "Quay lại đây!!",
+          "voice_en": "Come back here!!",
+          "audio": "res://assets/audio/voice/chef_chase_exhausted_1.mp3",
+          "rate": "-5%",
+          "pitch": "-6Hz",
+          "duration": 1.8
+        },
+        {
+          "speaker": "ĐẦU BẾP / CHEF",
+          "text": "Hộc... hộc... *thở dốc*...",
+          "voice_en": "Huh... *panting*...",
+          "audio": "res://assets/audio/voice/chef_chase_exhausted_2.mp3",
+          "rate": "-22%",
+          "pitch": "-10Hz",
+          "duration": 2.4
+        }
+      ]
     }
   },
   "chef_mutters": {

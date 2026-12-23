@@ -25,6 +25,7 @@ enum ChasePhase {
 	RUN_FLASH,       # 0.85s red screen strobe + giant "RUN!!" + camera whips forward
 	GRACE_RUN,       # 5.0s head-start ramp-up (cannot die to Chef during these 5s!)
 	ACTIVE_CHASE,    # 26.0s full treadmill chase!
+	VICTORY_OUTRO,   # Bright flash -> dark screen -> Chef exhausted panting -> Ending!
 }
 
 const PREP_DURATION: float = 5.0
@@ -61,17 +62,24 @@ var _hit_invuln: float = 0.0
 var _tiles: Array[Node3D] = []
 var _obstacles: Array[Node3D] = []
 var _cars: Array[Node3D] = []
+var _thrown_items: Array[Dictionary] = []
 var _obs_spawn_timer: float = 1.15
 var _car_spawn_timer: float = 0.65
+var _throw_timer: float = 2.6
 
 var _hud_layer: CanvasLayer = null
 var _progress_bar: ProgressBar = null
+var _stamina_title_lbl: Label = null
 var _hint_lbl: Label = null
 var _danger_vignette: ColorRect = null
+var _border_rects: Array[ColorRect] = []
 var _run_flash_rect: ColorRect = null
+var _outro_fade_rect: ColorRect = null
 var _center_shout_lbl: Label = null
 var _voice_player: AudioStreamPlayer = null
 var _chase_bgm_player: AudioStreamPlayer = null
+var _outro_voice_fired: bool = false
+var _chef_run_cols: int = 4
 
 # Shared Parisian Noir materials (copied from RestaurantMapBuilder.gd)
 var _mat_sidewalk: StandardMaterial3D
@@ -374,23 +382,31 @@ func _build_real_mouse_and_chef() -> void:
 		if _mouse.camera_rig.camera:
 			_mouse.camera_rig.camera.current = true
 
-	# 2. Scripted Chasing Chef (hidden during 5s Prep, slides out from behind in CHEF_APPEAR!)
+	# 2. Scripted Chasing Chef using real chef_run_5dir.png grounded FLUSH at Y = 0.0!
 	_chef_sprite = Sprite3D.new()
 	_chef_sprite.name = "ScriptedChasingChef"
 	_chef_z = 9.0
 	_chef_x = -0.15
-	_chef_sprite.position = Vector3(_chef_x, 1.05, _chef_z)
-	_chef_sprite.pixel_size = 0.0072
+	_chef_sprite.position = Vector3(_chef_x, 0.0, _chef_z)
+	_chef_sprite.offset = Vector2(0.0, 248.0)
+	_chef_sprite.pixel_size = 0.0064
 	_chef_sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	_chef_sprite.shaded = false
 	_chef_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 	_chef_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_chef_sprite.visible = false
-	if ResourceLoader.exists("res://assets/sprites/chef_walk_5dir.png"):
-		_chef_sprite.texture = load("res://assets/sprites/chef_walk_5dir.png") as Texture2D
-		_chef_sprite.hframes = 4
-		_chef_sprite.vframes = 5
-		_chef_sprite.frame_coords = Vector2i(0, 0)
+	var run_tex_path := "res://assets/sprites/chef_run_5dir.png"
+	if not ResourceLoader.exists(run_tex_path):
+		run_tex_path = "res://assets/sprites/chef_walk_5dir.png"
+	if ResourceLoader.exists(run_tex_path):
+		var rtex := load(run_tex_path) as Texture2D
+		if rtex:
+			_chef_sprite.texture = rtex
+			var sz := rtex.get_size()
+			_chef_run_cols = clampi(int(roundf(sz.x / maxf(sz.y / 5.0, 1.0))), 4, 8)
+			_chef_sprite.hframes = _chef_run_cols
+			_chef_sprite.vframes = 5
+			_chef_sprite.frame_coords = Vector2i(0, 0)
 	add_child(_chef_sprite)
 
 	_voice_player = AudioStreamPlayer.new()
@@ -480,27 +496,76 @@ func _build_chase_hud() -> void:
 	_center_shout_lbl.visible = false
 	_hud_layer.add_child(_center_shout_lbl)
 
+	# 4 Pulsing Crimson Screen Border Strips (dramatic heartbeat flash during Active Chase!)
+	_border_rects.clear()
+	var border_specs := [
+		[0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 26.0],   # Top
+		[0.0, 1.0, 1.0, 1.0, 0.0, 0.0, -26.0, 0.0],  # Bottom
+		[0.0, 0.0, 0.0, 1.0, 0.0, 26.0, 0.0, 0.0],   # Left
+		[1.0, 1.0, 0.0, 1.0, -26.0, 0.0, 0.0, 0.0],  # Right
+	]
+	for bs in border_specs:
+		var br := ColorRect.new()
+		br.anchor_left = float(bs[0])
+		br.anchor_right = float(bs[1])
+		br.anchor_top = float(bs[2])
+		br.anchor_bottom = float(bs[3])
+		br.offset_left = float(bs[4])
+		br.offset_right = float(bs[5])
+		br.offset_top = float(bs[6])
+		br.offset_bottom = float(bs[7])
+		br.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		br.color = Color(0.92, 0.04, 0.04, 0.0)
+		_hud_layer.add_child(br)
+		_border_rects.append(br)
+
+	# Victory Outro Bright -> Pitch-Black Fade Overlay
+	_outro_fade_rect = ColorRect.new()
+	_outro_fade_rect.name = "VictoryOutroFadeRect"
+	_outro_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_outro_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_outro_fade_rect.color = Color(1.0, 0.99, 0.95, 0.0)
+	_outro_fade_rect.visible = false
+	_hud_layer.add_child(_outro_fade_rect)
+
 	var vbox := VBoxContainer.new()
 	vbox.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	vbox.offset_left = 180
 	vbox.offset_right = -180
-	vbox.offset_top = 24
-	vbox.offset_bottom = 96
-	vbox.add_theme_constant_override("separation", 6)
+	vbox.offset_top = 20
+	vbox.offset_bottom = 110
+	vbox.add_theme_constant_override("separation", 4)
 	_hud_layer.add_child(vbox)
 
 	_hint_lbl = Label.new()
 	_hint_lbl.text = ""
 	_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint_lbl.add_theme_font_size_override("font_size", 17)
+	_hint_lbl.add_theme_font_size_override("font_size", 16)
 	_hint_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.65, 1.0))
 	vbox.add_child(_hint_lbl)
+
+	_stamina_title_lbl = Label.new()
+	_stamina_title_lbl.text = "CHEF STAMINA"
+	_stamina_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stamina_title_lbl.add_theme_font_size_override("font_size", 14)
+	_stamina_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.42, 0.34, 0.95))
+	_stamina_title_lbl.visible = false
+	vbox.add_child(_stamina_title_lbl)
 
 	_progress_bar = ProgressBar.new()
 	_progress_bar.min_value = 0.0
 	_progress_bar.max_value = RUN_DURATION
-	_progress_bar.value = 0.0
-	_progress_bar.custom_minimum_size = Vector2(0, 18)
+	_progress_bar.value = RUN_DURATION
+	_progress_bar.show_percentage = false
+	_progress_bar.custom_minimum_size = Vector2(0, 16)
+	var fill_sb := StyleBoxFlat.new()
+	fill_sb.bg_color = Color(0.92, 0.24, 0.16, 0.95)
+	fill_sb.set_corner_radius_all(4)
+	var bg_sb := StyleBoxFlat.new()
+	bg_sb.bg_color = Color(0.08, 0.08, 0.10, 0.72)
+	bg_sb.set_corner_radius_all(4)
+	_progress_bar.add_theme_stylebox_override("fill", fill_sb)
+	_progress_bar.add_theme_stylebox_override("background", bg_sb)
 	_progress_bar.visible = false
 	vbox.add_child(_progress_bar)
 
@@ -555,7 +620,7 @@ func _enter_phase(next_phase: ChasePhase) -> void:
 				_chef_sprite.visible = true
 				_chef_x = clampf(_mouse.position.x, -1.35, 1.15)
 				_chef_z = _mouse.position.z + 8.5
-				_chef_sprite.position = Vector3(_chef_x, 1.05, _chef_z)
+				_chef_sprite.position = Vector3(_chef_x, 0.0, _chef_z)
 				_chef_sprite.frame_coords = Vector2i(0, 0)
 				_chef_sprite.modulate = Color(1.0, 1.0, 1.0, 1.0)
 			if _center_shout_lbl:
@@ -588,6 +653,9 @@ func _enter_phase(next_phase: ChasePhase) -> void:
 				_center_shout_lbl.visible = false
 			if _progress_bar:
 				_progress_bar.visible = true
+				_progress_bar.value = RUN_DURATION
+			if _stamina_title_lbl:
+				_stamina_title_lbl.visible = true
 			_mouse.set_physics_process(true)
 			if _mouse.camera_rig:
 				_mouse.camera_rig._yaw = 0.0
@@ -595,7 +663,26 @@ func _enter_phase(next_phase: ChasePhase) -> void:
 			_obs_spawn_timer = 1.6
 		ChasePhase.ACTIVE_CHASE:
 			if _hint_lbl:
-				_hint_lbl.text = "🏃 ĐẦU BẾP ĐANG ĐUỔI SÁT LƯNG!!  [W/A/S/D] Chạy  •  [Ctrl] Nước rút  •  [Space] Nhảy  •  TRÁNH LÀN XE!"
+				_hint_lbl.text = "🏃 ĐẦU BẾP ĐANG ĐUỔI SÁT LƯNG!!  [W/A/S/D] Chạy  •  [Ctrl] Nước rút  •  [Space] Nhảy  •  NÉ NGÔI SAO ĐỎ!"
+		ChasePhase.VICTORY_OUTRO:
+			_outro_voice_fired = false
+			_mouse.velocity = Vector3.ZERO
+			_mouse.treadmill_drift_z = 0.0
+			_mouse.set_physics_process(false)
+			if _mouse.camera_rig:
+				_mouse.camera_rig.set_process_input(false)
+			if _chase_bgm_player and _chase_bgm_player.playing:
+				_chase_bgm_player.stop()
+			if _progress_bar: _progress_bar.visible = false
+			if _stamina_title_lbl: _stamina_title_lbl.visible = false
+			if _hint_lbl: _hint_lbl.text = ""
+			for br in _border_rects:
+				br.color.a = 0.0
+			if _danger_vignette: _danger_vignette.color.a = 0.0
+			if _outro_fade_rect:
+				_outro_fade_rect.visible = true
+				_outro_fade_rect.color = Color(1.0, 0.99, 0.95, 0.0)
+				_outro_fade_rect.move_to_front()
 
 
 func _physics_process(delta: float) -> void:
@@ -661,8 +748,8 @@ func _physics_process(delta: float) -> void:
 			# Slide out aggressively from Z + 8.5 -> Z + 3.6 with braking ease-out!
 			var ease_slide := 1.0 - pow(1.0 - minf(t / 0.55, 1.0), 3.0)
 			_chef_z = lerpf(_mouse.position.z + 8.5, _mouse.position.z + 3.6, ease_slide)
-			_chef_sprite.position = Vector3(_chef_x, 1.05, _chef_z)
-			_chef_sprite.frame_coords = Vector2i(int(_anim_t * 10.0) % 4, 0)
+			_chef_sprite.position = Vector3(_chef_x, 0.0, _chef_z)
+			_chef_sprite.frame_coords = Vector2i(int(_anim_t * 12.0) % _chef_run_cols, 0)
 		if _phase_t >= CHEF_APPEAR_DURATION:
 			_enter_phase(ChasePhase.RUN_FLASH)
 		return
@@ -680,6 +767,26 @@ func _physics_process(delta: float) -> void:
 			_enter_phase(ChasePhase.GRACE_RUN)
 		return
 
+	# === PHASE 6: VICTORY OUTRO (Bright White -> Pitch Black -> Chef Exhausted Panting -> Ending!) ===
+	if _phase == ChasePhase.VICTORY_OUTRO:
+		if _outro_fade_rect:
+			if _phase_t < 1.1:
+				var u := clampf(_phase_t / 1.1, 0.0, 1.0)
+				_outro_fade_rect.color = Color(1.0, 0.99, 0.95, u)
+			elif _phase_t < 2.0:
+				var d := clampf((_phase_t - 1.1) / 0.9, 0.0, 1.0)
+				_outro_fade_rect.color = Color(1.0 - d * 0.99, 0.99 - d * 0.98, 0.95 - d * 0.94, 1.0)
+			else:
+				_outro_fade_rect.color = Color(0.01, 0.01, 0.01, 1.0)
+		if _phase_t >= 2.0 and not _outro_voice_fired:
+			_outro_voice_fired = true
+			_play_subconscious_cue("act2_chef_exhausted")
+		if _phase_t >= 6.4:
+			_ended = true
+			_active = false
+			chase_won.emit()
+		return
+
 	# === PHASE 4 (5.0s GRACE RUN) & PHASE 5 (ACTIVE 26.0s CHASE) ===
 	var is_grace := (_phase == ChasePhase.GRACE_RUN)
 	var scroll_speed := BASE_SCROLL_SPEED
@@ -694,11 +801,21 @@ func _physics_process(delta: float) -> void:
 			_enter_phase(ChasePhase.ACTIVE_CHASE)
 	else:
 		_elapsed += delta
+		# Depleting CHEF STAMINA bar (100% -> 0%)!
 		if _progress_bar:
-			_progress_bar.value = _elapsed
+			_progress_bar.value = maxf(RUN_DURATION - _elapsed, 0.0)
 		var progress_ratio := clampf(_elapsed / RUN_DURATION, 0.0, 1.0)
 		scroll_speed = lerpf(BASE_SCROLL_SPEED, MAX_SCROLL_SPEED, progress_ratio)
 		_mouse.treadmill_drift_z = lerpf(BASE_TREADMILL_DRIFT, MAX_TREADMILL_DRIFT, progress_ratio)
+
+		# Chef periodically throws kitchen objects with flashing 8-point red star "!" + pip-pip-pip!
+		_throw_timer -= delta
+		if _throw_timer <= 0.0:
+			_throw_timer = randf_range(3.0, 4.4)
+			_spawn_chef_throw()
+
+	if _update_thrown_items(delta, scroll_speed):
+		return
 
 	# 1. Stepping deep into the Car Lane = Instant hit!
 	if _mouse.position.x >= INSTANT_TRAFFIC_X:
@@ -712,11 +829,14 @@ func _physics_process(delta: float) -> void:
 		if seg.position.z > 18.0:
 			seg.position.z -= 96.0
 
-	# 3. Spawn & scroll real-mesh sidewalk obstacles
+	# 3. Spawn & scroll real-mesh sidewalk obstacles + Multi-Tier Parkour Box Clusters!
 	_obs_spawn_timer -= delta
 	if _obs_spawn_timer <= 0.0:
-		_obs_spawn_timer = randf_range(1.15, 1.85) if is_grace else randf_range(0.95, 1.60)
-		_spawn_obstacle()
+		_obs_spawn_timer = randf_range(1.15, 1.85) if is_grace else randf_range(0.95, 1.55)
+		if not is_grace and randf() < 0.42:
+			_spawn_parkour_box_cluster()
+		else:
+			_spawn_obstacle()
 
 	for i in range(_obstacles.size() - 1, -1, -1):
 		var ob := _obstacles[i]
@@ -743,10 +863,9 @@ func _physics_process(delta: float) -> void:
 			ob.queue_free()
 			_obstacles.remove_at(i)
 
-	# 4. Update Scripted Chasing Chef (runs BEHIND Mouse & CameraRig -> never blocks front view!)
+	# 4. Update Scripted Chasing Chef (grounded FLUSH at Y = 0.0 using chef_run_5dir.png!)
 	var desired_chef_z := clampf(_mouse.position.z + 2.85, 1.85, 5.40)
 	if is_grace:
-		# During 5s grace period, Chef stays at safe tension distance (>= 1.85m behind Mouse!)
 		_chef_z = move_toward(_chef_z, maxf(desired_chef_z, _mouse.position.z + 2.15), delta * 2.0)
 	elif _mouse.position.z > 1.55:
 		_chef_z = move_toward(_chef_z, _mouse.position.z + 0.45, delta * 1.95)
@@ -760,32 +879,189 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if _chef_sprite:
-		_chef_sprite.position = Vector3(_chef_x, 1.05 + absf(sin(_anim_t * 11.0)) * 0.05, _chef_z)
+		_chef_sprite.position = Vector3(_chef_x, 0.0, _chef_z)
 		var cam := _mouse.camera_rig.camera if _mouse.camera_rig else null
 		if cam:
 			var cam_local_z := to_local(cam.global_position).z
 			var row := 0 if cam_local_z < _chef_z else 4
-			_chef_sprite.frame_coords = Vector2i(int(_anim_t * 11.0) % 4, row)
-			var cam_dist := cam.global_position.distance_to(_chef_sprite.global_position)
+			_chef_sprite.frame_coords = Vector2i(int(_anim_t * 13.0) % _chef_run_cols, row)
+			var cam_dist := cam.global_position.distance_to(_chef_sprite.global_position + Vector3(0.0, 1.2, 0.0))
 			var alpha := clampf((cam_dist - 0.65) / 0.85, 0.12, 1.0)
 			_chef_sprite.modulate = Color(1.0, 1.0, 1.0, alpha)
 
 	_footstep_timer -= delta
 	if _footstep_timer <= 0.0:
-		_footstep_timer = 0.28
+		_footstep_timer = 0.24
 		var am_f := get_node_or_null("/root/AudioManager")
 		if am_f and am_f.has_method("play_sfx_2d"):
-			am_f.play_sfx_2d("chef_footstep", clampf(-12.0 + (3.0 - gap) * 3.0, -14.0, -2.0), randf_range(0.95, 1.08))
+			am_f.play_sfx_2d("chef_footstep", clampf(-12.0 + (3.0 - gap) * 3.0, -14.0, -2.0), randf_range(0.98, 1.12))
 
+	# Pulsing Red Screen Border + Danger Vignette during Active Chase!
+	var danger := 0.0 if is_grace else clampf((2.20 - gap) / 1.45, 0.0, 1.0)
+	var border_pulse := 0.0 if is_grace else (0.18 + danger * 0.34) * (0.55 + 0.45 * sin(_anim_t * (8.5 + danger * 8.0)))
+	for br in _border_rects:
+		br.color.a = border_pulse
 	if _danger_vignette:
-		var danger := 0.0 if is_grace else clampf((1.85 - gap) / 1.15, 0.0, 1.0)
-		_danger_vignette.color.a = danger * (0.18 + 0.08 * sin(_anim_t * 14.0))
+		_danger_vignette.color.a = danger * (0.14 + 0.08 * sin(_anim_t * 14.0))
 
-	# 5. Victory at end of street!
-	if _elapsed >= RUN_DURATION:
-		_ended = true
-		_active = false
-		chase_won.emit()
+	# 5. Chef Stamina depleted -> Victory Outro Cutscene!
+	if not is_grace and _elapsed >= RUN_DURATION:
+		_enter_phase(ChasePhase.VICTORY_OUTRO)
+
+
+func _spawn_chef_throw() -> void:
+	# Target ahead of Mouse on the sidewalk!
+	var tx := clampf(_mouse.position.x + randf_range(-0.35, 0.35), -1.35, 1.15)
+	var tz := clampf(_mouse.position.z - 2.1, -3.2, 1.2)
+
+	# 1. Flashing 8-Pointed Red Star "!" Ground Telegraph
+	var star := Node3D.new()
+	star.name = "RedStarWarning"
+	star.position = Vector3(tx, 0.03, tz)
+	add_child(star)
+
+	var mat_star := StandardMaterial3D.new()
+	mat_star.albedo_color = Color(1.0, 0.12, 0.10, 0.92)
+	mat_star.emission_enabled = true
+	mat_star.emission = Color(1.0, 0.14, 0.10)
+	mat_star.emission_energy_multiplier = 2.6
+	mat_star.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_star.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	# 8-pointed star = two crossed glowing red squares rotated 0° and 45°!
+	for deg: float in [0.0, 45.0]:
+		var sq := MeshInstance3D.new()
+		var qm := BoxMesh.new()
+		qm.size = Vector3(0.86, 0.02, 0.86)
+		sq.mesh = qm
+		sq.rotation_degrees = Vector3(0.0, deg, 0.0)
+		sq.material_override = mat_star
+		star.add_child(sq)
+
+	var excl := Label3D.new()
+	excl.text = "!"
+	excl.position = Vector3(0.0, 0.42, 0.0)
+	excl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	excl.font_size = 76
+	excl.outline_size = 12
+	excl.modulate = Color(1.0, 0.92, 0.22, 1.0)
+	excl.outline_modulate = Color(0.55, 0.02, 0.02, 1.0)
+	star.add_child(excl)
+
+	# 2. Spinning 3D Kitchen Projectile hurled from Chef!
+	var proj := Node3D.new()
+	proj.name = "ChefThrownProp"
+	var start_pos := Vector3(_chef_x, 1.65, _chef_z)
+	proj.position = start_pos
+	add_child(proj)
+	var pkind := randi() % 3
+	if pkind == 0:
+		_attach_gltf(proj, "res://assets/models/kaykit_restaurant/cuttingboard.gltf", 0.95)
+	elif pkind == 1:
+		_attach_gltf(proj, "res://assets/models/kaykit_restaurant/knife.gltf", 1.35)
+	else:
+		_add_vcyl(proj, Vector3.ZERO, 0.24, 0.24, 0.06, _mat_cast_iron)
+		_add_vbox(proj, Vector3(0.0, 0.0, 0.34), Vector3(0.06, 0.04, 0.34), _mat_wood_dark)
+
+	_thrown_items.append({
+		"star": star,
+		"star_mat": mat_star,
+		"excl": excl,
+		"proj": proj,
+		"start": start_pos,
+		"tx": tx,
+		"tz": tz,
+		"t": 0.0,
+		"dur": 1.25,
+		"beeps": 0,
+	})
+
+
+func _update_thrown_items(delta: float, _scroll_speed: float) -> bool:
+	for i in range(_thrown_items.size() - 1, -1, -1):
+		var item: Dictionary = _thrown_items[i]
+		item["t"] = float(item["t"]) + delta
+		var t: float = float(item["t"])
+		var dur: float = float(item["dur"])
+		var u := clampf(t / dur, 0.0, 1.0)
+
+		var star := item["star"] as Node3D
+		var star_mat := item["star_mat"] as StandardMaterial3D
+		var excl := item["excl"] as Label3D
+		var proj := item["proj"] as Node3D
+
+		# 3 ascending "pip - pip - pip" warning beeps!
+		var beeps: int = int(item["beeps"])
+		if (beeps == 0 and u >= 0.02) or (beeps == 1 and u >= 0.36) or (beeps == 2 and u >= 0.68):
+			item["beeps"] = beeps + 1
+			var am_b := get_node_or_null("/root/AudioManager")
+			if am_b and am_b.has_method("play_sfx_2d"):
+				am_b.play_sfx_2d("timer_tick", -2.5, 1.05 + float(beeps) * 0.22)
+
+		# Rapid flashing ("chớp chớp chớp") on 8-point red star + "!"
+		var flash_hz := lerpf(10.0, 24.0, u)
+		var blink_on := sin(t * flash_hz) >= 0.0
+		if star_mat:
+			star_mat.albedo_color.a = 0.92 if blink_on else 0.22
+			star_mat.emission_energy_multiplier = 3.2 if blink_on else 0.6
+		if excl:
+			excl.visible = blink_on
+		if star:
+			var sc := lerpf(0.75, 1.12, u)
+			star.scale = Vector3(sc, 1.0, sc)
+
+		# Parabolic 3D throw trajectory with wild spin!
+		if proj:
+			var s_pos: Vector3 = item["start"]
+			var end_pos := Vector3(float(item["tx"]), 0.14, float(item["tz"]))
+			var p := s_pos.lerp(end_pos, u)
+			p.y += sin(u * PI) * 2.45
+			proj.position = p
+			proj.rotation_degrees += Vector3(420.0, 310.0, 260.0) * delta
+
+		# Impact check!
+		if u >= 1.0:
+			var am_hit := get_node_or_null("/root/AudioManager")
+			if am_hit and am_hit.has_method("play_sfx_2d"):
+				am_hit.play_sfx_2d("prop_crash", -1.5, 1.05)
+			if _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+				_mouse.camera_rig.add_trauma(0.35)
+			var hit_d := Vector2(_mouse.position.x - float(item["tx"]), _mouse.position.z - float(item["tz"])).length()
+			if star and is_instance_valid(star): star.queue_free()
+			if proj and is_instance_valid(proj): proj.queue_free()
+			_thrown_items.remove_at(i)
+			if hit_d <= 0.68:
+				_finish_lost("ENDING_4_NO_RETURN")
+				return true
+	return false
+
+
+func _spawn_parkour_box_cluster() -> void:
+	# Multi-tier climbable KayKit crate cluster for running Parkour!
+	var lane_xs: Array[float] = [-1.15, -0.10, 0.85]
+	var base_x: float = lane_xs[randi() % lane_xs.size()]
+	var steps := [
+		{"dx": 0.0, "dz": 0.0, "scale": 0.56, "h": 0.38},
+		{"dx": 0.0, "dz": -1.15, "scale": 0.78, "h": 0.56},
+		{"dx": 0.0, "dz": -2.35, "scale": 0.64, "h": 0.44},
+	]
+	for st in steps:
+		var ob := StaticBody3D.new()
+		ob.collision_layer = 1
+		ob.collision_mask = 0
+		ob.position = Vector3(base_x + float(st["dx"]), 0.0, -56.0 + float(st["dz"]))
+		add_child(ob)
+		_attach_gltf(ob, "res://assets/models/kaykit_restaurant/crate.gltf", float(st["scale"]), Vector3(0.0, randf_range(-8.0, 8.0), 0.0))
+		var col := CollisionShape3D.new()
+		var cbox := BoxShape3D.new()
+		var h: float = float(st["h"])
+		cbox.size = Vector3(0.66, h, 0.66)
+		col.position = Vector3(0.0, h * 0.5, 0.0)
+		col.shape = cbox
+		ob.add_child(col)
+		ob.set_meta("obs_height", h)
+		ob.set_meta("obs_radius", 0.35)
+		_obstacles.append(ob)
 
 
 func _spawn_obstacle() -> void:
