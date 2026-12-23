@@ -1,14 +1,16 @@
 extends "res://scripts/interactables/InteractableBase.gd"
 ## ============================================================================
-## OfficeComputerProp — Route 2 to Open Back Door (Boss PC Keyboard Jump Hack!)
+## OfficeComputerProp — Boss PC (Jump on Keyboard to Arm WiFi Vacuum Overdrive!)
 ## ============================================================================
-## Sits on the enlarged 3.2m Executive Boss Desk in MNG Office (11.4, 1.07, 10.45).
-## - Mouse climbs onto the desk and jumps 5 times on the keyboard (or presses [E])
-##   to mash out a chaotic complaint email to the Boss!
-## - Boss storms up to the Back Door scolding the Chef -> unlocks Back Door!
+## Sits on the Executive Boss Desk in MNG Office (11.4, 1.07, 10.45).
+## - No spoiler prompts or "Jump on Keys" caption!
+## - When Mouse jumps on the keyboard 5 times, PC queues an OVERDRIVE command
+##   to the WiFi Vacuum Robot in Storage.
+## - When power is cut and Chef walks into Storage to flip the Breaker back ON,
+##   WiFi reconnects -> Robot goes haywire and knocks Chef out for 3 minutes!
 ## ============================================================================
 
-signal back_door_busted(method: String)
+signal pc_wifi_armed()
 
 const OPTIONAL_PC_GLB := "res://assets/models/furniture/computer.glb"
 
@@ -22,7 +24,7 @@ var _screen_lbl: Label3D = null
 func _ready() -> void:
 	interact_radius = 1.05
 	max_height_diff = 0.85
-	tiny_prompt_text = "[E] Mash Keyboard (0/5)"
+	tiny_prompt_text = ""
 	tiny_prompt_offset = Vector3(0.0, 0.58, 0.0)
 	super._ready()
 	add_to_group("office_computers")
@@ -111,9 +113,9 @@ func _build_pc_mesh() -> void:
 func _build_screen_label() -> void:
 	_screen_lbl = Label3D.new()
 	_screen_lbl.position = Vector3(0.0, 0.26, 0.030)
-	_screen_lbl.text = "BOSS PC\n[LOCKED]\nJump on Keys!"
-	_screen_lbl.font_size = 24
-	_screen_lbl.pixel_size = 0.0020
+	_screen_lbl.text = "MANAGER PC\nWiFi Vacuum:\nSTANDBY"
+	_screen_lbl.font_size = 20
+	_screen_lbl.pixel_size = 0.0019
 	_screen_lbl.modulate = Color(0.85, 0.98, 1.0, 1.0)
 	add_child(_screen_lbl)
 
@@ -141,28 +143,24 @@ func _process(_delta: float) -> void:
 
 	var dist_xz := get_mouse_dist_xz()
 	var dy := _mouse.global_position.y - global_position.y
-	# Detect Mouse jumping playfully on top of the Keyboard!
-	if dist_xz <= 0.72 and dy >= -0.05 and dy <= 0.85:
+	# Detect Mouse jumping on top of the Keyboard (NO spoiler prompt!)
+	if dist_xz <= 0.78 and dy >= -0.05 and dy <= 0.88:
 		if not _mouse.is_on_floor():
 			_was_airborne_on_desk = true
 		elif _was_airborne_on_desk:
 			_was_airborne_on_desk = false
 			_register_key_mash()
 
-	var in_rng := dist_xz <= interact_radius and absf(dy) <= max_height_diff
-	var now_near := in_rng and InteractableBase.report_prompt_candidate(self, dist_xz)
-	_is_mouse_near = now_near
-	set_tiny_prompt_visible(now_near, "[E] Mash Keyboard (%d/5)" % _key_jumps)
+	_is_mouse_near = false
+	set_tiny_prompt_visible(false)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if _hacked or not _is_mouse_near:
-		return
-	if event.is_action_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
-		var vp := get_viewport()
-		if vp:
-			vp.set_input_as_handled()
-		_register_key_mash()
+func _unhandled_input(_event: InputEvent) -> void:
+	pass
+
+
+func is_wifi_armed() -> bool:
+	return _hacked
 
 
 func _register_key_mash() -> void:
@@ -172,14 +170,14 @@ func _register_key_mash() -> void:
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_3d"):
 		am.play_sfx_3d("breaker_clack", global_position, 8.0, -4.0, 0.03, randf_range(1.25, 1.55))
-	var gibberish := ["aksjdhf!", "qweoiu!!", "BẾP BẨN!", "SẾP ƠI!!", "EMAIL SENT!"]
+	var gibberish := ["aksjdhf...", "qweoiu!!", "CMD: WIFI...", "VACUUM_MAX!", "OVERDRIVE!"]
 	if _screen_lbl:
 		_screen_lbl.text = gibberish[clampi(_key_jumps - 1, 0, gibberish.size() - 1)]
 	if _key_jumps >= 5:
-		_trigger_boss_scold_visit()
+		_arm_wifi_vacuum()
 
 
-func _trigger_boss_scold_visit() -> void:
+func _arm_wifi_vacuum() -> void:
 	_hacked = true
 	_is_mouse_near = false
 	set_tiny_prompt_visible(false)
@@ -187,25 +185,11 @@ func _trigger_boss_scold_visit() -> void:
 		_screen_mat.albedo_color = Color(0.18, 0.78, 0.34)
 		_screen_mat.emission = Color(0.22, 0.90, 0.40)
 	if _screen_lbl:
-		_screen_lbl.text = "SENT TO BOSS!\nBack Door Opening!"
-	var boss_line := "ĐẦU BẾP!! RA MỞ CỬA SAU NGAY!! Bếp bốc mùi kinh khủng!"
-	if FileAccess.file_exists("res://data/dialogues.json"):
-		var f := FileAccess.open("res://data/dialogues.json", FileAccess.READ)
-		if f != null:
-			var parsed: Variant = JSON.parse_string(f.get_as_text())
-			if typeof(parsed) == TYPE_DICTIONARY and (parsed as Dictionary).has("boss_scold_back_door"):
-				boss_line = str((parsed as Dictionary)["boss_scold_back_door"]).replace("📢 SẾP (Ngoài Cửa Sau): ", "")
-	var voice := get_tree().get_first_node_in_group("subconscious_voice") if is_inside_tree() else null
-	if voice and voice.has_method("show_transient_line"):
-		voice.call("show_transient_line", "SẾP (Ngoài Cửa Sau)", boss_line, 4.6, 3)
-	else:
-		var hud := get_tree().get_first_node_in_group("hud") if is_inside_tree() else null
-		if hud and hud.has_method("show_notification"):
-			hud.call("show_notification", "📢 SẾP: " + boss_line, 4.8)
-	var bus := get_node_or_null("/root/SoundEventBus")
-	if bus and bus.has_method("emit_sound"):
-		bus.emit_sound(Vector3(15.2, 0.0, 4.75), 26.0, 3.5, "boss_knocking_back_door")
-	back_door_busted.emit("boss_scold")
+		_screen_lbl.text = "WIFI VACUUM:\nOVERDRIVE\n[QUEUED]"
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("ui_click", global_position, 8.0, -2.0, 0.05, 1.35)
+	pc_wifi_armed.emit()
 
 
 func reset_computer() -> void:
@@ -216,4 +200,4 @@ func reset_computer() -> void:
 		_screen_mat.albedo_color = Color(0.12, 0.34, 0.56)
 		_screen_mat.emission = Color(0.18, 0.52, 0.82)
 	if _screen_lbl:
-		_screen_lbl.text = "BOSS PC\n[LOCKED]\nJump on Keys!"
+		_screen_lbl.text = "MANAGER PC\nWiFi Vacuum:\nSTANDBY"

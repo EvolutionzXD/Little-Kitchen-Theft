@@ -17,11 +17,13 @@ signal bin_tipped(world_pos: Vector3, dropped_boss_key: bool)
 const PEBBLE_SCRIPT := preload("res://scripts/interactables/PebbleItem.gd")
 const BANANA_SCRIPT := preload("res://scripts/interactables/BananaPeelProp.gd")
 const CARRYABLE_SCRIPT := preload("res://scripts/interactables/CarryableItem.gd")
+const SAFE_MANUAL_SCRIPT := preload("res://scripts/interactables/SafeManualNoteProp.gd")
 
 static var _global_bins_tipped: int = 0
 
 @export var bin_id: String = "trash_bin"
 @export var contains_boss_key: bool = false
+@export var contains_safe_manual: bool = false
 @export var auto_refill_seconds: float = 0.0
 
 var is_tipped: bool = false
@@ -269,6 +271,17 @@ func _spill_garbage_items(tip_dir: Vector3) -> void:
 		if puzzle and puzzle.has_method("spawn_spilled_boss_key"):
 			puzzle.spawn_spilled_boss_key(base_pos + tip_dir * 0.52 + Vector3(0.0, 0.10, 0.0))
 
+	# 5. Illustrated Safe Manual Note (ONLY if this bin was randomly assigned contains_safe_manual!)
+	if contains_safe_manual:
+		var manual := SAFE_MANUAL_SCRIPT.new() as Node3D
+		manual.name = "%s_SafeManual" % bin_id
+		manual.position = base_pos + tip_dir * 0.44 + right_dir * -0.18 + Vector3(0.0, 0.01, 0.0)
+		manual.rotation_degrees = Vector3(0.0, randf_range(-28.0, 28.0), 0.0)
+		parent_node.add_child(manual)
+		if _mouse != null and manual.has_method("bind_mouse"):
+			manual.bind_mouse(_mouse)
+		_spawned_loot.append(manual)
+
 
 func clean_up_by_chef() -> void:
 	chef_noticed = false
@@ -284,8 +297,9 @@ func _stand_upright_refill() -> void:
 		_solid_col.disabled = false
 
 
-func reset_bin(assign_boss_key: bool = false) -> void:
+func reset_bin(assign_boss_key: bool = false, assign_safe_manual: bool = false) -> void:
 	contains_boss_key = assign_boss_key
+	contains_safe_manual = assign_safe_manual
 	is_tipped = false
 	chef_noticed = false
 	_refill_timer = 0.0

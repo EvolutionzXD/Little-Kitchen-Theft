@@ -252,9 +252,8 @@ func _process(delta: float) -> void:
 			var smat := _poison_blur_rect.material as ShaderMaterial
 			smat.set_shader_parameter("intensity", _poison_current_intensity)
 		if _poison_warning_label:
-			_poison_warning_label.visible = _poison_warned and _poison_current_intensity > 0.05
-			var pulse_p := 0.65 + 0.35 * sin(_poison_time * 7.5)
-			_poison_warning_label.modulate = Color(0.75, 1.0, 0.45, pulse_p)
+			# Hide spoiler "PHÔ MAI ĐỘC" text — subtle green blur vignette alone signals danger!
+			_poison_warning_label.visible = false
 	elif _poison_warning_label:
 		_poison_warning_label.visible = false
 

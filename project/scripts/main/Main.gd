@@ -309,32 +309,11 @@ func _on_chef_bait_placed(bait: BaitFoodProp) -> void:
 
 
 func _on_chef_annoyance_level_changed(new_level: int, _raw_value: float) -> void:
-	if prototype_hud == null:
-		return
-	var msg := ""
-	match new_level:
-		3:
-			msg = "⚠ Độ Khó Chịu Lv 3: Đầu bếp bắt đầu đặt bẫy ở các góc tối!"
-		4:
-			msg = "⚠ Độ Khó Chịu Lv 4: Đầu bếp đặt thêm bẫy quanh khu vực đồ ăn!"
-		5:
-			msg = "☠ Độ Khó Chịu Lv 5: Đầu bếp bắt đầu đặt bẫy & tẩm ĐỘC vào Phô Mai! Đứng gần 3s để kiểm tra!"
-		7:
-			msg = "🔥 Độ Khó Chịu Lv 7: Lão Đầu Bếp bứt tốc (+30% tốc độ)!"
-		8:
-			msg = "🔥 Độ Khó Chịu Lv 8: Đầu bếp giăng bẫy dày đặc theo hướng chạy dự đoán!"
-		9:
-			msg = "🧀 Độ Khó Chịu Lv 9: Cẩn thận! Đầu bếp bắt đầu rải thức ăn mồi cạnh bẫy!"
-		10:
-			msg = "🚨 Độ Khó Chịu Lv 10: Đầu bếp bỏ bếp đi tuần toàn thời gian!"
-	if msg.is_empty() and new_level >= 11:
-		msg = "💀 Độ Khó Chịu Lv %d: Lão Đầu Bếp tăng thêm +10%% tốc độ!" % new_level
+	# Keep full gameplay escalation mechanics (traps, poison cheese, speed) WITHOUT spoiler HUD text!
 	if new_level >= 5 and kitchen_level:
 		var expansion := kitchen_level.get_node_or_null("LevelExpansionBuilder")
 		if expansion and expansion.has_method("apply_poison_cheese_for_annoyance"):
 			expansion.apply_poison_cheese_for_annoyance(new_level)
-	if not msg.is_empty():
-		prototype_hud.set_prompt_text(msg, 4.0)
 
 
 func _on_cheese_poison_aura_changed(intensity: float, warned: bool, cheese: CheeseCollectible) -> void:
@@ -436,6 +415,21 @@ func _restart_current_act() -> void:
 			gm.reset_run(DisplayServer.get_name() != "headless")
 
 
+func _sync_act_audio() -> void:
+	## Ensures ONLY the active Act's soundtrack plays (prevents old Act BGM/crickets leaking on Continue/Switch!).
+	var am := get_node_or_null("/root/AudioManager")
+	var menu_open := main_menu != null and is_instance_valid(main_menu) and main_menu.visible
+	var act0_cutscene: bool = _act0_intro != null and is_instance_valid(_act0_intro) and (_act0_intro.get("_playing") == true)
+	var in_act2 := is_instance_valid(_active_chase_node)
+	var in_act1_indoor := (not menu_open) and (not act0_cutscene) and (not in_act2) and (_current_act == 1 or (_alley_intro != null and int(_alley_intro.get("phase")) == AlleyIntroSequence.IntroPhase.SEALED_DONE))
+	var in_act0_alley := (not menu_open) and (not act0_cutscene) and (not in_act2) and (not in_act1_indoor)
+
+	if _alley_intro != null and is_instance_valid(_alley_intro) and _alley_intro.has_method("_set_alley_crickets_active"):
+		_alley_intro.call("_set_alley_crickets_active", in_act0_alley)
+	if am and am.has_method("set_adaptive_bgm_enabled"):
+		am.set_adaptive_bgm_enabled(in_act1_indoor)
+
+
 func _launch_temple_run_chase(victory_ending_id: String, stats: Dictionary) -> void:
 	_save_act_progress(2, stats, victory_ending_id)
 	if is_instance_valid(_active_chase_node):
@@ -450,12 +444,14 @@ func _launch_temple_run_chase(victory_ending_id: String, stats: Dictionary) -> v
 		chef_ai.set_ai_active(false)
 	if prototype_hud:
 		prototype_hud.visible = false
+	if _alley_intro and is_instance_valid(_alley_intro) and _alley_intro.has_method("_set_alley_crickets_active"):
+		_alley_intro.call("_set_alley_crickets_active", false)
 	for a_node in get_tree().get_nodes_in_group("alley_intro_sequence"):
 		if a_node and a_node.has_method("_set_alley_crickets_active"):
 			a_node.call("_set_alley_crickets_active", false)
-	var alley_fallback := get_node_or_null("Kitchen_Greybox/AlleyIntroSequence")
-	if alley_fallback and alley_fallback.has_method("_set_alley_crickets_active"):
-		alley_fallback.call("_set_alley_crickets_active", false)
+	var am_c := get_node_or_null("/root/AudioManager")
+	if am_c and am_c.has_method("set_adaptive_bgm_enabled"):
+		am_c.set_adaptive_bgm_enabled(false)
 	var bgm_idx := AudioServer.get_bus_index("BGM")
 	if bgm_idx >= 0:
 		AudioServer.set_bus_mute(bgm_idx, false)
@@ -466,6 +462,7 @@ func _launch_temple_run_chase(victory_ending_id: String, stats: Dictionary) -> v
 		(chase as Node3D).position = Vector3(0.0, 0.0, 220.0)
 	add_child(chase)
 	_active_chase_node = chase
+	_sync_act_audio()
 
 	chase.connect("chase_won", func():
 		_cleanup_temple_run_chase()
@@ -685,6 +682,7 @@ func _setup_menus_and_settings() -> void:
 		main_menu.bind_orbit_backdrop(player_cam, chef_ai)
 		if main_menu.has_signal("act_selected"):
 			main_menu.connect("act_selected", func(act_idx: int):
+				_cleanup_temple_run_chase()
 				if act_idx == 0:
 					_save_act_progress(0, {}, "BAD_ENDING")
 					if _alley_intro and _alley_intro.has_method("reset_intro"):
@@ -698,6 +696,7 @@ func _setup_menus_and_settings() -> void:
 					else:
 						if prototype_hud:
 							prototype_hud.visible = true
+					_sync_act_audio()
 				elif act_idx == 1:
 					_save_act_progress(1, {}, "BAD_ENDING")
 					if prototype_hud:
@@ -706,6 +705,7 @@ func _setup_menus_and_settings() -> void:
 						_alley_intro.call("skip_to_janitor_closet_checkpoint")
 					if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
 						mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
+					_sync_act_audio()
 				elif act_idx == 2:
 					# Direct Act 2 launch defaults to NO Royal Cheese -> Empty Stomach Bad Ending on win!
 					var st := {"royal_cheese_secured": false, "food_count": 0, "detection_count": 1, "survival_time": 0.0}
@@ -713,12 +713,31 @@ func _setup_menus_and_settings() -> void:
 			)
 		if main_menu.has_signal("continue_requested"):
 			main_menu.continue_requested.connect(func():
-				if prototype_hud:
-					prototype_hud.visible = true
-				if _alley_intro and _alley_intro.has_method("skip_to_janitor_closet_checkpoint"):
-					_alley_intro.call("skip_to_janitor_closet_checkpoint")
-				if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
-					mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
+				_cleanup_temple_run_chase()
+				var saved := _load_act_progress()
+				var saved_act := int(saved.get("current_act", 1))
+				if saved_act == 2:
+					_launch_temple_run_chase(str(saved.get("ending_id", "BAD_ENDING")), saved)
+				elif saved_act == 0:
+					_current_act = 0
+					if _alley_intro and _alley_intro.has_method("reset_intro"):
+						_alley_intro.reset_intro()
+					if mouse_player and is_instance_valid(mouse_player):
+						mouse_player.global_position = _initial_mouse_spawn
+					if prototype_hud:
+						prototype_hud.visible = true
+					if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
+						mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
+					_sync_act_audio()
+				else:
+					_current_act = 1
+					if prototype_hud:
+						prototype_hud.visible = true
+					if _alley_intro and _alley_intro.has_method("skip_to_janitor_closet_checkpoint"):
+						_alley_intro.call("skip_to_janitor_closet_checkpoint")
+					if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
+						mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
+					_sync_act_audio()
 			)
 		_act0_intro = ACT0_INTRO_SCRIPT.new()
 		_act0_intro.name = "Act0IntroSequence"
@@ -836,6 +855,7 @@ func _on_chef_footstep(world_pos: Vector3, intensity: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_sync_act_audio()
 	var am := get_node_or_null("/root/AudioManager")
 	if am:
 		var gm := get_node_or_null("/root/GameManager")
@@ -843,10 +863,11 @@ func _process(delta: float) -> void:
 		var susp_val := chef_suspicion.suspicion if chef_suspicion else 0.0
 		var chef_state := chef_ai.get_state_name() if chef_ai else "PATROL"
 		var is_chasing := chef_state in ["CHASE", "GRAB_ATTEMPT", "HIGH_GRAB_ATTEMPT", "HOLDING_PLAYER"]
-		if am.has_method("update_heartbeat"):
-			am.update_heartbeat(susp_val, is_chasing, delta)
-		if am.has_method("update_adaptive_bgm"):
-			am.update_adaptive_bgm(chef_state, gs, delta)
+		if not is_instance_valid(_active_chase_node):
+			if am.has_method("update_heartbeat"):
+				am.update_heartbeat(susp_val, is_chasing, delta)
+			if am.has_method("update_adaptive_bgm"):
+				am.update_adaptive_bgm(chef_state, gs, delta)
 	_refresh_objective_status()
 	if prototype_hud and chef_ai and prototype_hud.debug_panel and prototype_hud.debug_panel.visible:
 		prototype_hud.set_annoyance_debug_info(chef_ai.get_annoyance_debug_info())

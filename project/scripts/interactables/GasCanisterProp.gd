@@ -163,6 +163,11 @@ func _is_near_back_door() -> bool:
 	return Vector2(global_position.x - BACK_DOOR_POS.x, global_position.z - BACK_DOOR_POS.z).length() <= 1.95
 
 
+func _mouse_has_lighter() -> bool:
+	var carried := CarryableItem.get_carried_item()
+	return carried != null and carried.is_in_group("lighter_items")
+
+
 func _get_detonate_target() -> String:
 	if _is_near_back_door():
 		return "back_door"
@@ -226,13 +231,15 @@ func _process(delta: float) -> void:
 	var now_near := in_rng and InteractableBase.report_prompt_candidate(self, dist_xz)
 	_is_mouse_near = now_near
 	var am_k := get_node_or_null("/root/AudioManager")
-	var key_s: String = am_k.get_action_key_label("interact") if (am_k and am_k.has_method("get_action_key_label")) else "E"
+	var key_s: String = str(am_k.get_action_key_label("interact")) if (am_k and am_k.has_method("get_action_key_label")) else "E"
 	var target := _get_detonate_target()
-	var prompt_str := "[%s] Push Gas" % key_s
-	if target == "back_door":
-		prompt_str = "[%s] Châm lửa NỔ TUNG Cửa Hậu!" % key_s
-	elif target == "storage_door":
-		prompt_str = "[%s] Châm lửa NỔ TUNG Cửa Kho!" % key_s
+	var has_lighter := _mouse_has_lighter()
+	var prompt_str := "[%s] Push" % key_s
+	if not target.is_empty():
+		if has_lighter:
+			prompt_str = "[%s] Châm bật lửa!" % key_s
+		else:
+			prompt_str = "[%s] Push (Cần bật lửa để châm)" % key_s
 	set_tiny_prompt_visible(now_near, prompt_str)
 
 
@@ -244,7 +251,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if vp:
 			vp.set_input_as_handled()
 		var target := _get_detonate_target()
-		if not target.is_empty():
+		if not target.is_empty() and _mouse_has_lighter():
 			_start_fuse(target)
 		else:
 			_push_from_mouse()

@@ -19,6 +19,8 @@ const HOTPOT_SCRIPT := preload("res://scripts/interactables/HotpotProp.gd")
 const GAS_CANISTER_SCRIPT := preload("res://scripts/interactables/GasCanisterProp.gd")
 const OFFICE_PC_SCRIPT := preload("res://scripts/interactables/OfficeComputerProp.gd")
 const ROGUE_VACUUM_SCRIPT := preload("res://scripts/interactables/RogueVacuumProp.gd")
+const KEY_CARRYABLE_SCRIPT := preload("res://scripts/interactables/KeyCarryableItem.gd")
+const LIGHTER_SCRIPT := preload("res://scripts/interactables/LighterItem.gd")
 
 var _mouse: MouseController = null
 var _chef: ChefController = null
@@ -61,10 +63,12 @@ var _breaker_led_mat: StandardMaterial3D = null
 var _wire_mat: StandardMaterial3D = null
 var _vault_power_led_mat: StandardMaterial3D = null
 var _vault_key_led_mat: StandardMaterial3D = null
+var _vault_mode_lbl: Label3D = null
 var _vault_cage_bars: Node3D = null
 var _vault_cheese: Node3D = null
 var _key_node: Node3D = null
 var _breaker_key_node: Node3D = null
+var _lighter_node: Node3D = null
 var _breaker_prompt_lbl: Label3D = null
 var _breaker_key_prompt_lbl: Label3D = null
 var _boss_key_prompt_lbl: Label3D = null
@@ -95,7 +99,7 @@ func bind_mouse(mouse: MouseController) -> void:
 	for p in _all_potted_plants:
 		if is_instance_valid(p) and p.has_method("bind_mouse"):
 			p.call("bind_mouse", _mouse)
-	for extra in [_gas_canister, _office_pc, _rogue_vacuum]:
+	for extra in [_gas_canister, _office_pc, _rogue_vacuum, _key_node, _breaker_key_node, _lighter_node]:
 		if is_instance_valid(extra) and extra.has_method("bind_mouse"):
 			extra.call("bind_mouse", _mouse)
 
@@ -128,10 +132,13 @@ func randomize_key_location(custom_seed: int = -1) -> Vector3:
 	else:
 		rng.randomize()
 	var chosen_idx := rng.randi_range(0, _dining_trash_bins.size() - 1)
+	var manual_idx := chosen_idx
+	if _dining_trash_bins.size() > 1:
+		manual_idx = (chosen_idx + rng.randi_range(1, _dining_trash_bins.size() - 1)) % _dining_trash_bins.size()
 	for i in _dining_trash_bins.size():
 		var bin := _dining_trash_bins[i]
 		if is_instance_valid(bin) and bin.has_method("reset_bin"):
-			bin.call("reset_bin", i == chosen_idx)
+			bin.call("reset_bin", i == chosen_idx, i == manual_idx)
 	var chosen_bin := _dining_trash_bins[chosen_idx] as Node3D
 	if chosen_bin != null:
 		_key_pos = chosen_bin.position + Vector3(0.0, 0.12, 0.0)
@@ -139,16 +146,21 @@ func randomize_key_location(custom_seed: int = -1) -> Vector3:
 	if _key_node and is_instance_valid(_key_node):
 		_key_node.visible = false
 		_key_node.position = _key_pos
+		if "carry_state" in _key_node:
+			_key_node.set("carry_state", CarryableItem.CarryState.ON_GROUND)
 	return _key_pos
 
 
 func spawn_spilled_boss_key(world_pos: Vector3) -> void:
-	if has_brass_key:
+	if vault_opened:
 		return
 	_key_pos = world_pos
 	if _key_node and is_instance_valid(_key_node):
-		_key_node.global_position = world_pos
-		_key_node.visible = true
+		if _key_node.has_method("reveal_at_world_pos"):
+			_key_node.call("reveal_at_world_pos", world_pos)
+		else:
+			_key_node.global_position = world_pos
+			_key_node.visible = true
 
 
 func _snap_key_to_physical_surface() -> void:
@@ -221,9 +233,17 @@ func reset_puzzle_state() -> void:
 		_breaker_padlock.visible = true
 	if _breaker_lever:
 		_breaker_lever.rotation_degrees.x = -38.0
-	if _breaker_key_node:
-		_breaker_key_node.visible = true
-		_breaker_key_node.position = _breaker_key_pos
+	if _breaker_key_node and is_instance_valid(_breaker_key_node):
+		if _breaker_key_node.has_method("reveal_at_world_pos"):
+			_breaker_key_node.call("reveal_at_world_pos", _breaker_key_pos)
+		else:
+			_breaker_key_node.visible = true
+			_breaker_key_node.position = _breaker_key_pos
+	if _lighter_node and is_instance_valid(_lighter_node):
+		_lighter_node.visible = false
+		_lighter_node.position = _vault_pos + Vector3(-0.42, 0.10, 0.0)
+		if "carry_state" in _lighter_node:
+			_lighter_node.set("carry_state", CarryableItem.CarryState.ON_GROUND)
 	if is_instance_valid(spawned_royal_cheese):
 		spawned_royal_cheese.queue_free()
 	spawned_royal_cheese = null
@@ -231,18 +251,24 @@ func reset_puzzle_state() -> void:
 		_vault_cage_bars.visible = true
 	if _vault_cheese:
 		_vault_cheese.visible = true
+	if _vault_mode_lbl:
+		_vault_mode_lbl.text = "ONLINE\nPIN MODE"
+		_vault_mode_lbl.modulate = Color(0.45, 1.0, 0.62, 1.0)
 	if _key_node:
 		_key_node.visible = false
 
 
+func _is_carrying_key(target_key_id: String) -> bool:
+	var carried := CarryableItem.get_carried_item()
+	if carried != null and carried.is_in_group("carryable_keys"):
+		return str(carried.get("key_id")) == target_key_id
+	return false
+
+
 func _process(delta: float) -> void:
 	_spin_time += delta
-	if _key_node and _key_node.visible:
-		_key_node.rotation.y = _spin_time * 2.2
-		_key_node.position.y = _key_pos.y + sin(_spin_time * 3.5) * 0.04
-	if _breaker_key_node and _breaker_key_node.visible:
-		_breaker_key_node.rotation.y = -_spin_time * 2.0
-		_breaker_key_node.position.y = _breaker_key_pos.y + sin(_spin_time * 3.2) * 0.035
+	has_breaker_key = _is_carrying_key("breaker_key")
+	has_brass_key = _is_carrying_key("safe_key")
 	if _vault_cheese and _vault_cheese.visible:
 		_vault_cheese.rotation.y = _spin_time * 1.1
 
@@ -314,52 +340,30 @@ func _evaluate_interactions() -> void:
 				new_prompt = "[Quá cao — Kê thùng gỗ]"
 				_show_3d_prompt(_breaker_prompt_lbl, new_prompt)
 			elif breaker_locked:
-				if has_breaker_key:
+				if _is_carrying_key("breaker_key"):
 					new_prompt = "[E] Mở khóa Cầu Dao"
 					_show_3d_prompt(_breaker_prompt_lbl, new_prompt)
 					if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
 						_trigger_unlock_breaker()
 						return
 				else:
-					new_prompt = "[Khóa: Cần Chìa Cầu Dao (Bàn Sếp)]"
+					new_prompt = "[Khóa: Cần Chìa Xanh]"
 					_show_3d_prompt(_breaker_prompt_lbl, new_prompt)
 			else:
-				new_prompt = "[E] Gạt Cầu Dao (Cắt Điện)"
+				new_prompt = "[E] Gạt Cầu Dao"
 				_show_3d_prompt(_breaker_prompt_lbl, new_prompt)
 				if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
 					_trigger_cut_power()
 					return
 
-	# 2. Spare Breaker Key on MNG Office Executive Desk
-	elif not has_breaker_key and _breaker_key_node and _breaker_key_node.visible and mpos.distance_to(_breaker_key_pos) <= 1.10 and absf(mpos.y - _breaker_key_pos.y) <= 0.65:
-		var dist_bk := mpos.distance_to(_breaker_key_pos)
-		if InteractableBase.report_prompt_candidate(self, dist_bk):
-			new_prompt = "[E] Nhặt Chìa Khóa Cầu Dao"
-			_show_3d_prompt(_breaker_key_prompt_lbl, new_prompt)
-			if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
-				_trigger_pickup_breaker_key()
-				return
-
-	# 3. Brass Boss Key (spilled from the randomly assigned Dining Hall Trash Bin)
-	elif not has_brass_key and _key_node and _key_node.visible and mpos.distance_to(_key_pos) <= 1.05:
-		var dist_k := mpos.distance_to(_key_pos)
-		if InteractableBase.report_prompt_candidate(self, dist_k):
-			new_prompt = "[E] Nhặt Chìa Khóa Đồng"
-			_show_3d_prompt(_boss_key_prompt_lbl, new_prompt)
-			if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
-				_trigger_pickup_key()
-				return
-
-	# 4. 2-Layer Locked Royal Cheese Safe (separated East wall of MNG Office)
-	elif not vault_opened and mpos.distance_to(_vault_pos) <= 1.45:
+	# 2. 2-Mode Smart Royal Cheese Safe (Online = PIN Mode, Offline = Mechanical Backup Key Mode!)
+	elif not vault_opened and mpos.distance_to(_vault_pos) <= 1.55:
 		var dist_v := mpos.distance_to(_vault_pos)
 		if InteractableBase.report_prompt_candidate(self, dist_v):
-			if not power_cut and not has_brass_key:
-				new_prompt = "[Két Khóa: Cần Cắt Điện + Chìa Đồng]"
-			elif not power_cut:
-				new_prompt = "[Két Khóa: Cần Cắt Điện (Cầu Dao Kho)]"
-			elif not has_brass_key:
-				new_prompt = "[Két Khóa: Cần Chìa Đồng (Thùng Rác Phòng Ăn)]"
+			if not power_cut:
+				new_prompt = "[Két Sắt: Chế độ Online — Yêu cầu Mật Khẩu]"
+			elif not _is_carrying_key("safe_key"):
+				new_prompt = "[Két Sắt Offline — Cần Chìa Vàng]"
 			else:
 				new_prompt = "[E] Mở Két Sắt!"
 				_show_3d_prompt(_vault_prompt_lbl, new_prompt)
@@ -398,6 +402,8 @@ func _trigger_pickup_breaker_key() -> void:
 
 func _trigger_unlock_breaker() -> void:
 	breaker_locked = false
+	if _breaker_key_node and is_instance_valid(_breaker_key_node) and _breaker_key_node.has_method("consume_key"):
+		_breaker_key_node.call("consume_key")
 	if _breaker_padlock:
 		_breaker_padlock.visible = false
 	if _breaker_door_pivot:
@@ -407,7 +413,7 @@ func _trigger_unlock_breaker() -> void:
 	if am and am.has_method("play_sfx_3d"):
 		am.play_sfx_3d("breaker_clack", _breaker_pos, 10.0, -2.0, 0.05, 1.15)
 	_active_prompt = ""
-	inventory_item_consumed.emit("Chìa Khóa Cầu Dao")
+	inventory_item_consumed.emit("Chìa Xanh")
 	prompt_requested.emit("", 0.0)
 
 
@@ -441,6 +447,9 @@ func _trigger_cut_power() -> void:
 	if _vault_power_led_mat:
 		_vault_power_led_mat.albedo_color = Color(0.25, 0.95, 0.45)
 		_vault_power_led_mat.emission = Color(0.20, 0.95, 0.40)
+	if _vault_mode_lbl and not vault_opened:
+		_vault_mode_lbl.text = "OFFLINE\nKEY MODE"
+		_vault_mode_lbl.modulate = Color(1.0, 0.80, 0.25, 1.0)
 
 	power_state_changed.emit(false)
 
@@ -476,6 +485,9 @@ func _trigger_restore_power_by_chef() -> void:
 	if _vault_power_led_mat and not vault_opened:
 		_vault_power_led_mat.albedo_color = Color(1.0, 0.22, 0.12)
 		_vault_power_led_mat.emission = Color(1.0, 0.18, 0.10)
+	if _vault_mode_lbl and not vault_opened:
+		_vault_mode_lbl.text = "ONLINE\nPIN MODE"
+		_vault_mode_lbl.modulate = Color(0.45, 1.0, 0.62, 1.0)
 
 	power_state_changed.emit(true)
 	if _chef and is_instance_valid(_chef):
@@ -485,6 +497,10 @@ func _trigger_restore_power_by_chef() -> void:
 			_chef.set_blackout_active(false)
 		if _chef.has_method("on_power_restored_at_breaker"):
 			_chef.on_power_restored_at_breaker(_breaker_pos, blackout_count)
+	# WiFi Vacuum Ambush: PC hacked + power was out + Chef just restored breaker in Storage -> Robot goes berserk!
+	if _rogue_vacuum and is_instance_valid(_rogue_vacuum) and _rogue_vacuum.has_method("is_wifi_armed") and bool(_rogue_vacuum.call("is_wifi_armed")):
+		if _chef and is_instance_valid(_chef) and _chef.global_position.z < -6.2:
+			_rogue_vacuum.call("trigger_wifi_rampage", _chef)
 	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 		_mouse.camera_rig.add_trauma(0.18)
 
@@ -508,11 +524,24 @@ func _trigger_pickup_key() -> void:
 func _trigger_open_vault() -> void:
 	vault_opened = true
 	has_royal_cheese_in_bag = true
-	has_robot_battery = true
+	if _key_node and is_instance_valid(_key_node) and _key_node.has_method("consume_key"):
+		_key_node.call("consume_key")
 	if _vault_cage_bars:
 		_vault_cage_bars.visible = false
 	if _vault_cheese:
 		_vault_cheese.visible = false
+	if _vault_mode_lbl:
+		_vault_mode_lbl.text = "OPENED"
+		_vault_mode_lbl.modulate = Color(0.55, 1.0, 0.65, 1.0)
+
+	# Reveal the real CarryableItem Brass Lighter right in front of the opened Safe!
+	if _lighter_node and is_instance_valid(_lighter_node):
+		var lighter_spot := _vault_pos + Vector3(-0.52, 0.08, 0.0)
+		if _lighter_node.has_method("reveal_at_world_pos"):
+			_lighter_node.call("reveal_at_world_pos", lighter_spot)
+		else:
+			_lighter_node.global_position = lighter_spot
+			_lighter_node.visible = true
 
 	# Put Royal Cheese DIRECTLY into Mouse's Inventory (NO heavy dragging, NO red alarm, Chef doesn't know!)
 	var gm := get_node_or_null("/root/GameManager")
@@ -532,9 +561,8 @@ func _trigger_open_vault() -> void:
 		voice.call("play_cue", "royal_cheese_stolen", true)
 
 	_active_prompt = ""
-	inventory_item_consumed.emit("Chìa Khóa Đồng")
+	inventory_item_consumed.emit("Chìa Vàng")
 	inventory_item_picked.emit("👑", "Phô Mai Thượng Hạng (+3)")
-	inventory_item_picked.emit("🔋", "Pin Robot Hút Bụi")
 	prompt_requested.emit("", 0.0)
 
 
@@ -864,17 +892,16 @@ func _spawn_kitchen_puzzle_props() -> void:
 	gas.connect("back_door_busted", _on_back_door_busted)
 	_gas_canister = gas
 
-	# 6) Back Door Break Route 2 — Boss Office PC + Keyboard on enlarged 3.2m Executive Desk
+	# 6) Boss Office PC -> Arms WiFi Vacuum Robot Overdrive (no back-door bust!)
 	var pc := OFFICE_PC_SCRIPT.new() as Node3D
 	pc.name = "BossOfficePC"
 	pc.position = Vector3(11.4, 1.07, 10.45)
 	props_root.add_child(pc)
 	if _mouse != null and pc.has_method("bind_mouse"):
 		pc.call("bind_mouse", _mouse)
-	pc.connect("back_door_busted", _on_back_door_busted)
 	_office_pc = pc
 
-	# 7) Back Door Break Route 3 — Dead-Battery Vacuum Robot parked UNDER Storage Shelf 2!
+	# 7) WiFi Vacuum Robot parked UNDER Storage Shelf 2 (knocks Chef out for 3 min when PC armed + power restored!)
 	var bot := ROGUE_VACUUM_SCRIPT.new() as Node3D
 	bot.name = "StorageRogueVacuum"
 	bot.position = Vector3(9.8, 0.0, -11.90)
@@ -883,8 +910,25 @@ func _spawn_kitchen_puzzle_props() -> void:
 		bot.call("bind_mouse", _mouse)
 	if bot.has_method("bind_puzzle_system"):
 		bot.call("bind_puzzle_system", self)
-	bot.connect("back_door_busted", _on_back_door_busted)
 	_rogue_vacuum = bot
+	pc.connect("pc_wifi_armed", func():
+		if _rogue_vacuum and is_instance_valid(_rogue_vacuum) and _rogue_vacuum.has_method("arm_wifi_override"):
+			_rogue_vacuum.call("arm_wifi_override")
+	)
+
+	# 8) Lighter spawned hidden until Boss Safe is opened!
+	var lighter := LIGHTER_SCRIPT.new() as Node3D
+	lighter.name = "SafeBrassLighter"
+	lighter.position = _vault_pos + Vector3(-0.52, 0.08, 0.0)
+	lighter.visible = false
+	props_root.add_child(lighter)
+	if _mouse != null and lighter.has_method("bind_mouse"):
+		lighter.call("bind_mouse", _mouse)
+	if lighter.has_signal("item_picked_up"):
+		lighter.connect("item_picked_up", func(ic: String, lb: String): inventory_item_picked.emit(ic, lb))
+	if lighter.has_signal("item_dropped"):
+		lighter.connect("item_dropped", func(lb: String): inventory_item_consumed.emit(lb))
+	_lighter_node = lighter
 
 
 func _on_back_door_busted(method: String) -> void:
@@ -1030,50 +1074,21 @@ func _build_power_breaker() -> void:
 
 
 func _build_breaker_spare_key() -> void:
-	_breaker_key_node = Node3D.new()
-	_breaker_key_node.name = "PuzzleSpareBreakerKey"
-	_breaker_key_node.position = _breaker_key_pos
-	add_child(_breaker_key_node)
-
-	var kmat := StandardMaterial3D.new()
-	kmat.albedo_color = Color(0.56, 0.86, 1.0)
-	kmat.metallic = 0.88
-	kmat.roughness = 0.22
-	kmat.emission_enabled = true
-	kmat.emission = Color(0.42, 0.78, 1.0)
-	kmat.emission_energy_multiplier = 1.4
-
-	var bow := MeshInstance3D.new()
-	var bm := TorusMesh.new()
-	bm.inner_radius = 0.042
-	bm.outer_radius = 0.075
-	bow.mesh = bm
-	bow.position = Vector3(0.0, 0.0, -0.09)
-	bow.material_override = kmat
-	_breaker_key_node.add_child(bow)
-
-	var shaft := MeshInstance3D.new()
-	var sm := BoxMesh.new()
-	sm.size = Vector3(0.028, 0.028, 0.20)
-	shaft.mesh = sm
-	shaft.position = Vector3(0.0, 0.0, 0.04)
-	shaft.material_override = kmat
-	_breaker_key_node.add_child(shaft)
-
-	var tooth := MeshInstance3D.new()
-	var tm := BoxMesh.new()
-	tm.size = Vector3(0.065, 0.028, 0.055)
-	tooth.mesh = tm
-	tooth.position = Vector3(0.036, 0.0, 0.11)
-	tooth.material_override = kmat
-	_breaker_key_node.add_child(tooth)
-
-	var glow := OmniLight3D.new()
-	glow.light_color = Color(0.50, 0.82, 1.0)
-	glow.light_energy = 0.85
-	glow.omni_range = 2.2
-	_breaker_key_node.add_child(glow)
-	_breaker_key_prompt_lbl = _make_floating_3d_prompt(_breaker_key_node, Vector3(0.0, 0.36, 0.0))
+	var bk := KEY_CARRYABLE_SCRIPT.new() as Node3D
+	bk.name = "PuzzleSpareBreakerKey"
+	bk.set("key_id", "breaker_key")
+	bk.position = _breaker_key_pos
+	add_child(bk)
+	if _mouse != null and bk.has_method("bind_mouse"):
+		bk.call("bind_mouse", _mouse)
+	if bk.has_signal("item_picked_up"):
+		bk.connect("item_picked_up", func(ic: String, lb: String):
+			_play_first_key_voice()
+			inventory_item_picked.emit(ic, lb)
+		)
+	if bk.has_signal("item_dropped"):
+		bk.connect("item_dropped", func(lb: String): inventory_item_consumed.emit(lb))
+	_breaker_key_node = bk
 
 
 func _build_visual_power_wire() -> void:
@@ -1116,51 +1131,25 @@ func _build_visual_power_wire() -> void:
 
 
 func _build_brass_key() -> void:
-	_key_node = Node3D.new()
-	_key_node.name = "PuzzleBrassKey"
-	_key_node.position = _key_pos
-	add_child(_key_node)
-
-	var kmat := StandardMaterial3D.new()
-	kmat.albedo_color = Color(1.0, 0.80, 0.22)
-	kmat.metallic = 0.9
-	kmat.roughness = 0.2
-	kmat.emission_enabled = true
-	kmat.emission = Color(1.0, 0.72, 0.16)
-	kmat.emission_energy_multiplier = 1.4
-
-	# Key bow (ring) + shaft + teeth
-	var bow := MeshInstance3D.new()
-	var bm := TorusMesh.new()
-	bm.inner_radius = 0.045
-	bm.outer_radius = 0.08
-	bow.mesh = bm
-	bow.position = Vector3(0.0, 0.0, -0.10)
-	bow.material_override = kmat
-	_key_node.add_child(bow)
-
-	var shaft := MeshInstance3D.new()
-	var sm := BoxMesh.new()
-	sm.size = Vector3(0.03, 0.03, 0.22)
-	shaft.mesh = sm
-	shaft.position = Vector3(0.0, 0.0, 0.05)
-	shaft.material_override = kmat
-	_key_node.add_child(shaft)
-
-	var tooth := MeshInstance3D.new()
-	var tm := BoxMesh.new()
-	tm.size = Vector3(0.07, 0.03, 0.06)
-	tooth.mesh = tm
-	tooth.position = Vector3(0.04, 0.0, 0.12)
-	tooth.material_override = kmat
-	_key_node.add_child(tooth)
-
-	var glow := OmniLight3D.new()
-	glow.light_color = Color(1.0, 0.78, 0.22)
-	glow.light_energy = 0.9
-	glow.omni_range = 2.4
-	_key_node.add_child(glow)
-	_boss_key_prompt_lbl = _make_floating_3d_prompt(_key_node, Vector3(0.0, 0.36, 0.0))
+	var sk := KEY_CARRYABLE_SCRIPT.new() as Node3D
+	sk.name = "PuzzleBrassKey"
+	sk.set("key_id", "safe_key")
+	sk.position = _key_pos
+	sk.visible = false
+	add_child(sk)
+	if _mouse != null and sk.has_method("bind_mouse"):
+		sk.call("bind_mouse", _mouse)
+	if sk.has_signal("item_picked_up"):
+		sk.connect("item_picked_up", func(ic: String, lb: String):
+			_play_first_key_voice()
+			if _vault_key_led_mat:
+				_vault_key_led_mat.albedo_color = Color(0.25, 0.95, 0.45)
+				_vault_key_led_mat.emission = Color(0.20, 0.95, 0.40)
+			inventory_item_picked.emit(ic, lb)
+		)
+	if sk.has_signal("item_dropped"):
+		sk.connect("item_dropped", func(lb: String): inventory_item_consumed.emit(lb))
+	_key_node = sk
 
 
 func _make_floating_3d_prompt(parent_n: Node3D, offset: Vector3) -> Label3D:
@@ -1177,12 +1166,24 @@ func _make_floating_3d_prompt(parent_n: Node3D, offset: Vector3) -> Label3D:
 
 
 func _build_royal_cheese_vault() -> void:
-	# Heavy Metal Manager Safe ("Két Sắt Quản Lý") in MNG Office (X=14.85, Z=10.85)
+	# Heavy Metal Manager Safe ("Két Sắt Quản Lý") in MNG Office with SOLID StaticBody3D Collision Box!
 	var vault := Node3D.new()
 	vault.name = "RoyalCheeseVault"
 	vault.position = _vault_pos
 	vault.rotation_degrees.y = -90.0 # Safe front door faces West toward MNG Office room!
 	add_child(vault)
+
+	var safe_sb := StaticBody3D.new()
+	safe_sb.name = "SafeCollisionBody"
+	safe_sb.collision_layer = 1
+	safe_sb.collision_mask = 0
+	var safe_col := CollisionShape3D.new()
+	var safe_box := BoxShape3D.new()
+	safe_box.size = Vector3(0.84, 0.90, 0.76)
+	safe_col.shape = safe_box
+	safe_col.position = Vector3(0.0, 0.45, 0.0)
+	safe_sb.add_child(safe_col)
+	vault.add_child(safe_sb)
 
 	var safe_mat := StandardMaterial3D.new()
 	safe_mat.albedo_color = Color(0.20, 0.22, 0.25)
@@ -1305,4 +1306,14 @@ func _build_royal_cheese_vault() -> void:
 	vlight.light_energy = 1.0
 	vlight.omni_range = 2.6
 	vault.add_child(vlight)
+
+	_vault_mode_lbl = Label3D.new()
+	_vault_mode_lbl.name = "SafeModeScreen"
+	_vault_mode_lbl.position = Vector3(0.0, 0.72, 0.40)
+	_vault_mode_lbl.text = "ONLINE\nPIN MODE"
+	_vault_mode_lbl.font_size = 18
+	_vault_mode_lbl.pixel_size = 0.0020
+	_vault_mode_lbl.modulate = Color(0.45, 1.0, 0.62, 1.0)
+	vault.add_child(_vault_mode_lbl)
+
 	_vault_prompt_lbl = _make_floating_3d_prompt(vault, Vector3(0.0, 1.18, 0.0))

@@ -858,8 +858,8 @@ func _build_kitchen_room() -> void:
 
 	# Enlarged Full-Size Vintage Retro Fridge on Kitchen East Wall (unscaled 2.50m * 1.12 = 2.80m tall right under High Ceiling Vent!)
 	_spawn_kaykit_model(root, "fridge_A.gltf", Vector3(14.96, 0.0, -4.15), -90.0, 1.12, true)
-	# Eye-level Diegetic "PLAN TODAY" Note pinned cleanly onto the Upper Fridge Door (zero clipping!)
-	_add_eye_level_note(root, Vector3(13.84, 1.88, -3.92), Vector3(0.0, -90.0, 0.0), "PLAN TODAY:\n1. Check Storage\n2. Cook & 'taste'\n3. Find Boss's Key\n(Spare Breaker Key\nin Boss's Office)")
+	# Eye-level Diegetic "PLAN TODAY" Note pinned cleanly onto the Upper Fridge Door (subtle, non-spoiler!)
+	_add_eye_level_note(root, Vector3(13.84, 1.88, -3.92), Vector3(0.0, -90.0, 0.0), "LỊCH CA TỐI:\n1. Kiểm tra Kho\n2. Nếm nồi lẩu\n3. Dọn dẹp sảnh\n4. Báo cáo Sếp")
 	# Framed Diffusion Portrait Painting of the Proud Chef on Kitchen West-North Wall!
 	_add_framed_decal(root, "res://assets/decals/chef_portrait_frame.jpg", Vector3(2.22, 2.25, -5.2), Vector3(0.0, 90.0, 0.0), Vector2(0.88, 1.15))
 

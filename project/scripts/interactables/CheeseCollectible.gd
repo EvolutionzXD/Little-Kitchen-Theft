@@ -151,10 +151,7 @@ func _process(delta: float) -> void:
 
 	if dist <= interact_radius:
 		_showing_prompt = true
-		if is_poisoned and _poison_revealed:
-			prompt_requested.emit("☠ [E] Eat (Poison!)", 0.0)
-		else:
-			prompt_requested.emit("[E] Eat", 0.0)
+		prompt_requested.emit("[E] Eat", 0.0)
 		if Input.is_action_just_pressed("interact"):
 			collect()
 	else:

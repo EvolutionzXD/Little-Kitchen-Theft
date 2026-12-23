@@ -84,6 +84,24 @@ func _process(delta: float) -> void:
 			_close_door()
 
 
+func play_door_bang_hit() -> void:
+	## Heavy pounding impact against a jammed/closed wooden door (visual rattle + deep 3D thud SFX!).
+	if is_smashed:
+		return
+	if hinge_left:
+		var tw := create_tween()
+		tw.tween_property(hinge_left, "rotation_degrees:y", 6.5, 0.06).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(hinge_left, "rotation_degrees:y", -4.0, 0.07).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(hinge_left, "rotation_degrees:y", 0.0, 0.08).set_trans(Tween.TRANS_SINE)
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("door_bang", global_position, 22.0, 4.0, 0.02, randf_range(0.86, 1.06))
+		am.play_sfx_3d("prop_crash", global_position, 18.0, -3.0, 0.02, randf_range(0.58, 0.72))
+	var bus := get_node_or_null("/root/SoundEventBus")
+	if bus and bus.has_method("emit_sound"):
+		bus.emit_sound(global_position, 16.0, 2.6, "door_bang")
+
+
 func smash_door_open() -> void:
 	# Violently shatters a jammed door into flying wooden splinters (used when nauseous Chef busts Men's WC!)
 	if is_smashed:

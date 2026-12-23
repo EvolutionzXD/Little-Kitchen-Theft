@@ -278,6 +278,7 @@ func reset_intro() -> void:
 
 
 func _ready() -> void:
+	add_to_group("alley_intro_sequence")
 	if ResourceLoader.exists("res://assets/sprites/chef_angry_scold_5dir.png"):
 		_chef_angry_5dir_tex = load("res://assets/sprites/chef_angry_scold_5dir.png") as Texture2D
 	if ResourceLoader.exists("res://assets/sprites/chef_angry_scold.png"):
@@ -301,7 +302,6 @@ func _ready() -> void:
 		_chef.set_ai_active(false)
 	call_deferred("_set_dining_hall_lights", false)
 	call_deferred("_set_janitor_closet_lights", false)
-	call_deferred("_set_alley_crickets_active", true)
 
 
 func try_receive_pebble(pebble: Node3D) -> bool:

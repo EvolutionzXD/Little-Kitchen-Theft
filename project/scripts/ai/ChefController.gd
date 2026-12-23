@@ -208,6 +208,10 @@ var _hide_target_pos: Vector3 = Vector3.ZERO
 var _hold_timer: float = 0.0
 var _is_banana_slip_stun: bool = false
 var _banana_slip_duration: float = 3.5
+var _wifi_knockout_active: bool = false
+var _wifi_knockout_duration: float = 180.0
+var _dizzy_stars_root: Node3D = null
+var _dizzy_star_t: float = 0.0
 var _stun_timer: float = 0.0
 var _alert_flash_mode: String = ""
 
@@ -286,6 +290,10 @@ var _nausea_active: bool = false
 var _nausea_stage: int = 0
 var _nausea_timer: float = 0.0
 var _nausea_stage_elapsed: float = 0.0
+var _nausea_bang_count: int = 0
+var _nausea_hotpot_ref: Node3D = null
+const NAUSEA_TASTE_DURATION: float = 2.4
+const NAUSEA_DOOR_BANG_DURATION: float = 2.2
 const NAUSEA_WC_DURATION: float = 30.0
 var _vomit_sprite: Sprite3D = null
 var _broom_sprite: Sprite3D = null
@@ -297,6 +305,8 @@ var _flashlight: SpotLight3D = null
 var _cleanup_type: String = ""
 var _cleanup_stage: int = 0
 var _cleanup_timer: float = 0.0
+var _cleanup_stage_elapsed: float = 0.0
+var _cleanup_stuck_timer: float = 0.0
 var _cleanup_target_node: Node3D = null
 
 
@@ -373,9 +383,16 @@ func _on_game_run_reset() -> void:
 	_nausea_stage = 0
 	_nausea_timer = 0.0
 	_nausea_stage_elapsed = 0.0
+	_nausea_bang_count = 0
+	_nausea_hotpot_ref = null
+	_wifi_knockout_active = false
+	_is_banana_slip_stun = false
+	_set_dizzy_stars_visible(false)
 	_cleanup_type = ""
 	_cleanup_stage = 0
 	_cleanup_timer = 0.0
+	_cleanup_stage_elapsed = 0.0
+	_cleanup_stuck_timer = 0.0
 	_cleanup_target_node = null
 	if _vomit_sprite and is_instance_valid(_vomit_sprite):
 		_vomit_sprite.visible = false
@@ -688,7 +705,8 @@ func _physics_process(delta: float) -> void:
 	if _update_hotpot_nausea(delta):
 		_update_footstep_rumble(delta)
 		return
-	evaluate_vision(delta)
+	if not _wifi_knockout_active:
+		evaluate_vision(delta)
 	if _update_mess_cleanup(delta):
 		_update_footstep_rumble(delta)
 		return
@@ -743,11 +761,36 @@ func _update_hotpot_nausea(delta: float) -> bool:
 			return false
 		var dist_xz := Vector2(global_position.x - hotpot.global_position.x, global_position.z - hotpot.global_position.z).length()
 		if dist_xz <= 2.35:
-			hotpot.call("consume_sabotage_after_taste")
 			_nausea_active = true
-			_nausea_stage = 0
+			_nausea_hotpot_ref = hotpot
+			_nausea_stage = -1 # Stage -1: Stand & savor/taste the hotpot first!
 			_nausea_timer = 0.0
 			_nausea_stage_elapsed = 0.0
+			_nausea_bang_count = 0
+			return true
+		return false
+
+	_nausea_stage_elapsed += delta
+
+	# Stage -1: Pause beside the hotpot and taste/savor for 2.4s before realizing it's sabotaged!
+	if _nausea_stage == -1:
+		velocity = Vector3.ZERO
+		actual_horizontal_speed = 0.0
+		if _nausea_hotpot_ref and is_instance_valid(_nausea_hotpot_ref):
+			_face_position_xz(_nausea_hotpot_ref.global_position, delta)
+		if billboard:
+			billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
+			billboard.set_posture_pose("HIDE_TELEGRAPH")
+		if _nausea_timer == 0.0:
+			var am_taste := get_node_or_null("/root/AudioManager")
+			if am_taste and am_taste.has_method("play_sfx_3d"):
+				am_taste.play_sfx_3d("chef_mutter", global_position, 10.0, -4.0, 0.2, 1.05)
+		_nausea_timer += delta
+		if _nausea_timer >= NAUSEA_TASTE_DURATION:
+			if billboard:
+				billboard.set_posture_pose("NORMAL")
+			if _nausea_hotpot_ref and is_instance_valid(_nausea_hotpot_ref) and _nausea_hotpot_ref.has_method("consume_sabotage_after_taste"):
+				_nausea_hotpot_ref.call("consume_sabotage_after_taste")
 			add_annoyance_delta(2.0, "Nồi lẩu bị bỏ rác")
 			var nausea_line := _get_json_dialogue_str("chef_hotpot_nausea", "ỌE!! Cái nồi lẩu có vị gì thế này?! Nhà vệ sinh đâu?!")
 			nausea_line = nausea_line.replace("Đầu bếp: ", "")
@@ -758,41 +801,71 @@ func _update_hotpot_nausea(delta: float) -> bool:
 				var hud := get_tree().get_first_node_in_group("hud")
 				if hud and hud.has_method("show_notification"):
 					hud.call("show_notification", "Đầu bếp: " + nausea_line, 3.5)
-			return true
-		return false
-
-	_nausea_stage_elapsed += delta
-
-	# Stage 0: Sprint to jammed Men's WC door (6.9, 0.0, 5.15) and smash it open
-	if _nausea_stage == 0:
-		var wc_front := Vector3(6.9, 0.0, 5.15)
-		var d_front := Vector2(global_position.x - wc_front.x, global_position.z - wc_front.z).length()
-		move_toward_target(wc_front, run_speed * 1.15, delta, ChefBillboard.AnimState.RUN, false)
-		if d_front <= 1.20 or _nausea_stage_elapsed >= 10.0:
-			if d_front > 1.35:
-				# Guarantee Chef is directly in front of Men's WC (Room Right) before smashing, never Room Left!
-				global_position = wc_front
-			for d in get_tree().get_nodes_in_group("room_doors"):
-				if is_instance_valid(d) and d.name == "Door_Restroom_Right" and d.has_method("smash_door_open"):
-					d.call("smash_door_open")
-			_cached_2d_path.clear()
-			_cached_2d_path_idx = 0
-			if _mouse and is_instance_valid(_mouse) and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
-				_mouse.camera_rig.add_trauma(0.48)
-			_nausea_stage = 1
+			_nausea_stage = 0
 			_nausea_timer = 0.0
 			_nausea_stage_elapsed = 0.0
 		return true
 
-	# Stage 1: Rush STRAIGHT through smashed Door_Restroom_Right (X=6.9) to Men's WC toilet & vomit for 30s
+	# Stage 0: Sprint to jammed Men's WC door (6.9, 0.0, 5.15)
+	if _nausea_stage == 0:
+		var wc_front := Vector3(6.9, 0.0, 5.15)
+		var d_front := Vector2(global_position.x - wc_front.x, global_position.z - wc_front.z).length()
+		move_toward_target(wc_front, run_speed * 1.15, delta, ChefBillboard.AnimState.RUN, false)
+		if d_front <= 1.25 or _nausea_stage_elapsed >= 10.0:
+			if d_front > 1.35:
+				global_position = wc_front
+			_nausea_stage = 1
+			_nausea_timer = 0.0
+			_nausea_stage_elapsed = 0.0
+			_nausea_bang_count = 0
+		return true
+
+	# Stage 1: Stand at jammed Men's WC door & bang it 3 loud times over 2.2s before smashing open!
 	if _nausea_stage == 1:
+		velocity = Vector3.ZERO
+		actual_horizontal_speed = 0.0
+		_face_position_xz(Vector3(6.9, 0.0, 6.2), delta)
+		if billboard:
+			billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
+		var right_door: Node = null
+		for d in get_tree().get_nodes_in_group("room_doors"):
+			if is_instance_valid(d) and d.name == "Door_Restroom_Right":
+				right_door = d
+				break
+		# If door is already smashed from an earlier cycle, skip straight inside!
+		if right_door != null and bool(right_door.get("is_smashed")):
+			_nausea_stage = 2
+			_nausea_timer = 0.0
+			_nausea_stage_elapsed = 0.0
+			return true
+		var bang_times: Array[float] = [0.05, 0.75, 1.45]
+		if _nausea_bang_count < bang_times.size() and _nausea_timer >= bang_times[_nausea_bang_count]:
+			_nausea_bang_count += 1
+			if right_door != null and right_door.has_method("play_door_bang_hit"):
+				right_door.call("play_door_bang_hit")
+			if _mouse and is_instance_valid(_mouse) and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+				_mouse.camera_rig.add_trauma(0.22)
+		_nausea_timer += delta
+		if _nausea_timer >= NAUSEA_DOOR_BANG_DURATION:
+			if right_door != null and right_door.has_method("smash_door_open"):
+				right_door.call("smash_door_open")
+			_cached_2d_path.clear()
+			_cached_2d_path_idx = 0
+			if _mouse and is_instance_valid(_mouse) and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+				_mouse.camera_rig.add_trauma(0.52)
+			_nausea_stage = 2
+			_nausea_timer = 0.0
+			_nausea_stage_elapsed = 0.0
+		return true
+
+	# Stage 2: Rush STRAIGHT through smashed Door_Restroom_Right (X=6.9) to Men's WC toilet & vomit for 30s
+	if _nausea_stage == 2:
 		var wc_toilet := Vector3(6.85, 0.0, 10.35)
 		var d_in := Vector2(global_position.x - wc_toilet.x, global_position.z - wc_toilet.z).length()
 		var in_right_wc_lane := global_position.x >= 5.55 and global_position.x <= 8.20
 		var reached_vomit_spot := (d_in <= 0.85 and in_right_wc_lane) or (in_right_wc_lane and global_position.z >= 7.6 and _nausea_stage_elapsed >= 4.0) or (_nausea_stage_elapsed >= 7.0)
 		if not reached_vomit_spot:
 			if in_right_wc_lane and global_position.z >= 4.4:
-				# Drive directly through smashed Door_Restroom_Right corridor so A* never detours into Door_Restroom_Left!
 				var waypoint := Vector3(6.9, 0.0, 6.9) if global_position.z < 6.6 else wc_toilet
 				_move_direct_wc_corridor(waypoint, run_speed * 0.95, delta, ChefBillboard.AnimState.RUN)
 			else:
@@ -814,12 +887,12 @@ func _update_hotpot_nausea(delta: float) -> bool:
 					_vomit_sprite.visible = false
 				if billboard:
 					billboard.visible = true
-				_nausea_stage = 2
+				_nausea_stage = 3
 				_nausea_stage_elapsed = 0.0
 		return true
 
-	# Stage 2: Explicitly walk STRAIGHT back OUT through Door_Restroom_Right (X=6.9) into the hallway!
-	if _nausea_stage == 2:
+	# Stage 3: Explicitly walk STRAIGHT back OUT through Door_Restroom_Right (X=6.9) into the hallway!
+	if _nausea_stage == 3:
 		var wc_exit := Vector3(6.9, 0.0, 4.9)
 		if global_position.z > 5.45 and _nausea_stage_elapsed < 4.5:
 			if global_position.x >= 5.55 and global_position.x <= 8.20:
@@ -835,6 +908,7 @@ func _update_hotpot_nausea(delta: float) -> bool:
 			_nausea_stage = 0
 			_nausea_timer = 0.0
 			_nausea_stage_elapsed = 0.0
+			_nausea_hotpot_ref = null
 			if _vomit_sprite:
 				_vomit_sprite.visible = false
 			if billboard:
@@ -1052,9 +1126,11 @@ func _update_mess_cleanup(delta: float) -> bool:
 					_cleanup_type = "plant_broom"
 					_cleanup_stage = 0
 					_cleanup_timer = 0.0
+					_cleanup_stage_elapsed = 0.0
+					_cleanup_stuck_timer = 0.0
 					_cleanup_target_node = p as Node3D
 					return true
-		# 2. Spot tipped trash bin within 5.5m -> annoyed (+0.8) & bend over to pick up!
+		# 2. Spot tipped trash bin within 5.5m -> annoyed (+0.8) & fetch cleaning gear from Storage before cleaning!
 		for b in get_tree().get_nodes_in_group("tipping_trash_bins"):
 			if is_instance_valid(b) and b is Node3D and bool(b.get("is_tipped")) and not bool(b.get("chef_noticed")):
 				var d := Vector2(global_position.x - (b as Node3D).global_position.x, global_position.z - (b as Node3D).global_position.z).length()
@@ -1064,6 +1140,8 @@ func _update_mess_cleanup(delta: float) -> bool:
 					_cleanup_type = "trash_bend"
 					_cleanup_stage = 0
 					_cleanup_timer = 0.0
+					_cleanup_stage_elapsed = 0.0
+					_cleanup_stuck_timer = 0.0
 					_cleanup_target_node = b as Node3D
 					return true
 		# 3. Spot displaced Gas Canister when lights are ON -> put it back beside the Stove!
@@ -1074,6 +1152,8 @@ func _update_mess_cleanup(delta: float) -> bool:
 					_cleanup_type = "gas_return"
 					_cleanup_stage = 0
 					_cleanup_timer = 0.0
+					_cleanup_stage_elapsed = 0.0
+					_cleanup_stuck_timer = 0.0
 					_cleanup_target_node = g as Node3D
 					return true
 		# 4. Restock exploded Gas Canister after 30s -> fetch a spare from Storage & place beside Stove!
@@ -1082,34 +1162,54 @@ func _update_mess_cleanup(delta: float) -> bool:
 				_cleanup_type = "gas_restock"
 				_cleanup_stage = 0
 				_cleanup_timer = 0.0
+				_cleanup_stage_elapsed = 0.0
+				_cleanup_stuck_timer = 0.0
 				_cleanup_target_node = g as Node3D
 				return true
 		return false
 
-	# Active cleanup chore execution (Stage 3/4 of plant_broom don't require a target node!)
-	if _cleanup_type != "plant_broom" or _cleanup_stage < 3:
+	# Active cleanup chore execution (Stage 3/4 of plant_broom & Stage 3 of trash_bend don't require a target node!)
+	var target_optional := (_cleanup_type == "plant_broom" and _cleanup_stage >= 3) or (_cleanup_type == "trash_bend" and _cleanup_stage >= 3)
+	if not target_optional:
 		if _cleanup_target_node == null or not is_instance_valid(_cleanup_target_node):
-			_cleanup_type = ""
-			_clear_broom_visual()
-			_set_carried_gas_visual(false)
+			_abort_cleanup_chore()
 			return false
 
+	_cleanup_stage_elapsed += delta
+	if actual_horizontal_speed < 0.12 and velocity.length_squared() > 0.01:
+		_cleanup_stuck_timer += delta
+	else:
+		_cleanup_stuck_timer = maxf(_cleanup_stuck_timer - delta * 2.0, 0.0)
+
+	# Unified walkable Storage tool pickup point right outside Janitor Closet (never gets wedged in doorway!)
+	var storage_tool_pt := Vector3(3.2, 0.0, -10.8)
+
 	if _cleanup_type == "plant_broom":
-		var janitor_pt := Vector3(1.2, 0.0, -11.0)
 		if _cleanup_stage == 0:
-			# Walk to Janitor Closet to fetch broom!
-			move_toward_target(janitor_pt, walk_speed * 1.1, delta, ChefBillboard.AnimState.WALK, false)
-			if Vector2(global_position.x - janitor_pt.x, global_position.z - janitor_pt.z).length() <= 1.25:
+			# Walk into Storage/Janitor corner to fetch broom (gives observant player a chance to sneak!)
+			move_toward_target(storage_tool_pt, walk_speed * 1.1, delta, ChefBillboard.AnimState.WALK, false)
+			var dist_j := Vector2(global_position.x - storage_tool_pt.x, global_position.z - storage_tool_pt.z).length()
+			if dist_j <= 1.55 or _cleanup_stage_elapsed >= 14.0 or _cleanup_stuck_timer >= 4.0:
 				_cleanup_stage = 1
 				_cleanup_timer = 0.0
+				_cleanup_stage_elapsed = 0.0
+				_cleanup_stuck_timer = 0.0
 		elif _cleanup_stage == 1:
-			# Walk to broken plant carrying 8-dir Diffusion broom!
+			# Walk to broken plant carrying 8-dir broom
 			var tpos := _cleanup_target_node.global_position
 			move_toward_target(tpos, walk_speed * 1.05, delta, ChefBillboard.AnimState.WALK, false)
 			_update_broom_8dir_anim(delta)
-			if Vector2(global_position.x - tpos.x, global_position.z - tpos.z).length() <= 1.15:
+			var dist_p := Vector2(global_position.x - tpos.x, global_position.z - tpos.z).length()
+			if dist_p <= 1.65 or (_cleanup_stage_elapsed >= 14.0 and dist_p <= 3.2) or _cleanup_stuck_timer >= 4.0:
 				_cleanup_stage = 2
 				_cleanup_timer = 0.0
+				_cleanup_stage_elapsed = 0.0
+				_cleanup_stuck_timer = 0.0
+			elif _cleanup_stage_elapsed >= 16.0:
+				if _cleanup_target_node.has_method("clean_up_by_chef"):
+					_cleanup_target_node.call("clean_up_by_chef")
+				_abort_cleanup_chore()
+				return false
 		elif _cleanup_stage == 2:
 			velocity = Vector3.ZERO
 			actual_horizontal_speed = 0.0
@@ -1123,48 +1223,66 @@ func _update_mess_cleanup(delta: float) -> bool:
 					_cleanup_target_node = next_broken
 					_cleanup_stage = 1
 					_cleanup_timer = 0.0
+					_cleanup_stage_elapsed = 0.0
+					_cleanup_stuck_timer = 0.0
 				else:
-					# Keep broom & inspect around Kitchen/Dining before putting it away!
 					_cleanup_target_node = null
 					_cleanup_stage = 3
 					_cleanup_timer = 0.0
+					_cleanup_stage_elapsed = 0.0
+					_cleanup_stuck_timer = 0.0
 		elif _cleanup_stage == 3:
-			# Patrol sweep with broom checking Kitchen & Dining Hall for any remaining mess!
-			var inspect_pts: Array[Vector3] = [Vector3(8.5, 0.0, -2.5), Vector3(-5.5, 0.0, -1.0)]
-			var idx := 0 if _cleanup_timer < 1.0 else 1
-			var pt: Vector3 = inspect_pts[idx]
-			move_toward_target(pt, walk_speed * 0.95, delta, ChefBillboard.AnimState.WALK, false)
+			# Brief sweep check then return broom to Storage (timeout-guarded!)
+			var inspect_pt := Vector3(8.5, 0.0, -2.5)
+			move_toward_target(inspect_pt, walk_speed * 0.95, delta, ChefBillboard.AnimState.WALK, false)
 			_update_broom_8dir_anim(delta)
 			var spotted := _find_next_broken_plant()
 			if spotted != null:
 				_cleanup_target_node = spotted
 				_cleanup_stage = 1
 				_cleanup_timer = 0.0
+				_cleanup_stage_elapsed = 0.0
+				_cleanup_stuck_timer = 0.0
 				return true
-			if Vector2(global_position.x - pt.x, global_position.z - pt.z).length() <= 1.35:
-				if idx == 0:
-					_cleanup_timer = 1.5
-				else:
-					_cleanup_stage = 4
-					_cleanup_timer = 0.0
+			if Vector2(global_position.x - inspect_pt.x, global_position.z - inspect_pt.z).length() <= 1.65 or _cleanup_stage_elapsed >= 10.0 or _cleanup_stuck_timer >= 3.5:
+				_cleanup_stage = 4
+				_cleanup_timer = 0.0
+				_cleanup_stage_elapsed = 0.0
+				_cleanup_stuck_timer = 0.0
 		elif _cleanup_stage == 4:
-			# All clean -> Walk back to Janitor Closet to put the broom away!
-			move_toward_target(janitor_pt, walk_speed * 1.0, delta, ChefBillboard.AnimState.WALK, false)
+			# Return broom to Storage/Janitor corner -> finish cleanly!
+			move_toward_target(storage_tool_pt, walk_speed * 1.0, delta, ChefBillboard.AnimState.WALK, false)
 			_update_broom_8dir_anim(delta)
-			if Vector2(global_position.x - janitor_pt.x, global_position.z - janitor_pt.z).length() <= 1.30:
-				_cleanup_type = ""
-				_cleanup_target_node = null
-				_clear_broom_visual()
+			if Vector2(global_position.x - storage_tool_pt.x, global_position.z - storage_tool_pt.z).length() <= 1.65 or _cleanup_stage_elapsed >= 14.0 or _cleanup_stuck_timer >= 4.0:
+				_abort_cleanup_chore()
 		return true
 
 	if _cleanup_type == "trash_bend":
-		var tpos := _cleanup_target_node.global_position
 		if _cleanup_stage == 0:
-			move_toward_target(tpos, walk_speed * 1.05, delta, ChefBillboard.AnimState.WALK, false)
-			if Vector2(global_position.x - tpos.x, global_position.z - tpos.z).length() <= 1.15:
+			# Habit: Chef walks into Storage first to fetch trash bag/broom before cleaning tipped bin!
+			move_toward_target(storage_tool_pt, walk_speed * 1.08, delta, ChefBillboard.AnimState.WALK, false)
+			if Vector2(global_position.x - storage_tool_pt.x, global_position.z - storage_tool_pt.z).length() <= 1.55 or _cleanup_stage_elapsed >= 14.0 or _cleanup_stuck_timer >= 4.0:
 				_cleanup_stage = 1
 				_cleanup_timer = 0.0
-		else:
+				_cleanup_stage_elapsed = 0.0
+				_cleanup_stuck_timer = 0.0
+		elif _cleanup_stage == 1:
+			var tpos := _cleanup_target_node.global_position
+			move_toward_target(tpos, walk_speed * 1.05, delta, ChefBillboard.AnimState.WALK, false)
+			_update_broom_8dir_anim(delta)
+			var dist_b := Vector2(global_position.x - tpos.x, global_position.z - tpos.z).length()
+			if dist_b <= 1.65 or (_cleanup_stage_elapsed >= 14.0 and dist_b <= 3.4) or _cleanup_stuck_timer >= 4.0:
+				_clear_broom_visual()
+				_cleanup_stage = 2
+				_cleanup_timer = 0.0
+				_cleanup_stage_elapsed = 0.0
+				_cleanup_stuck_timer = 0.0
+			elif _cleanup_stage_elapsed >= 16.0:
+				if _cleanup_target_node.has_method("clean_up_by_chef"):
+					_cleanup_target_node.call("clean_up_by_chef")
+				_abort_cleanup_chore()
+				return false
+		elif _cleanup_stage == 2:
 			velocity = Vector3.ZERO
 			actual_horizontal_speed = 0.0
 			if billboard:
@@ -1175,25 +1293,33 @@ func _update_mess_cleanup(delta: float) -> bool:
 					billboard.set_posture_pose("NORMAL")
 				if _cleanup_target_node.has_method("clean_up_by_chef"):
 					_cleanup_target_node.call("clean_up_by_chef")
-				_cleanup_type = ""
 				_cleanup_target_node = null
+				_cleanup_stage = 3
+				_cleanup_timer = 0.0
+				_cleanup_stage_elapsed = 0.0
+				_cleanup_stuck_timer = 0.0
+		elif _cleanup_stage == 3:
+			# Walk back to Storage to put cleaning tools away (timeout-guarded!)
+			move_toward_target(storage_tool_pt, walk_speed * 1.0, delta, ChefBillboard.AnimState.WALK, false)
+			_update_broom_8dir_anim(delta)
+			if Vector2(global_position.x - storage_tool_pt.x, global_position.z - storage_tool_pt.z).length() <= 1.65 or _cleanup_stage_elapsed >= 14.0 or _cleanup_stuck_timer >= 4.0:
+				_abort_cleanup_chore()
 		return true
 
 	if _cleanup_type == "gas_return":
 		var tpos := _cleanup_target_node.global_position
 		move_toward_target(tpos, walk_speed * 1.1, delta, ChefBillboard.AnimState.WALK, false)
-		if Vector2(global_position.x - tpos.x, global_position.z - tpos.z).length() <= 1.2:
+		if Vector2(global_position.x - tpos.x, global_position.z - tpos.z).length() <= 1.50 or _cleanup_stage_elapsed >= 14.0 or _cleanup_stuck_timer >= 4.0:
 			if _cleanup_target_node.has_method("return_to_stove_by_chef"):
 				_cleanup_target_node.call("return_to_stove_by_chef")
-			_cleanup_type = ""
-			_cleanup_target_node = null
+			_abort_cleanup_chore()
 		return true
 
 	if _cleanup_type == "gas_restock":
 		if _cleanup_stage == 0:
-			# Walk to Storage room to pick up a spare gas canister
 			var storage_pt := Vector3(12.6, 0.0, -8.8)
-			if Vector2(global_position.x - storage_pt.x, global_position.z - storage_pt.z).length() > 1.25:
+			var d_st := Vector2(global_position.x - storage_pt.x, global_position.z - storage_pt.z).length()
+			if d_st > 1.50 and _cleanup_stage_elapsed < 14.0 and _cleanup_stuck_timer < 4.0:
 				move_toward_target(storage_pt, walk_speed * 1.1, delta, ChefBillboard.AnimState.WALK, false)
 			else:
 				velocity = Vector3.ZERO
@@ -1203,26 +1329,39 @@ func _update_mess_cleanup(delta: float) -> bool:
 					_set_carried_gas_visual(true)
 					_cleanup_stage = 1
 					_cleanup_timer = 0.0
+					_cleanup_stage_elapsed = 0.0
+					_cleanup_stuck_timer = 0.0
 		elif _cleanup_stage == 1:
-			# Carry the new gas canister back to its original spot beside the Stove
 			var origin_pt: Vector3 = Vector3(10.85, 0.0, -5.85)
 			if _cleanup_target_node.has_method("get_origin_pos"):
 				origin_pt = _cleanup_target_node.call("get_origin_pos") as Vector3
 			_set_carried_gas_visual(true)
-			if Vector2(global_position.x - origin_pt.x, global_position.z - origin_pt.z).length() > 1.35:
+			var d_or := Vector2(global_position.x - origin_pt.x, global_position.z - origin_pt.z).length()
+			if d_or > 1.55 and _cleanup_stage_elapsed < 14.0 and _cleanup_stuck_timer < 4.0:
 				move_toward_target(origin_pt, walk_speed * 1.0, delta, ChefBillboard.AnimState.WALK, false)
 			else:
 				velocity = Vector3.ZERO
 				actual_horizontal_speed = 0.0
 				_cleanup_timer += delta
 				if _cleanup_timer >= 0.4:
-					_set_carried_gas_visual(false)
 					if _cleanup_target_node.has_method("restock_by_chef"):
 						_cleanup_target_node.call("restock_by_chef")
-					_cleanup_type = ""
-					_cleanup_target_node = null
+					_abort_cleanup_chore()
 		return true
 	return false
+
+
+func _abort_cleanup_chore() -> void:
+	_cleanup_type = ""
+	_cleanup_stage = 0
+	_cleanup_timer = 0.0
+	_cleanup_stage_elapsed = 0.0
+	_cleanup_stuck_timer = 0.0
+	_cleanup_target_node = null
+	_clear_broom_visual()
+	_set_carried_gas_visual(false)
+	if billboard:
+		billboard.set_posture_pose("NORMAL")
 
 
 func _step_annoyance_tracking(delta: float) -> void:
@@ -2258,9 +2397,79 @@ func trigger_banana_slip(duration: float = 3.5) -> void:
 		_mouse.camera_rig.add_trauma(0.45)
 
 
+func knockout_by_wifi_robot(duration_sec: float = 180.0) -> void:
+	## WiFi Vacuum Robot slams into Chef -> knocked out flat with spinning dizzy stars for 3 minutes (180s)!
+	_abort_cleanup_chore()
+	_nausea_active = false
+	_wifi_knockout_active = true
+	_wifi_knockout_duration = maxf(duration_sec, 10.0)
+	_is_banana_slip_stun = false
+	_stun_timer = 0.0
+	velocity = Vector3.ZERO
+	actual_horizontal_speed = 0.0
+	if _suspicion:
+		_suspicion.cool_down_to_patrol()
+		_suspicion.clear_investigation_targets()
+	transition_to(AIState.STUNNED)
+	if billboard:
+		billboard.visible = true
+		billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
+		billboard.set_posture_pose("SLIP_FALL")
+	_set_dizzy_stars_visible(true)
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("prop_crash", global_position, 22.0, 4.0, 0.05, 0.72)
+	if _mouse and is_instance_valid(_mouse) and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+		_mouse.camera_rig.add_trauma(0.65)
+
+
+func _set_dizzy_stars_visible(show_stars: bool) -> void:
+	if not show_stars:
+		if _dizzy_stars_root and is_instance_valid(_dizzy_stars_root):
+			_dizzy_stars_root.visible = false
+		return
+	if _dizzy_stars_root == null or not is_instance_valid(_dizzy_stars_root):
+		_dizzy_stars_root = Node3D.new()
+		_dizzy_stars_root.name = "ChefDizzyStars"
+		_dizzy_stars_root.position = Vector3(0.0, 1.35, 0.0)
+		var smat := StandardMaterial3D.new()
+		smat.albedo_color = Color(1.0, 0.88, 0.20)
+		smat.emission_enabled = true
+		smat.emission = Color(1.0, 0.80, 0.12)
+		smat.emission_energy_multiplier = 2.4
+		for i in 4:
+			var star := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.11, 0.11, 0.11)
+			star.mesh = bm
+			var ang := float(i) * TAU / 4.0
+			star.position = Vector3(cos(ang) * 0.42, 0.0, sin(ang) * 0.42)
+			star.rotation_degrees = Vector3(45.0, float(i) * 45.0, 45.0)
+			star.material_override = smat
+			_dizzy_stars_root.add_child(star)
+		add_child(_dizzy_stars_root)
+	_dizzy_stars_root.visible = true
+
+
 func _process_stunned(delta: float) -> void:
 	stop_moving(delta)
 	_stun_timer += delta
+	if _wifi_knockout_active:
+		if billboard:
+			billboard.set_posture_pose("SLIP_FALL")
+		_dizzy_star_t += delta
+		if _dizzy_stars_root and is_instance_valid(_dizzy_stars_root):
+			_dizzy_stars_root.visible = true
+			_dizzy_stars_root.rotation.y += delta * 3.8
+			_dizzy_stars_root.position.y = 1.30 + sin(_dizzy_star_t * 3.2) * 0.08
+		set_alert_flash("", 0.0)
+		if _stun_timer >= _wifi_knockout_duration:
+			_wifi_knockout_active = false
+			_set_dizzy_stars_visible(false)
+			if billboard:
+				billboard.set_posture_pose("NORMAL")
+			transition_to(AIState.PATROL)
+		return
 	if billboard:
 		billboard.set_posture_pose("SLIP_FALL" if _is_banana_slip_stun else "STUNNED")
 	set_alert_flash("🍌 TRƯỢT NGÃ!" if _is_banana_slip_stun else "", 0.2 if _is_banana_slip_stun else 0.0)

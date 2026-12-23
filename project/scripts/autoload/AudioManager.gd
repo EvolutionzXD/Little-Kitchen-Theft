@@ -62,6 +62,7 @@ var _bgm_players: Dictionary = {}
 var _bgm_target_weights: Dictionary = {"patrol": 0.0, "tension": 0.0, "chase": 0.0}
 var _bgm_current_weights: Dictionary = {"patrol": 0.0, "tension": 0.0, "chase": 0.0}
 var _bgm_started: bool = false
+var _adaptive_bgm_enabled: bool = false
 
 var _heartbeat_timer: float = 0.0
 var _cached_settings: Dictionary = {}
@@ -451,7 +452,23 @@ func update_heartbeat(suspicion: float, is_chasing: bool, delta: float) -> void:
 		play_sfx_2d("heartbeat", vol_db, lerpf(0.92, 1.16, intensity))
 
 
+func set_adaptive_bgm_enabled(enabled: bool) -> void:
+	_adaptive_bgm_enabled = enabled
+	if not enabled:
+		for key in _bgm_players.keys():
+			_bgm_target_weights[key] = 0.0
+			_bgm_current_weights[key] = 0.0
+			var p: AudioStreamPlayer = _bgm_players[key]
+			if p:
+				p.volume_db = -80.0
+				if p.playing:
+					p.stop()
+		_bgm_started = false
+
+
 func update_adaptive_bgm(chef_state: String, game_state: int, delta: float) -> void:
+	if not _adaptive_bgm_enabled:
+		return
 	if not _bgm_started and DisplayServer.get_name() != "headless":
 		_bgm_started = true
 		for p in _bgm_players.values():
@@ -518,6 +535,8 @@ func _synthesize_procedural_wav(sound_id: String) -> AudioStreamWAV:
 			return _build_noise_loop(1.4, 0.16)
 		"chef_footstep":
 			return _build_tone(68.0, 34.0, 0.22, 0.65, 0.28)
+		"door_bang":
+			return _build_tone(125.0, 38.0, 0.26, 0.92, 0.42)
 		"heartbeat":
 			return _build_double_thump(64.0, 0.26, 0.58)
 		"prop_crash":

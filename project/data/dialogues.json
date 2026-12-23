@@ -1622,6 +1622,21 @@
           "duration": 2.4
         }
       ]
+    },
+    "robot_chef_down": {
+      "one_shot": true,
+      "priority": 4,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Bây giờ là thời cơ của chúng ta!",
+          "voice_en": "Now is our chance!",
+          "audio": "res://assets/audio/voice/subconscious_robot_chance.mp3",
+          "rate": "+4%",
+          "pitch": "+1Hz",
+          "duration": 2.6
+        }
+      ]
     }
   },
   "chef_mutters": {
