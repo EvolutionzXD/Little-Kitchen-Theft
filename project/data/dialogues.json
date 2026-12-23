@@ -1550,6 +1550,54 @@
           "duration": 2.4
         }
       ]
+    },
+    "alley_box_vent_no_velocity": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Nặng đấy. Nhưng chẳng có tí vận tốc nào cả.",
+          "voice_en": "It's heavy. But no velocity found.",
+          "audio": "res://assets/audio/voice/subconscious_box_vent_1.mp3",
+          "rate": "-10%",
+          "pitch": "+0Hz",
+          "duration": 3.0
+        },
+        {
+          "speaker": "You",
+          "text": "Thử quay lưng lại xem. Rồi ngước lên trên một chút?",
+          "voice_en": "Try turn around. And maybe look up?",
+          "audio": "res://assets/audio/voice/subconscious_box_vent_2.mp3",
+          "rate": "-10%",
+          "pitch": "+0Hz",
+          "duration": 3.0
+        }
+      ]
+    },
+    "storage_vent_need_screwdriver": {
+      "one_shot": false,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Nhìn kìa. Lại một cái ống thông gió nữa.",
+          "voice_en": "Look at that. Another vent.",
+          "audio": "res://assets/audio/voice/subconscious_storage_vent_1.mp3",
+          "rate": "-10%",
+          "pitch": "+0Hz",
+          "duration": 2.6
+        },
+        {
+          "speaker": "You",
+          "text": "Cần có thứ gì đó để vặn ốc nó ra.",
+          "voice_en": "It needs something to unscrew it.",
+          "audio": "res://assets/audio/voice/subconscious_storage_vent_2.mp3",
+          "rate": "-10%",
+          "pitch": "+0Hz",
+          "duration": 2.8
+        }
+      ]
     }
   },
   "chef_mutters": {

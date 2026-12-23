@@ -470,22 +470,22 @@ func _build_interior_walls_and_doors() -> void:
 
 	# 2. Storage <-> Kitchen Wall at Z = -6.5 (X: +2.0..+16.0)
 	#    - REAL RoomDoor at X = 12.0 (width 1.48m: X=11.26..12.74)
-	#    - HIGH PARKOUR VENT above Kitchen Fridge at X = 14.85 (width 0.80m: X=14.45..15.25, Y=2.15..2.85)!
+	#    - NEW HIGH CEILING VENT above enlarged Kitchen Fridge at X = 14.85 (width 0.80m: X=14.45..15.25, Y=3.05..3.70)!
 	_add_solid_box(walls, Vector3(6.63, 2.0, -6.5), Vector3(9.26, 4.0, 0.30), _mat_storage_wall, Vector3.ZERO, true)
 	_add_solid_box(walls, Vector3(12.0, 3.60, -6.5), Vector3(1.48, 0.80, 0.30), _mat_storage_wall, Vector3.ZERO, true)
 	_add_door(walls, Vector3(12.0, 0.0, -6.5), 0.0, "Door_Storage_Kitchen")
 	_add_solid_box(walls, Vector3(13.595, 2.0, -6.5), Vector3(1.71, 4.0, 0.30), _mat_storage_wall, Vector3.ZERO, true)
-	_add_solid_box(walls, Vector3(14.85, 1.075, -6.5), Vector3(0.80, 2.15, 0.30), _mat_storage_wall, Vector3.ZERO, true)
-	_add_solid_box(walls, Vector3(14.85, 3.425, -6.5), Vector3(0.80, 1.15, 0.30), _mat_storage_wall, Vector3.ZERO, true)
+	_add_solid_box(walls, Vector3(14.85, 1.525, -6.5), Vector3(0.80, 3.05, 0.30), _mat_storage_wall, Vector3.ZERO, true)
+	_add_solid_box(walls, Vector3(14.85, 3.85, -6.5), Vector3(0.80, 0.30, 0.30), _mat_storage_wall, Vector3.ZERO, true)
 	_add_solid_box(walls, Vector3(15.625, 2.0, -6.5), Vector3(0.75, 4.0, 0.30), _mat_storage_wall, Vector3.ZERO, true)
-	# Brass frame & rock-solid BoxShape3D walkable sill for Fridge High Parkour Vent (Kitchen <-> Storage)
-	_add_parkour_platform(walls, Vector3(14.85, 2.11, -6.50), Vector3(0.84, 0.10, 0.44), _mat_brass)
-	_add_visual_box(walls, Vector3(14.85, 2.86, -6.50), Vector3(0.86, 0.05, 0.36), _mat_brass)
-	_add_visual_box(walls, Vector3(14.44, 2.50, -6.50), Vector3(0.05, 0.72, 0.36), _mat_brass)
-	_add_visual_box(walls, Vector3(15.26, 2.50, -6.50), Vector3(0.05, 0.72, 0.36), _mat_brass)
+	# Brass frame & walkable sill for NEW High Ceiling Vent (Kitchen <-> Storage, unlocked via Screwdriver!)
+	_add_parkour_platform(walls, Vector3(14.85, 3.01, -6.50), Vector3(0.84, 0.10, 0.44), _mat_brass)
+	_add_visual_box(walls, Vector3(14.85, 3.71, -6.50), Vector3(0.86, 0.05, 0.36), _mat_brass)
+	_add_visual_box(walls, Vector3(14.44, 3.38, -6.50), Vector3(0.05, 0.68, 0.36), _mat_brass)
+	_add_visual_box(walls, Vector3(15.26, 3.38, -6.50), Vector3(0.05, 0.68, 0.36), _mat_brass)
 	var parkour_vent_glow := OmniLight3D.new()
 	parkour_vent_glow.name = "FridgeParkourVentGlow"
-	parkour_vent_glow.position = Vector3(14.85, 2.52, -6.50)
+	parkour_vent_glow.position = Vector3(14.85, 3.38, -6.50)
 	parkour_vent_glow.light_color = Color(0.82, 0.94, 1.0)
 	parkour_vent_glow.light_energy = 0.65
 	parkour_vent_glow.omni_range = 2.6
@@ -526,21 +526,35 @@ func _build_storage_room() -> void:
 	# White-Grey industrial interior wall liners on ALL 4 sides of Storage (X: +2..+16, Z: -12.5..-6.5)!
 	_add_visual_box(root, Vector3(9.0, 2.0, -12.47), Vector3(13.8, 3.9, 0.05), _mat_storage_wall)
 	_add_visual_box(root, Vector3(15.97, 2.0, -9.5), Vector3(0.05, 3.9, 5.9), _mat_storage_wall)
-	# South Storage wall liner (Z = -6.68, split around Door_Storage_Kitchen at X = 12.0 AND High Parkour Vent at X = 14.85!)
+	# South Storage wall liner (Z = -6.68, split around Door_Storage_Kitchen at X = 12.0 AND NEW High Ceiling Vent at X = 14.85, Y = 3.05..3.70!)
 	_add_visual_box(root, Vector3(6.65, 2.0, -6.68), Vector3(9.10, 3.9, 0.05), _mat_storage_wall)
 	_add_visual_box(root, Vector3(12.0, 3.25, -6.68), Vector3(1.56, 1.40, 0.05), _mat_storage_wall)
 	_add_visual_box(root, Vector3(13.615, 2.0, -6.68), Vector3(1.67, 3.9, 0.05), _mat_storage_wall)
-	_add_visual_box(root, Vector3(14.85, 1.10, -6.68), Vector3(0.80, 2.10, 0.05), _mat_storage_wall)
-	_add_visual_box(root, Vector3(14.85, 3.40, -6.68), Vector3(0.80, 1.10, 0.05), _mat_storage_wall)
+	_add_visual_box(root, Vector3(14.85, 1.525, -6.68), Vector3(0.80, 3.05, 0.05), _mat_storage_wall)
+	_add_visual_box(root, Vector3(14.85, 3.85, -6.68), Vector3(0.80, 0.30, 0.05), _mat_storage_wall)
 	_add_visual_box(root, Vector3(15.60, 2.0, -6.68), Vector3(0.70, 3.9, 0.05), _mat_storage_wall)
 
-	# Bidirectional High Parkour Route (Storage side -> Fridge High Vent at X=14.85, Y=2.16, Z=-6.5)
-	_add_parkour_platform(root, Vector3(14.85, 2.09, -7.02), Vector3(0.82, 0.10, 0.46), _mat_storage_shelf)
-	_add_parkour_platform(root, Vector3(15.32, 2.03, -7.48), Vector3(0.54, 0.10, 0.44), _mat_storage_shelf)
-	_add_parkour_platform(root, Vector3(14.68, 0.18, -7.85), Vector3(0.46, 0.36, 0.46), _mat_wood_warm)
-	_add_parkour_platform(root, Vector3(14.68, 0.37, -8.45), Vector3(0.46, 0.74, 0.46), _mat_wood_warm)
-	_add_parkour_platform(root, Vector3(15.35, 1.39, -8.55), Vector3(0.75, 0.10, 0.60), _mat_storage_shelf)
-	_add_parkour_platform(root, Vector3(15.35, 1.69, -7.95), Vector3(0.75, 0.10, 0.60), _mat_storage_shelf)
+	# === NEW STORAGE PARKOUR ROUTE PER SKETCH (Bucket -> Counter + Tools + Screwdriver -> Left Wall Step -> Shelf 2 + 3 Boxes -> Upper Shelf w/ Hole -> High Ceiling Vent!) ===
+	# 1) Bucket ("Cái xô") at South-Right corner of East Storage Counter (top Y = 0.56m)
+	_build_lowpoly_mop_bucket(root, Vector3(15.45, 0.0, -7.12), 0.56)
+	# 2) Decorative tools on East Storage Counter (Y = 1.10m)
+	_build_lowpoly_detergent_bottle(root, Vector3(15.48, 1.10, -8.30), Color(0.76, 0.34, 0.16))
+	_build_lowpoly_towel_stack(root, Vector3(15.42, 1.10, -9.20))
+	_add_visual_box(root, Vector3(15.32, 1.12, -8.75), Vector3(0.24, 0.04, 0.08), _mat_cast_iron, Vector3(0.0, 22.0, 0.0)) # Wrench prop
+	# 3) Left Wall Step ("bậc nhỏ tường trái") bridging Counter (1.10m) -> Shelf 2 (2.00m)
+	_add_parkour_platform(root, Vector3(15.45, 1.56, -11.24), Vector3(0.74, 0.08, 0.56), _mat_storage_shelf)
+	# 4) 3 Boxes/Crates stacked along Shelf 2 (Y = 2.04m) per sketch!
+	_build_lowpoly_cardboard_box(root, Vector3(15.45, 2.25, -9.98), Vector3(0.56, 0.42, 0.54), 5.0)
+	_spawn_kaykit_model(root, "crate.gltf", Vector3(15.45, 2.04, -9.15), -4.0, 0.56, true)
+	_build_lowpoly_cardboard_box(root, Vector3(15.45, 2.26, -8.32), Vector3(0.54, 0.44, 0.52), -6.0)
+	# 5) Upper Ceiling Catwalk Shelf ("Kệ tầng 2 có lỗ") at Y = 2.94m running right to the High Ceiling Vent!
+	_add_parkour_platform(root, Vector3(15.45, 2.94, -9.75), Vector3(0.76, 0.08, 1.35), _mat_storage_shelf)
+	_add_parkour_platform(root, Vector3(15.20, 2.94, -7.45), Vector3(0.92, 0.08, 1.48), _mat_storage_shelf)
+	# 6) Interactive Screwdriver Pickup (left side of counter) + 3-Step Screwed High Ceiling Vent!
+	var screw_puzzle := ScrewdriverVentPuzzle.new()
+	screw_puzzle.screwdriver_pickup_pos = Vector3(15.42, 1.13, -10.55)
+	screw_puzzle.vent_center_pos = Vector3(14.85, 3.38, -6.50)
+	root.add_child(screw_puzzle)
 	# West Storage wall liner (X = +2.18, split around Door_Janitor_Storage at Z = -11.0 & High Vent at Z = -9.88!)
 	_add_visual_box(root, Vector3(2.18, 2.0, -7.95), Vector3(0.05, 3.9, 2.55), _mat_storage_wall)
 	_add_visual_box(root, Vector3(2.18, 1.10, -9.80), Vector3(0.05, 2.20, 1.15), _mat_storage_wall)
@@ -560,11 +574,19 @@ func _build_storage_room() -> void:
 		_add_hide_zone(root, Vector3(p.x, 0.14, p.z), "Gầm kệ Kho nguyên liệu")
 		_add_solid_box(root, Vector3(p.x, 2.0, p.z), Vector3(sz.x, 0.08, sz.z * 0.85), _mat_storage_shelf)
 
-	# Stylized low-poly storage cardboard boxes & barrels on Storage shelves (100% solid collision — ZERO noclip!)
+	# Stylized low-poly storage cardboard boxes, KayKit crates & barrels in Storage (100% solid collision — clear of Chef A* paths!)
 	_build_lowpoly_cardboard_box(root, Vector3(4.9, 1.35, -11.95), Vector3(0.62, 0.50, 0.58), 6.0)
 	_build_lowpoly_cardboard_box(root, Vector3(6.1, 1.32, -11.95), Vector3(0.56, 0.44, 0.54), -8.0)
+	_build_lowpoly_cardboard_box(root, Vector3(5.3, 2.28, -11.95), Vector3(0.58, 0.48, 0.54), 4.0)
+	_spawn_kaykit_model(root, "crate.gltf", Vector3(6.35, 2.04, -11.95), -8.0, 0.55, true)
 	_build_lowpoly_cardboard_box(root, Vector3(9.3, 1.38, -11.95), Vector3(0.70, 0.56, 0.58), 4.0)
+	_build_lowpoly_cardboard_box(root, Vector3(8.6, 2.30, -11.95), Vector3(0.62, 0.52, 0.54), -5.0)
+	_spawn_kaykit_model(root, "crate.gltf", Vector3(10.15, 2.04, -11.95), 10.0, 0.58, true)
 	_build_lowpoly_detergent_bottle(root, Vector3(10.55, 1.10, -11.95), Color(0.28, 0.56, 0.78))
+	_build_lowpoly_cardboard_box(root, Vector3(4.65, 0.34, -7.25), Vector3(0.72, 0.68, 0.68), 8.0)
+	_build_lowpoly_cardboard_box(root, Vector3(5.55, 0.28, -7.25), Vector3(0.62, 0.56, 0.60), -6.0)
+	_build_lowpoly_cardboard_box(root, Vector3(4.85, 0.90, -7.25), Vector3(0.52, 0.44, 0.50), -12.0)
+	_spawn_kaykit_model(root, "crate.gltf", Vector3(6.45, 0.0, -7.25), 5.0, 0.62, true)
 	_build_lowpoly_chemical_drum(root, Vector3(15.25, 0.0, -11.90), 0.34, 0.84)
 	_build_lowpoly_chemical_drum(root, Vector3(14.50, 0.0, -11.95), 0.32, 0.76)
 	_build_lowpoly_broom(root, Vector3(13.95, 0.0, -12.18), Vector3(6.0, 12.0, -7.0))
@@ -829,15 +851,10 @@ func _build_kitchen_room() -> void:
 	for i in 5:
 		_add_visual_cyl(root, Vector3(7.85, 1.02 + float(i) * 0.032, -5.82), 0.19, 0.14, 0.026, _mat_ceramic)
 
-	# Decorative Low-Poly Fridge on Kitchen East Wall (scale 0.50 -> exact 2.20m top height matching High Vent & Parkour!)
-	_spawn_kaykit_model(root, "fridge_A.gltf", Vector3(15.32, 0.0, -4.10), -90.0, 0.50, true)
-	# Risky High Parkour Ledges from Fridge Top (Y=2.20, Z=-4.60) across the choke point into Storage High Vent (14.85, 2.16, -6.5)!
-	_add_parkour_platform(root, Vector3(15.48, 2.14, -5.22), Vector3(0.48, 0.10, 0.48), _mat_copper)
-	_add_parkour_platform(root, Vector3(15.18, 2.14, -5.94), Vector3(0.52, 0.10, 0.46), _mat_copper)
-	_add_visual_box(root, Vector3(15.68, 2.02, -5.22), Vector3(0.10, 0.18, 0.08), _mat_cast_iron)
-	_add_visual_box(root, Vector3(15.40, 2.02, -5.94), Vector3(0.10, 0.18, 0.08), _mat_cast_iron)
-	# Eye-level Diegetic "PLAN TODAY" Note pinned onto the Kitchen Fridge (Y = 1.62m)
-	_add_eye_level_note(root, Vector3(14.43, 1.62, -4.10), Vector3(0.0, -90.0, 0.0), "PLAN TODAY:\n1. Check Storage\n2. Cook & 'taste'\n3. Find Boss's Key\n(Spare Breaker Key\nin Boss's Office)")
+	# Enlarged Low-Poly Restaurant Fridge on Kitchen East Wall (scale 0.66 -> ~2.90m tall, matching new High Ceiling Vent!)
+	_spawn_kaykit_model(root, "fridge_A.gltf", Vector3(15.18, 0.0, -4.10), -90.0, 0.66, true)
+	# Eye-level Diegetic "PLAN TODAY" Note pinned onto the enlarged Kitchen Fridge (Y = 1.78m)
+	_add_eye_level_note(root, Vector3(14.08, 1.78, -4.10), Vector3(0.0, -90.0, 0.0), "PLAN TODAY:\n1. Check Storage\n2. Cook & 'taste'\n3. Find Boss's Key\n(Spare Breaker Key\nin Boss's Office)")
 	# Framed Diffusion Portrait Painting of the Proud Chef on Kitchen West-North Wall!
 	_add_framed_decal(root, "res://assets/decals/chef_portrait_frame.jpg", Vector3(2.22, 2.25, -5.2), Vector3(0.0, 90.0, 0.0), Vector2(0.88, 1.15))
 
@@ -862,7 +879,6 @@ func _build_kitchen_room() -> void:
 	_spawn_kaykit_model(root, "cuttingboard.gltf", Vector3(7.45, 1.01, -0.85), 15.0, 0.90, false)
 	_spawn_kaykit_model(root, "knife.gltf", Vector3(7.55, 1.07, -0.75), -35.0, 0.95, false)
 	_spawn_kaykit_model(root, "dishrack_plates.gltf", Vector3(9.65, 1.00, -6.10), 0.0, 0.72, true)
-	_spawn_kaykit_model(root, "crate.gltf", Vector3(3.6, 0.0, -4.8), 12.0, 0.65, true)
 	_spawn_kaykit_model(root, "chair_stool.gltf", Vector3(6.0, 0.0, 0.25), 0.0, 0.80, true)
 
 	_add_visual_box(root, Vector3(8.5, 2.55, -0.8), Vector3(2.5, 0.06, 0.90), _mat_cast_iron)

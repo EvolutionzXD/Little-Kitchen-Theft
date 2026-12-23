@@ -2799,22 +2799,14 @@ func _update_ambient_chef_mutters(delta: float) -> void:
 	if _calm_mutter_cooldown > 0.0:
 		_calm_mutter_cooldown = maxf(_calm_mutter_cooldown - delta, 0.0)
 
-	# 1) Angry curses when chasing or getting close to the Mouse (loaded from dialogues.json!)
-	var is_hostile := current_state in [AIState.CHASE, AIState.GRAB_ATTEMPT, AIState.HIGH_GRAB_ATTEMPT]
-	if is_hostile and dist <= 7.5 and _angry_mutter_cooldown <= 0.0:
-		var line := _pick_chef_mutter("angry")
-		if not line.is_empty():
-			chef_mutter_line.emit(line, global_position, eavesdrop_radius)
-		_angry_mutter_cooldown = randf_range(7.5, 11.5)
-		_calm_mutter_cooldown = maxf(_calm_mutter_cooldown, 10.0)
+	# Chef ONLY mutters calmly while relaxed in PATROL (NEVER chatters during CHASE / GRAB / SEARCH!)
+	if current_state != AIState.PATROL:
 		return
-
-	# 2) Calm routine / schedule mutters while patrolling peacefully (loaded from dialogues.json!)
-	if current_state == AIState.PATROL and _calm_mutter_cooldown <= 0.0:
+	if _calm_mutter_cooldown <= 0.0:
 		var line := _pick_chef_mutter("calm")
 		if not line.is_empty():
 			chef_mutter_line.emit(line, global_position, eavesdrop_radius)
-		_calm_mutter_cooldown = randf_range(14.0, 22.0)
+		_calm_mutter_cooldown = randf_range(16.0, 26.0)
 
 
 func should_trigger_proactive_trap_wave() -> bool:

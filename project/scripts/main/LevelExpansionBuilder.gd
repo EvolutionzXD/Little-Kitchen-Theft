@@ -168,9 +168,7 @@ func _build_restaurant_gameplay_props() -> void:
 	back_exit.add_child(crack_light)
 	_back_exit_light = crack_light
 
-	# Exit 2: High-Altitude Secret Escape Vent above East Kitchen Fridge (Good Ending)
-	# Accessible BOTH by jumping step shelves (<= 0.60m per jump) AND by climbing Fridge wire [F]!
-	_build_high_vent_and_access_routes(exits_root)
+	# Legacy Exit 2 (Escape_HighVent above Kitchen Fridge) REMOVED per design — East Back Door is the sole restaurant exit!
 
 	# 6. Mouse Hole Tunnels connecting Dining <-> Kitchen <-> Storage <-> Office!
 	var tunnels_root := Node3D.new()

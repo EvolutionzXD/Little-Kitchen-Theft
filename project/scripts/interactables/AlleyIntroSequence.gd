@@ -62,6 +62,7 @@ var _alley_idle_barrel_timer: float = 0.0
 var _barrel_idle_hint_played: bool = false
 var _first_pebble_praised: bool = false
 var _tiny_can_roasted: bool = false
+var _box_vent_roasted: bool = false
 
 const FAIL_COUNT_CUES := {
 	1: "parkour_barrel_fail",
@@ -218,6 +219,7 @@ func reset_intro() -> void:
 	_barrel_idle_hint_played = false
 	_first_pebble_praised = false
 	_tiny_can_roasted = false
+	_box_vent_roasted = false
 	_sub_bar_swiped_up = false
 	if _cutscene_sub_bar:
 		_cutscene_sub_bar.offset_top = -155.0
@@ -441,13 +443,18 @@ func _step_kitchen_milestones(delta: float) -> void:
 			if _subconscious_voice and is_instance_valid(_subconscious_voice) and _subconscious_voice.has_method("unlock_identity"):
 				_subconscious_voice.call("unlock_identity")
 			_play_voice("kitchen_crouch_hint", true)
-			_phone_call_delay_timer = 7.0
+			# Mid-game low-frequency Boss phone call (restroom mouse-hole hint after 95-145s in Kitchen!)
+			_phone_call_delay_timer = randf_range(95.0, 145.0)
 
-	# 3. Eavesdrop Chef <-> Boss Phone Call (8 two-way lines hinting Men's WC mouse hole & stuck door!)
+	# 3. Eavesdrop Chef <-> Boss Phone Call (ONLY when Chef is calm/patrolling, mid-game!)
 	if _phone_call_delay_timer > 0.0:
 		_phone_call_delay_timer -= delta
 		if _phone_call_delay_timer <= 0.0:
-			_start_boss_phone_call()
+			var chef_calm := _chef != null and is_instance_valid(_chef) and int(_chef.get("current_state")) == 0
+			if chef_calm and randf() <= 0.65:
+				_start_boss_phone_call()
+			else:
+				_phone_call_delay_timer = randf_range(22.0, 38.0)
 	elif _phone_call_active:
 		_step_boss_phone_call(delta)
 
@@ -567,8 +574,7 @@ func _update_paint_can_prompt() -> void:
 		_can_drop_in_range = now_drop
 		_can_in_range = false
 		if _paint_can_prompt_lbl:
-			var cur_w := int(floor(_stored_weight + 0.01))
-			_paint_can_prompt_lbl.text = "[E] Bỏ vào lon (%d/%d)" % [cur_w, int(REQUIRED_WEIGHT)]
+			_paint_can_prompt_lbl.text = "[E] Drop in"
 			_paint_can_prompt_lbl.visible = now_drop
 		return
 
@@ -577,11 +583,7 @@ func _update_paint_can_prompt() -> void:
 	var in_rng := dist_xz <= 0.78 and dy >= -0.35 and dy <= 0.24
 	var now_in_range := in_rng and InteractableBase.report_prompt_candidate(self, dist_xz)
 	if _paint_can_prompt_lbl:
-		var cur_w2 := int(floor(_stored_weight + 0.01))
-		if _stored_weight >= REQUIRED_WEIGHT:
-			_paint_can_prompt_lbl.text = "[E] Đẩy lon (%d/%d - Đủ nặng!)" % [cur_w2, int(REQUIRED_WEIGHT)]
-		else:
-			_paint_can_prompt_lbl.text = "[E] Đẩy lon (%d/%d đá)" % [cur_w2, int(REQUIRED_WEIGHT)]
+		_paint_can_prompt_lbl.text = "[E] Push"
 		_paint_can_prompt_lbl.visible = now_in_range
 	_can_in_range = now_in_range
 
@@ -932,7 +934,7 @@ func _trigger_tutorial_lost_ending() -> void:
 
 
 func _check_tiny_can_near_vent() -> void:
-	if _tiny_can_roasted or not is_inside_tree() or get_tree() == null or get_tree().current_scene == null:
+	if (_tiny_can_roasted and _box_vent_roasted) or not is_inside_tree() or get_tree() == null or get_tree().current_scene == null:
 		return
 	var props_root := get_tree().current_scene.find_child("PushableProps", true, false)
 	if props_root == null:
@@ -941,13 +943,17 @@ func _check_tiny_can_near_vent() -> void:
 		if not (child is PushableProp):
 			continue
 		var prop := child as PushableProp
-		if prop.is_step_crate:
-			continue
 		var dist_xz := Vector2(prop.global_position.x - _vent_pos.x, prop.global_position.z - _vent_pos.z).length()
 		if dist_xz <= 1.25 and prop.global_position.z < -12.55:
-			_tiny_can_roasted = true
-			_play_voice("tiny_can_near_vent", true)
-			return
+			if prop.is_step_crate:
+				if not _box_vent_roasted:
+					_box_vent_roasted = true
+					_play_voice("alley_box_vent_no_velocity", true)
+					return
+			elif not _tiny_can_roasted:
+				_tiny_can_roasted = true
+				_play_voice("tiny_can_near_vent", true)
+				return
 
 
 func _shatter_loose_vent() -> void:
