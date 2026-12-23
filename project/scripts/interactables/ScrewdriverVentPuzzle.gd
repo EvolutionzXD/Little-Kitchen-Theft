@@ -14,7 +14,7 @@ class_name ScrewdriverVentPuzzle
 
 const REQUIRED_SPINS: int = 5
 
-@export var screwdriver_pickup_pos: Vector3 = Vector3(6.25, 1.13, -11.75)
+@export var screwdriver_pickup_pos: Vector3 = Vector3(11.05, 1.14, -11.78)
 @export var vent_center_pos: Vector3 = Vector3(14.85, 3.38, -6.50)
 
 var _mouse: Node3D = null
@@ -47,6 +47,8 @@ func _resolve_mouse() -> void:
 			_mouse = players[0] as Node3D
 		elif get_tree().root:
 			_mouse = get_tree().root.find_child("MousePlayer", true, false) as Node3D
+	if _mouse is MouseController and _screwdriver_item and is_instance_valid(_screwdriver_item):
+		_screwdriver_item.bind_mouse(_mouse as MouseController)
 
 
 func _make_mat(col: Color, rough: float = 0.5, metal: float = 0.2) -> StandardMaterial3D:

@@ -14,9 +14,26 @@ func _ready() -> void:
 	display_name = "Tua Vít"
 	item_weight = 0.5
 	floor_rest_y = 0.05
-	interact_radius = 1.10
+	interact_radius = 1.25
+	max_height_diff = 0.85
 	super._ready()
 	add_to_group("screwdriver_items")
+	call_deferred("_auto_resolve_mouse")
+
+
+func _auto_resolve_mouse() -> void:
+	if _mouse != null and is_instance_valid(_mouse):
+		return
+	if get_tree() == null:
+		return
+	for p in get_tree().get_nodes_in_group("player"):
+		if p is MouseController:
+			bind_mouse(p as MouseController)
+			return
+	if get_tree().root:
+		var mp := get_tree().root.find_child("MousePlayer", true, false)
+		if mp is MouseController:
+			bind_mouse(mp as MouseController)
 
 
 func _build_item_visual() -> void:
@@ -27,6 +44,8 @@ func _build_item_visual() -> void:
 
 
 func _process(delta: float) -> void:
+	if _mouse == null or not is_instance_valid(_mouse):
+		_auto_resolve_mouse()
 	super._process(delta)
 	# When carried in Mouse's mouth, orient the Screwdriver sticking straight forward!
 	if carry_state == CarryState.CARRIED and _mouse and is_instance_valid(_mouse):

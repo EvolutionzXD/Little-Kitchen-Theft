@@ -535,10 +535,9 @@ func _build_storage_room() -> void:
 	# === NEW STORAGE PARKOUR ROUTE PER SKETCH (Bucket -> Counter + Tools + Screwdriver -> Left Wall Step -> Shelf 2 + 3 Boxes -> Upper Shelf w/ Hole -> High Ceiling Vent!) ===
 	# 1) Bucket ("Cái xô") at South-Right corner of East Storage Counter (top Y = 0.56m)
 	_build_lowpoly_mop_bucket(root, Vector3(15.45, 0.0, -7.12), 0.56)
-	# 2) Decorative tools on East Storage Counter (Y = 1.10m)
+	# 2) Decorative supplies on East Storage Counter (Y = 1.10m)
 	_build_lowpoly_detergent_bottle(root, Vector3(15.48, 1.10, -8.30), Color(0.76, 0.34, 0.16))
 	_build_lowpoly_towel_stack(root, Vector3(15.42, 1.10, -9.20))
-	_add_visual_box(root, Vector3(15.32, 1.12, -8.75), Vector3(0.24, 0.04, 0.08), _mat_cast_iron, Vector3(0.0, 22.0, 0.0)) # Wrench prop
 	# 3) Left Wall Step ("bậc nhỏ tường trái") bridging Counter (1.10m) -> Shelf 2 (2.00m)
 	_add_parkour_platform(root, Vector3(15.45, 1.56, -11.24), Vector3(0.74, 0.08, 0.56), _mat_storage_shelf)
 	# 4) 3 Boxes/Crates stacked along Shelf 2 (Y = 2.04m) per sketch!
