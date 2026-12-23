@@ -3,28 +3,26 @@ class_name ScrewdriverVentPuzzle
 ## ============================================================================
 ## ScrewdriverVentPuzzle — Storage High Ceiling Vent + 3-Step Interactive Unscrew
 ## ============================================================================
-## 1) Pickup low-poly 3D Screwdriver on Storage Counter ([E] Pick up Screwdriver).
+## 1) Spawns a real CarryableItem ScrewdriverItem on a separate Storage table
+##    (sticks out of Mouse's mouth when carried, [E] Grab / [Q] Drop!).
 ## 2) High Ceiling Vent Grille between Storage & Kitchen (NO SPOILER prompts!):
-##    - Without Screwdriver: "[E] Interact" -> You: "Look at that. Another vent. It needs something to unscrew it."
-##    - With Screwdriver (Step 1): "[E] Plug in" -> 3D Screwdriver slides & plugs into the screw head!
+##    - Without carrying Screwdriver: "[E] Interact" -> You: "Look at that. Another vent. It needs something to unscrew it."
+##    - Carrying Screwdriver (Step 1): "[E] Plug in" -> removes Screwdriver from Mouse & plugs 3D Screwdriver into screw!
 ##    - Step 2 ("[E] Spin" x 5): Each press spins Screwdriver 360° & backs screw out 1/5 -> 5/5!
-##    - On Spin #5: Screw, 3D Screwdriver & Vent Grille drop down to the Storage floor with a clang!
+##    - On Spin #5: Screw, 3D Screwdriver & Vent Grille tumble down to Storage floor with a clang!
 ## ============================================================================
 
 const REQUIRED_SPINS: int = 5
 
-@export var screwdriver_pickup_pos: Vector3 = Vector3(15.42, 1.13, -10.55)
+@export var screwdriver_pickup_pos: Vector3 = Vector3(6.25, 1.13, -11.75)
 @export var vent_center_pos: Vector3 = Vector3(14.85, 3.38, -6.50)
 
 var _mouse: Node3D = null
-var _has_screwdriver: bool = false
+var _screwdriver_item: ScrewdriverItem = null
 var _plugged_in: bool = false
 var _spin_count: int = 0
 var _is_open: bool = false
 var _anim_busy: bool = false
-
-var _pickup_root: Node3D = null
-var _pickup_prompt: Label3D = null
 
 var _vent_root: Node3D = null
 var _grille_body: StaticBody3D = null
@@ -37,7 +35,7 @@ var _vent_prompt: Label3D = null
 func _ready() -> void:
 	name = "ScrewdriverVentPuzzle"
 	add_to_group("screwdriver_vent_puzzle")
-	_build_screwdriver_pickup()
+	_spawn_carryable_screwdriver()
 	_build_vent_grille_assembly()
 	call_deferred("_resolve_mouse")
 
@@ -59,79 +57,12 @@ func _make_mat(col: Color, rough: float = 0.5, metal: float = 0.2) -> StandardMa
 	return m
 
 
-func _build_3d_screwdriver_mesh() -> Node3D:
-	var root := Node3D.new()
-	var mat_handle := _make_mat(Color(0.86, 0.22, 0.14), 0.42, 0.05) # Red vintage grip
-	var mat_collar := _make_mat(Color(0.16, 0.16, 0.18), 0.48, 0.25)
-	var mat_shaft := _make_mat(Color(0.76, 0.79, 0.84), 0.22, 0.88)
-
-	# Grip handle (along -Z)
-	var h := MeshInstance3D.new()
-	var hm := CylinderMesh.new()
-	hm.top_radius = 0.024
-	hm.bottom_radius = 0.020
-	hm.height = 0.14
-	h.mesh = hm
-	h.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	h.position = Vector3(0.0, 0.0, -0.15)
-	h.material_override = mat_handle
-	root.add_child(h)
-
-	# Collar ring
-	var c := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.018
-	cm.bottom_radius = 0.018
-	cm.height = 0.025
-	c.mesh = cm
-	c.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	c.position = Vector3(0.0, 0.0, -0.075)
-	c.material_override = mat_collar
-	root.add_child(c)
-
-	# Metal shaft pointing toward +Z (into screw head!)
-	var s := MeshInstance3D.new()
-	var sm := CylinderMesh.new()
-	sm.top_radius = 0.006
-	sm.bottom_radius = 0.006
-	sm.height = 0.14
-	s.mesh = sm
-	s.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	s.position = Vector3(0.0, 0.0, 0.005)
-	s.material_override = mat_shaft
-	root.add_child(s)
-
-	# Flat tip
-	var tip := MeshInstance3D.new()
-	var tm := BoxMesh.new()
-	tm.size = Vector3(0.014, 0.004, 0.022)
-	tip.mesh = tm
-	tip.position = Vector3(0.0, 0.0, 0.082)
-	tip.material_override = mat_shaft
-	root.add_child(tip)
-	return root
-
-
-func _build_screwdriver_pickup() -> void:
-	_pickup_root = Node3D.new()
-	_pickup_root.name = "ScrewdriverPickup"
-	_pickup_root.position = screwdriver_pickup_pos
-	add_child(_pickup_root)
-
-	var mesh := _build_3d_screwdriver_mesh()
-	mesh.scale = Vector3(1.55, 1.55, 1.55)
-	mesh.rotation_degrees = Vector3(0.0, 28.0, 0.0)
-	_pickup_root.add_child(mesh)
-
-	_pickup_prompt = Label3D.new()
-	_pickup_prompt.text = "[E] Pick up"
-	_pickup_prompt.position = Vector3(0.0, 0.24, 0.0)
-	_pickup_prompt.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_pickup_prompt.font_size = 24
-	_pickup_prompt.outline_size = 6
-	_pickup_prompt.modulate = Color(1.0, 0.94, 0.65, 1.0)
-	_pickup_prompt.visible = false
-	_pickup_root.add_child(_pickup_prompt)
+func _spawn_carryable_screwdriver() -> void:
+	_screwdriver_item = ScrewdriverItem.new()
+	_screwdriver_item.name = "StorageScrewdriver"
+	_screwdriver_item.position = screwdriver_pickup_pos
+	_screwdriver_item.rotation_degrees = Vector3(0.0, 28.0, 0.0)
+	add_child(_screwdriver_item)
 
 
 func _build_vent_grille_assembly() -> void:
@@ -143,7 +74,6 @@ func _build_vent_grille_assembly() -> void:
 	var mat_iron := _make_mat(Color(0.22, 0.24, 0.28), 0.45, 0.72)
 	var mat_screw := _make_mat(Color(0.82, 0.76, 0.48), 0.28, 0.85)
 
-	# Solid blocker until unscrewed!
 	_grille_body = StaticBody3D.new()
 	_grille_body.collision_layer = 1
 	_grille_body.collision_mask = 0
@@ -154,7 +84,6 @@ func _build_vent_grille_assembly() -> void:
 	_grille_body.add_child(col)
 	_vent_root.add_child(_grille_body)
 
-	# Visual louvered metal grille on Storage side (Z = -0.14)
 	_grille_visual = Node3D.new()
 	_grille_visual.position = Vector3(0.0, 0.0, -0.14)
 	_vent_root.add_child(_grille_visual)
@@ -169,7 +98,6 @@ func _build_vent_grille_assembly() -> void:
 		slat.material_override = mat_iron
 		_grille_visual.add_child(slat)
 
-	# Visible prominent Brass Screw on the lower-center of the grille (Storage side)
 	_screw_visual = Node3D.new()
 	_screw_visual.position = Vector3(0.0, -0.12, -0.18)
 	_vent_root.add_child(_screw_visual)
@@ -191,7 +119,7 @@ func _build_vent_grille_assembly() -> void:
 	_screw_visual.add_child(slot)
 
 	# Plugged-in 3D Screwdriver (hidden until [E] Plug in!)
-	_plugged_driver = _build_3d_screwdriver_mesh()
+	_plugged_driver = ScrewdriverItem.build_screwdriver_mesh()
 	_plugged_driver.scale = Vector3(1.6, 1.6, 1.6)
 	_plugged_driver.position = Vector3(0.0, -0.12, -0.58)
 	_plugged_driver.visible = false
@@ -208,17 +136,16 @@ func _build_vent_grille_assembly() -> void:
 	_vent_root.add_child(_vent_prompt)
 
 
+func _is_carrying_screwdriver() -> bool:
+	var carried := CarryableItem.get_carried_item()
+	return carried != null and is_instance_valid(carried) and carried is ScrewdriverItem
+
+
 func _process(_delta: float) -> void:
 	if _mouse == null or not is_instance_valid(_mouse):
 		_resolve_mouse()
 		return
 
-	# 1. Pickup prompt
-	if _pickup_root and _pickup_root.visible and _pickup_prompt:
-		var d_pick := _mouse.global_position.distance_to(_pickup_root.global_position)
-		_pickup_prompt.visible = d_pick <= 1.25
-
-	# 2. Vent prompt (NEVER spoils screwdriver!)
 	if _vent_prompt:
 		if _is_open or _anim_busy:
 			_vent_prompt.visible = false
@@ -229,14 +156,14 @@ func _process(_delta: float) -> void:
 			if show_v:
 				if _plugged_in:
 					_vent_prompt.text = "[E] Spin"
-				elif _has_screwdriver:
+				elif _is_carrying_screwdriver():
 					_vent_prompt.text = "[E] Plug in"
 				else:
 					_vent_prompt.text = "[E] Interact"
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _mouse == null or not is_instance_valid(_mouse) or _anim_busy:
+	if _mouse == null or not is_instance_valid(_mouse) or _anim_busy or _is_open:
 		return
 	var pressed_e: bool = (
 		(InputMap.has_action("interact") and event.is_action_pressed("interact"))
@@ -245,32 +172,22 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not pressed_e:
 		return
 
-	# 1. Pick up Screwdriver on Storage Counter
-	if _pickup_root and _pickup_root.visible and _mouse.global_position.distance_to(_pickup_root.global_position) <= 1.25:
-		var vp := get_viewport()
-		if vp:
-			vp.set_input_as_handled()
-		_has_screwdriver = true
-		_pickup_root.visible = false
-		var am := get_node_or_null("/root/AudioManager")
-		if am and am.has_method("play_sfx_2d"):
-			am.play_sfx_2d("ui_click", -2.0, 1.25)
-		return
-
-	# 2. Interact with High Screwed Vent (3-Step Flow!)
-	if not _is_open and _mouse.global_position.distance_to(_vent_root.global_position) <= 1.45 and _mouse.global_position.y >= 2.35:
+	if _mouse.global_position.distance_to(_vent_root.global_position) <= 1.45 and _mouse.global_position.y >= 2.35:
 		var vp2 := get_viewport()
 		if vp2:
 			vp2.set_input_as_handled()
-		if not _has_screwdriver:
+		if _plugged_in:
+			_do_spin_step()
+		elif _is_carrying_screwdriver():
+			var carried := CarryableItem.get_carried_item() as ScrewdriverItem
+			if carried:
+				carried.consume_into_vent()
+			_do_plug_in_animation()
+		else:
 			_play_subconscious_cue("storage_vent_need_screwdriver")
 			var am_n := get_node_or_null("/root/AudioManager")
 			if am_n and am_n.has_method("play_sfx_2d"):
 				am_n.play_sfx_2d("breaker_clack", -6.0, 0.85)
-		elif not _plugged_in:
-			_do_plug_in_animation()
-		else:
-			_do_spin_step()
 
 
 func _do_plug_in_animation() -> void:
@@ -321,7 +238,6 @@ func _drop_vent_and_tools_to_floor() -> void:
 	if am and am.has_method("play_sfx_2d"):
 		am.play_sfx_2d("prop_crash", -2.0, 1.15)
 
-	# Animate Screw, Screwdriver & Vent Grille tumbling down to Storage floor (Y = -3.28 local)!
 	var fall_tw := create_tween()
 	fall_tw.set_parallel(true)
 	fall_tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

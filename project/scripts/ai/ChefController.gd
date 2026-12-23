@@ -894,9 +894,13 @@ func _ensure_broom_sprite() -> void:
 		return
 	_broom_sprite = Sprite3D.new()
 	_broom_sprite.name = "ChefBroomWalkSprite"
-	_broom_sprite.position = Vector3(0.0, 1.15, 0.0)
-	_broom_sprite.pixel_size = 0.0085
+	# Exact ground contact calculation for chef_broom_walk_5dir.png (cell 216x230, bottom_pad=9px -> offset.y=106, pixel_size=0.0138 -> shoes flush at Y=0.0!)
+	_broom_sprite.position = Vector3.ZERO
+	_broom_sprite.offset = Vector2(0.0, 106.0)
+	_broom_sprite.pixel_size = 0.0138
 	_broom_sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	_broom_sprite.shaded = false
+	_broom_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
 	_broom_sprite.hframes = 4
 	_broom_sprite.vframes = 5
 	_broom_sprite.visible = false
@@ -1006,6 +1010,23 @@ func _sync_blackout_flashlight() -> void:
 	_flashlight.visible = is_blackout_mode or is_blackout_active
 
 
+func _find_next_broken_plant() -> Node3D:
+	if not is_inside_tree() or get_tree() == null:
+		return null
+	var best: Node3D = null
+	var best_d := 999.0
+	for p in get_tree().get_nodes_in_group("potted_plants"):
+		if is_instance_valid(p) and p is Node3D and bool(p.get("is_broken")):
+			var pn := p as Node3D
+			var d := Vector2(global_position.x - pn.global_position.x, global_position.z - pn.global_position.z).length()
+			if d < best_d:
+				best_d = d
+				best = pn
+	if best != null:
+		best.set("chef_noticed", true)
+	return best
+
+
 func _update_mess_cleanup(delta: float) -> bool:
 	if not is_inside_tree() or get_tree() == null:
 		return false
@@ -1065,23 +1086,24 @@ func _update_mess_cleanup(delta: float) -> bool:
 				return true
 		return false
 
-	# Active cleanup chore execution
-	if _cleanup_target_node == null or not is_instance_valid(_cleanup_target_node):
-		_cleanup_type = ""
-		_clear_broom_visual()
-		_set_carried_gas_visual(false)
-		return false
+	# Active cleanup chore execution (Stage 3/4 of plant_broom don't require a target node!)
+	if _cleanup_type != "plant_broom" or _cleanup_stage < 3:
+		if _cleanup_target_node == null or not is_instance_valid(_cleanup_target_node):
+			_cleanup_type = ""
+			_clear_broom_visual()
+			_set_carried_gas_visual(false)
+			return false
 
 	if _cleanup_type == "plant_broom":
+		var janitor_pt := Vector3(1.2, 0.0, -11.0)
 		if _cleanup_stage == 0:
 			# Walk to Janitor Closet to fetch broom!
-			var janitor_pt := Vector3(1.2, 0.0, -11.0)
 			move_toward_target(janitor_pt, walk_speed * 1.1, delta, ChefBillboard.AnimState.WALK, false)
-			if Vector2(global_position.x - janitor_pt.x, global_position.z - janitor_pt.z).length() <= 1.2:
+			if Vector2(global_position.x - janitor_pt.x, global_position.z - janitor_pt.z).length() <= 1.25:
 				_cleanup_stage = 1
 				_cleanup_timer = 0.0
 		elif _cleanup_stage == 1:
-			# Walk back to broken plant carrying 8-dir Diffusion broom!
+			# Walk to broken plant carrying 8-dir Diffusion broom!
 			var tpos := _cleanup_target_node.global_position
 			move_toward_target(tpos, walk_speed * 1.05, delta, ChefBillboard.AnimState.WALK, false)
 			_update_broom_8dir_anim(delta)
@@ -1094,8 +1116,42 @@ func _update_mess_cleanup(delta: float) -> bool:
 			_update_broom_8dir_anim(delta)
 			_cleanup_timer += delta
 			if _cleanup_timer >= 2.4:
-				if _cleanup_target_node.has_method("clean_up_by_chef"):
+				if _cleanup_target_node and is_instance_valid(_cleanup_target_node) and _cleanup_target_node.has_method("clean_up_by_chef"):
 					_cleanup_target_node.call("clean_up_by_chef")
+				var next_broken := _find_next_broken_plant()
+				if next_broken != null:
+					_cleanup_target_node = next_broken
+					_cleanup_stage = 1
+					_cleanup_timer = 0.0
+				else:
+					# Keep broom & inspect around Kitchen/Dining before putting it away!
+					_cleanup_target_node = null
+					_cleanup_stage = 3
+					_cleanup_timer = 0.0
+		elif _cleanup_stage == 3:
+			# Patrol sweep with broom checking Kitchen & Dining Hall for any remaining mess!
+			var inspect_pts: Array[Vector3] = [Vector3(8.5, 0.0, -2.5), Vector3(-5.5, 0.0, -1.0)]
+			var idx := 0 if _cleanup_timer < 1.0 else 1
+			var pt: Vector3 = inspect_pts[idx]
+			move_toward_target(pt, walk_speed * 0.95, delta, ChefBillboard.AnimState.WALK, false)
+			_update_broom_8dir_anim(delta)
+			var spotted := _find_next_broken_plant()
+			if spotted != null:
+				_cleanup_target_node = spotted
+				_cleanup_stage = 1
+				_cleanup_timer = 0.0
+				return true
+			if Vector2(global_position.x - pt.x, global_position.z - pt.z).length() <= 1.35:
+				if idx == 0:
+					_cleanup_timer = 1.5
+				else:
+					_cleanup_stage = 4
+					_cleanup_timer = 0.0
+		elif _cleanup_stage == 4:
+			# All clean -> Walk back to Janitor Closet to put the broom away!
+			move_toward_target(janitor_pt, walk_speed * 1.0, delta, ChefBillboard.AnimState.WALK, false)
+			_update_broom_8dir_anim(delta)
+			if Vector2(global_position.x - janitor_pt.x, global_position.z - janitor_pt.z).length() <= 1.30:
 				_cleanup_type = ""
 				_cleanup_target_node = null
 				_clear_broom_visual()

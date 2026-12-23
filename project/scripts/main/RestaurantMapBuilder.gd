@@ -548,9 +548,9 @@ func _build_storage_room() -> void:
 	# 5) Upper Ceiling Catwalk Shelf ("Kệ tầng 2 có lỗ") at Y = 2.94m running right to the High Ceiling Vent!
 	_add_parkour_platform(root, Vector3(15.45, 2.94, -9.75), Vector3(0.76, 0.08, 1.35), _mat_storage_shelf)
 	_add_parkour_platform(root, Vector3(15.20, 2.94, -7.45), Vector3(0.92, 0.08, 1.48), _mat_storage_shelf)
-	# 6) Interactive Screwdriver Pickup (left side of counter) + 3-Step Screwed High Ceiling Vent!
+	# 6) Interactive Carryable Screwdriver (placed on North Storage Shelf!) + 3-Step Screwed High Ceiling Vent!
 	var screw_puzzle := ScrewdriverVentPuzzle.new()
-	screw_puzzle.screwdriver_pickup_pos = Vector3(15.42, 1.13, -10.55)
+	screw_puzzle.screwdriver_pickup_pos = Vector3(6.25, 1.13, -11.75)
 	screw_puzzle.vent_center_pos = Vector3(14.85, 3.38, -6.50)
 	root.add_child(screw_puzzle)
 	# West Storage wall liner (X = +2.18, split around Door_Janitor_Storage at Z = -11.0 & High Vent at Z = -9.88!)

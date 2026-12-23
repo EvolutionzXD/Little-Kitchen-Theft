@@ -159,6 +159,7 @@ func _build_cinematic_overlay() -> void:
 	_scare_hand_rect.offset_bottom = 280.0
 	_scare_hand_rect.pivot_offset = Vector2(280.0, 280.0)
 	_scare_hand_rect.texture = _load_ui_tex_safe("res://assets/ui/chef_jumpscare_hand.png", null)
+	_scare_hand_rect.modulate = Color(0.0, 0.0, 0.0, 1.0)
 	_scare_hand_rect.visible = false
 	_cinematic_root.add_child(_scare_hand_rect)
 
@@ -388,9 +389,9 @@ func _process(delta: float) -> void:
 				_mouse_silhouette.visible = false
 				_final_art.visible = true
 				_final_art.modulate.a = f
-				_scare_hand_rect.modulate.a = 1.0 - f
+				_scare_hand_rect.modulate = Color(0.0, 0.0, 0.0, 1.0 - f)
 			else:
-				_scare_hand_rect.modulate.a = 1.0
+				_scare_hand_rect.modulate = Color(0.0, 0.0, 0.0, 1.0)
 				_reveal_final_ending_now()
 
 		EndingMode.ENDING_4_NO_RETURN:
@@ -512,7 +513,7 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 		_final_art.modulate.a = 0.0
 		_mouse_silhouette.visible = false
 		_scare_hand_rect.visible = false
-		_scare_hand_rect.modulate.a = 1.0
+		_scare_hand_rect.modulate = Color(0.0, 0.0, 0.0, 1.0)
 		_scare_hand_rect.scale = Vector2(0.28, 0.28)
 		_ink_drip_rect.visible = false
 		_ink_drip_rect.offset_top = -240.0
