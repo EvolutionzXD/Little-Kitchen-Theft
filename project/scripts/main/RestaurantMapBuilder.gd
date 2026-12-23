@@ -282,8 +282,6 @@ func _build_hollow_crate_collider(inst: Node3D, local_aabb: AABB) -> void:
 
 func _compute_local_mesh_aabb(node: Node, parent_xform: Transform3D) -> AABB:
 	var xform := parent_xform
-	if node is Node3D and parent_xform != Transform3D.IDENTITY:
-		xform = parent_xform * (node as Node3D).transform
 	var result := AABB()
 	var has_aabb := false
 	if node is MeshInstance3D:
@@ -294,8 +292,8 @@ func _compute_local_mesh_aabb(node: Node, parent_xform: Transform3D) -> AABB:
 			has_aabb = true
 	for c in node.get_children():
 		var child_xform := xform
-		if node is Node3D and parent_xform == Transform3D.IDENTITY and c is Node3D:
-			child_xform = (c as Node3D).transform
+		if c is Node3D:
+			child_xform = xform * (c as Node3D).transform
 		var child_aabb := _compute_local_mesh_aabb(c, child_xform)
 		if child_aabb.size != Vector3.ZERO:
 			if has_aabb:
@@ -486,9 +484,9 @@ func _build_interior_walls_and_doors() -> void:
 	var parkour_vent_glow := OmniLight3D.new()
 	parkour_vent_glow.name = "FridgeParkourVentGlow"
 	parkour_vent_glow.position = Vector3(14.85, 2.52, -6.50)
-	parkour_vent_glow.light_color = Color(0.82, 0.94, 1.0)
-	parkour_vent_glow.light_energy = 0.65
-	parkour_vent_glow.omni_range = 2.6
+	parkour_vent_glow.light_color = Color(1.0, 0.88, 0.68)
+	parkour_vent_glow.light_energy = 0.42
+	parkour_vent_glow.omni_range = 2.4
 	walls.add_child(parkour_vent_glow)
 
 	# 3. Kitchen <-> Service Hallway Wall at Z = +3.5 (X: +2.0..+16.0)
@@ -829,15 +827,15 @@ func _build_kitchen_room() -> void:
 	for i in 5:
 		_add_visual_cyl(root, Vector3(7.85, 1.02 + float(i) * 0.032, -5.82), 0.19, 0.14, 0.026, _mat_ceramic)
 
-	# Decorative Low-Poly Fridge on Kitchen East Wall (scale 0.50 -> exact 2.20m top height matching High Vent & Parkour!)
-	_spawn_kaykit_model(root, "fridge_A.gltf", Vector3(15.32, 0.0, -4.10), -90.0, 0.50, true)
-	# Risky High Parkour Ledges from Fridge Top (Y=2.20, Z=-4.60) across the choke point into Storage High Vent (14.85, 2.16, -6.5)!
-	_add_parkour_platform(root, Vector3(15.48, 2.14, -5.22), Vector3(0.48, 0.10, 0.48), _mat_copper)
-	_add_parkour_platform(root, Vector3(15.18, 2.14, -5.94), Vector3(0.52, 0.10, 0.46), _mat_copper)
-	_add_visual_box(root, Vector3(15.68, 2.02, -5.22), Vector3(0.10, 0.18, 0.08), _mat_cast_iron)
-	_add_visual_box(root, Vector3(15.40, 2.02, -5.94), Vector3(0.10, 0.18, 0.08), _mat_cast_iron)
-	# Eye-level Diegetic "PLAN TODAY" Note pinned onto the Kitchen Fridge (Y = 1.62m)
-	_add_eye_level_note(root, Vector3(14.43, 1.62, -4.10), Vector3(0.0, -90.0, 0.0), "PLAN TODAY:\n1. Check Storage\n2. Cook & 'taste'\n3. Find Boss's Key\n(Spare Breaker Key\nin Boss's Office)")
+	# Full-size Vintage Retro Fridge on Kitchen East Wall (unscaled 2.50m * 0.88 = exact 2.20m visual + collider height!)
+	_spawn_kaykit_model(root, "fridge_A.gltf", Vector3(14.96, 0.0, -4.15), -90.0, 0.88, true)
+	# Risky High Parkour Ledges from Fridge Top (Y=2.20, Z=-5.03) across the choke corner into Storage High Vent (14.85, 2.16, -6.5)!
+	_add_parkour_platform(root, Vector3(15.46, 2.14, -5.45), Vector3(0.50, 0.10, 0.48), _mat_copper)
+	_add_parkour_platform(root, Vector3(15.16, 2.14, -6.04), Vector3(0.52, 0.10, 0.44), _mat_copper)
+	_add_visual_box(root, Vector3(15.66, 2.02, -5.45), Vector3(0.38, 0.14, 0.08), _mat_cast_iron)
+	_add_visual_box(root, Vector3(15.52, 2.02, -6.04), Vector3(0.66, 0.14, 0.08), _mat_cast_iron)
+	# Eye-level Diegetic "PLAN TODAY" Note pinned cleanly onto the Upper Fridge Door (right of handle, zero clipping!)
+	_add_eye_level_note(root, Vector3(14.03, 1.72, -3.92), Vector3(0.0, -90.0, 0.0), "PLAN TODAY:\n1. Check Storage\n2. Cook & 'taste'\n3. Find Boss's Key\n(Spare Breaker Key\nin Boss's Office)")
 	# Framed Diffusion Portrait Painting of the Proud Chef on Kitchen West-North Wall!
 	_add_framed_decal(root, "res://assets/decals/chef_portrait_frame.jpg", Vector3(2.22, 2.25, -5.2), Vector3(0.0, 90.0, 0.0), Vector2(0.88, 1.15))
 
@@ -1421,17 +1419,18 @@ func _add_eye_level_note(parent: Node3D, pos: Vector3, rot_deg: Vector3, note_te
 
 	var mat_paper := _make_mat(Color(0.97, 0.94, 0.84), 0.85, 0.0, true)
 	var mat_pin := _make_mat(Color(0.78, 0.16, 0.14), 0.35, 0.25, false)
-	_add_visual_box(holder, Vector3.ZERO, Vector3(0.56, 0.42, 0.012), mat_paper)
-	_add_visual_cyl(holder, Vector3(0.0, 0.17, 0.012), 0.024, 0.024, 0.018, mat_pin, Vector3(90.0, 0.0, 0.0))
+	_add_visual_box(holder, Vector3.ZERO, Vector3(0.60, 0.46, 0.012), mat_paper)
+	_add_visual_cyl(holder, Vector3(0.0, 0.19, 0.012), 0.022, 0.022, 0.018, mat_pin, Vector3(90.0, 0.0, 0.0))
 
 	var lbl := Label3D.new()
-	lbl.position = Vector3(0.0, -0.01, 0.010)
+	lbl.position = Vector3(0.0, -0.02, 0.011)
 	lbl.text = note_text
-	lbl.font_size = 24
-	lbl.pixel_size = 0.0022
+	lbl.font_size = 20
+	lbl.pixel_size = 0.0020
+	lbl.width = 250.0
 	lbl.modulate = Color(0.14, 0.11, 0.09, 1.0)
 	lbl.outline_size = 0
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl.width = 230.0

@@ -270,10 +270,10 @@ func _build_high_vent_and_access_routes(exits_root: Node3D) -> void:
 		brk.material_override = _mat_brass
 		route_root.add_child(brk)
 
-	# 4. Route B — Climbable Electrical Wire [F] on West face of Fridge (X=14.42, Z=-3.90)
+	# 4. Route B — Climbable Electrical Wire [F] on West face of Fridge (X=13.95, Z=-3.55)
 	var wire := ClimbableWire.new()
 	wire.name = "FridgeVentClimbWire"
-	wire.position = Vector3(14.42, 1.14, -3.90)
+	wire.position = Vector3(13.95, 1.14, -3.55)
 	wire.collision_layer = 8
 	wire.collision_mask = 2
 	wire.wire_bottom_y = 0.05
