@@ -20,9 +20,18 @@ var _player_in_range: bool = false
 
 
 func _ready() -> void:
+	add_to_group("high_shelf_loots")
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	_apply_canonical_cheese_visual()
+	roll_loot()
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_loot):
+		gm.run_reset.connect(reset_loot)
+
+
+func reset_loot() -> void:
+	_player_in_range = false
 	roll_loot()
 
 

@@ -31,6 +31,7 @@ var _spawn_grace: float = 0.6
 var _mouse: Node3D = null
 var _is_mouse_near: bool = false
 var _prompt_lbl: Label3D = null
+var _spawn_transform: Transform3D = Transform3D.IDENTITY
 
 
 func bind_mouse(mouse_node: Node3D) -> void:
@@ -55,6 +56,26 @@ func _ready() -> void:
 		axis_lock_angular_z = true
 	body_entered.connect(_on_body_entered)
 	_build_tiny_push_prompt()
+	_spawn_transform = global_transform
+	add_to_group("pushable_props")
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_prop):
+		gm.run_reset.connect(reset_prop)
+
+
+func reset_prop() -> void:
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	global_transform = _spawn_transform
+	sleeping = true
+	_spawn_grace = 0.6
+	_noise_cooldown = 0.0
+	_push_cooldown = 0.0
+	_last_speed = 0.0
+	_is_mouse_near = false
+	if _prompt_lbl:
+		_prompt_lbl.visible = false
+	reset_physics_interpolation()
 
 
 func _build_tiny_push_prompt() -> void:

@@ -245,6 +245,7 @@ func reset_robot() -> void:
 	_wifi_armed = false
 	_active = false
 	_finished = false
+	_seen_joke_played = false
 	_rampage_elapsed = 0.0
 	_target_chef = null
 	position = _origin_pos

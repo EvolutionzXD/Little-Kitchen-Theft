@@ -431,6 +431,8 @@ func _on_game_run_reset() -> void:
 		_virtual_mouse.deactivate()
 	global_position = Vector3(6.2, 0.05, -4.4)
 	reset_physics_interpolation()
+	if _grid_pathfinder != null and is_inside_tree() and get_world_3d() != null:
+		_grid_pathfinder.call_deferred("build_grid", get_world_3d())
 	transition_to(AIState.PATROL)
 	mouse_caught_finished.emit()
 

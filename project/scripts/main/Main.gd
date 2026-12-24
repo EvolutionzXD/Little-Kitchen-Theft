@@ -203,7 +203,9 @@ func _bind_level_interactables(node: Node) -> void:
 		var loot := node as HighShelfLoot
 		if not loot.prompt_changed.is_connected(prototype_hud.set_prompt_text):
 			loot.prompt_changed.connect(prototype_hud.set_prompt_text)
-		loot.loot_interacted.connect(func(msg: String, _ok: bool): prototype_hud.set_prompt_text(msg))
+		if not loot.has_meta("_hud_loot_bound"):
+			loot.set_meta("_hud_loot_bound", true)
+			loot.loot_interacted.connect(func(msg: String, _ok: bool): prototype_hud.set_prompt_text(msg))
 	elif node is ElectricalWire:
 		var wire := node as ElectricalWire
 		if not wire.prompt_changed.is_connected(prototype_hud.set_prompt_text):
@@ -811,8 +813,12 @@ func _setup_menus_and_settings() -> void:
 		main_menu.play_requested.connect(func():
 			_cleanup_temple_run_chase()
 			var gm_play := get_node_or_null("/root/GameManager")
-			if gm_play and gm_play.has_method("reset_run"):
-				gm_play.reset_run(false)
+			if gm_play:
+				gm_play.set("death_count", 0)
+				gm_play.set("first_death_hint_shown", false)
+				if gm_play.has_method("reset_run"):
+					gm_play.reset_run(false)
+			MainMenu.save_janitor_checkpoint(false)
 			_save_act_progress(0, {}, "BAD_ENDING")
 			if _alley_intro and _alley_intro.has_method("reset_intro"):
 				_alley_intro.reset_intro()

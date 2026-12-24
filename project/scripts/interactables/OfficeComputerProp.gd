@@ -206,6 +206,7 @@ func reset_computer() -> void:
 	_hacked = false
 	_key_jumps = 0
 	_was_airborne_on_desk = false
+	_mouse_joke_played = false
 	if _screen_mat:
 		_screen_mat.albedo_color = Color(0.12, 0.34, 0.56)
 		_screen_mat.emission = Color(0.18, 0.52, 0.82)

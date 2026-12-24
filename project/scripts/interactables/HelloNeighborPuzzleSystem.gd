@@ -183,6 +183,7 @@ func _snap_key_to_physical_surface() -> void:
 
 
 func reset_puzzle_state() -> void:
+	CarryableItem.clear_carried_reference()
 	breaker_locked = true
 	has_breaker_key = false
 	has_robot_battery = false
@@ -193,8 +194,14 @@ func reset_puzzle_state() -> void:
 	vault_opened = false
 	blackout_count = 0
 	_first_key_voice_played = false
+	_dark_kitchen_joke_played = false
+	_safe_pin_joke_played = false
+	_royal_cheese_joke_played = false
 	_chef_restore_timer = 0.0
 	_chef_recall_cooldown = 0.0
+	_active_prompt = ""
+	_hide_all_3d_prompts()
+	prompt_requested.emit("", 0.0)
 	POTTED_PLANT_SCRIPT.reset_global_counter()
 	TRASH_BIN_SCRIPT.reset_global_counter()
 	for p in _all_potted_plants:
@@ -202,7 +209,7 @@ func reset_puzzle_state() -> void:
 			p.call("reset_plant")
 	for b in _all_trash_bins:
 		if is_instance_valid(b) and b.has_method("reset_bin"):
-			b.call("reset_bin", false)
+			b.call("reset_bin", false, false)
 	if is_instance_valid(_hotpot_node) and _hotpot_node.has_method("reset_hotpot"):
 		_hotpot_node.call("reset_hotpot")
 	if is_instance_valid(_gas_canister) and _gas_canister.has_method("reset_canister"):
@@ -233,13 +240,46 @@ func reset_puzzle_state() -> void:
 		_breaker_padlock.visible = true
 	if _breaker_lever:
 		_breaker_lever.rotation_degrees.x = -38.0
+	if _breaker_led_mat:
+		_breaker_led_mat.albedo_color = Color(1.0, 0.22, 0.12)
+		_breaker_led_mat.emission = Color(1.0, 0.18, 0.10)
+	if _wire_mat:
+		_wire_mat.albedo_color = Color(1.0, 0.78, 0.14)
+		_wire_mat.emission = Color(1.0, 0.68, 0.08)
+		_wire_mat.emission_energy_multiplier = 1.8
+	if _vault_power_led_mat:
+		_vault_power_led_mat.albedo_color = Color(1.0, 0.22, 0.12)
+		_vault_power_led_mat.emission = Color(1.0, 0.18, 0.10)
+	if _vault_key_led_mat:
+		_vault_key_led_mat.albedo_color = Color(1.0, 0.22, 0.12)
+		_vault_key_led_mat.emission = Color(1.0, 0.18, 0.10)
 	if _breaker_key_node and is_instance_valid(_breaker_key_node):
+		if _breaker_key_node.get_parent() != self:
+			_breaker_key_node.reparent(self, false)
+		_breaker_key_node.rotation = Vector3.ZERO
+		if "_fall_vel" in _breaker_key_node:
+			_breaker_key_node.set("_fall_vel", Vector3.ZERO)
 		if _breaker_key_node.has_method("reveal_at_world_pos"):
 			_breaker_key_node.call("reveal_at_world_pos", _breaker_key_pos)
 		else:
 			_breaker_key_node.visible = true
 			_breaker_key_node.position = _breaker_key_pos
+	if _key_node and is_instance_valid(_key_node):
+		if _key_node.get_parent() != self:
+			_key_node.reparent(self, false)
+		_key_node.rotation = Vector3.ZERO
+		if "_fall_vel" in _key_node:
+			_key_node.set("_fall_vel", Vector3.ZERO)
+		_key_node.visible = false
+		_key_node.position = _key_pos
+		if "carry_state" in _key_node:
+			_key_node.set("carry_state", CarryableItem.CarryState.ON_GROUND)
 	if _lighter_node and is_instance_valid(_lighter_node):
+		if _lighter_node.get_parent() != self:
+			_lighter_node.reparent(self, false)
+		_lighter_node.rotation = Vector3.ZERO
+		if "_fall_vel" in _lighter_node:
+			_lighter_node.set("_fall_vel", Vector3.ZERO)
 		_lighter_node.visible = false
 		_lighter_node.position = _vault_pos + Vector3(-0.42, 0.10, 0.0)
 		if "carry_state" in _lighter_node:
@@ -254,8 +294,7 @@ func reset_puzzle_state() -> void:
 	if _vault_mode_lbl:
 		_vault_mode_lbl.text = "ONLINE\nPIN MODE"
 		_vault_mode_lbl.modulate = Color(0.45, 1.0, 0.62, 1.0)
-	if _key_node:
-		_key_node.visible = false
+	power_state_changed.emit(true)
 
 
 func _is_carrying_key(target_key_id: String) -> bool:
