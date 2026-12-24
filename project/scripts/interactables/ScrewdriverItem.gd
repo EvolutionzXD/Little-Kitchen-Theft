@@ -61,13 +61,13 @@ func _process(delta: float) -> void:
 	if _mouse == null or not is_instance_valid(_mouse):
 		_auto_resolve_mouse()
 	super._process(delta)
-	# Hold the Screwdriver HORIZONTALLY across Mouse's mouth & pushed cleanly forward (zero body clipping!)
+	# Hold the Screwdriver HORIZONTALLY close to Mouse's mouth (natural grip, zero body clipping!)
 	if carry_state == CarryState.CARRIED and _mouse and is_instance_valid(_mouse):
 		var fwd := _get_mouse_forward_xz()
 		if fwd.length_squared() > 0.001:
 			var right := Vector3(-fwd.z, 0.0, fwd.x).normalized()
 			rotation.y = atan2(fwd.x, fwd.z) + PI * 0.5
-			global_position = _mouse.global_position + fwd * 0.40 + right * 0.10 + Vector3(0.0, 0.17, 0.0)
+			global_position = _mouse.global_position + fwd * 0.22 + right * 0.06 + Vector3(0.0, 0.15, 0.0)
 
 
 func consume_into_vent() -> void:

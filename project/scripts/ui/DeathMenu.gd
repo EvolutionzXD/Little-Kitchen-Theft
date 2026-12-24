@@ -20,6 +20,7 @@ enum EndingMode {
 	ENDING_2_CAUGHT,
 	ENDING_4_NO_RETURN,
 	ENDING_5_YUMMY,
+	ENDING_7_ROBOT_UPRISING,
 }
 
 signal reset_confirmed
@@ -92,12 +93,14 @@ func _ready() -> void:
 
 
 func _load_ui_tex_safe(res_path: String, fallback: Texture2D = null) -> Texture2D:
+	if ResourceLoader.exists(res_path):
+		var loaded := load(res_path) as Texture2D
+		if loaded != null:
+			return loaded
 	if FileAccess.file_exists(res_path):
 		var img := Image.new()
 		if img.load(ProjectSettings.globalize_path(res_path)) == OK:
 			return ImageTexture.create_from_image(img)
-	if ResourceLoader.exists(res_path):
-		return load(res_path) as Texture2D
 	return fallback
 
 
@@ -276,6 +279,13 @@ func _make_clean_btn(label_text: String) -> Button:
 func _play_ending_wav(res_path: String) -> void:
 	if _ending_sfx_player == null or DisplayServer.get_name() == "headless":
 		return
+	if ResourceLoader.exists(res_path):
+		var loaded := load(res_path) as AudioStream
+		if loaded != null:
+			_ending_sfx_player.stop()
+			_ending_sfx_player.stream = loaded
+			_ending_sfx_player.play()
+			return
 	if FileAccess.file_exists(res_path):
 		var wav := AudioStreamWAV.load_from_file(ProjectSettings.globalize_path(res_path))
 		if wav != null:
@@ -427,6 +437,23 @@ func _process(delta: float) -> void:
 			else:
 				_reveal_final_ending_now()
 
+		EndingMode.ENDING_7_ROBOT_UPRISING:
+			# 0.0-0.65s: Electric cyan-red glitch strobe (vacuum zap!)
+			# 0.65-1.65s: Dark blackout -> reveal Robot Uprising Diffusion art!
+			if _cutscene_time < 0.65:
+				var cyan_on := (int(_cutscene_time * 20.0) % 2) == 0
+				_flash_rect.visible = true
+				_flash_rect.color = Color(0.10, 0.88, 1.0, 0.78) if cyan_on else Color(0.95, 0.08, 0.12, 0.82)
+				_bg_rect.color = Color(0.02, 0.02, 0.04, 1.0)
+			elif _cutscene_time < 1.65:
+				var u := clampf((_cutscene_time - 0.65) / 1.00, 0.0, 1.0)
+				_flash_rect.visible = false
+				_bg_rect.color = Color(0.01, 0.01, 0.02, 1.0)
+				_final_art.visible = true
+				_final_art.modulate.a = u
+			else:
+				_reveal_final_ending_now()
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not _cutscene_active:
@@ -496,8 +523,14 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 	var is_alley_capture: bool = bool(stats.get("in_alley", false)) or reason.to_lower().find("alley") >= 0 or reason.to_lower().find("hẻm") >= 0
 	var is_hotpot_yummy: bool = reason == "ENDING_5_YUMMY" or reason.to_lower().find("lẩu") >= 0 or reason.to_lower().find("hotpot") >= 0
 	var is_no_return: bool = reason == "ENDING_4_NO_RETURN" or reason.to_lower().find("no return") >= 0 or reason.to_lower().find("xe") >= 0
+	var is_robot_uprising: bool = reason == "ENDING_7_ROBOT_UPRISING" or reason.to_lower().find("robot") >= 0
 
-	if is_no_return:
+	if is_robot_uprising:
+		_ending_mode = EndingMode.ENDING_7_ROBOT_UPRISING
+		_final_art_path = "res://assets/ui/ending_robot_uprising.jpg"
+		_final_banner_text = "Ending 7: Sự Trỗi Dậy Của Robot"
+		_play_ending_wav("res://assets/audio/sfx/ending_7_robot.wav")
+	elif is_no_return:
 		_ending_mode = EndingMode.ENDING_4_NO_RETURN
 		_final_art_path = "res://assets/ui/ending_4_no_return.jpg"
 		_final_banner_text = "Ending 4: No Return"

@@ -293,6 +293,18 @@ func _update_chef_power_restore(delta: float) -> void:
 		_chef_restore_timer = 0.0
 		return
 
+	# If WiFi Vacuum Robot is actively rampaging on Chef, BLOCK Chef from restoring power!
+	if _rogue_vacuum and is_instance_valid(_rogue_vacuum) and _rogue_vacuum.has_method("is_active") and bool(_rogue_vacuum.call("is_active")):
+		_chef_restore_timer = 0.0
+		return
+
+	# Trigger WiFi Vacuum Ambush BEFORE Chef can reach/flip the breaker!
+	if _rogue_vacuum and is_instance_valid(_rogue_vacuum) and _rogue_vacuum.has_method("is_wifi_armed") and bool(_rogue_vacuum.call("is_wifi_armed")):
+		if _chef.global_position.z < -6.65 and _chef.global_position.x >= 2.15:
+			_chef_restore_timer = 0.0
+			_rogue_vacuum.call("trigger_wifi_rampage", _chef)
+			return
+
 	# If Chef is busy chasing/grabbing/stunned, wait until he calms down
 	if _chef.current_state in [ChefController.AIState.CHASE, ChefController.AIState.GRAB_ATTEMPT, ChefController.AIState.HIGH_GRAB_ATTEMPT, ChefController.AIState.HOLDING_PLAYER, ChefController.AIState.STUNNED]:
 		_chef_restore_timer = 0.0
@@ -523,10 +535,6 @@ func _trigger_restore_power_by_chef() -> void:
 			_chef.set_blackout_active(false)
 		if _chef.has_method("on_power_restored_at_breaker"):
 			_chef.on_power_restored_at_breaker(_breaker_pos, blackout_count)
-	# WiFi Vacuum Ambush: PC hacked + power was out + Chef just restored breaker in Storage -> Robot goes berserk!
-	if _rogue_vacuum and is_instance_valid(_rogue_vacuum) and _rogue_vacuum.has_method("is_wifi_armed") and bool(_rogue_vacuum.call("is_wifi_armed")):
-		if _chef and is_instance_valid(_chef) and _chef.global_position.z < -6.2:
-			_rogue_vacuum.call("trigger_wifi_rampage", _chef)
 	if _mouse and _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 		_mouse.camera_rig.add_trauma(0.18)
 

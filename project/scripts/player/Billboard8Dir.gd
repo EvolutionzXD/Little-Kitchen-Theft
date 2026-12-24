@@ -50,6 +50,9 @@ var _squash_scale: Vector3 = Vector3.ONE
 var _base_y: float = 0.0
 var _base_offset: Vector2 = Vector2(0, 120)
 var _env_tint: Color = Color(0.95, 0.90, 0.84, 1.0)
+var _inward_outline_mat: ShaderMaterial = null
+
+const INWARD_OUTLINE_SHADER := preload("res://shaders/sprite_ink_outline.gdshader")
 
 @onready var _panic_marks: Label3D = get_node_or_null(panic_marks_path) as Label3D
 
@@ -65,6 +68,11 @@ func _ready() -> void:
 	region_enabled = true
 	_env_tint = _clamp_min_brightness(normal_tint)
 	modulate = _env_tint
+	_inward_outline_mat = ShaderMaterial.new()
+	_inward_outline_mat.shader = INWARD_OUTLINE_SHADER
+	_inward_outline_mat.set_shader_parameter("inward_px", 1.85)
+	_inward_outline_mat.set_shader_parameter("modulate_color", modulate)
+	material_override = _inward_outline_mat
 	if _panic_marks:
 		_panic_marks.visible = false
 	if idle_texture != null:
@@ -272,6 +280,9 @@ func _detect_5dir_cols(tex: Texture2D) -> int:
 func _set_sheet_frame(tex: Texture2D, hf: int, vf: int, frame_idx: int, flip: bool) -> void:
 	if texture != tex:
 		texture = tex
+	if _inward_outline_mat != null:
+		_inward_outline_mat.set_shader_parameter("sprite_tex", tex)
+		_inward_outline_mat.set_shader_parameter("modulate_color", modulate)
 	if hframes != 1:
 		hframes = 1
 	if vframes != 1:

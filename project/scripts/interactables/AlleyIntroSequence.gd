@@ -96,15 +96,19 @@ var _stored_weight: float = 0.0
 
 var _alley_reset_count: int = 0
 var _empty_fail_count: int = 0
+var _consecutive_empty_fails: int = 0
+var _empty_3_hint_played: bool = false
 var _non_empty_fail_count: int = 0
 var _last_fail_was_empty: bool = true
 
 var _kitchen_banter_timer: float = 420.0
 var _kitchen_banter_bag: Array[String] = []
 
-# Storage 15s sarcastic hint, 1st-time Kitchen crouch hint, & Chef<->Boss phone call eavesdrop
+# Storage 15s sarcastic hint, Act 1 5-min Janitor encouragement, 1st-time Kitchen crouch hint, & Chef<->Boss phone call eavesdrop
 var _storage_wait_timer: float = 0.0
 var _storage_hint_played: bool = false
+var _janitor_stay_timer: float = 0.0
+var _janitor_5min_played: bool = false
 var _kitchen_entered_once: bool = false
 var _phone_call_delay_timer: float = -1.0
 var _phone_call_active: bool = false
@@ -419,6 +423,15 @@ func _step_kitchen_milestones(delta: float) -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and int(gm.get("current_state")) != 0:
 		return
+
+	# 0. Act 1 ONLY: Staying in Janitor Closet for 5 minutes (300s) first time -> encouraging "You" cue!
+	if not _janitor_5min_played:
+		var in_janitor := mp.x >= -4.9 and mp.x <= 2.05 and mp.z >= -12.5 and mp.z <= -9.4
+		if in_janitor:
+			_janitor_stay_timer += delta
+			if _janitor_stay_timer >= 300.0:
+				_janitor_5min_played = true
+				_play_voice("janitor_5min_encourage", false)
 
 	# 1. 15s Sarcastic Storage Door Hint (Mouse inside Storage while Chef is NOT in Storage!)
 	if not _storage_hint_played:
@@ -900,9 +913,14 @@ func _step_alley_chef_reset_cutscene(delta: float) -> void:
 		_alley_reset_count += 1
 		if _last_fail_was_empty:
 			_empty_fail_count += 1
-			if _alley_reset_count == 1 and _empty_fail_count == 1:
+			_consecutive_empty_fails += 1
+			if _consecutive_empty_fails == 3 and not _empty_3_hint_played:
+				_empty_3_hint_played = true
+				_play_voice("alley_paint_can_empty_3", true)
+			elif _alley_reset_count == 1 and _empty_fail_count == 1:
 				_play_voice("bucket_fail_first_empty", true)
 		else:
+			_consecutive_empty_fails = 0
 			_non_empty_fail_count += 1
 			if _alley_reset_count == 1 and _non_empty_fail_count == 1:
 				_play_voice("bucket_fail_first_partial", true)

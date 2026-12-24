@@ -307,7 +307,9 @@ var _cleanup_stage: int = 0
 var _cleanup_timer: float = 0.0
 var _cleanup_stage_elapsed: float = 0.0
 var _cleanup_stuck_timer: float = 0.0
+var _cleanup_last_pos: Vector3 = Vector3.ZERO
 var _cleanup_target_node: Node3D = null
+const CHEF_INWARD_OUTLINE_SHADER := preload("res://shaders/sprite_ink_outline.gdshader")
 
 
 func _ready() -> void:
@@ -1005,11 +1007,24 @@ func _ensure_broom_sprite() -> void:
 	_broom_sprite.hframes = 4
 	_broom_sprite.vframes = 5
 	_broom_sprite.visible = false
-	var abs_p := ProjectSettings.globalize_path("res://assets/sprites/chef_broom_walk_5dir.png")
-	if FileAccess.file_exists(abs_p):
-		var img := Image.new()
-		if img.load(abs_p) == OK:
-			_broom_sprite.texture = ImageTexture.create_from_image(img)
+	var broom_res := "res://assets/sprites/chef_broom_walk_5dir.png"
+	var btex: Texture2D = null
+	if ResourceLoader.exists(broom_res):
+		btex = load(broom_res) as Texture2D
+	if btex == null:
+		var abs_p := ProjectSettings.globalize_path(broom_res)
+		if FileAccess.file_exists(abs_p):
+			var img := Image.new()
+			if img.load(abs_p) == OK:
+				btex = ImageTexture.create_from_image(img)
+	if btex != null:
+		_broom_sprite.texture = btex
+		var bmat := ShaderMaterial.new()
+		bmat.shader = CHEF_INWARD_OUTLINE_SHADER
+		bmat.set_shader_parameter("sprite_tex", btex)
+		bmat.set_shader_parameter("inward_px", 1.85)
+		bmat.set_shader_parameter("modulate_color", Color(0.95, 0.90, 0.84, 1.0))
+		_broom_sprite.material_override = bmat
 	add_child(_broom_sprite)
 
 
@@ -1128,6 +1143,37 @@ func _find_next_broken_plant() -> Node3D:
 	return best
 
 
+func _sweep_nearby_trash_on_contact() -> void:
+	## While Chef is in broom-sweeping mode, ANY loose trash, tipped bin, or broken plant touching Chef vanishes immediately!
+	if not is_inside_tree() or get_tree() == null:
+		return
+	var sweep_r := 1.32
+	for item in get_tree().get_nodes_in_group("carryable_items"):
+		if not is_instance_valid(item) or not (item is Node3D):
+			continue
+		# Never sweep mission-critical tools/keys!
+		if item.is_in_group("carryable_keys") or item.is_in_group("screwdriver_items") or item.is_in_group("lighter_items"):
+			continue
+		if "carry_state" in item and int(item.get("carry_state")) != CarryableItem.CarryState.ON_GROUND:
+			continue
+		var ip := (item as Node3D).global_position
+		if Vector2(global_position.x - ip.x, global_position.z - ip.z).length() <= sweep_r and ip.y <= 0.55:
+			item.set("carry_state", CarryableItem.CarryState.CONSUMED)
+			(item as Node3D).visible = false
+	for b in get_tree().get_nodes_in_group("tipping_trash_bins"):
+		if is_instance_valid(b) and b is Node3D and bool(b.get("is_tipped")):
+			var bp := (b as Node3D).global_position
+			if Vector2(global_position.x - bp.x, global_position.z - bp.z).length() <= sweep_r:
+				if b.has_method("clean_up_by_chef"):
+					b.call("clean_up_by_chef")
+	for p in get_tree().get_nodes_in_group("potted_plants"):
+		if is_instance_valid(p) and p is Node3D and bool(p.get("is_broken")):
+			var pp := (p as Node3D).global_position
+			if Vector2(global_position.x - pp.x, global_position.z - pp.z).length() <= sweep_r:
+				if p.has_method("clean_up_by_chef"):
+					p.call("clean_up_by_chef")
+
+
 func _update_mess_cleanup(delta: float) -> bool:
 	if not is_inside_tree() or get_tree() == null:
 		return false
@@ -1203,10 +1249,20 @@ func _update_mess_cleanup(delta: float) -> bool:
 			return false
 
 	_cleanup_stage_elapsed += delta
-	if actual_horizontal_speed < 0.12 and velocity.length_squared() > 0.01:
-		_cleanup_stuck_timer += delta
+	var is_walking_cleanup := not (_cleanup_type in ["plant_broom", "trash_bend"] and _cleanup_stage == 2)
+	if is_walking_cleanup:
+		var moved_xz := Vector2(global_position.x - _cleanup_last_pos.x, global_position.z - _cleanup_last_pos.z).length()
+		if moved_xz < 0.14 * delta:
+			_cleanup_stuck_timer += delta
+		else:
+			_cleanup_stuck_timer = maxf(_cleanup_stuck_timer - delta * 2.5, 0.0)
 	else:
-		_cleanup_stuck_timer = maxf(_cleanup_stuck_timer - delta * 2.0, 0.0)
+		_cleanup_stuck_timer = 0.0
+	_cleanup_last_pos = global_position
+
+	# Auto-sweep ANY loose trash, broken plant, or tipped trash bin touching Chef while in broom mode!
+	if _broom_sprite != null and is_instance_valid(_broom_sprite) and _broom_sprite.visible:
+		_sweep_nearby_trash_on_contact()
 
 	# Unified walkable Storage tool pickup point right outside Janitor Closet (never gets wedged in doorway!)
 	var storage_tool_pt := Vector3(3.2, 0.0, -10.8)
@@ -1216,7 +1272,7 @@ func _update_mess_cleanup(delta: float) -> bool:
 			# Walk into Storage/Janitor corner to fetch broom (gives observant player a chance to sneak!)
 			move_toward_target(storage_tool_pt, walk_speed * 1.1, delta, ChefBillboard.AnimState.WALK, false)
 			var dist_j := Vector2(global_position.x - storage_tool_pt.x, global_position.z - storage_tool_pt.z).length()
-			if dist_j <= 1.55 or _cleanup_stage_elapsed >= 14.0 or _cleanup_stuck_timer >= 4.0:
+			if dist_j <= 1.65 or _cleanup_stage_elapsed >= 11.0 or _cleanup_stuck_timer >= 2.5:
 				_cleanup_stage = 1
 				_cleanup_timer = 0.0
 				_cleanup_stage_elapsed = 0.0
@@ -1227,12 +1283,12 @@ func _update_mess_cleanup(delta: float) -> bool:
 			move_toward_target(tpos, walk_speed * 1.05, delta, ChefBillboard.AnimState.WALK, false)
 			_update_broom_8dir_anim(delta)
 			var dist_p := Vector2(global_position.x - tpos.x, global_position.z - tpos.z).length()
-			if dist_p <= 1.65 or (_cleanup_stage_elapsed >= 14.0 and dist_p <= 3.2) or _cleanup_stuck_timer >= 4.0:
+			if dist_p <= 1.70 or (_cleanup_stage_elapsed >= 10.0 and dist_p <= 3.5) or _cleanup_stuck_timer >= 2.5:
 				_cleanup_stage = 2
 				_cleanup_timer = 0.0
 				_cleanup_stage_elapsed = 0.0
 				_cleanup_stuck_timer = 0.0
-			elif _cleanup_stage_elapsed >= 16.0:
+			elif _cleanup_stage_elapsed >= 13.0:
 				if _cleanup_target_node.has_method("clean_up_by_chef"):
 					_cleanup_target_node.call("clean_up_by_chef")
 				_abort_cleanup_chore()
@@ -1271,7 +1327,7 @@ func _update_mess_cleanup(delta: float) -> bool:
 				_cleanup_stage_elapsed = 0.0
 				_cleanup_stuck_timer = 0.0
 				return true
-			if Vector2(global_position.x - inspect_pt.x, global_position.z - inspect_pt.z).length() <= 1.65 or _cleanup_stage_elapsed >= 10.0 or _cleanup_stuck_timer >= 3.5:
+			if Vector2(global_position.x - inspect_pt.x, global_position.z - inspect_pt.z).length() <= 1.65 or _cleanup_stage_elapsed >= 8.5 or _cleanup_stuck_timer >= 2.5:
 				_cleanup_stage = 4
 				_cleanup_timer = 0.0
 				_cleanup_stage_elapsed = 0.0
@@ -1280,7 +1336,7 @@ func _update_mess_cleanup(delta: float) -> bool:
 			# Return broom to Storage/Janitor corner -> finish cleanly!
 			move_toward_target(storage_tool_pt, walk_speed * 1.0, delta, ChefBillboard.AnimState.WALK, false)
 			_update_broom_8dir_anim(delta)
-			if Vector2(global_position.x - storage_tool_pt.x, global_position.z - storage_tool_pt.z).length() <= 1.65 or _cleanup_stage_elapsed >= 14.0 or _cleanup_stuck_timer >= 4.0:
+			if Vector2(global_position.x - storage_tool_pt.x, global_position.z - storage_tool_pt.z).length() <= 1.75 or _cleanup_stage_elapsed >= 11.0 or _cleanup_stuck_timer >= 2.5:
 				_abort_cleanup_chore()
 		return true
 
@@ -1288,7 +1344,7 @@ func _update_mess_cleanup(delta: float) -> bool:
 		if _cleanup_stage == 0:
 			# Habit: Chef walks into Storage first to fetch trash bag/broom before cleaning tipped bin!
 			move_toward_target(storage_tool_pt, walk_speed * 1.08, delta, ChefBillboard.AnimState.WALK, false)
-			if Vector2(global_position.x - storage_tool_pt.x, global_position.z - storage_tool_pt.z).length() <= 1.55 or _cleanup_stage_elapsed >= 14.0 or _cleanup_stuck_timer >= 4.0:
+			if Vector2(global_position.x - storage_tool_pt.x, global_position.z - storage_tool_pt.z).length() <= 1.65 or _cleanup_stage_elapsed >= 11.0 or _cleanup_stuck_timer >= 2.5:
 				_cleanup_stage = 1
 				_cleanup_timer = 0.0
 				_cleanup_stage_elapsed = 0.0
@@ -1298,13 +1354,12 @@ func _update_mess_cleanup(delta: float) -> bool:
 			move_toward_target(tpos, walk_speed * 1.05, delta, ChefBillboard.AnimState.WALK, false)
 			_update_broom_8dir_anim(delta)
 			var dist_b := Vector2(global_position.x - tpos.x, global_position.z - tpos.z).length()
-			if dist_b <= 1.65 or (_cleanup_stage_elapsed >= 14.0 and dist_b <= 3.4) or _cleanup_stuck_timer >= 4.0:
-				_clear_broom_visual()
+			if dist_b <= 1.70 or (_cleanup_stage_elapsed >= 10.0 and dist_b <= 3.5) or _cleanup_stuck_timer >= 2.5:
 				_cleanup_stage = 2
 				_cleanup_timer = 0.0
 				_cleanup_stage_elapsed = 0.0
 				_cleanup_stuck_timer = 0.0
-			elif _cleanup_stage_elapsed >= 16.0:
+			elif _cleanup_stage_elapsed >= 13.0:
 				if _cleanup_target_node.has_method("clean_up_by_chef"):
 					_cleanup_target_node.call("clean_up_by_chef")
 				_abort_cleanup_chore()
@@ -1312,12 +1367,9 @@ func _update_mess_cleanup(delta: float) -> bool:
 		elif _cleanup_stage == 2:
 			velocity = Vector3.ZERO
 			actual_horizontal_speed = 0.0
-			if billboard:
-				billboard.set_posture_pose("HIDE_TELEGRAPH")
+			_update_broom_8dir_anim(delta)
 			_cleanup_timer += delta
-			if _cleanup_timer >= 2.2:
-				if billboard:
-					billboard.set_posture_pose("NORMAL")
+			if _cleanup_timer >= 1.8:
 				if _cleanup_target_node.has_method("clean_up_by_chef"):
 					_cleanup_target_node.call("clean_up_by_chef")
 				_cleanup_target_node = null
@@ -1329,7 +1381,7 @@ func _update_mess_cleanup(delta: float) -> bool:
 			# Walk back to Storage to put cleaning tools away (timeout-guarded!)
 			move_toward_target(storage_tool_pt, walk_speed * 1.0, delta, ChefBillboard.AnimState.WALK, false)
 			_update_broom_8dir_anim(delta)
-			if Vector2(global_position.x - storage_tool_pt.x, global_position.z - storage_tool_pt.z).length() <= 1.65 or _cleanup_stage_elapsed >= 14.0 or _cleanup_stuck_timer >= 4.0:
+			if Vector2(global_position.x - storage_tool_pt.x, global_position.z - storage_tool_pt.z).length() <= 1.75 or _cleanup_stage_elapsed >= 11.0 or _cleanup_stuck_timer >= 2.5:
 				_abort_cleanup_chore()
 		return true
 

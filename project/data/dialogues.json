@@ -1871,6 +1871,135 @@
           "duration": 4.6
         }
       ]
+    },
+    "alley_paint_can_empty_3": {
+      "one_shot": true,
+      "priority": 4,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Cái hộp sơn khá rỗng. Bạn nghĩ xem có thể bỏ gì vào đó không, Chuột ngốc.",
+          "voice_en": "That paint can is pretty empty. Think you could put something inside it, you silly mouse?",
+          "audio": "res://assets/audio/voice/subconscious_alley_empty_3.mp3",
+          "rate": "-6%",
+          "pitch": "+0Hz",
+          "duration": 4.8
+        }
+      ]
+    },
+    "janitor_5min_encourage": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Cố lên, bạn làm được mà! Mình tin bạn.",
+          "voice_en": "Come on, you can do it! I believe in you.",
+          "audio": "res://assets/audio/voice/subconscious_janitor_5min.mp3",
+          "rate": "-6%",
+          "pitch": "+1Hz",
+          "duration": 3.4
+        }
+      ]
+    },
+    "robot_chef_wtf": {
+      "one_shot": false,
+      "priority": 4,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP / CHEF",
+          "text": "Cái máy hút bụi bị gì vậy!!!",
+          "voice_en": "What is wrong with this vacuum?!",
+          "audio": "res://assets/audio/voice/chef_robot_wtf.mp3",
+          "rate": "+8%",
+          "pitch": "+2Hz",
+          "duration": 2.0
+        }
+      ]
+    },
+    "robot_chef_scream": {
+      "one_shot": false,
+      "priority": 4,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP / CHEF",
+          "text": "ÁÁÁÁÁÁÁÁ!!",
+          "voice_en": "AAAAAHHHHHHH!! Get it off me!!",
+          "audio": "res://assets/audio/voice/chef_robot_scream.mp3",
+          "rate": "+10%",
+          "pitch": "+4Hz",
+          "duration": 2.0
+        }
+      ]
+    },
+    "robot_brrrr_spam": {
+      "one_shot": false,
+      "priority": 4,
+      "lines": [
+        {
+          "speaker": "MÁY HÚT BỤI WIFI",
+          "text": "BRRRRRRR!!!!!",
+          "voice_en": "BRRRRRRRRRR!!",
+          "audio": "res://assets/audio/voice/robot_brrrr.mp3",
+          "rate": "+4%",
+          "pitch": "-14Hz",
+          "duration": 1.6
+        }
+      ]
+    },
+    "robot_poor_guy": {
+      "one_shot": true,
+      "priority": 5,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Poor guy...",
+          "voice_en": "Poor guy...",
+          "audio": "res://assets/audio/voice/subconscious_robot_poor_guy.mp3",
+          "rate": "-16%",
+          "pitch": "-2Hz",
+          "duration": 2.2
+        }
+      ]
+    },
+    "robot_cooldown_shutdown": {
+      "one_shot": false,
+      "priority": 5,
+      "lines": [
+        {
+          "speaker": "MÁY HÚT BỤI WIFI",
+          "text": "System cooldown! Shutting down.",
+          "voice_en": "System cooldown! Shutting down.",
+          "audio": "res://assets/audio/voice/robot_cooldown_shutdown.mp3",
+          "rate": "-10%",
+          "pitch": "-14Hz",
+          "duration": 2.6
+        }
+      ]
+    },
+    "robot_target_mouse": {
+      "one_shot": false,
+      "priority": 5,
+      "lines": [
+        {
+          "speaker": "MÁY HÚT BỤI WIFI",
+          "text": "TARGET ACQUIRED! BRRRRRRR!!",
+          "voice_en": "Target acquired! Exterminate!",
+          "audio": "res://assets/audio/voice/robot_target_acquired.mp3",
+          "rate": "-4%",
+          "pitch": "-12Hz",
+          "duration": 2.0
+        },
+        {
+          "speaker": "You",
+          "text": "Chết rồi, nó quay sang mình kìa — leo lên kệ hoặc chạy khỏi phòng mau!",
+          "voice_en": "Uh-oh, it's turning on us! Climb a shelf or get out of the room!",
+          "audio": "res://assets/audio/voice/subconscious_robot_run_mouse.mp3",
+          "rate": "+6%",
+          "pitch": "+2Hz",
+          "duration": 3.2
+        }
+      ]
     }
   },
   "chef_mutters": {

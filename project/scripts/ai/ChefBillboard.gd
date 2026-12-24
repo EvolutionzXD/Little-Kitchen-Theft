@@ -50,8 +50,13 @@ var _env_tint: Color = Color(0.95, 0.90, 0.84, 1.0)
 
 @onready var _reaching_hand: Sprite3D = get_node_or_null(reaching_hand_path) as Sprite3D
 
+const INWARD_OUTLINE_SHADER := preload("res://shaders/sprite_ink_outline.gdshader")
+var _inward_outline_mat: ShaderMaterial = null
+var _base_offset: Vector2 = Vector2.ZERO
+
 
 func _ready() -> void:
+	_base_offset = offset
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shaded = false
 	alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
@@ -60,6 +65,11 @@ func _ready() -> void:
 	region_enabled = true
 	_env_tint = _clamp_min_brightness(normal_tint)
 	modulate = _env_tint
+	_inward_outline_mat = ShaderMaterial.new()
+	_inward_outline_mat.shader = INWARD_OUTLINE_SHADER
+	_inward_outline_mat.set_shader_parameter("inward_px", 1.85)
+	_inward_outline_mat.set_shader_parameter("modulate_color", modulate)
+	material_override = _inward_outline_mat
 	if _reaching_hand:
 		_reaching_hand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_reaching_hand.shaded = false
@@ -218,12 +228,14 @@ func _apply_posture_transform(delta: float) -> void:
 				target_rot_z = sway * 1.4
 			"SLIP_FALL":
 				target_scale = Vector3(1.06, 0.96, 1.0)
-				target_pos = Vector3(0.0, -0.22, 0.0)
+				target_pos = Vector3(0.0, -0.34, 0.0)
 				target_rot_z = sin(_anim_time * 10.0) * 0.04
 
 	scale = scale.lerp(target_scale, blend)
 	position = position.lerp(target_pos, blend)
 	rotation.z = lerpf(rotation.z, target_rot_z, blend)
+	var target_off_y := _base_offset.y - 68.0 if _posture_pose == "SLIP_FALL" else _base_offset.y
+	offset.y = lerpf(offset.y, target_off_y, blend)
 
 
 func _update_detached_reaching_hand(delta: float, sector: int) -> void:
@@ -316,6 +328,9 @@ func _sector_to_4dir_col(sector: int) -> Vector2i:
 func _set_sheet_frame(tex: Texture2D, hf: int, vf: int, frame_idx: int, flip: bool) -> void:
 	if texture != tex:
 		texture = tex
+	if _inward_outline_mat != null:
+		_inward_outline_mat.set_shader_parameter("sprite_tex", tex)
+		_inward_outline_mat.set_shader_parameter("modulate_color", modulate)
 	if hframes != 1:
 		hframes = 1
 	if vframes != 1:

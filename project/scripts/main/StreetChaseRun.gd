@@ -18,6 +18,7 @@ signal chase_lost(reason: String)
 
 const MOUSE_PLAYER_SCENE: PackedScene = preload("res://scenes/player/MousePlayer.tscn")
 const NIGHT_SKY_SHADER: Shader = preload("res://shaders/night_sky_vintage.gdshader")
+const INWARD_OUTLINE_SHADER: Shader = preload("res://shaders/sprite_ink_outline.gdshader")
 
 enum ChasePhase {
 	PREP_FREE,       # 5.0s free orientation on Parisian sidewalk (belt stopped, Chef hidden)
@@ -410,6 +411,12 @@ func _build_real_mouse_and_chef() -> void:
 			_chef_sprite.hframes = _chef_run_cols
 			_chef_sprite.vframes = 5
 			_chef_sprite.frame_coords = Vector2i(0, 0)
+			var cmat := ShaderMaterial.new()
+			cmat.shader = INWARD_OUTLINE_SHADER
+			cmat.set_shader_parameter("sprite_tex", rtex)
+			cmat.set_shader_parameter("inward_px", 1.85)
+			cmat.set_shader_parameter("modulate_color", Color.WHITE)
+			_chef_sprite.material_override = cmat
 	add_child(_chef_sprite)
 
 	_voice_player = AudioStreamPlayer.new()

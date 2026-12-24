@@ -116,19 +116,46 @@ func _build_vent_grille_assembly() -> void:
 	_grille_visual.position = Vector3(0.0, 0.0, -0.14)
 	_vent_root.add_child(_grille_visual)
 
+	var mat_frame := _make_mat(Color(0.30, 0.33, 0.38), 0.38, 0.80)
+	# Solid rectangular metallic outer frame (top, bottom, left, right) so the bottom-left screw mounts into real metal!
+	var frame_bars := [
+		{"pos": Vector3(0.0,  0.30, 0.0), "sz": Vector3(0.84, 0.065, 0.075)}, # Top bar
+		{"pos": Vector3(0.0, -0.30, 0.0), "sz": Vector3(0.84, 0.065, 0.075)}, # Bottom bar
+		{"pos": Vector3(-0.39, 0.0, 0.0), "sz": Vector3(0.065, 0.66, 0.075)}, # Right bar (viewer's right)
+		{"pos": Vector3( 0.39, 0.0, 0.0), "sz": Vector3(0.065, 0.66, 0.075)}, # Left bar (viewer's left)
+	]
+	for fb in frame_bars:
+		var fmi := MeshInstance3D.new()
+		var fbm := BoxMesh.new()
+		fbm.size = fb["sz"] as Vector3
+		fmi.mesh = fbm
+		fmi.position = fb["pos"] as Vector3
+		fmi.material_override = mat_frame
+		_grille_visual.add_child(fmi)
+	# 4 corner mounting tabs (bottom-left tab at X=+0.34, Y=-0.26 holds the interactive screw!)
+	for cx: float in [-0.34, 0.34]:
+		for cy: float in [-0.26, 0.26]:
+			var tab := MeshInstance3D.new()
+			var tbm := BoxMesh.new()
+			tbm.size = Vector3(0.11, 0.10, 0.08)
+			tab.mesh = tbm
+			tab.position = Vector3(cx, cy, 0.0)
+			tab.material_override = mat_frame
+			_grille_visual.add_child(tab)
+
 	for slat_i in 5:
 		var slat := MeshInstance3D.new()
 		var sm := BoxMesh.new()
 		sm.size = Vector3(0.74, 0.04, 0.04)
 		slat.mesh = sm
-		slat.position = Vector3(0.0, -0.22 + float(slat_i) * 0.11, 0.0)
+		slat.position = Vector3(0.0, -0.20 + float(slat_i) * 0.10, 0.0)
 		slat.rotation_degrees = Vector3(18.0, 0.0, 0.0)
 		slat.material_override = mat_iron
 		_grille_visual.add_child(slat)
 
 	_screw_visual = Node3D.new()
-	# Bottom-left corner when viewing straight at the Vent from inside Storage (facing +Z -> left = +X)
-	_screw_visual.position = Vector3(0.28, -0.22, -0.18)
+	# Mounted directly onto the bottom-left rectangular frame corner tab (facing +Z -> left = +X)
+	_screw_visual.position = Vector3(0.34, -0.26, -0.19)
 	_vent_root.add_child(_screw_visual)
 	var sh := MeshInstance3D.new()
 	var shm := CylinderMesh.new()
@@ -147,10 +174,10 @@ func _build_vent_grille_assembly() -> void:
 	slot.material_override = _make_mat(Color(0.08, 0.08, 0.10), 0.7, 0.2)
 	_screw_visual.add_child(slot)
 
-	# Plugged-in 3D Screwdriver (aligned to bottom-left screw at X = +0.28, Y = -0.22; hidden until [E] Plug in!)
+	# Plugged-in 3D Screwdriver (aligned to bottom-left corner frame tab at X = +0.34, Y = -0.26!)
 	_plugged_driver = ScrewdriverItem.build_screwdriver_mesh()
 	_plugged_driver.scale = Vector3(1.6, 1.6, 1.6)
-	_plugged_driver.position = Vector3(0.28, -0.22, -0.58)
+	_plugged_driver.position = Vector3(0.34, -0.26, -0.58)
 	_plugged_driver.visible = false
 	_vent_root.add_child(_plugged_driver)
 
@@ -223,7 +250,7 @@ func _do_plug_in_animation() -> void:
 	_anim_busy = true
 	_plugged_in = true
 	_plugged_driver.visible = true
-	_plugged_driver.position = Vector3(0.28, -0.22, -0.58)
+	_plugged_driver.position = Vector3(0.34, -0.26, -0.58)
 	_plugged_driver.rotation_degrees = Vector3.ZERO
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_2d"):

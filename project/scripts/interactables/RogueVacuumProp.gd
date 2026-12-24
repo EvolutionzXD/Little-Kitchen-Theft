@@ -20,12 +20,21 @@ var _origin_pos: Vector3 = Vector3(9.8, 0.0, -11.90)
 var _wifi_armed: bool = false
 var _active: bool = false
 var _finished: bool = false
+var _rampage_phase: int = 0 # 1 = harass Chef, 2 = fair mouse pursuit if trapped on floor, 3 = cooldown shutdown
 var _rampage_elapsed: float = 0.0
+var _phase_elapsed: float = 0.0
+var _cue_step: int = 0
+var _ram_sfx_timer: float = 0.0
+var _chef_downed: bool = false
 var _strobe_t: float = 0.0
 var _led_mat: StandardMaterial3D = null
 var _visual_root: Node3D = null
 var _target_chef: Node3D = null
 var _puzzle_ref: Node = null
+
+
+func is_active() -> bool:
+	return _active
 
 
 func bind_puzzle_system(puzzle: Node) -> void:
@@ -129,7 +138,13 @@ func trigger_wifi_rampage(chef: Node3D) -> bool:
 	if chef == null or not is_instance_valid(chef):
 		return false
 	_active = true
+	_wifi_armed = false
+	_rampage_phase = 1
 	_rampage_elapsed = 0.0
+	_phase_elapsed = 0.0
+	_cue_step = 0
+	_ram_sfx_timer = 0.0
+	_chef_downed = false
 	_target_chef = chef
 	var bus := get_node_or_null("/root/SoundEventBus")
 	if bus and bus.has_method("emit_sound"):
@@ -141,6 +156,36 @@ func trigger_wifi_rampage(chef: Node3D) -> bool:
 
 
 var _seen_joke_played: bool = false
+
+
+func _play_cue(cue_id: String, interrupt: bool = true) -> void:
+	if not is_inside_tree() or get_tree() == null:
+		return
+	var voice := get_node_or_null("/root/SubconsciousVoiceSystem")
+	if voice == null:
+		voice = get_tree().get_first_node_in_group("subconscious_voice")
+	if voice == null and get_tree().root != null:
+		voice = get_tree().root.find_child("SubconsciousVoiceSystem", true, false)
+	if voice and voice.has_method("play_cue"):
+		voice.call("play_cue", cue_id, interrupt)
+
+
+func _is_mouse_trapped_on_storage_floor() -> bool:
+	if _mouse == null or not is_instance_valid(_mouse):
+		if is_inside_tree() and get_tree() != null:
+			_mouse = get_tree().get_first_node_in_group("player") as MouseController
+	if _mouse == null or not is_instance_valid(_mouse):
+		return false
+	var mp := _mouse.global_position
+	var on_storage_floor := (mp.x >= 2.15 and mp.x <= 15.9 and mp.z >= -12.45 and mp.z <= -6.55 and mp.y < 0.85)
+	if not on_storage_floor:
+		return false
+	if is_inside_tree() and get_tree() != null:
+		for d in get_tree().get_nodes_in_group("room_doors"):
+			if is_instance_valid(d) and d.name == "Door_Storage_Kitchen":
+				if bool(d.get("is_open")) or bool(d.get("is_smashed")):
+					return false
+	return true
 
 
 func _process(delta: float) -> void:
@@ -158,11 +203,7 @@ func _process(delta: float) -> void:
 			var dy := absf(_mouse.global_position.y - global_position.y)
 			if d_xz <= 1.85 and dy <= 0.85:
 				_seen_joke_played = true
-				var svs := get_node_or_null("/root/SubconsciousVoiceSystem")
-				if svs == null and is_inside_tree() and get_tree() != null and get_tree().root != null:
-					svs = get_tree().root.find_child("SubconsciousVoiceSystem", true, false)
-				if svs and svs.has_method("play_cue"):
-					svs.call("play_cue", "robot_vacuum_first_seen", false)
+				_play_cue("robot_vacuum_first_seen", false)
 
 	if _active:
 		_rampage_elapsed += delta
@@ -175,36 +216,110 @@ func _process(delta: float) -> void:
 
 
 func _step_chase_chef(delta: float) -> void:
-	if _target_chef == null or not is_instance_valid(_target_chef):
-		_finish_knockout_and_vanish()
+	_phase_elapsed += delta
+	_ram_sfx_timer -= delta
+
+	# === PHASE 1: Continuously harass Chef BEFORE he can flip the breaker (~13.2s) ===
+	if _rampage_phase == 1:
+		var cue_schedule := [
+			[0.05, "robot_chef_wtf"],
+			[1.90, "robot_brrrr_spam"],
+			[3.45, "robot_chef_scream"],
+			[5.10, "robot_brrrr_spam"],
+			[7.20, "robot_brrrr_spam"],
+			[8.15, "robot_poor_guy"],
+			[10.00, "robot_brrrr_spam"],
+			[11.70, "robot_brrrr_spam"],
+		]
+		if _cue_step < cue_schedule.size() and _phase_elapsed >= float(cue_schedule[_cue_step][0]):
+			_play_cue(str(cue_schedule[_cue_step][1]), true)
+			_cue_step += 1
+
+		if _target_chef != null and is_instance_valid(_target_chef):
+			var orbit_ang := _phase_elapsed * 6.5
+			var orbit_r := 0.55 + 0.35 * sin(_phase_elapsed * 9.0)
+			var target := Vector3(_target_chef.global_position.x + cos(orbit_ang) * orbit_r, 0.0, _target_chef.global_position.z + sin(orbit_ang) * orbit_r)
+			var to_t := target - Vector3(global_position.x, 0.0, global_position.z)
+			if to_t.length() > 0.12:
+				global_position += to_t.normalized() * minf(7.4 * delta, to_t.length())
+			rotation.y += delta * 18.0
+			if _target_chef is CharacterBody3D:
+				(_target_chef as CharacterBody3D).velocity.x = cos(orbit_ang) * 1.4
+				(_target_chef as CharacterBody3D).velocity.z = sin(orbit_ang) * 1.4
+			if _ram_sfx_timer <= 0.0:
+				_ram_sfx_timer = 0.65
+				var am := get_node_or_null("/root/AudioManager")
+				if am and am.has_method("play_sfx_3d"):
+					am.play_sfx_3d("prop_crash", global_position, 14.0, -4.0, 0.06, randf_range(1.15, 1.45))
+
+		if _phase_elapsed >= 13.2:
+			if not _chef_downed and _target_chef != null and is_instance_valid(_target_chef) and _target_chef.has_method("knockout_by_wifi_robot"):
+				_chef_downed = true
+				_target_chef.call("knockout_by_wifi_robot", KNOCKOUT_DURATION_SEC)
+			if _is_mouse_trapped_on_storage_floor():
+				_rampage_phase = 2
+				_phase_elapsed = 0.0
+				_play_cue("robot_target_mouse", true)
+			else:
+				_enter_cooldown_shutdown()
 		return
-	var target := Vector3(_target_chef.global_position.x, 0.0, _target_chef.global_position.z)
-	var to_t := target - Vector3(global_position.x, 0.0, global_position.z)
-	var dist := to_t.length()
-	var spd := 7.2
-	if dist <= 1.15 or _rampage_elapsed >= 4.5:
-		_finish_knockout_and_vanish()
-	else:
-		global_position += to_t.normalized() * spd * delta
-		rotation.y += delta * 14.0
+
+	# === PHASE 2: Fair 1.2s Telegraph + 5.0s Pursuit of Trapped Mouse -> Ending 7 if caught! ===
+	if _rampage_phase == 2:
+		if _led_mat:
+			_led_mat.albedo_color = Color(1.0, 0.08, 0.08)
+			_led_mat.emission = Color(1.0, 0.08, 0.08)
+		rotation.y += delta * 20.0
+		if _phase_elapsed < 1.2:
+			return
+		if _mouse == null or not is_instance_valid(_mouse):
+			_enter_cooldown_shutdown()
+			return
+		var mp := _mouse.global_position
+		var still_on_floor := (mp.x >= 2.15 and mp.x <= 15.9 and mp.z >= -12.45 and mp.z <= -6.55 and mp.y < 0.85)
+		if not still_on_floor or _phase_elapsed >= 6.2:
+			_enter_cooldown_shutdown()
+			return
+		var to_m := Vector3(mp.x - global_position.x, 0.0, mp.z - global_position.z)
+		var d_m := to_m.length()
+		if d_m > 0.05:
+			global_position += to_m.normalized() * 3.85 * delta
+		if d_m <= 0.65 and mp.y < 0.70:
+			_active = false
+			_finished = true
+			var gm := get_node_or_null("/root/GameManager")
+			if gm and gm.has_method("trigger_death"):
+				gm.trigger_death("ENDING_7_ROBOT_UPRISING")
+			return
+		return
+
+	# === PHASE 3: "System cooldown! Shutting down." -> Vanish & play "Now is our chance!" ===
+	if _rampage_phase == 3:
+		rotation.y += delta * maxf(8.0 - _phase_elapsed * 4.0, 0.0)
+		if _phase_elapsed >= 2.4:
+			_finish_knockout_and_vanish()
+
+
+func _enter_cooldown_shutdown() -> void:
+	_rampage_phase = 3
+	_phase_elapsed = 0.0
+	_play_cue("robot_cooldown_shutdown", true)
 
 
 func _finish_knockout_and_vanish() -> void:
 	_active = false
 	_finished = true
 	_wifi_armed = false
-	if _target_chef != null and is_instance_valid(_target_chef) and _target_chef.has_method("knockout_by_wifi_robot"):
+	_rampage_phase = 0
+	if not _chef_downed and _target_chef != null and is_instance_valid(_target_chef) and _target_chef.has_method("knockout_by_wifi_robot"):
+		_chef_downed = true
 		_target_chef.call("knockout_by_wifi_robot", KNOCKOUT_DURATION_SEC)
 	_spawn_vanish_puff(global_position)
 	if _visual_root:
 		_visual_root.visible = false
 	visible = false
 
-	# Play British subconscious voice cue: "Now is our chance!" / "Bây giờ là thời cơ của chúng ta!"
-	if is_inside_tree() and get_tree() != null:
-		var voice := get_tree().get_first_node_in_group("subconscious_voice")
-		if voice and voice.has_method("play_cue"):
-			voice.call("play_cue", "robot_chef_down", true)
+	_play_cue("robot_chef_down", true)
 	chef_knocked_out.emit(KNOCKOUT_DURATION_SEC)
 
 
