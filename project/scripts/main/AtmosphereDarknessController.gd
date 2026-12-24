@@ -35,6 +35,31 @@ func setup(mouse: MouseController, kitchen_level: Node3D) -> void:
 	_build_vignette_overlay()
 	_cache_level_lights()
 	_attach_mouse_night_light()
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_atmosphere):
+		gm.run_reset.connect(reset_atmosphere)
+
+
+func reset_atmosphere() -> void:
+	_is_blackout = false
+	_blackout_factor = 0.0
+	_hide_factor = 0.0
+	if _hide_shader_mat:
+		_hide_shader_mat.set_shader_parameter("hide_amount", 0.0)
+		_hide_shader_mat.set_shader_parameter("blackout_amount", 0.0)
+	for l in _room_lights:
+		if is_instance_valid(l):
+			var id := l.get_instance_id()
+			if _room_light_base_energies.has(id):
+				l.light_energy = float(_room_light_base_energies[id])
+	if _world_env and _world_env.environment:
+		_world_env.environment.ambient_light_energy = _base_ambient_energy
+		_world_env.environment.fog_light_color = _base_fog_color
+		_world_env.environment.fog_depth_end = _base_fog_end
+	if _dir_light:
+		_dir_light.light_energy = _base_dir_energy
+	if _mouse_night_light:
+		_mouse_night_light.light_energy = 0.0
 
 
 func set_blackout(active: bool) -> void:

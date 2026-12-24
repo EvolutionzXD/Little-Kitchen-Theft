@@ -19,6 +19,7 @@ signal escaped_triggered(ending_id: String)
 var _mouse: MouseController = null
 var _incident_provider: ChefSuspicion = null
 var _showing_prompt: bool = false
+var _initial_unlocked: bool = true
 
 
 func _ready() -> void:
@@ -34,7 +35,16 @@ func _ready() -> void:
 		col.shape = box
 		add_child(col)
 
+	_initial_unlocked = is_unlocked
 	_build_visuals()
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_escape_zone):
+		gm.run_reset.connect(reset_escape_zone)
+
+
+func reset_escape_zone() -> void:
+	is_unlocked = _initial_unlocked
+	_clear_prompt()
 
 
 func bind_targets(mouse: MouseController, suspicion: ChefSuspicion = null) -> void:

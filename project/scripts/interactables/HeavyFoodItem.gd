@@ -29,6 +29,7 @@ var _spawn_grace: float = 0.5
 var _toggle_lock_timer: float = 0.0
 var _fall_vel_y: float = 0.0
 var _fall_start_y: float = 0.0
+var _spawn_transform: Transform3D = Transform3D.IDENTITY
 
 
 func _ready() -> void:
@@ -44,8 +45,29 @@ func _ready() -> void:
 	axis_lock_angular_z = true
 	add_to_group("heavy_food_items")
 	_build_visuals_and_collider()
+	_spawn_transform = global_transform
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_heavy_item):
+		gm.run_reset.connect(reset_heavy_item)
+
+
+func reset_heavy_item() -> void:
+	if is_being_dragged:
+		end_drag()
+	is_secured = false
+	freeze = false
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	global_transform = _spawn_transform
+	_fall_vel_y = 0.0
+	_fall_start_y = global_position.y
+	_spawn_grace = 0.5
+	_floor_crash_cooldown = 0.0
+	_toggle_lock_timer = 0.0
+	_clear_prompt()
+	reset_physics_interpolation()
 
 
 func bind_mouse(mouse: MouseController) -> void:

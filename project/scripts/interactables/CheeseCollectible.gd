@@ -48,6 +48,17 @@ func _ready() -> void:
 		body_entered.connect(_on_body_entered)
 	if not body_exited.is_connected(_on_body_exited):
 		body_exited.connect(_on_body_exited)
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_cheese):
+		gm.run_reset.connect(reset_cheese)
+
+
+func reset_cheese() -> void:
+	is_collected = false
+	visible = true
+	monitoring = true
+	set_poisoned(false)
+	_clear_prompt()
 
 
 func bind_mouse(mouse: MouseController) -> void:

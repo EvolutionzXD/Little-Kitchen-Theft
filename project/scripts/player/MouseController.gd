@@ -202,6 +202,17 @@ func _on_game_run_reset() -> void:
 	_snare_hold_timer = 0.0
 	_snare_slow_timer = 0.0
 	escape_invuln_timer = 0.0
+	struggle_grab_count = 0
+	current_stamina = maxf(sprint_stamina, 0.0)
+	is_exhausted = current_stamina <= 0.0
+	current_loudness = 0.0
+	detection_percent = 0.0
+	_creak_timer = 0.0
+	_noise_timer = 0.0
+	_active_detection_zones.clear()
+	_active_hide_zones.clear()
+	_active_surface_zones.clear()
+	_active_tunnels.clear()
 	is_caught = false
 	is_struggling = false
 	is_dying_in_grip = false
@@ -222,6 +233,8 @@ func _on_game_run_reset() -> void:
 		blob_shadow.visible = true
 	_was_on_floor = true
 	_last_state_text = ""
+	stamina_changed.emit(current_stamina, sprint_stamina, is_exhausted)
+	_update_detection_state()
 	_emit_state_text()
 
 

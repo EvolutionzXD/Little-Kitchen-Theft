@@ -186,4 +186,5 @@ func consume_sabotage_after_taste() -> void:
 
 func reset_hotpot() -> void:
 	_triggered_yummy = false
+	_near_joke_played = false
 	consume_sabotage_after_taste()
