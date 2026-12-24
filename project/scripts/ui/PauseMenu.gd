@@ -158,6 +158,24 @@ func sync_debug_toggles(panel_on: bool, cam_on: bool, vision_on: bool, minimap_o
 		debug_minimap_toggle.set_pressed_no_signal(minimap_on)
 
 
+func _notification(what: int) -> void:
+	# Alt-Tab / Window Focus Loss ("is this tab open"): auto-open Settings Pause while playing so Auto-Lock Mouse restores cleanly on resume!
+	if what == MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT or what == Window.NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		if DisplayServer.get_name() == "headless" or is_open:
+			return
+		var gm := get_node_or_null("/root/GameManager")
+		if gm == null or int(gm.get("current_state")) != gm.GameState.PLAYING:
+			return
+		# Skip if MainMenu, DeathMenu, EndingScreen, or Act0 cutscene is currently open
+		var root_sc := get_tree().current_scene if get_tree() else null
+		if root_sc:
+			for n_name in ["MainMenu", "DeathMenu", "EndingScreen", "NoteViewerUI"]:
+				var ui_n := root_sc.find_child(n_name, true, false)
+				if ui_n and "visible" in ui_n and bool(ui_n.get("visible")):
+					return
+		open_pause()
+
+
 func open_pause() -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm:

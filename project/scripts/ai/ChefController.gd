@@ -306,6 +306,7 @@ var _cleanup_type: String = ""
 var _cleanup_stage: int = 0
 var _cleanup_timer: float = 0.0
 var _cleanup_stage_elapsed: float = 0.0
+var _cleanup_total_timer: float = 0.0
 var _cleanup_stuck_timer: float = 0.0
 var _cleanup_last_pos: Vector3 = Vector3.ZERO
 var _cleanup_target_node: Node3D = null
@@ -1251,11 +1252,26 @@ func _update_mess_cleanup(delta: float) -> bool:
 			return false
 
 	_cleanup_stage_elapsed += delta
+	_cleanup_total_timer += delta
+	# Hard failsafe: never allow ANY broom/cleanup chore to exceed 22s total!
+	if _cleanup_total_timer >= 22.0:
+		if _cleanup_target_node != null and is_instance_valid(_cleanup_target_node) and _cleanup_target_node.has_method("clean_up_by_chef"):
+			_cleanup_target_node.call("clean_up_by_chef")
+		_cleanup_total_timer = 0.0
+		_abort_cleanup_chore()
+		return false
 	var is_walking_cleanup := not (_cleanup_type in ["plant_broom", "trash_bend"] and _cleanup_stage == 2)
 	if is_walking_cleanup:
 		var moved_xz := Vector2(global_position.x - _cleanup_last_pos.x, global_position.z - _cleanup_last_pos.z).length()
-		if moved_xz < 0.14 * delta:
+		if moved_xz < 0.16 * delta:
 			_cleanup_stuck_timer += delta
+			if _cleanup_stuck_timer >= 2.0:
+				# Gentle nudge back toward open floor & advance stage immediately so Chef never stays wedged!
+				if _cleanup_target_node != null and is_instance_valid(_cleanup_target_node) and _cleanup_target_node.has_method("clean_up_by_chef"):
+					_cleanup_target_node.call("clean_up_by_chef")
+				_cleanup_total_timer = 0.0
+				_abort_cleanup_chore()
+				return false
 		else:
 			_cleanup_stuck_timer = maxf(_cleanup_stuck_timer - delta * 2.5, 0.0)
 	else:

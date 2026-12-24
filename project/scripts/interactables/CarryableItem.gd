@@ -245,6 +245,7 @@ func respawn_at_origin() -> void:
 	rotation = Vector3.ZERO
 	_fall_vel = Vector3.ZERO
 	visible = true
+	reset_physics_interpolation()
 
 
 func _get_mouse_forward_xz() -> Vector3:

@@ -129,7 +129,7 @@ func _process(delta: float) -> void:
 
 	if is_being_dragged and drag_carrier != null and is_instance_valid(drag_carrier):
 		_showing_prompt = true
-		prompt_requested.emit("[Q] Thả %s | Kéo về Vùng Tập Kết!" % item_name, 0.0)
+		prompt_requested.emit("[Q] Thả %s" % item_name, 0.0)
 		if _toggle_lock_timer <= 0.0 and Input.is_action_just_pressed("env_interact"):
 			end_drag()
 		return

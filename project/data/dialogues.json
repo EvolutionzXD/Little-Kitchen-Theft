@@ -2000,6 +2000,21 @@
           "duration": 3.2
         }
       ]
+    },
+    "mouse_stuck_crouch_hint": {
+      "one_shot": false,
+      "priority": 4,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "If you get stuck, try crouching [Shift], mate!",
+          "voice_en": "If you get stuck, try crouching with Shift, mate.",
+          "audio": "res://assets/audio/voice/subconscious_stuck_crouch.mp3",
+          "rate": "-4%",
+          "pitch": "+0Hz",
+          "duration": 3.2
+        }
+      ]
     }
   },
   "chef_mutters": {

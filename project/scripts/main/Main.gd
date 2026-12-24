@@ -603,6 +603,13 @@ func _on_run_reset() -> void:
 		for item in get_tree().get_nodes_in_group("carryable_items"):
 			if is_instance_valid(item) and not item.is_in_group("carryable_keys") and not item.is_in_group("lighter_items") and item.has_method("respawn_at_origin"):
 				item.call("respawn_at_origin")
+		# Clean up dynamically spawned traps & bait foods left over from previous run!
+		for trap in get_tree().get_nodes_in_group("mouse_traps"):
+			if is_instance_valid(trap):
+				trap.queue_free()
+		for bait in get_tree().get_nodes_in_group("bait_foods"):
+			if is_instance_valid(bait):
+				bait.queue_free()
 	for child in get_children():
 		if (child.name.begins_with("AlleyPebble_") or child.name.begins_with("BananaPeel_")) and child.has_method("respawn_at_origin"):
 			child.call("respawn_at_origin")

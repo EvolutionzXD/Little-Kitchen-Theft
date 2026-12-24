@@ -669,6 +669,12 @@ func _consume_climb_wire_confirm() -> bool:
 	return action_pressed or key_just_pressed
 
 
+var _landing_brake_timer: float = 0.0
+var _stuck_input_timer: float = 0.0
+var _stuck_hint_cooldown: float = 0.0
+var _stuck_last_pos: Vector3 = Vector3.ZERO
+
+
 func _handle_movement(delta: float) -> void:
 	var pressed_f := _consume_climb_wire_confirm()
 
@@ -728,39 +734,72 @@ func _handle_movement(delta: float) -> void:
 	if _snare_slow_timer > 0.0:
 		target_speed *= 0.45
 
+	if _landing_brake_timer > 0.0:
+		_landing_brake_timer = maxf(_landing_brake_timer - delta, 0.0)
+	if _stuck_hint_cooldown > 0.0:
+		_stuck_hint_cooldown = maxf(_stuck_hint_cooldown - delta, 0.0)
+
 	var desired_vx := 0.0
 	var desired_vz := treadmill_drift_z
+	var eff_speed := target_speed * (0.35 if _landing_brake_timer > 0.0 else 1.0)
+	var eff_accel := acceleration * (2.5 if _landing_brake_timer > 0.0 else 1.0)
 	if move_dir.length_squared() > 0.001:
-		desired_vx = move_dir.x * target_speed
-		desired_vz = move_dir.z * target_speed + treadmill_drift_z
+		desired_vx = move_dir.x * eff_speed
+		desired_vz = move_dir.z * eff_speed + treadmill_drift_z
 		var target_facing := atan2(move_dir.x, move_dir.z)
 		billboard_sprite.facing_angle_rad = lerp_angle(billboard_sprite.facing_angle_rad, target_facing, minf(16.0 * delta, 1.0))
-	velocity.x = move_toward(velocity.x, desired_vx, acceleration * delta)
-	velocity.z = move_toward(velocity.z, desired_vz, acceleration * delta)
+	velocity.x = move_toward(velocity.x, desired_vx, eff_accel * delta)
+	velocity.z = move_toward(velocity.z, desired_vz, eff_accel * delta)
 
+	var prev_pos := global_position
 	_last_vertical_velocity = velocity.y
 	move_and_slide()
 	_push_rigid_bodies(move_dir, target_speed, jumped_this_frame)
+
+	# Detect player holding movement keys while Mouse coordinates stay frozen -> Suggest crouching [Shift]!
+	if move_dir.length_squared() > 0.05 and not is_crouching and not is_climbing and not is_caught and not is_struggling and treadmill_drift_z == 0.0:
+		var moved_xz := Vector2(global_position.x - prev_pos.x, global_position.z - prev_pos.z).length()
+		if moved_xz < 0.03 * delta:
+			_stuck_input_timer += delta
+			if _stuck_input_timer >= 1.6 and _stuck_hint_cooldown <= 0.0:
+				_stuck_input_timer = 0.0
+				_stuck_hint_cooldown = 25.0
+				var svs := get_node_or_null("/root/SubconsciousVoiceSystem")
+				if svs == null and is_inside_tree() and get_tree() != null and get_tree().root != null:
+					svs = get_tree().root.find_child("SubconsciousVoiceSystem", true, false)
+				if svs and svs.has_method("play_cue"):
+					svs.call("play_cue", "mouse_stuck_crouch_hint", false)
+		else:
+			_stuck_input_timer = maxf(_stuck_input_timer - delta * 2.0, 0.0)
+	else:
+		_stuck_input_timer = 0.0
 
 	var on_floor_now := is_on_floor()
 	if _was_on_floor and not on_floor_now:
 		_fall_start_y = global_position.y
 	if jumped_this_frame:
 		_fall_start_y = global_position.y
+		_landing_brake_timer = 0.0
 		billboard_sprite.trigger_jump()
-	elif not _was_on_floor and on_floor_now and _last_vertical_velocity < -2.0:
-		var impact_speed := absf(_last_vertical_velocity)
-		var fall_drop := maxf(_fall_start_y - global_position.y, 0.0)
-		billboard_sprite.trigger_land(impact_speed)
-		if fall_drop >= maxf(high_fall_height_threshold, 1.55) or impact_speed >= 6.8:
-			var mask_mult := get_ambient_noise_mask_multiplier()
-			var sound_bus := get_node_or_null("/root/SoundEventBus")
-			if sound_bus and sound_bus.has_method("emit_sound"):
-				sound_bus.emit_sound(global_position, high_fall_noise_radius * mask_mult, high_fall_loudness * mask_mult, "mouse_high_fall")
-			if camera_rig and camera_rig.has_method("add_trauma"):
-				camera_rig.add_trauma(0.35)
-		elif impact_speed >= 4.2 and camera_rig and camera_rig.has_method("add_trauma"):
-			camera_rig.add_trauma(clampf((impact_speed - 3.0) * 0.055, 0.12, 0.30))
+	elif not _was_on_floor and on_floor_now:
+		# Parkour Landing Brake: damp horizontal momentum immediately so Mouse sticks cleanly to boxes/shelves!
+		if treadmill_drift_z == 0.0:
+			velocity.x *= 0.25
+			velocity.z *= 0.25
+			_landing_brake_timer = 0.22
+		if _last_vertical_velocity < -2.0:
+			var impact_speed := absf(_last_vertical_velocity)
+			var fall_drop := maxf(_fall_start_y - global_position.y, 0.0)
+			billboard_sprite.trigger_land(impact_speed)
+			if fall_drop >= maxf(high_fall_height_threshold, 1.55) or impact_speed >= 6.8:
+				var mask_mult := get_ambient_noise_mask_multiplier()
+				var sound_bus := get_node_or_null("/root/SoundEventBus")
+				if sound_bus and sound_bus.has_method("emit_sound"):
+					sound_bus.emit_sound(global_position, high_fall_noise_radius * mask_mult, high_fall_loudness * mask_mult, "mouse_high_fall")
+				if camera_rig and camera_rig.has_method("add_trauma"):
+					camera_rig.add_trauma(0.35)
+			elif impact_speed >= 4.2 and camera_rig and camera_rig.has_method("add_trauma"):
+				camera_rig.add_trauma(clampf((impact_speed - 3.0) * 0.055, 0.12, 0.30))
 	_was_on_floor = on_floor_now
 
 	var horiz_speed := Vector2(velocity.x, velocity.z - treadmill_drift_z).length()

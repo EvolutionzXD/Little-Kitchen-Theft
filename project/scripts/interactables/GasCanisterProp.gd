@@ -302,8 +302,18 @@ func _detonate() -> void:
 		if door != null and door.has_method("smash_door_open"):
 			door.call("smash_door_open")
 		if hud and hud.has_method("show_notification"):
-			hud.call("show_notification", "💥 BÙM!! Bình gas nổ tanh bành Cửa Kho Nguyên Liệu!", 4.5)
+			hud.call("show_notification", "💥 BÙM!! Nổ nhầm Cửa Kho Nguyên Liệu rồi...", 3.5)
 		storage_door_busted.emit()
+		# Blew up the WRONG door (Storage instead of Back Door) -> Ending 8: Stuck!
+		if is_inside_tree() and get_tree() != null:
+			get_tree().create_timer(1.55).timeout.connect(func():
+				if not is_inside_tree() or get_tree() == null:
+					return
+				var gm_s := get_node_or_null("/root/GameManager")
+				if gm_s and gm_s.has_method("trigger_death"):
+					gm_s.trigger_death("ENDING_8_STUCK")
+			)
+		return
 	else:
 		if hud and hud.has_method("show_notification"):
 			hud.call("show_notification", "💥 BÙM!! Bình gas thổi bay Cửa Hậu Phía Đông!", 4.5)

@@ -22,7 +22,7 @@ func _ready() -> void:
 		col.shape = box
 		add_child(col)
 
-	_build_visuals()
+	# Visual yellow pad & "TẬP KẾT" 3D label removed per playtest feedback (Royal Cheese now goes directly to bag!)
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
 

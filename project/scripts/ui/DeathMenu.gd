@@ -21,6 +21,7 @@ enum EndingMode {
 	ENDING_4_NO_RETURN,
 	ENDING_5_YUMMY,
 	ENDING_7_ROBOT_UPRISING,
+	ENDING_8_STUCK,
 }
 
 signal reset_confirmed
@@ -63,6 +64,16 @@ var _button_row: HBoxContainer = null
 var _retry_button: Button = null
 var _main_menu_button: Button = null
 var _ending_sfx_player: AudioStreamPlayer = null
+var _dialogue_voice_player: AudioStreamPlayer = null
+var _dialogue_box: VBoxContainer = null
+var _dialogue_speaker_lbl: Label = null
+var _dialogue_text_lbl: Label = null
+var _dialogue_lines: Array = []
+var _dialogue_idx: int = -1
+var _dialogue_line_t: float = 0.0
+var _in_dialogue_stage: bool = false
+var _dialogue_completed: bool = false
+static var _act1_hint_cursor: int = 0
 
 var _cutscene_active: bool = false
 var _ending_mode: EndingMode = EndingMode.ENDING_2_CAUGHT
@@ -252,6 +263,39 @@ func _build_cinematic_overlay() -> void:
 	_ending_sfx_player.volume_db = 1.5
 	add_child(_ending_sfx_player)
 
+	_dialogue_voice_player = AudioStreamPlayer.new()
+	_dialogue_voice_player.name = "EndingDialogueVoicePlayer"
+	_dialogue_voice_player.process_mode = Node.PROCESS_MODE_ALWAYS
+	_dialogue_voice_player.bus = &"Voice"
+	_dialogue_voice_player.volume_db = 2.0
+	add_child(_dialogue_voice_player)
+
+	# Centered Narrative Subtitle Box shown on pitch-black screen AFTER red flash & BEFORE Ending Art!
+	_dialogue_box = VBoxContainer.new()
+	_dialogue_box.name = "PostDeathDialogueBox"
+	_dialogue_box.set_anchors_preset(Control.PRESET_CENTER)
+	_dialogue_box.offset_left = -460.0
+	_dialogue_box.offset_right = 460.0
+	_dialogue_box.offset_top = -95.0
+	_dialogue_box.offset_bottom = 95.0
+	_dialogue_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_dialogue_box.add_theme_constant_override("separation", 12)
+	_dialogue_box.visible = false
+	_cinematic_root.add_child(_dialogue_box)
+
+	_dialogue_speaker_lbl = Label.new()
+	_dialogue_speaker_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dialogue_speaker_lbl.add_theme_font_size_override("font_size", 22)
+	_dialogue_speaker_lbl.add_theme_color_override("font_color", Color(0.96, 0.78, 0.34, 1.0))
+	_dialogue_box.add_child(_dialogue_speaker_lbl)
+
+	_dialogue_text_lbl = Label.new()
+	_dialogue_text_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dialogue_text_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dialogue_text_lbl.add_theme_font_size_override("font_size", 30)
+	_dialogue_text_lbl.add_theme_color_override("font_color", Color(0.97, 0.95, 0.90, 1.0))
+	_dialogue_box.add_child(_dialogue_text_lbl)
+
 
 func _make_clean_btn(label_text: String) -> Button:
 	var b := Button.new()
@@ -314,9 +358,124 @@ func _play_ending_banner_swipe(banner_text: String) -> void:
 	_ending_banner_tween.tween_property(_ending_banner, "offset_right", 28.0 + target_w, 0.55)
 
 
+func _play_dialogue_mp3(res_path: String) -> void:
+	if _dialogue_voice_player == null or DisplayServer.get_name() == "headless" or res_path.is_empty():
+		return
+	var stream: AudioStream = null
+	if ResourceLoader.exists(res_path):
+		stream = load(res_path) as AudioStream
+	if stream == null and FileAccess.file_exists(res_path):
+		stream = AudioStreamMP3.load_from_file(ProjectSettings.globalize_path(res_path))
+	if stream != null:
+		_dialogue_voice_player.stop()
+		_dialogue_voice_player.stream = stream
+		_dialogue_voice_player.play()
+
+
+func _build_post_death_dialogue(mode: EndingMode) -> Array:
+	match mode:
+		EndingMode.ENDING_1_DREAM:
+			var alley_pool := [
+				[{"s": "ĐẦU BẾP", "t": "\"Một con chuột!?! May xử lý kịp.\"", "a": "res://assets/audio/voice/chef_alley_caught_1.mp3", "d": 2.8}],
+				[{"s": "ĐẦU BẾP", "t": "\"Thì ra là mày. Làm tốn thời gian của tao!\"", "a": "res://assets/audio/voice/chef_alley_caught_2.mp3", "d": 2.8}],
+				[{"s": "ĐẦU BẾP", "t": "\"Mày là đứa đẩy lon sơn hả?!\"", "a": "res://assets/audio/voice/chef_alley_caught_3.mp3", "d": 2.8}],
+			]
+			return alley_pool[randi() % alley_pool.size()]
+		EndingMode.ENDING_2_CAUGHT:
+			# Death-As-Hint: rotate through 5 Act 1 hint conversations without repeating!
+			var hints := [
+				[
+					{"s": "SẾP (ĐIỆN THOẠI)", "t": "\"Bữa tối nấu xong chưa đó?\"", "a": "res://assets/audio/voice/boss_hint_pot_1.mp3", "d": 1.9},
+					{"s": "ĐẦU BẾP", "t": "\"Dạ thưa sếp, xong rồi ạ.\"", "a": "res://assets/audio/voice/chef_hint_pot_2.mp3", "d": 1.9},
+					{"s": "SẾP (ĐIỆN THOẠI)", "t": "\"Ông có đóng nắp khi nấu không?\"", "a": "res://assets/audio/voice/boss_hint_pot_3.mp3", "d": 2.2},
+					{"s": "ĐẦU BẾP", "t": "\"...\"", "a": "", "d": 1.1},
+					{"s": "SẾP (ĐIỆN THOẠI)", "t": "\"Lại nữa hả, ông có biết làm vậy thịt sẽ không ngon không?\"", "a": "res://assets/audio/voice/boss_hint_pot_4.mp3", "d": 2.8},
+					{"s": "ĐẦU BẾP", "t": "\"Dạ sếp...\"", "a": "res://assets/audio/voice/chef_hint_pot_5.mp3", "d": 1.4},
+					{"s": "SẾP (ĐIỆN THOẠI)", "t": "\"Rồi nếu có rác rớt vào trong nồi lẩu thì sao?\"", "a": "res://assets/audio/voice/boss_hint_pot_6.mp3", "d": 2.5},
+					{"s": "ĐẦU BẾP", "t": "\"Sếp làm như thể sẽ có một con chuột chui vào trong bếp và ném vào đó ấy.\"", "a": "res://assets/audio/voice/chef_hint_pot_7.mp3", "d": 3.4},
+					{"s": "SẾP (ĐIỆN THOẠI)", "t": "\"Mau khắc phục đi!\"", "a": "res://assets/audio/voice/boss_hint_pot_8.mp3", "d": 1.8},
+				],
+				[
+					{"s": "ĐẦU BẾP", "t": "\"Chết tiệt, chìa khóa sếp ở đâu?\"", "a": "res://assets/audio/voice/chef_hint_key_1.mp3", "d": 2.3},
+					{"s": "ĐẦU BẾP", "t": "\"Mình làm mất ở phòng khách rồi...\"", "a": "res://assets/audio/voice/chef_hint_key_2.mp3", "d": 2.4},
+					{"s": "ĐẦU BẾP", "t": "\"Ráng lên mới được.\"", "a": "res://assets/audio/voice/chef_hint_key_3.mp3", "d": 2.0},
+				],
+				[
+					{"s": "SẾP (ĐIỆN THOẠI)", "t": "\"Cậu đã vứt máy hút bụi chưa? Nó đang gặp lỗi ấy.\"", "a": "res://assets/audio/voice/boss_hint_vac_1.mp3", "d": 2.9},
+					{"s": "ĐẦU BẾP", "t": "\"Dạ thưa sếp...\"", "a": "res://assets/audio/voice/chef_hint_vac_2.mp3", "d": 1.5},
+					{"s": "SẾP (ĐIỆN THOẠI)", "t": "\"Một câu lệnh từ máy tính của tôi là nó mất ổn định hoàn toàn ấy.\"", "a": "res://assets/audio/voice/boss_hint_vac_3.mp3", "d": 3.2},
+					{"s": "SẾP (ĐIỆN THOẠI)", "t": "\"Mau khắc phục đi!\"", "a": "res://assets/audio/voice/boss_hint_vac_4.mp3", "d": 1.8},
+				],
+				[
+					{"s": "ĐẦU BẾP", "t": "\"Lũ khách hôm nay bày bừa kinh khủng... cứ đổ vỡ là lại phải chạy vào kho lấy chổi.\"", "a": "res://assets/audio/voice/chef_hint_broom_1.mp3", "d": 3.8},
+					{"s": "ĐẦU BẾP", "t": "\"Để quên cửa kho mở hoài, mệt thật.\"", "a": "res://assets/audio/voice/chef_hint_broom_2.mp3", "d": 2.6},
+				],
+				[
+					{"s": "SẾP (ĐIỆN THOẠI)", "t": "\"Cái cửa hậu rỉ sét kẹt cứng rồi, cậu sửa chưa?\"", "a": "res://assets/audio/voice/boss_hint_gas_1.mp3", "d": 2.7},
+					{"s": "ĐẦU BẾP", "t": "\"Chắc chỉ có nổ tung mới bung nổi cái cửa đó thôi sếp ạ...\"", "a": "res://assets/audio/voice/chef_hint_gas_2.mp3", "d": 2.9},
+					{"s": "SẾP (ĐIỆN THOẠI)", "t": "\"Vậy thì nhớ để cái bình ga xa lửa ra đấy!\"", "a": "res://assets/audio/voice/boss_hint_gas_3.mp3", "d": 2.6},
+				],
+			]
+			var chosen: Array = hints[_act1_hint_cursor % hints.size()]
+			_act1_hint_cursor += 1
+			return chosen
+		EndingMode.ENDING_5_YUMMY:
+			return [
+				{"s": "ĐẦU BẾP", "t": "\"Trời ơi, một con chuột!!!\"", "a": "res://assets/audio/voice/chef_yummy_1.mp3", "d": 2.1},
+				{"s": "ĐẦU BẾP", "t": "\"Đi tong nồi lẩu rồi, sếp sẽ giết mình mất!\"", "a": "res://assets/audio/voice/chef_yummy_2.mp3", "d": 2.8},
+			]
+		EndingMode.ENDING_8_STUCK:
+			return [
+				{"s": "YOU", "t": "\"We're stuck...\"", "a": "res://assets/audio/voice/subconscious_stuck_end_1.mp3", "d": 2.0},
+				{"s": "YOU", "t": "\"Next time, push the gas to the back door.\"", "a": "res://assets/audio/voice/subconscious_stuck_end_2.mp3", "d": 3.0},
+			]
+		_:
+			return []
+
+
+func _start_black_dialogue_stage() -> void:
+	_in_dialogue_stage = true
+	_dialogue_idx = -1
+	_dialogue_line_t = 0.0
+	if _mouse_silhouette: _mouse_silhouette.visible = false
+	if _scare_hand_rect: _scare_hand_rect.visible = false
+	if _flash_rect: _flash_rect.visible = false
+	if _bubbles_rect: _bubbles_rect.visible = false
+	if _bg_rect: _bg_rect.color = Color(0.01, 0.01, 0.01, 1.0)
+	if _dialogue_box:
+		_dialogue_box.visible = true
+		_dialogue_box.move_to_front()
+	_advance_dialogue_line()
+
+
+func _advance_dialogue_line() -> void:
+	_dialogue_idx += 1
+	_dialogue_line_t = 0.0
+	if _dialogue_idx >= _dialogue_lines.size():
+		_in_dialogue_stage = false
+		_dialogue_completed = true
+		if _dialogue_box:
+			_dialogue_box.visible = false
+		if _dialogue_voice_player and is_instance_valid(_dialogue_voice_player):
+			_dialogue_voice_player.stop()
+		_reveal_final_ending_now()
+		return
+	var entry: Dictionary = _dialogue_lines[_dialogue_idx]
+	if _dialogue_speaker_lbl:
+		_dialogue_speaker_lbl.text = str(entry.get("s", ""))
+	if _dialogue_text_lbl:
+		_dialogue_text_lbl.text = str(entry.get("t", ""))
+	_play_dialogue_mp3(str(entry.get("a", "")))
+
+
 func _reveal_final_ending_now() -> void:
 	_transition_done = true
+	_in_dialogue_stage = false
+	_dialogue_completed = true
 	_reveal_time = 0.0
+	if _dialogue_box: _dialogue_box.visible = false
+	if _dialogue_voice_player and is_instance_valid(_dialogue_voice_player):
+		_dialogue_voice_player.stop()
 	if _mouse_silhouette: _mouse_silhouette.visible = false
 	if _scare_hand_rect: _scare_hand_rect.visible = false
 	if _ink_drip_rect: _ink_drip_rect.visible = false
@@ -347,24 +506,28 @@ func _process(delta: float) -> void:
 		_skip_lbl.text = "Press any key to skip"
 		_skip_lbl.visible = true
 
+	if _in_dialogue_stage:
+		_dialogue_line_t += delta
+		var cur_dur := 2.4
+		if _dialogue_idx >= 0 and _dialogue_idx < _dialogue_lines.size():
+			cur_dur = float((_dialogue_lines[_dialogue_idx] as Dictionary).get("d", 2.4))
+		if _dialogue_line_t >= cur_dur:
+			_advance_dialogue_line()
+		return
+
 	match _ending_mode:
 		EndingMode.ENDING_1_DREAM:
-			# 0.0-0.45s pitch black -> 0.45-0.85s wake-up flash -> fade into Dream art
-			if _cutscene_time < 0.45:
-				_bg_rect.color = Color(0.01, 0.01, 0.01, 1.0)
-			elif _cutscene_time < 0.90:
-				var u := (_cutscene_time - 0.45) / 0.45
-				_flash_rect.visible = true
-				_flash_rect.color = Color(1.0, 0.97, 0.88, sin(u * PI) * 0.85)
-				_final_art.visible = true
-				_final_art.modulate.a = clampf(u, 0.0, 1.0)
+			# 0.0-0.50s RED flash -> Pitch-black Chef dialogue (random 1 of 3) -> Reveal Dream art!
+			if _cutscene_time < 0.50:
+				_bg_rect.color = Color(0.84, 0.04, 0.04, 1.0)
+			elif not _dialogue_completed and not _dialogue_lines.is_empty():
+				_start_black_dialogue_stage()
 			else:
 				_reveal_final_ending_now()
 
 		EndingMode.ENDING_2_CAUGHT:
 			# 0.0-0.55s: Solid RED screen + trembling pure-black Mouse silhouette
-			# 0.55-1.35s: Giant Chef Hand lunges straight over silhouette covering 100% of screen!
-			# 1.35-1.85s: Fade straight into Mouse lying in dumpster (NO carry scene!)
+			# 0.55-1.30s: Giant Chef Hand lunges covering 100% of screen -> Pitch-black Act 1 Death-As-Hint dialogue -> Dumpster art!
 			if _cutscene_time < 0.55:
 				_bg_rect.color = Color(0.84, 0.04, 0.04, 1.0)
 				_mouse_silhouette.visible = true
@@ -372,21 +535,16 @@ func _process(delta: float) -> void:
 					_cinematic_root.size.x * 0.5 - 160.0 + sin(_cutscene_time * 55.0) * 6.0,
 					_cinematic_root.size.y * 0.5 - 160.0 + cos(_cutscene_time * 48.0) * 4.0
 				)
-			elif _cutscene_time < 1.35:
+			elif _cutscene_time < 1.30:
 				var u := clampf((_cutscene_time - 0.55) / 0.65, 0.0, 1.0)
 				var ease_u := 1.0 - pow(1.0 - u, 3.0)
 				_scare_hand_rect.visible = true
 				var sc := lerpf(0.28, 4.4, ease_u)
 				_scare_hand_rect.scale = Vector2(sc, sc)
 				_scare_hand_rect.rotation_degrees = sin(_cutscene_time * 38.0) * 4.0
-			elif _cutscene_time < 1.85:
-				var f := clampf((_cutscene_time - 1.35) / 0.50, 0.0, 1.0)
-				_mouse_silhouette.visible = false
-				_final_art.visible = true
-				_final_art.modulate.a = f
-				_scare_hand_rect.modulate = Color(0.0, 0.0, 0.0, 1.0 - f)
+			elif not _dialogue_completed and not _dialogue_lines.is_empty():
+				_start_black_dialogue_stage()
 			else:
-				_scare_hand_rect.modulate = Color(0.0, 0.0, 0.0, 1.0)
 				_reveal_final_ending_now()
 
 		EndingMode.ENDING_4_NO_RETURN:
@@ -422,18 +580,26 @@ func _process(delta: float) -> void:
 				_reveal_final_ending_now()
 
 		EndingMode.ENDING_5_YUMMY:
-			# 0.0-0.55s: Sudden pitch BLACK with boiling hotpot sound
-			# 0.55-1.70s: Boiling amber bubbles wash downward across screen -> reveals Hotpot skeleton!
+			# 0.0-0.55s: Solid RED flash -> Boiling bubbles -> Pitch-black Chef Yummy dialogue -> Hotpot skeleton art!
 			if _cutscene_time < 0.55:
+				_bg_rect.color = Color(0.84, 0.04, 0.04, 1.0)
+			elif _cutscene_time < 1.35:
 				_bg_rect.color = Color(0.01, 0.01, 0.01, 1.0)
-			elif _cutscene_time < 1.75:
-				var b := clampf((_cutscene_time - 0.55) / 1.20, 0.0, 1.0)
+				var b := clampf((_cutscene_time - 0.55) / 0.80, 0.0, 1.0)
 				_bubbles_rect.visible = true
 				_bubbles_rect.offset_top = lerpf(-220.0, 120.0, b)
 				_bubbles_rect.modulate.a = sin(b * PI)
-				if b > 0.42:
-					_final_art.visible = true
-					_final_art.modulate.a = clampf((b - 0.42) / 0.58, 0.0, 1.0)
+			elif not _dialogue_completed and not _dialogue_lines.is_empty():
+				_start_black_dialogue_stage()
+			else:
+				_reveal_final_ending_now()
+
+		EndingMode.ENDING_8_STUCK:
+			# 0.0-0.55s: Solid RED flash -> Pitch-black You dialogue ("We're stuck...") -> Stuck Diffusion art!
+			if _cutscene_time < 0.55:
+				_bg_rect.color = Color(0.84, 0.04, 0.04, 1.0)
+			elif not _dialogue_completed and not _dialogue_lines.is_empty():
+				_start_black_dialogue_stage()
 			else:
 				_reveal_final_ending_now()
 
@@ -489,13 +655,19 @@ func _finish_cutscene_and_wake_in_alley() -> void:
 func force_reset_state() -> void:
 	_cutscene_active = false
 	_transition_done = false
+	_in_dialogue_stage = false
+	_dialogue_completed = false
 	_banner_fired = false
 	_cutscene_time = 0.0
 	_reveal_time = 0.0
 	pending_action = PendingAction.NONE
 	visible = false
+	if _dialogue_box:
+		_dialogue_box.visible = false
 	if _ending_sfx_player and is_instance_valid(_ending_sfx_player):
 		_ending_sfx_player.stop()
+	if _dialogue_voice_player and is_instance_valid(_dialogue_voice_player):
+		_dialogue_voice_player.stop()
 
 
 func _return_to_main_menu() -> void:
@@ -524,8 +696,14 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 	var is_hotpot_yummy: bool = reason == "ENDING_5_YUMMY" or reason.to_lower().find("lẩu") >= 0 or reason.to_lower().find("hotpot") >= 0
 	var is_no_return: bool = reason == "ENDING_4_NO_RETURN" or reason.to_lower().find("no return") >= 0 or reason.to_lower().find("xe") >= 0
 	var is_robot_uprising: bool = reason == "ENDING_7_ROBOT_UPRISING" or reason.to_lower().find("robot") >= 0
+	var is_stuck_ending: bool = reason == "ENDING_8_STUCK" or reason.to_lower().find("stuck") >= 0
 
-	if is_robot_uprising:
+	if is_stuck_ending:
+		_ending_mode = EndingMode.ENDING_8_STUCK
+		_final_art_path = "res://assets/ui/ending_8_stuck.jpg"
+		_final_banner_text = "Ending 8: Stuck"
+		_play_ending_wav("res://assets/audio/sfx/ending_8_stuck.wav")
+	elif is_robot_uprising:
 		_ending_mode = EndingMode.ENDING_7_ROBOT_UPRISING
 		_final_art_path = "res://assets/ui/ending_robot_uprising.jpg"
 		_final_banner_text = "Ending 7: Sự Trỗi Dậy Của Robot"
@@ -571,6 +749,13 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 		_skip_lbl.visible = false
 		_skip_lbl.text = "Press any key to skip"
 
+	_dialogue_lines = _build_post_death_dialogue(_ending_mode)
+	_dialogue_idx = -1
+	_dialogue_line_t = 0.0
+	_in_dialogue_stage = false
+	_dialogue_completed = false
+	if _dialogue_box:
+		_dialogue_box.visible = false
 	_cutscene_time = 0.0
 	_transition_done = false
 	_banner_fired = false
@@ -630,3 +815,6 @@ func _exit_tree() -> void:
 	if _ending_sfx_player and is_instance_valid(_ending_sfx_player):
 		_ending_sfx_player.stop()
 		_ending_sfx_player.stream = null
+	if _dialogue_voice_player and is_instance_valid(_dialogue_voice_player):
+		_dialogue_voice_player.stop()
+		_dialogue_voice_player.stream = null

@@ -219,7 +219,9 @@ func _spawn_kaykit_model(parent: Node3D, gltf_name: String, pos: Vector3, rot_y_
 	inst.rotation_degrees = Vector3(0.0, rot_y_deg, 0.0)
 	inst.scale = Vector3(scale_val, scale_val, scale_val)
 	_apply_ink_outline_recursive(inst)
-	_tag_optional_detail_meshes(inst)
+	# Only tag pure non-collision decorative props so Low Graphics NEVER hides parkour crates/boxes!
+	if not add_collision:
+		_tag_optional_detail_meshes(inst)
 	if add_collision:
 		var local_aabb := _compute_local_mesh_aabb(inst, Transform3D.IDENTITY)
 		if local_aabb.size.x > 0.02 and local_aabb.size.y > 0.02 and local_aabb.size.z > 0.02:

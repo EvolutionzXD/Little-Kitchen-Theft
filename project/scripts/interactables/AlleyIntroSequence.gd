@@ -933,11 +933,13 @@ func _step_alley_chef_reset_cutscene(delta: float) -> void:
 func _is_mouse_exposed_in_alley() -> bool:
 	if _mouse == null or not is_instance_valid(_mouse):
 		return false
-	# Strictly safe ONLY on the floor inside the Yellow Safe Hide Zone (X: -10.4 .. -7.2, Z: -15.45 .. -14.05)!
-	# Anywhere outside the yellow zone -> Cutscene Chef catches Mouse (Tutorial Lost Ending)!
+	# Keep the white light beacon at the original NW spot, but expand logical Safe Zone:
+	# 1) Full NW corner including Stairs, Bright Hide Spot, AND all around/behind the NW Round Barrel (X: -10.65..-6.85, Z: -17.05..-13.95)
+	# 2) Behind/tucked beside the Paint Can Crate & Big Green Dumpster along North Wall (X: -2.80..+1.90, Z: -17.05..-15.55)
 	var p := _mouse.global_position
-	var in_yellow_zone := (p.x >= -10.4 and p.x <= -7.2 and p.z >= -15.45 and p.z <= -14.05 and p.y <= 0.55)
-	return not in_yellow_zone
+	var in_nw_safe := (p.x >= -10.65 and p.x <= -6.85 and p.z >= -17.05 and p.z <= -13.95 and p.y <= 1.65)
+	var in_north_crate_cover := (p.x >= -2.80 and p.x <= 1.90 and p.z >= -17.05 and p.z <= -15.55 and p.y <= 0.65)
+	return not (in_nw_safe or in_north_crate_cover)
 
 
 func _trigger_tutorial_lost_ending() -> void:
