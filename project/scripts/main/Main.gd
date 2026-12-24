@@ -569,7 +569,7 @@ func _on_player_died(reason: String) -> void:
 		if gm and not bool(gm.get("first_death_hint_shown")):
 			show_first_hint = true
 			gm.set("first_death_hint_shown", true)
-		var cur_act := int(gm.get("current_act")) if gm else 0
+		var cur_act: int = _current_act
 		var mouse_in_alley := (cur_act == 0) or (mouse_player != null and is_instance_valid(mouse_player) and mouse_player.global_position.z < -12.0)
 		var stats := {
 			"food_count": int(gm.get("food_count")) if gm else 0,
