@@ -131,6 +131,10 @@ func finish_struggle_escaped() -> void:
 	struggle_escaped.emit()
 
 
+func trigger_death(reason: String = "Bị Lão Đầu Bếp tóm gọn!") -> void:
+	trigger_player_death(reason)
+
+
 func trigger_player_death(reason: String = "Bị Lão Đầu Bếp tóm gọn!") -> void:
 	if current_state == GameState.DEAD:
 		return

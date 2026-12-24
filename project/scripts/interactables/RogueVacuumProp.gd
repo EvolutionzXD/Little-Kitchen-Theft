@@ -288,8 +288,8 @@ func _step_chase_chef(delta: float) -> void:
 			_active = false
 			_finished = true
 			var gm := get_node_or_null("/root/GameManager")
-			if gm and gm.has_method("trigger_death"):
-				gm.trigger_death("ENDING_7_ROBOT_UPRISING")
+			if gm and gm.has_method("trigger_player_death"):
+				gm.trigger_player_death("ENDING_7_ROBOT_UPRISING")
 			return
 		return
 

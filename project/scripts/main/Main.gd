@@ -569,12 +569,16 @@ func _on_player_died(reason: String) -> void:
 		if gm and not bool(gm.get("first_death_hint_shown")):
 			show_first_hint = true
 			gm.set("first_death_hint_shown", true)
+		var cur_act := int(gm.get("current_act")) if gm else 0
+		var mouse_in_alley := (cur_act == 0) or (mouse_player != null and is_instance_valid(mouse_player) and mouse_player.global_position.z < -12.0)
 		var stats := {
 			"food_count": int(gm.get("food_count")) if gm else 0,
 			"incident_count": chef_suspicion.suspicion_incident_count if chef_suspicion else 0,
 			"grab_count": int(gm.get("grab_count_in_run")) if gm else 0,
 			"survival_time": float(gm.get("survival_time")) if gm else 0.0,
 			"show_first_death_hint": show_first_hint,
+			"current_act": cur_act,
+			"in_alley": mouse_in_alley,
 		}
 		death_menu.show_death_menu(reason, stats)
 

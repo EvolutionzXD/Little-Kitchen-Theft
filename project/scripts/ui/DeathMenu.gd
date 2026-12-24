@@ -593,11 +593,19 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 	if DisplayServer.get_name() != "headless":
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
-	var is_alley_capture: bool = bool(stats.get("in_alley", false)) or reason.to_lower().find("alley") >= 0 or reason.to_lower().find("hẻm") >= 0
-	var is_hotpot_yummy: bool = reason == "ENDING_5_YUMMY" or reason.to_lower().find("lẩu") >= 0 or reason.to_lower().find("hotpot") >= 0
-	var is_no_return: bool = reason == "ENDING_4_NO_RETURN" or reason.to_lower().find("no return") >= 0 or reason.to_lower().find("xe") >= 0
-	var is_robot_uprising: bool = reason == "ENDING_7_ROBOT_UPRISING" or reason.to_lower().find("robot") >= 0
-	var is_stuck_ending: bool = reason == "ENDING_8_STUCK" or reason.to_lower().find("stuck") >= 0
+	var r_low := reason.to_lower()
+	var is_alley_capture: bool = (
+		reason == "ENDING_1_DREAM"
+		or r_low.find("dream") >= 0
+		or r_low.find("alley") >= 0
+		or r_low.find("hẻm") >= 0
+		or bool(stats.get("in_alley", false))
+		or int(stats.get("current_act", 1)) == 0
+	)
+	var is_hotpot_yummy: bool = reason == "ENDING_5_YUMMY" or r_low.find("lẩu") >= 0 or r_low.find("hotpot") >= 0
+	var is_no_return: bool = reason == "ENDING_4_NO_RETURN" or r_low.find("no return") >= 0 or r_low.find("xe") >= 0
+	var is_robot_uprising: bool = reason == "ENDING_7_ROBOT_UPRISING" or r_low.find("robot") >= 0
+	var is_stuck_ending: bool = reason == "ENDING_8_STUCK" or r_low.find("stuck") >= 0
 
 	if is_stuck_ending:
 		_ending_mode = EndingMode.ENDING_8_STUCK

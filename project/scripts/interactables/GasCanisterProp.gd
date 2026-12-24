@@ -310,8 +310,8 @@ func _detonate() -> void:
 				if not is_inside_tree() or get_tree() == null:
 					return
 				var gm_s := get_node_or_null("/root/GameManager")
-				if gm_s and gm_s.has_method("trigger_death"):
-					gm_s.trigger_death("ENDING_8_STUCK")
+				if gm_s and gm_s.has_method("trigger_player_death"):
+					gm_s.trigger_player_death("ENDING_8_STUCK")
 			)
 		return
 	else:
