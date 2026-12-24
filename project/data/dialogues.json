@@ -2015,6 +2015,294 @@
           "duration": 3.2
         }
       ]
+    },
+    "death_alley_caught_1": {
+      "one_shot": false,
+      "priority": 10,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"Một con chuột!?! May xử lý kịp.\"",
+          "audio": "res://assets/audio/voice/chef_alley_caught_1.mp3",
+          "duration": 2.8
+        }
+      ]
+    },
+    "death_alley_caught_2": {
+      "one_shot": false,
+      "priority": 10,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"Thì ra là mày. Làm tốn thời gian của tao!\"",
+          "audio": "res://assets/audio/voice/chef_alley_caught_2.mp3",
+          "duration": 2.8
+        }
+      ]
+    },
+    "death_alley_caught_3": {
+      "one_shot": false,
+      "priority": 10,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"Mày là đứa đẩy lon sơn hả?!\"",
+          "audio": "res://assets/audio/voice/chef_alley_caught_3.mp3",
+          "duration": 2.8
+        }
+      ]
+    },
+    "death_hint_pot": {
+      "one_shot": false,
+      "priority": 10,
+      "lines": [
+        {
+          "speaker": "SẾP",
+          "text": "\"Bữa tối nấu xong chưa đó?\"",
+          "audio": "res://assets/audio/voice/boss_hint_pot_1.mp3",
+          "duration": 1.9
+        },
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"Dạ thưa sếp, xong rồi ạ.\"",
+          "audio": "res://assets/audio/voice/chef_hint_pot_2.mp3",
+          "duration": 1.9
+        },
+        {
+          "speaker": "SẾP",
+          "text": "\"Ông có đóng nắp khi nấu không?\"",
+          "audio": "res://assets/audio/voice/boss_hint_pot_3.mp3",
+          "duration": 2.2
+        },
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"...\"",
+          "audio": "",
+          "duration": 1.1
+        },
+        {
+          "speaker": "SẾP",
+          "text": "\"Lại nữa hả, ông có biết làm vậy thịt sẽ không ngon không?\"",
+          "audio": "res://assets/audio/voice/boss_hint_pot_4.mp3",
+          "duration": 2.8
+        },
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"Dạ sếp...\"",
+          "audio": "res://assets/audio/voice/chef_hint_pot_5.mp3",
+          "duration": 1.4
+        },
+        {
+          "speaker": "SẾP",
+          "text": "\"Rồi nếu có rác rớt vào trong nồi lẩu thì sao?\"",
+          "audio": "res://assets/audio/voice/boss_hint_pot_6.mp3",
+          "duration": 2.5
+        },
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"Sếp làm như thể sẽ có một con chuột chui vào trong bếp và ném vào đó ấy.\"",
+          "audio": "res://assets/audio/voice/chef_hint_pot_7.mp3",
+          "duration": 3.4
+        },
+        {
+          "speaker": "SẾP",
+          "text": "\"Mau khắc phục đi!\"",
+          "audio": "res://assets/audio/voice/boss_hint_pot_8.mp3",
+          "duration": 1.8
+        }
+      ]
+    },
+    "death_hint_key": {
+      "one_shot": false,
+      "priority": 10,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"Chết tiệt, chìa khóa sếp ở đâu?\"",
+          "audio": "res://assets/audio/voice/chef_hint_key_1.mp3",
+          "duration": 2.3
+        },
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"Mình làm mất ở phòng khách rồi...\"",
+          "audio": "res://assets/audio/voice/chef_hint_key_2.mp3",
+          "duration": 2.4
+        },
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"Ráng lên mới được.\"",
+          "audio": "res://assets/audio/voice/chef_hint_key_3.mp3",
+          "duration": 2.0
+        }
+      ]
+    },
+    "death_hint_vacuum": {
+      "one_shot": false,
+      "priority": 10,
+      "lines": [
+        {
+          "speaker": "SẾP",
+          "text": "\"Cậu đã vứt máy hút bụi chưa? Nó đang gặp lỗi ấy.\"",
+          "audio": "res://assets/audio/voice/boss_hint_vac_1.mp3",
+          "duration": 2.9
+        },
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"Dạ thưa sếp...\"",
+          "audio": "res://assets/audio/voice/chef_hint_vac_2.mp3",
+          "duration": 1.5
+        },
+        {
+          "speaker": "SẾP",
+          "text": "\"Một câu lệnh từ máy tính của tôi là nó mất ổn định hoàn toàn ấy.\"",
+          "audio": "res://assets/audio/voice/boss_hint_vac_3.mp3",
+          "duration": 3.2
+        },
+        {
+          "speaker": "SẾP",
+          "text": "\"Mau khắc phục đi!\"",
+          "audio": "res://assets/audio/voice/boss_hint_vac_4.mp3",
+          "duration": 1.8
+        }
+      ]
+    },
+    "death_hint_broom": {
+      "one_shot": false,
+      "priority": 10,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"Lũ khách hôm nay bày bừa kinh khủng... cứ đổ vỡ là lại phải chạy vào kho lấy chổi.\"",
+          "audio": "res://assets/audio/voice/chef_hint_broom_1.mp3",
+          "duration": 3.8
+        },
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"Để quên cửa kho mở hoài, mệt thật.\"",
+          "audio": "res://assets/audio/voice/chef_hint_broom_2.mp3",
+          "duration": 2.6
+        }
+      ]
+    },
+    "death_hint_gas": {
+      "one_shot": false,
+      "priority": 10,
+      "lines": [
+        {
+          "speaker": "SẾP",
+          "text": "\"Cái cửa hậu rỉ sét kẹt cứng rồi, cậu sửa chưa?\"",
+          "audio": "res://assets/audio/voice/boss_hint_gas_1.mp3",
+          "duration": 2.7
+        },
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"Chắc chỉ có nổ tung mới bung nổi cái cửa đó thôi sếp ạ...\"",
+          "audio": "res://assets/audio/voice/chef_hint_gas_2.mp3",
+          "duration": 2.9
+        },
+        {
+          "speaker": "SẾP",
+          "text": "\"Vậy thì nhớ để cái bình ga xa lửa ra đấy!\"",
+          "audio": "res://assets/audio/voice/boss_hint_gas_3.mp3",
+          "duration": 2.6
+        }
+      ]
+    },
+    "death_yummy": {
+      "one_shot": false,
+      "priority": 10,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"Trời ơi, một con chuột!!!\"",
+          "audio": "res://assets/audio/voice/chef_yummy_1.mp3",
+          "duration": 2.1
+        },
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"Đi tong nồi lẩu rồi, sếp sẽ giết mình mất!\"",
+          "audio": "res://assets/audio/voice/chef_yummy_2.mp3",
+          "duration": 2.8
+        }
+      ]
+    },
+    "death_ending_8_stuck": {
+      "one_shot": false,
+      "priority": 10,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "\"We're stuck...\"",
+          "audio": "res://assets/audio/voice/subconscious_stuck_end_1.mp3",
+          "duration": 2.0
+        },
+        {
+          "speaker": "You",
+          "text": "\"Next time, push the gas to the back door.\"",
+          "audio": "res://assets/audio/voice/subconscious_stuck_end_2.mp3",
+          "duration": 3.0
+        }
+      ]
+    },
+    "ending_perfect_crime_intro": {
+      "one_shot": false,
+      "priority": 10,
+      "lines": [
+        {
+          "speaker": "SẾP",
+          "text": "\"Cậu nói gì cơ?!?! Một hồn ma đã tới ăn trộm đồ ư?\"",
+          "audio": "res://assets/audio/voice/boss_perfect_1.mp3",
+          "duration": 3.2
+        },
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"Dạ tôi không thấy gì hết ạ...\"",
+          "audio": "res://assets/audio/voice/chef_perfect_2.mp3",
+          "duration": 2.2
+        },
+        {
+          "speaker": "SẾP",
+          "text": "\"...\"",
+          "audio": "",
+          "duration": 1.0
+        },
+        {
+          "speaker": "SẾP",
+          "text": "\"Cậu bị sa thải!\"",
+          "audio": "res://assets/audio/voice/boss_perfect_3.mp3",
+          "duration": 1.9
+        }
+      ]
+    },
+    "ending_act2_victory_intro": {
+      "one_shot": false,
+      "priority": 10,
+      "lines": [
+        {
+          "speaker": "SẾP",
+          "text": "\"Thiệt hại trong nhà bếp cậu giải thích sao đây?\"",
+          "audio": "res://assets/audio/voice/boss_act2_1.mp3",
+          "duration": 2.8
+        },
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"Dạ thưa...\"",
+          "audio": "res://assets/audio/voice/chef_act2_2.mp3",
+          "duration": 1.6
+        },
+        {
+          "speaker": "SẾP",
+          "text": "\"Cậu bị sa thải!\"",
+          "audio": "res://assets/audio/voice/boss_act2_3.mp3",
+          "duration": 1.8
+        },
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "\"Con chuột chết tiệt!!\"",
+          "audio": "res://assets/audio/voice/chef_act2_4.mp3",
+          "duration": 2.1
+        }
+      ]
     }
   },
   "chef_mutters": {

@@ -160,9 +160,29 @@ func focus_toward_world_pos(world_target: Vector3, duration: float = 1.35, targe
 	_focus_active = true
 
 
+func reset_input_locks() -> void:
+	_alt_cursor_free = false
+	_is_right_dragging = false
+
+
+func _notification(what: int) -> void:
+	if what == MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT or what == Window.NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		reset_input_locks()
+		if DisplayServer.get_name() != "headless" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif what == MainLoop.NOTIFICATION_APPLICATION_FOCUS_IN or what == Window.NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		reset_input_locks()
+		call_deferred("sync_mouse_capture_state")
+
+
 func _can_capture_mouse() -> bool:
 	if DisplayServer.get_name() == "headless":
 		return false
+	if not DisplayServer.window_is_focused():
+		return false
+	# Prevent Alt-Tab from leaving _alt_cursor_free stuck true when KEY_ALT is released outside the window!
+	if _alt_cursor_free and not Input.is_physical_key_pressed(KEY_ALT):
+		_alt_cursor_free = false
 	if get_tree() == null or get_tree().paused or _alt_cursor_free:
 		return false
 	var gm := get_node_or_null("/root/GameManager")
@@ -183,6 +203,8 @@ func _can_capture_mouse() -> bool:
 func sync_mouse_capture_state() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
+	if _alt_cursor_free and not Input.is_physical_key_pressed(KEY_ALT):
+		_alt_cursor_free = false
 	if current_mode == CameraMode.MOUSE_LOCK and _can_capture_mouse():
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

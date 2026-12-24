@@ -98,6 +98,9 @@ func _ready() -> void:
 	_build_minimalist_ui()
 	_refresh_all_ui_from_manager()
 	_switch_tab("sound")
+	var win := get_window()
+	if win and not win.focus_exited.is_connected(_on_window_focus_lost):
+		win.focus_exited.connect(_on_window_focus_lost)
 
 
 func set_external_guards(note_viewer: NoteViewerUI, main_menu: MainMenu) -> void:
@@ -159,21 +162,27 @@ func sync_debug_toggles(panel_on: bool, cam_on: bool, vision_on: bool, minimap_o
 
 
 func _notification(what: int) -> void:
-	# Alt-Tab / Window Focus Loss ("is this tab open"): auto-open Settings Pause while playing so Auto-Lock Mouse restores cleanly on resume!
 	if what == MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT or what == Window.NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-		if DisplayServer.get_name() == "headless" or is_open:
-			return
-		var gm := get_node_or_null("/root/GameManager")
-		if gm == null or int(gm.get("current_state")) != gm.GameState.PLAYING:
-			return
-		# Skip if MainMenu, DeathMenu, EndingScreen, or Act0 cutscene is currently open
-		var root_sc := get_tree().current_scene if get_tree() else null
-		if root_sc:
-			for n_name in ["MainMenu", "DeathMenu", "EndingScreen", "NoteViewerUI"]:
-				var ui_n := root_sc.find_child(n_name, true, false)
-				if ui_n and "visible" in ui_n and bool(ui_n.get("visible")):
-					return
-		open_pause()
+		_on_window_focus_lost()
+
+
+func _on_window_focus_lost() -> void:
+	# Alt-Tab / Window Focus Loss: reset stuck Alt key and auto-open Settings Pause while playing!
+	if _camera_rig_ref and is_instance_valid(_camera_rig_ref) and _camera_rig_ref.has_method("reset_input_locks"):
+		_camera_rig_ref.reset_input_locks()
+	if DisplayServer.get_name() == "headless" or is_open:
+		return
+	var gm := get_node_or_null("/root/GameManager")
+	if gm == null or int(gm.get("current_state")) != gm.GameState.PLAYING:
+		return
+	# Skip if MainMenu, DeathMenu, EndingScreen, or NoteViewerUI is currently open
+	var root_sc := get_tree().current_scene if get_tree() else null
+	if root_sc:
+		for n_name in ["MainMenu", "DeathMenu", "EndingScreen", "NoteViewerUI"]:
+			var ui_n := root_sc.find_child(n_name, true, false)
+			if ui_n and "visible" in ui_n and bool(ui_n.get("visible")):
+				return
+	open_pause()
 
 
 func open_pause() -> void:
@@ -228,8 +237,12 @@ func close_pause() -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_method("set_state") and int(gm.get("current_state")) == gm.GameState.PAUSED:
 		gm.set_state(gm.GameState.PLAYING)
-	if _camera_rig_ref and is_instance_valid(_camera_rig_ref) and _camera_rig_ref.has_method("sync_mouse_capture_state"):
-		_camera_rig_ref.call_deferred("sync_mouse_capture_state")
+	if _camera_rig_ref and is_instance_valid(_camera_rig_ref):
+		if _camera_rig_ref.has_method("reset_input_locks"):
+			_camera_rig_ref.reset_input_locks()
+		if _camera_rig_ref.has_method("sync_mouse_capture_state"):
+			_camera_rig_ref.sync_mouse_capture_state()
+			_camera_rig_ref.call_deferred("sync_mouse_capture_state")
 	resumed.emit()
 
 

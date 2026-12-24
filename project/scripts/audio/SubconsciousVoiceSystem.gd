@@ -11,6 +11,8 @@ class_name SubconsciousVoiceSystem
 
 const DIALOGUES_JSON_PATH := "res://data/dialogues.json"
 
+signal cue_finished(cue_id: String)
+
 var _cues: Dictionary = {}
 var _stream_cache: Dictionary = {}
 var _player: AudioStreamPlayer = null
@@ -19,6 +21,7 @@ var _ui_layer: CanvasLayer = null
 var _speaker_lbl: Label = null
 var _sub_lbl: Label = null
 
+var _active_cue_id: String = ""
 var _active_lines: Array = []
 var _active_line_idx: int = -1
 var _line_timer: float = 0.0
@@ -28,10 +31,12 @@ var _identity_unlocked: bool = false
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("subconscious_voice")
 	_ensure_voice_bus()
 	_player = AudioStreamPlayer.new()
 	_player.name = "SubconsciousVoicePlayer"
+	_player.process_mode = Node.PROCESS_MODE_ALWAYS
 	_player.bus = &"Voice"
 	_player.volume_db = -0.5
 	_player.finished.connect(_on_audio_finished)
@@ -107,6 +112,7 @@ func load_dialogues_json() -> void:
 func reset_cues() -> void:
 	_played_once.clear()
 	_identity_unlocked = false
+	_active_cue_id = ""
 	_active_lines.clear()
 	_active_line_idx = -1
 	_active_priority = 0
@@ -163,6 +169,7 @@ func play_cue(cue_id: String, force_one_shot: bool = false) -> void:
 
 	if is_one_shot:
 		_played_once[cue_id] = true
+	_active_cue_id = cue_id
 	_active_priority = prio
 	_active_lines = cue.get("lines", []) as Array
 	if _active_lines.is_empty():
@@ -196,7 +203,7 @@ func _play_current_line() -> void:
 	var stream: AudioStream = _load_mp3_direct(audio_path)
 	if _player:
 		_player.stop()
-		if stream != null:
+		if stream != null and DisplayServer.get_name() != "headless":
 			_player.stream = stream
 			_player.play()
 			# Wait for audio finished + small grace cushion (fallback timer in case audio is muted/headless)
@@ -223,12 +230,16 @@ func _process(delta: float) -> void:
 
 
 func _finish_sequence() -> void:
+	var finished_id := _active_cue_id
+	_active_cue_id = ""
 	_active_lines.clear()
 	_active_line_idx = -1
 	_active_priority = 0
 	_line_timer = 0.0
 	if _ui_layer:
 		_ui_layer.visible = false
+	if not finished_id.is_empty():
+		cue_finished.emit(finished_id)
 
 
 func _load_mp3_direct(res_path: String) -> AudioStream:
@@ -258,7 +269,8 @@ func _load_mp3_direct(res_path: String) -> AudioStream:
 
 func _build_minimalist_subtitle_ui() -> void:
 	_ui_layer = CanvasLayer.new()
-	_ui_layer.layer = 19
+	_ui_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	_ui_layer.layer = 30
 	_ui_layer.visible = false
 	add_child(_ui_layer)
 
@@ -305,3 +317,10 @@ func _build_minimalist_subtitle_ui() -> void:
 	_sub_lbl.add_theme_constant_override("shadow_offset_y", 2)
 	_sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_sub_lbl)
+
+
+func _exit_tree() -> void:
+	if _player and is_instance_valid(_player):
+		_player.stop()
+		_player.stream = null
+	_stream_cache.clear()

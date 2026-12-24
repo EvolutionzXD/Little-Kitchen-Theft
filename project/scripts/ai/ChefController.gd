@@ -1886,9 +1886,11 @@ func move_toward_target(target_pos: Vector3, speed: float, delta: float, anim_wh
 			if path.size() >= 2 and nav_agent.is_navigation_finished():
 				nav_finished = true
 
+		var is_chase_state := (current_state == AIState.CHASE)
 		var reach_stop: bool = (bool(reach["is_unreachable"]) and dist_to_reachable <= edge_stop_distance) or (nav_finished and (not same_floor_exposed or dist_to_raw <= 0.85))
 		var obstacle_edge_stop: bool = (bool(reach["is_high"]) or bool(reach["is_hide"])) and (front_blocked or hide_edge_hit)
-		if reach_stop or obstacle_edge_stop:
+		var inspect_wall_stop: bool = (not is_chase_state) and ((bool(reach["is_wall_adjacent"]) and dist_to_reachable <= edge_stop_distance + 0.15) or (front_blocked and dist_to_raw <= 1.85))
+		if reach_stop or obstacle_edge_stop or inspect_wall_stop:
 			velocity.x = 0.0
 			velocity.z = 0.0
 			actual_horizontal_speed = 0.0
@@ -1901,7 +1903,7 @@ func move_toward_target(target_pos: Vector3, speed: float, delta: float, anim_wh
 			return dist_to_raw
 
 	var steer_target := effective_target
-	if same_floor_exposed and ((bool(reach["is_wall_adjacent"]) and dist_to_reachable <= edge_stop_distance) or (nav_finished and dist_to_raw > 0.85 and dist_to_raw <= 2.1)):
+	if current_state == AIState.CHASE and same_floor_exposed and ((bool(reach["is_wall_adjacent"]) and dist_to_reachable <= edge_stop_distance) or (nav_finished and dist_to_raw > 0.85 and dist_to_raw <= 2.1)):
 		steer_target = Vector3(target_pos.x, global_position.y, target_pos.z)
 	elif use_grid_pathfinder and _grid_pathfinder != null and _grid_pathfinder.is_built():
 		_path_recalc_timer -= delta

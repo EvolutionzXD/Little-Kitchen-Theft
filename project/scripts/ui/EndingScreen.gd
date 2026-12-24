@@ -31,18 +31,14 @@ var _ending_banner: PanelContainer = null
 var _ending_banner_lbl: Label = null
 var _banner_tween: Tween = null
 var _trans_tween: Tween = null
-var _dialogue_tween: Tween = null
 var _sfx_player: AudioStreamPlayer = null
-var _dialogue_voice_player: AudioStreamPlayer = null
-var _dialogue_box: VBoxContainer = null
-var _dialogue_speaker_lbl: Label = null
-var _dialogue_text_lbl: Label = null
 
 var _in_dialogue: bool = false
 var _in_transition: bool = false
 var _trans_elapsed: float = 0.0
 var _reveal_elapsed: float = 0.0
 var _pending_banner_text: String = ""
+var _pending_dialogue_cue: String = ""
 var _pending_is_perfect: bool = false
 var _pending_is_good: bool = false
 
@@ -154,42 +150,6 @@ func _ensure_cinematic_layers() -> void:
 	_sfx_player.volume_db = 1.0
 	add_child(_sfx_player)
 
-	_dialogue_voice_player = AudioStreamPlayer.new()
-	_dialogue_voice_player.name = "EndingDialogueVoice"
-	_dialogue_voice_player.process_mode = Node.PROCESS_MODE_ALWAYS
-	_dialogue_voice_player.bus = &"Voice"
-	_dialogue_voice_player.volume_db = 2.0
-	add_child(_dialogue_voice_player)
-
-	_dialogue_box = VBoxContainer.new()
-	_dialogue_box.name = "PreEndingDialogueBox"
-	_dialogue_box.anchor_left = 0.14
-	_dialogue_box.anchor_right = 0.86
-	_dialogue_box.anchor_top = 0.42
-	_dialogue_box.anchor_bottom = 0.64
-	_dialogue_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	_dialogue_box.add_theme_constant_override("separation", 12)
-	_dialogue_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dialogue_box.visible = false
-	add_child(_dialogue_box)
-
-	_dialogue_speaker_lbl = Label.new()
-	_dialogue_speaker_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_dialogue_speaker_lbl.add_theme_font_size_override("font_size", 22)
-	_dialogue_speaker_lbl.add_theme_color_override("font_color", Color(0.98, 0.78, 0.28, 1.0))
-	_dialogue_speaker_lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
-	_dialogue_speaker_lbl.add_theme_constant_override("outline_size", 5)
-	_dialogue_box.add_child(_dialogue_speaker_lbl)
-
-	_dialogue_text_lbl = Label.new()
-	_dialogue_text_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_dialogue_text_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_dialogue_text_lbl.add_theme_font_size_override("font_size", 32)
-	_dialogue_text_lbl.add_theme_color_override("font_color", Color(0.97, 0.96, 0.93, 1.0))
-	_dialogue_text_lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
-	_dialogue_text_lbl.add_theme_constant_override("outline_size", 6)
-	_dialogue_box.add_child(_dialogue_text_lbl)
-
 
 func _build_ending_swipe_banner() -> void:
 	_ending_banner = PanelContainer.new()
@@ -237,83 +197,38 @@ func _play_ending_wav(res_path: String) -> void:
 		_sfx_player.play()
 
 
-func _play_voice_mp3(res_path: String) -> void:
-	if _dialogue_voice_player == null or DisplayServer.get_name() == "headless":
-		return
-	if res_path.is_empty():
-		_dialogue_voice_player.stop()
-		return
-	var stream: AudioStream = null
-	if ResourceLoader.exists(res_path):
-		stream = load(res_path) as AudioStream
-	if stream == null and FileAccess.file_exists(res_path):
-		stream = AudioStreamMP3.load_from_file(ProjectSettings.globalize_path(res_path))
-	if stream != null:
-		_dialogue_voice_player.stop()
-		_dialogue_voice_player.stream = stream
-		_dialogue_voice_player.play()
-
-
-func _set_dialogue_line(speaker: String, text: String, voice_path: String) -> void:
-	if _dialogue_box:
-		_dialogue_box.visible = true
-		_dialogue_box.move_to_front()
-	if _dialogue_speaker_lbl:
-		_dialogue_speaker_lbl.text = speaker
-		if speaker == "SẾP":
-			_dialogue_speaker_lbl.add_theme_color_override("font_color", Color(1.0, 0.42, 0.36, 1.0))
-		else:
-			_dialogue_speaker_lbl.add_theme_color_override("font_color", Color(0.98, 0.80, 0.32, 1.0))
-	if _dialogue_text_lbl:
-		_dialogue_text_lbl.text = text
-	_play_voice_mp3(voice_path)
+func _get_narrator() -> Node:
+	if not is_inside_tree() or get_tree() == null:
+		return null
+	return get_tree().get_first_node_in_group("subconscious_voice")
 
 
 func _start_pre_ending_dialogue(is_perfect: bool, is_good: bool) -> void:
 	_pending_is_perfect = is_perfect
 	_pending_is_good = is_good
+	_pending_dialogue_cue = "ending_perfect_crime_intro" if is_perfect else "ending_act2_victory_intro"
 	_in_dialogue = true
 	_in_transition = true
 	_trans_elapsed = 0.0
-	if _dialogue_tween and _dialogue_tween.is_valid():
-		_dialogue_tween.kill()
 	if _trans_tween and _trans_tween.is_valid():
 		_trans_tween.kill()
 
-	var lines: Array[Dictionary] = []
-	if is_perfect:
-		lines = [
-			{"speaker": "SẾP", "text": "\"Cậu nói gì cơ?!?! Một hồn ma đã tới ăn trộm đồ ư?\"", "voice": "res://assets/audio/voice/boss_perfect_1.mp3", "dur": 3.2},
-			{"speaker": "ĐẦU BẾP", "text": "\"Dạ tôi không thấy gì hết ạ...\"", "voice": "res://assets/audio/voice/chef_perfect_2.mp3", "dur": 2.2},
-			{"speaker": "SẾP", "text": "\"...\"", "voice": "", "dur": 1.0},
-			{"speaker": "SẾP", "text": "\"Cậu bị sa thải!\"", "voice": "res://assets/audio/voice/boss_perfect_3.mp3", "dur": 1.9},
-		]
-	else:
-		lines = [
-			{"speaker": "SẾP", "text": "\"Thiệt hại trong nhà bếp cậu giải thích sao đây?\"", "voice": "res://assets/audio/voice/boss_act2_1.mp3", "dur": 2.8},
-			{"speaker": "ĐẦU BẾP", "text": "\"Dạ thưa...\"", "voice": "res://assets/audio/voice/chef_act2_2.mp3", "dur": 1.6},
-			{"speaker": "SẾP", "text": "\"Cậu bị sa thải!\"", "voice": "res://assets/audio/voice/boss_act2_3.mp3", "dur": 1.8},
-			{"speaker": "ĐẦU BẾP", "text": "\"Con chuột chết tiệt!!\"", "voice": "res://assets/audio/voice/chef_act2_4.mp3", "dur": 2.1},
-		]
+	var svs := _get_narrator()
+	if svs == null or not svs.has_method("play_cue"):
+		_begin_bespoke_transition()
+		return
+	if svs.has_signal("cue_finished") and not svs.is_connected("cue_finished", _on_narrator_cue_finished):
+		svs.connect("cue_finished", _on_narrator_cue_finished)
+	svs.call("play_cue", _pending_dialogue_cue, false)
 
-	_dialogue_tween = create_tween()
-	_dialogue_tween.tween_interval(0.35)
-	for entry: Dictionary in lines:
-		var spk := str(entry.get("speaker", ""))
-		var txt := str(entry.get("text", ""))
-		var vox := str(entry.get("voice", ""))
-		var dur := float(entry.get("dur", 2.2))
-		_dialogue_tween.tween_callback(_set_dialogue_line.bind(spk, txt, vox))
-		_dialogue_tween.tween_interval(dur)
-	_dialogue_tween.tween_callback(_begin_bespoke_transition)
+
+func _on_narrator_cue_finished(cue_id: String) -> void:
+	if _in_dialogue and cue_id == _pending_dialogue_cue:
+		_begin_bespoke_transition()
 
 
 func _begin_bespoke_transition() -> void:
 	_in_dialogue = false
-	if _dialogue_box:
-		_dialogue_box.visible = false
-	if _dialogue_voice_player:
-		_dialogue_voice_player.stop()
 	if _trans_tween and _trans_tween.is_valid():
 		_trans_tween.kill()
 	var vp_size := get_viewport().get_visible_rect().size if get_viewport() else Vector2(1280, 720)
@@ -384,15 +299,16 @@ func _play_banner_swipe(text: String) -> void:
 
 
 func _finish_transition_reveal() -> void:
+	var was_in_dialogue := _in_dialogue
 	_in_dialogue = false
 	_in_transition = false
 	_reveal_elapsed = 0.0
-	if _dialogue_tween and _dialogue_tween.is_valid():
-		_dialogue_tween.kill()
 	if _trans_tween and _trans_tween.is_valid():
 		_trans_tween.kill()
-	if _dialogue_box: _dialogue_box.visible = false
-	if _dialogue_voice_player: _dialogue_voice_player.stop()
+	if was_in_dialogue:
+		var svs := _get_narrator()
+		if svs and svs.has_method("stop_current"):
+			svs.call("stop_current")
 	if _cheese_wipe: _cheese_wipe.visible = false
 	if _tape_top: _tape_top.visible = false
 	if _tape_bot: _tape_bot.visible = false
@@ -527,6 +443,3 @@ func _exit_tree() -> void:
 	if _sfx_player and is_instance_valid(_sfx_player):
 		_sfx_player.stop()
 		_sfx_player.stream = null
-	if _dialogue_voice_player and is_instance_valid(_dialogue_voice_player):
-		_dialogue_voice_player.stop()
-		_dialogue_voice_player.stream = null
