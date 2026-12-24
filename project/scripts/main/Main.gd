@@ -371,8 +371,12 @@ func _save_act_progress(act_idx: int, stats: Dictionary = {}, ending_id: String 
 		_act2_saved_ending_id = ending_id
 		_act2_saved_stats = stats.duplicate(true)
 	var cfg := ConfigFile.new()
-	cfg.load(ACT_SAVE_PATH)
+	var prev_max := -1
+	if cfg.load(ACT_SAVE_PATH) == OK:
+		prev_max = int(cfg.get_value("progress", "max_unlocked_act", int(cfg.get_value("progress", "current_act", 0))))
+	var new_max := maxi(prev_max, act_idx)
 	cfg.set_value("progress", "current_act", act_idx)
+	cfg.set_value("progress", "max_unlocked_act", new_max)
 	cfg.set_value("progress", "ending_id", ending_id)
 	cfg.set_value("progress", "royal_cheese_secured", bool(stats.get("royal_cheese_secured", false)))
 	cfg.set_value("progress", "food_count", int(stats.get("food_count", 0)))
@@ -384,9 +388,12 @@ func _save_act_progress(act_idx: int, stats: Dictionary = {}, ending_id: String 
 func _load_act_progress() -> Dictionary:
 	var cfg := ConfigFile.new()
 	if cfg.load(ACT_SAVE_PATH) != OK:
-		return {"current_act": _current_act, "ending_id": "BAD_ENDING", "royal_cheese_secured": false, "food_count": 0, "detection_count": 1, "survival_time": 0.0}
+		return {"has_save": false, "current_act": _current_act, "max_unlocked_act": -1, "ending_id": "BAD_ENDING", "royal_cheese_secured": false, "food_count": 0, "detection_count": 1, "survival_time": 0.0}
+	var cur := int(cfg.get_value("progress", "current_act", 0))
 	return {
-		"current_act": int(cfg.get_value("progress", "current_act", 0)),
+		"has_save": true,
+		"current_act": cur,
+		"max_unlocked_act": int(cfg.get_value("progress", "max_unlocked_act", cur)),
 		"ending_id": str(cfg.get_value("progress", "ending_id", "BAD_ENDING")),
 		"royal_cheese_secured": bool(cfg.get_value("progress", "royal_cheese_secured", false)),
 		"food_count": int(cfg.get_value("progress", "food_count", 0)),

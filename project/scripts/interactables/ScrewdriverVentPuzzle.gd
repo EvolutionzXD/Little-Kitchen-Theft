@@ -41,7 +41,7 @@ func _ready() -> void:
 
 
 func _resolve_mouse() -> void:
-	if get_tree():
+	if is_inside_tree() and get_tree():
 		var players := get_tree().get_nodes_in_group("player")
 		if not players.is_empty() and players[0] is Node3D:
 			_mouse = players[0] as Node3D

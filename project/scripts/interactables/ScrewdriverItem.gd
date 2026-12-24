@@ -24,7 +24,7 @@ func _ready() -> void:
 func _auto_resolve_mouse() -> void:
 	if _mouse != null and is_instance_valid(_mouse):
 		return
-	if get_tree() == null:
+	if not is_inside_tree() or get_tree() == null:
 		return
 	for p in get_tree().get_nodes_in_group("player"):
 		if p is MouseController:

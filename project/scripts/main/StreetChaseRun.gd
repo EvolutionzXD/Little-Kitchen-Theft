@@ -430,7 +430,9 @@ func _build_real_mouse_and_chef() -> void:
 	_impact_sfx_player.volume_db = 1.5
 	add_child(_impact_sfx_player)
 	var impact_ogg := "res://assets/audio/sfx/heavy_throw_impact.ogg"
-	if FileAccess.file_exists(impact_ogg):
+	if ResourceLoader.exists(impact_ogg):
+		_impact_sfx_stream = load(impact_ogg) as AudioStream
+	elif FileAccess.file_exists(impact_ogg):
 		_impact_sfx_stream = AudioStreamOggVorbis.load_from_file(ProjectSettings.globalize_path(impact_ogg))
 
 	call_deferred("_play_subconscious_cue", "act2_street_prep")
@@ -448,6 +450,13 @@ func _start_chase_bgm() -> void:
 	if _chase_bgm_player == null or DisplayServer.get_name() == "headless":
 		return
 	var epic_mp3 := "res://assets/audio/bgm/chase_bgm_epic.mp3"
+	if ResourceLoader.exists(epic_mp3):
+		var s := load(epic_mp3) as AudioStreamMP3
+		if s != null:
+			s.loop = true
+			_chase_bgm_player.stream = s
+			_chase_bgm_player.play()
+			return
 	if FileAccess.file_exists(epic_mp3):
 		var mp3 := AudioStreamMP3.load_from_file(ProjectSettings.globalize_path(epic_mp3))
 		if mp3 != null:
@@ -456,6 +465,13 @@ func _start_chase_bgm() -> void:
 			_chase_bgm_player.play()
 			return
 	var wav_path := "res://assets/audio/bgm/chase_bgm_tense.wav"
+	if ResourceLoader.exists(wav_path):
+		var sw := load(wav_path) as AudioStreamWAV
+		if sw != null:
+			sw.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			_chase_bgm_player.stream = sw
+			_chase_bgm_player.play()
+			return
 	if FileAccess.file_exists(wav_path):
 		var wav := AudioStreamWAV.load_from_file(ProjectSettings.globalize_path(wav_path))
 		if wav != null:

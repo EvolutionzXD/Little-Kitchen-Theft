@@ -11,6 +11,7 @@ signal settings_requested
 signal quit_requested
 
 const CHECKPOINT_SAVE_PATH := "user://save_checkpoint.json"
+const ACT_SAVE_PATH := "user://act_save.cfg"
 
 @onready var legacy_center: Control = get_node_or_null("CenterContainer") as Control
 @onready var card_panel: PanelContainer = get_node_or_null("CenterContainer/CardPanel") as PanelContainer
@@ -28,9 +29,18 @@ var _chef_node: Node3D = null
 var _clean_root: Control = null
 var _continue_btn: Button = null
 var _act_select_box: VBoxContainer = null
+var _act_buttons: Dictionary = {}
 var _new_game_btn: Button = null
 var _settings_btn: Button = null
 var _quit_btn: Button = null
+
+
+static func get_max_unlocked_act() -> int:
+	var cfg := ConfigFile.new()
+	if cfg.load(ACT_SAVE_PATH) != OK:
+		return -1
+	var cur := int(cfg.get_value("progress", "current_act", 0))
+	return int(cfg.get_value("progress", "max_unlocked_act", cur))
 
 
 static func has_saved_checkpoint() -> bool:
@@ -152,6 +162,7 @@ func _build_clean_right_menu() -> void:
 			act_selected.emit(a_idx)
 		)
 		_act_select_box.add_child(abtn)
+		_act_buttons[a_idx] = abtn
 
 	_new_game_btn = _make_clean_menu_button("NEW GAME")
 	_new_game_btn.pressed.connect(func():
@@ -235,12 +246,18 @@ func open_menu() -> void:
 	visible = true
 	if _chef_node and is_instance_valid(_chef_node):
 		_chef_node.visible = false
+	var max_act := get_max_unlocked_act()
 	if _continue_btn:
-		_continue_btn.visible = true
-		_continue_btn.disabled = false
+		_continue_btn.visible = (max_act >= 0)
+		_continue_btn.disabled = (max_act < 0)
 		_continue_btn.text = "CONTINUE  ▸"
 	if _act_select_box:
 		_act_select_box.visible = false
+	for a_idx in _act_buttons.keys():
+		var abtn := _act_buttons[a_idx] as Button
+		if abtn:
+			abtn.visible = (int(a_idx) <= max_act)
+			abtn.disabled = (int(a_idx) > max_act)
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_method("set_state"):
 		gm.set_state(gm.GameState.PAUSED)
