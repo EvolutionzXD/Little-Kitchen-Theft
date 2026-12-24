@@ -38,6 +38,32 @@ func _ready() -> void:
 	_spawn_carryable_screwdriver()
 	_build_vent_grille_assembly()
 	call_deferred("_resolve_mouse")
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_vent_puzzle):
+		gm.run_reset.connect(reset_vent_puzzle)
+
+
+func reset_vent_puzzle() -> void:
+	_plugged_in = false
+	_spin_count = 0
+	_is_open = false
+	_anim_busy = false
+	if _screwdriver_item and is_instance_valid(_screwdriver_item):
+		if CarryableItem.get_carried_item() == _screwdriver_item:
+			CarryableItem.clear_carried_reference()
+		_screwdriver_item.queue_free()
+		_screwdriver_item = null
+	if _vent_root and is_instance_valid(_vent_root):
+		_vent_root.queue_free()
+		_vent_root = null
+	_grille_body = null
+	_grille_visual = null
+	_screw_visual = null
+	_plugged_driver = null
+	_vent_prompt = null
+	_spawn_carryable_screwdriver()
+	_build_vent_grille_assembly()
+	call_deferred("_resolve_mouse")
 
 
 func _resolve_mouse() -> void:

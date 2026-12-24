@@ -60,6 +60,7 @@ var _back_bodies: Array[Node3D] = []
 var _excepted_bodies: Array[PhysicsBody3D] = []
 var _close_timer: float = 0.0
 var _active_tween: Tween = null
+var _smash_debris: Array[Node] = []
 
 
 func _ready() -> void:
@@ -73,6 +74,43 @@ func _ready() -> void:
 	if back_detector:
 		back_detector.body_entered.connect(_on_back_body_entered)
 		back_detector.body_exited.connect(_on_back_body_exited)
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_door):
+		gm.run_reset.connect(reset_door)
+
+
+func reset_door() -> void:
+	is_smashed = false
+	is_jammed = (name == "Door_Restroom_Right")
+	is_open = false
+	_close_timer = 0.0
+	_front_bodies.clear()
+	_back_bodies.clear()
+	_clear_all_pass_exceptions()
+	if _active_tween and _active_tween.is_valid():
+		_active_tween.kill()
+		_active_tween = null
+	for d in _smash_debris:
+		if is_instance_valid(d):
+			d.queue_free()
+	_smash_debris.clear()
+	if leaf_left:
+		leaf_left.visible = true
+		leaf_left.collision_layer = 1
+		leaf_left.collision_mask = 0
+	if leaf_right:
+		leaf_right.visible = is_double_swing
+		leaf_right.collision_layer = 1 if is_double_swing else 0
+		leaf_right.collision_mask = 0
+	if left_collision:
+		left_collision.disabled = false
+	if right_collision:
+		right_collision.disabled = not is_double_swing
+	if hinge_left:
+		hinge_left.rotation_degrees.y = 0.0
+	if hinge_right:
+		hinge_right.rotation_degrees.y = 0.0
+	_apply_door_style()
 
 
 func _process(delta: float) -> void:
@@ -147,6 +185,7 @@ func smash_door_open() -> void:
 		mi.rotation_degrees = st["rot"] as Vector3
 		mi.material_override = wood_mat
 		add_child(mi)
+		_smash_debris.append(mi)
 
 	# Burst of flying wooden planks & dust particles!
 	var p := CPUParticles3D.new()
@@ -166,6 +205,7 @@ func smash_door_open() -> void:
 	p.mesh = shard_m
 	add_child(p)
 	p.emitting = true
+	_smash_debris.append(p)
 
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_3d"):
