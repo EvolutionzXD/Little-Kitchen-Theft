@@ -362,6 +362,9 @@ func _evaluate_interactions() -> void:
 		if InteractableBase.report_prompt_candidate(self, dist_v):
 			if not power_cut:
 				new_prompt = "[Két Sắt: Chế độ Online — Yêu cầu Mật Khẩu]"
+				if not _safe_pin_joke_played:
+					_safe_pin_joke_played = true
+					_play_narrator_joke("safe_online_pin_joke")
 			elif not _is_carrying_key("safe_key"):
 				new_prompt = "[Két Sắt Offline — Cần Chìa Vàng]"
 			else:
@@ -372,9 +375,32 @@ func _evaluate_interactions() -> void:
 					return
 			_show_3d_prompt(_vault_prompt_lbl, new_prompt)
 
+	# 3. Contextual narrator jokes: Entering darkened Kitchen (first time) & approaching Royal Cheese!
+	if power_cut and not _dark_kitchen_joke_played:
+		if mpos.x >= 2.2 and mpos.x <= 15.8 and mpos.z >= -6.3 and mpos.z <= 3.3:
+			_dark_kitchen_joke_played = true
+			_play_narrator_joke("kitchen_dark_first_time")
+	if vault_opened and not has_royal_cheese_in_bag and not _royal_cheese_joke_played:
+		if is_instance_valid(spawned_royal_cheese) and mpos.distance_to(spawned_royal_cheese.global_position) <= 1.45:
+			_royal_cheese_joke_played = true
+			_play_narrator_joke("royal_cheese_close_joke")
+
 	if new_prompt != _active_prompt:
 		_active_prompt = new_prompt
 		prompt_requested.emit(new_prompt, 0.0)
+
+
+var _dark_kitchen_joke_played: bool = false
+var _safe_pin_joke_played: bool = false
+var _royal_cheese_joke_played: bool = false
+
+
+func _play_narrator_joke(cue_id: String) -> void:
+	var voice := get_node_or_null("/root/SubconsciousVoiceSystem")
+	if voice == null and is_inside_tree() and get_tree() != null:
+		voice = get_tree().get_first_node_in_group("subconscious_voice")
+	if voice and voice.has_method("play_cue"):
+		voice.call("play_cue", cue_id, false)
 
 
 func _play_first_key_voice() -> void:

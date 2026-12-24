@@ -1637,6 +1637,240 @@
           "duration": 2.6
         }
       ]
+    },
+    "safe_manual_read_1": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Chuột có biết chữ đâu, anh bạn.",
+          "voice_en": "Mice can't read, mate.",
+          "audio": "res://assets/audio/voice/subconscious_safe_manual_1.mp3",
+          "rate": "-6%",
+          "pitch": "+0Hz",
+          "duration": 2.4
+        }
+      ]
+    },
+    "safe_manual_read_2": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Vẫn cố đọc à?",
+          "voice_en": "Still trying?",
+          "audio": "res://assets/audio/voice/subconscious_safe_manual_2a.mp3",
+          "rate": "-8%",
+          "pitch": "+1Hz",
+          "duration": 1.8
+        },
+        {
+          "speaker": "You",
+          "text": "Bạn là chuột đó ba. Nhìn hình minh họa đi.",
+          "voice_en": "You're a mouse, mate. Just look at the pictures.",
+          "audio": "res://assets/audio/voice/subconscious_safe_manual_2b.mp3",
+          "rate": "-6%",
+          "pitch": "+0Hz",
+          "duration": 3.0
+        }
+      ]
+    },
+    "kitchen_dark_first_time": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Trong này tối thui khó nhìn ghê ha?",
+          "voice_en": "Bit hard to see in here, right?",
+          "audio": "res://assets/audio/voice/subconscious_dark_kitchen_1.mp3",
+          "rate": "-6%",
+          "pitch": "+0Hz",
+          "duration": 2.5
+        },
+        {
+          "speaker": "You",
+          "text": "Khoan... bạn là chuột ăn đêm mà? Sao mình lại mù trong bóng tối nhỉ... à ừ, do con người sau màn hình.",
+          "voice_en": "Wait... aren't you a nocturnal mouse? Why are we blind in the dark? Oh right... the human behind the screen.",
+          "audio": "res://assets/audio/voice/subconscious_dark_kitchen_2.mp3",
+          "rate": "-5%",
+          "pitch": "+0Hz",
+          "duration": 5.8
+        }
+      ]
+    },
+    "hotpot_near_first_time": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Cẩn thận — đang sôi sùng sục đó!",
+          "voice_en": "Careful! That's boiling hot!",
+          "audio": "res://assets/audio/voice/subconscious_hotpot_near_1.mp3",
+          "rate": "+2%",
+          "pitch": "+2Hz",
+          "duration": 2.3
+        },
+        {
+          "speaker": "You",
+          "text": "Mình tới trộm đồ bếp chứ không phải làm món Rat-atouille tối nay đâu nha!",
+          "voice_en": "We're here to rob the kitchen, mate, not become tonight's Rat-atouille.",
+          "audio": "res://assets/audio/voice/subconscious_hotpot_near_2.mp3",
+          "rate": "-4%",
+          "pitch": "+0Hz",
+          "duration": 4.2
+        }
+      ]
+    },
+    "computer_mouse_first_time": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Ồ, tuyệt vời. Một con chuột đúng nghĩa đen đứng cạnh máy tính.",
+          "voice_en": "Oh, brilliant. A literal rodent next to a desktop.",
+          "audio": "res://assets/audio/voice/subconscious_pc_mouse_1.mp3",
+          "rate": "-5%",
+          "pitch": "+1Hz",
+          "duration": 3.4
+        },
+        {
+          "speaker": "You",
+          "text": "Bấm thử cái gì đi chứ. Giờ bạn là chuột máy tính không dây rồi đó!",
+          "voice_en": "Go on then, click something. You're a wireless computer mouse now.",
+          "audio": "res://assets/audio/voice/subconscious_pc_mouse_2.mp3",
+          "rate": "-4%",
+          "pitch": "+1Hz",
+          "duration": 4.0
+        }
+      ]
+    },
+    "gas_blast_god_mute": {
+      "one_shot": true,
+      "priority": 4,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Bằng một thế lực nào đó, con chuột tí hon vừa chịu nguyên vụ nổ bình ga với giáp chống nổ tối đa.",
+          "voice_en": "Somehow, a tiny mouse just tanked a gas explosion with maximum blast resistance.",
+          "audio": "res://assets/audio/voice/subconscious_gas_blast_1.mp3",
+          "rate": "-4%",
+          "pitch": "+0Hz",
+          "duration": 4.8
+        },
+        {
+          "speaker": "You",
+          "text": "Chắc chắn không phải vì Ông Trời lười code— *ưm! ưm ưm!!*",
+          "voice_en": "Definitely not because God was too lazy to code a— mmmph! hmph-mmph!!",
+          "audio": "res://assets/audio/voice/subconscious_gas_blast_2.mp3",
+          "rate": "-2%",
+          "pitch": "+0Hz",
+          "duration": 4.4
+        },
+        {
+          "speaker": "You",
+          "text": "Khoan... Ông Trời mới khóa mõm tôi à?!",
+          "voice_en": "Wait... did God just mute me?!",
+          "audio": "res://assets/audio/voice/subconscious_gas_blast_3.mp3",
+          "rate": "-2%",
+          "pitch": "+3Hz",
+          "duration": 2.6
+        }
+      ]
+    },
+    "lighter_pickup_joke": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Một con chuột cầm bật lửa. Chắc chắn sẽ chẳng có chuyện gì cháy nổ kinh khủng đâu ha.",
+          "voice_en": "A mouse with a lighter. Surely nothing will go horribly, explosively wrong.",
+          "audio": "res://assets/audio/voice/subconscious_lighter_joke.mp3",
+          "rate": "-6%",
+          "pitch": "+0Hz",
+          "duration": 4.5
+        }
+      ]
+    },
+    "safe_online_pin_joke": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Khóa điện tử bấm mã. Quá đỉnh — như thể chuột nào cũng nhớ pass WiFi vậy.",
+          "voice_en": "An electronic keypad. Brilliant. Because every mouse remembers the WiFi password.",
+          "audio": "res://assets/audio/voice/subconscious_safe_pin_joke.mp3",
+          "rate": "-5%",
+          "pitch": "+0Hz",
+          "duration": 4.4
+        }
+      ]
+    },
+    "chef_vomit_joke": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Ẩm thực năm sao, trôi thẳng xuống cống. Đúng nghĩa đen luôn.",
+          "voice_en": "Five-star cuisine, straight down the drain. Literally.",
+          "audio": "res://assets/audio/voice/subconscious_chef_vomit_joke.mp3",
+          "rate": "-6%",
+          "pitch": "+0Hz",
+          "duration": 3.6
+        }
+      ]
+    },
+    "screwdriver_pickup_joke": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Cái tua vít to gấp đôi người. Cần gì ngón tay cái chứ?",
+          "voice_en": "A screwdriver twice your size. Who needs opposable thumbs anyway?",
+          "audio": "res://assets/audio/voice/subconscious_screwdriver_joke.mp3",
+          "rate": "-5%",
+          "pitch": "+0Hz",
+          "duration": 3.8
+        }
+      ]
+    },
+    "royal_cheese_close_joke": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Kia rồi. Chén Thánh của giới phô mai. Cố đừng nhỏ dãi lúc tẩu thoát nha.",
+          "voice_en": "There it is. The Holy Grail of dairy. Try not to drool on the getaway.",
+          "audio": "res://assets/audio/voice/subconscious_royal_cheese_joke.mp3",
+          "rate": "-6%",
+          "pitch": "+0Hz",
+          "duration": 4.2
+        }
+      ]
+    },
+    "robot_vacuum_first_seen": {
+      "one_shot": true,
+      "priority": 3,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Ồ, robot hút bụi thông minh. Cuối cùng cũng có kỳ phùng địch thủ cao đúng bằng tầm mắt mình!",
+          "voice_en": "Oh, a smart WiFi vacuum. Finally, a mortal enemy at my exact eye level.",
+          "audio": "res://assets/audio/voice/subconscious_robot_seen_joke.mp3",
+          "rate": "-5%",
+          "pitch": "+1Hz",
+          "duration": 4.6
+        }
+      ]
     }
   },
   "chef_mutters": {

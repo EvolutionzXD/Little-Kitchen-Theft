@@ -24,6 +24,7 @@ const MANUAL_BODY := """MODEL: SMART-SAFE WIFI PRO
 đừng để rơi lẫn vào thùng rác ngoài phòng ăn!)"""
 
 var _sheet_root: Node3D = null
+var _read_count: int = 0
 
 
 func _ready() -> void:
@@ -125,7 +126,19 @@ func _open_in_viewer() -> void:
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_2d"):
 		am.play_sfx_2d("note_flip", -4.0)
+	_read_count += 1
 	if is_inside_tree() and get_tree() != null and get_tree().current_scene != null:
 		var nv := get_tree().current_scene.find_child("NoteViewerUI", true, false)
-		if nv != null and nv.has_method("open_note"):
+		if nv != null and nv.has_method("open_image_note"):
+			nv.call("open_image_note", MANUAL_TITLE, DIAGRAM_TEX_PATH)
+		elif nv != null and nv.has_method("open_note"):
 			nv.call("open_note", MANUAL_TITLE, MANUAL_BODY)
+	# Play British narrator "Mice can't read, mate" (1st) / "Still trying?" (2nd)!
+	var svs := get_node_or_null("/root/SubconsciousVoiceSystem")
+	if svs == null and is_inside_tree() and get_tree() != null and get_tree().root != null:
+		svs = get_tree().root.find_child("SubconsciousVoiceSystem", true, false)
+	if svs and svs.has_method("play_cue"):
+		if _read_count == 1:
+			svs.call("play_cue", "safe_manual_read_1", false)
+		elif _read_count == 2:
+			svs.call("play_cue", "safe_manual_read_2", false)

@@ -12,6 +12,18 @@ var _visual_root: Node3D = null
 var _flame_mesh: MeshInstance3D = null
 var _flame_light: OmniLight3D = null
 var _flicker_t: float = 0.0
+var _pickup_joke_played: bool = false
+
+
+func pickup_by_mouse() -> void:
+	super.pickup_by_mouse()
+	if carry_state == CarryState.CARRIED and not _pickup_joke_played:
+		_pickup_joke_played = true
+		var svs := get_node_or_null("/root/SubconsciousVoiceSystem")
+		if svs == null and is_inside_tree() and get_tree() != null and get_tree().root != null:
+			svs = get_tree().root.find_child("SubconsciousVoiceSystem", true, false)
+		if svs and svs.has_method("play_cue"):
+			svs.call("play_cue", "lighter_pickup_joke", false)
 
 
 func _ready() -> void:

@@ -902,6 +902,12 @@ func _update_hotpot_nausea(delta: float) -> bool:
 			if _vomit_sprite:
 				_vomit_sprite.visible = true
 				_vomit_sprite.position.y = 1.02 + sin(_nausea_timer * 7.5) * 0.05
+			if _nausea_timer <= 0.001:
+				var svs_v := get_node_or_null("/root/SubconsciousVoiceSystem")
+				if svs_v == null and is_inside_tree() and get_tree() != null and get_tree().root != null:
+					svs_v = get_tree().root.find_child("SubconsciousVoiceSystem", true, false)
+				if svs_v and svs_v.has_method("play_cue"):
+					svs_v.call("play_cue", "chef_vomit_joke", false)
 			_nausea_timer += delta
 			if _nausea_timer >= NAUSEA_WC_DURATION:
 				if _vomit_sprite:

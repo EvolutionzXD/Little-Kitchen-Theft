@@ -43,16 +43,31 @@ func _build_item_visual() -> void:
 	add_child(visual)
 
 
+var _pickup_joke_played: bool = false
+
+
+func pickup_by_mouse() -> void:
+	super.pickup_by_mouse()
+	if carry_state == CarryState.CARRIED and not _pickup_joke_played:
+		_pickup_joke_played = true
+		var svs := get_node_or_null("/root/SubconsciousVoiceSystem")
+		if svs == null and is_inside_tree() and get_tree() != null and get_tree().root != null:
+			svs = get_tree().root.find_child("SubconsciousVoiceSystem", true, false)
+		if svs and svs.has_method("play_cue"):
+			svs.call("play_cue", "screwdriver_pickup_joke", false)
+
+
 func _process(delta: float) -> void:
 	if _mouse == null or not is_instance_valid(_mouse):
 		_auto_resolve_mouse()
 	super._process(delta)
-	# When carried in Mouse's mouth, orient the Screwdriver sticking straight forward!
+	# Hold the Screwdriver HORIZONTALLY across Mouse's mouth & pushed cleanly forward (zero body clipping!)
 	if carry_state == CarryState.CARRIED and _mouse and is_instance_valid(_mouse):
 		var fwd := _get_mouse_forward_xz()
 		if fwd.length_squared() > 0.001:
-			rotation.y = atan2(fwd.x, fwd.z)
-			global_position = _mouse.global_position + fwd * 0.28 + Vector3(0.0, 0.14, 0.0)
+			var right := Vector3(-fwd.z, 0.0, fwd.x).normalized()
+			rotation.y = atan2(fwd.x, fwd.z) + PI * 0.5
+			global_position = _mouse.global_position + fwd * 0.40 + right * 0.10 + Vector3(0.0, 0.17, 0.0)
 
 
 func consume_into_vent() -> void:

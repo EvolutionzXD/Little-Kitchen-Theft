@@ -130,6 +130,9 @@ func _make_mat(col: Color, rough: float, metal: float) -> StandardMaterial3D:
 	return m
 
 
+var _mouse_joke_played: bool = false
+
+
 func _process(_delta: float) -> void:
 	if _hacked:
 		_is_mouse_near = false
@@ -143,6 +146,13 @@ func _process(_delta: float) -> void:
 
 	var dist_xz := get_mouse_dist_xz()
 	var dy := _mouse.global_position.y - global_position.y
+	if not _mouse_joke_played and dist_xz <= 1.25 and dy >= -0.05 and dy <= 0.90:
+		_mouse_joke_played = true
+		var svs := get_node_or_null("/root/SubconsciousVoiceSystem")
+		if svs == null and is_inside_tree() and get_tree() != null and get_tree().root != null:
+			svs = get_tree().root.find_child("SubconsciousVoiceSystem", true, false)
+		if svs and svs.has_method("play_cue"):
+			svs.call("play_cue", "computer_mouse_first_time", false)
 	# Detect Mouse jumping on top of the Keyboard (NO spoiler prompt!)
 	if dist_xz <= 0.78 and dy >= -0.05 and dy <= 0.88:
 		if not _mouse.is_on_floor():

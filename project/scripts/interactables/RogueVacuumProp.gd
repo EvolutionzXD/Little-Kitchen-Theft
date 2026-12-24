@@ -140,11 +140,29 @@ func trigger_wifi_rampage(chef: Node3D) -> bool:
 	return true
 
 
+var _seen_joke_played: bool = false
+
+
 func _process(delta: float) -> void:
 	_is_mouse_near = false
 	set_tiny_prompt_visible(false)
 	if _finished:
 		return
+
+	if not _seen_joke_played and not _active:
+		if _mouse == null or not is_instance_valid(_mouse):
+			if is_inside_tree() and get_tree() != null:
+				_mouse = get_tree().get_first_node_in_group("player") as MouseController
+		if _mouse != null and is_instance_valid(_mouse):
+			var d_xz := get_mouse_dist_xz()
+			var dy := absf(_mouse.global_position.y - global_position.y)
+			if d_xz <= 1.85 and dy <= 0.85:
+				_seen_joke_played = true
+				var svs := get_node_or_null("/root/SubconsciousVoiceSystem")
+				if svs == null and is_inside_tree() and get_tree() != null and get_tree().root != null:
+					svs = get_tree().root.find_child("SubconsciousVoiceSystem", true, false)
+				if svs and svs.has_method("play_cue"):
+					svs.call("play_cue", "robot_vacuum_first_seen", false)
 
 	if _active:
 		_rampage_elapsed += delta

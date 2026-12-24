@@ -309,6 +309,18 @@ func _detonate() -> void:
 			hud.call("show_notification", "💥 BÙM!! Bình gas thổi bay Cửa Hậu Phía Đông!", 4.5)
 		back_door_busted.emit("gas_boom")
 
+	# 4th-wall "God muted me!" blast resistance joke right after explosion settles!
+	if is_inside_tree() and get_tree() != null:
+		get_tree().create_timer(0.85).timeout.connect(func():
+			if not is_inside_tree() or get_tree() == null:
+				return
+			var svs := get_node_or_null("/root/SubconsciousVoiceSystem")
+			if svs == null and get_tree().root != null:
+				svs = get_tree().root.find_child("SubconsciousVoiceSystem", true, false)
+			if svs and svs.has_method("play_cue"):
+				svs.call("play_cue", "gas_blast_god_mute", false)
+		)
+
 
 func _spawn_explosion_vfx(world_pos: Vector3, is_wood_door: bool) -> void:
 	var parent_node := get_parent()

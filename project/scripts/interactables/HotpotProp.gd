@@ -19,6 +19,7 @@ var _broth_mat: StandardMaterial3D = null
 var _bubbles: Array[MeshInstance3D] = []
 var _bubble_phase: float = 0.0
 var _triggered_yummy: bool = false
+var _near_joke_played: bool = false
 
 
 func _ready() -> void:
@@ -112,6 +113,19 @@ func _process(delta: float) -> void:
 
 	if not is_inside_tree() or get_tree() == null:
 		return
+
+	# First time Mouse climbs high enough near the boiling hotpot -> Rat-atouille joke!
+	if not _near_joke_played:
+		var mp := get_tree().get_first_node_in_group("player") as Node3D
+		if mp != null and is_instance_valid(mp):
+			var d_xz := Vector2(mp.global_position.x - global_position.x, mp.global_position.z - global_position.z).length()
+			if d_xz <= 1.25 and mp.global_position.y >= 0.85:
+				_near_joke_played = true
+				var svs := get_node_or_null("/root/SubconsciousVoiceSystem")
+				if svs == null and get_tree().root != null:
+					svs = get_tree().root.find_child("SubconsciousVoiceSystem", true, false)
+				if svs and svs.has_method("play_cue"):
+					svs.call("play_cue", "hotpot_near_first_time", false)
 
 	# 1. Detect ANY dropped CarryableItem (Pebble, Paper, Banana Peel, etc.) landing in the hotpot!
 	for item in get_tree().get_nodes_in_group("carryable_items"):
