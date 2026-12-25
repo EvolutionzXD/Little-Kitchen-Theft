@@ -30,8 +30,9 @@ enum ChasePhase {
 }
 
 const PREP_DURATION: float = 5.0
-const CHEF_APPEAR_DURATION: float = 2.2
-const RUN_FLASH_DURATION: float = 0.85
+const CHEF_APPEAR_DURATION: float = 2.75
+const CHEF_IDLE_BEAT_DURATION: float = 0.95
+const RUN_FLASH_DURATION: float = 0.65
 const GRACE_RUN_DURATION: float = 5.0
 const RUN_DURATION: float = 26.0
 const BASE_SCROLL_SPEED: float = 6.2
@@ -64,8 +65,10 @@ var _tiles: Array[Node3D] = []
 var _obstacles: Array[Node3D] = []
 var _cars: Array[Node3D] = []
 var _thrown_items: Array[Dictionary] = []
+var _bouncing_debris: Array[Dictionary] = []
 var _smoke_puffs: Array[Dictionary] = []
 var _obs_spawn_timer: float = 1.15
+var _trash_wall_timer: float = 6.2
 var _car_spawn_timer: float = 0.65
 var _throw_timer: float = 2.6
 
@@ -84,6 +87,10 @@ var _impact_sfx_player: AudioStreamPlayer = null
 var _impact_sfx_stream: AudioStream = null
 var _outro_voice_fired: bool = false
 var _chef_run_cols: int = 4
+var _chef_idle_tex: Texture2D = null
+var _chef_run_tex: Texture2D = null
+var _chef_mat: ShaderMaterial = null
+var _chef_charge_started: bool = false
 
 # Shared Parisian Noir materials (copied from RestaurantMapBuilder.gd)
 var _mat_sidewalk: StandardMaterial3D
@@ -386,37 +393,36 @@ func _build_real_mouse_and_chef() -> void:
 		if _mouse.camera_rig.camera:
 			_mouse.camera_rig.camera.current = true
 
-	# 2. Scripted Chasing Chef using real chef_run_5dir.png grounded FLUSH at Y = 0.0!
+	# 2. Scripted Chasing Chef using real chef_idle_8dir.png + chef_run_5dir.png grounded FLUSH at Y = 0.0!
 	_chef_sprite = Sprite3D.new()
 	_chef_sprite.name = "ScriptedChasingChef"
-	_chef_z = 9.0
+	_chef_z = 11.5
 	_chef_x = -0.15
 	_chef_sprite.position = Vector3(_chef_x, 0.0, _chef_z)
 	_chef_sprite.offset = Vector2(0.0, 248.0)
-	_chef_sprite.pixel_size = 0.0064
+	_chef_sprite.pixel_size = 0.0074
 	_chef_sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	_chef_sprite.shaded = false
 	_chef_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 	_chef_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_chef_sprite.visible = false
+	var idle_tex_path := "res://assets/sprites/chef_idle_8dir.png"
+	if ResourceLoader.exists(idle_tex_path):
+		_chef_idle_tex = load(idle_tex_path) as Texture2D
 	var run_tex_path := "res://assets/sprites/chef_run_5dir.png"
 	if not ResourceLoader.exists(run_tex_path):
 		run_tex_path = "res://assets/sprites/chef_walk_5dir.png"
 	if ResourceLoader.exists(run_tex_path):
-		var rtex := load(run_tex_path) as Texture2D
-		if rtex:
-			_chef_sprite.texture = rtex
-			var sz := rtex.get_size()
+		_chef_run_tex = load(run_tex_path) as Texture2D
+		if _chef_run_tex:
+			var sz := _chef_run_tex.get_size()
 			_chef_run_cols = clampi(int(roundf(sz.x / maxf(sz.y / 5.0, 1.0))), 4, 8)
-			_chef_sprite.hframes = _chef_run_cols
-			_chef_sprite.vframes = 5
-			_chef_sprite.frame_coords = Vector2i(0, 0)
-			var cmat := ShaderMaterial.new()
-			cmat.shader = INWARD_OUTLINE_SHADER
-			cmat.set_shader_parameter("sprite_tex", rtex)
-			cmat.set_shader_parameter("inward_px", 1.85)
-			cmat.set_shader_parameter("modulate_color", Color.WHITE)
-			_chef_sprite.material_override = cmat
+	_chef_mat = ShaderMaterial.new()
+	_chef_mat.shader = INWARD_OUTLINE_SHADER
+	_chef_mat.set_shader_parameter("inward_px", 1.85)
+	_chef_mat.set_shader_parameter("modulate_color", Color.WHITE)
+	_chef_sprite.material_override = _chef_mat
+	_set_chef_sprite_mode(false)
 	add_child(_chef_sprite)
 
 	_voice_player = AudioStreamPlayer.new()
@@ -660,36 +666,56 @@ func _build_chase_hud() -> void:
 	tw.parallel().tween_property(pan, "offset_right", -20.0, 0.55)
 
 
+func _set_chef_sprite_mode(is_running: bool) -> void:
+	if _chef_sprite == null:
+		return
+	if is_running and _chef_run_tex != null:
+		_chef_sprite.texture = _chef_run_tex
+		_chef_sprite.hframes = _chef_run_cols
+		_chef_sprite.vframes = 5
+		_chef_sprite.frame_coords = Vector2i(0, 0)
+		if _chef_mat:
+			_chef_mat.set_shader_parameter("sprite_tex", _chef_run_tex)
+	elif _chef_idle_tex != null:
+		_chef_sprite.texture = _chef_idle_tex
+		_chef_sprite.hframes = 4
+		_chef_sprite.vframes = 2
+		_chef_sprite.frame_coords = Vector2i(0, 0)
+		if _chef_mat:
+			_chef_mat.set_shader_parameter("sprite_tex", _chef_idle_tex)
+	elif _chef_run_tex != null:
+		_chef_sprite.texture = _chef_run_tex
+		_chef_sprite.hframes = _chef_run_cols
+		_chef_sprite.vframes = 5
+		_chef_sprite.frame_coords = Vector2i(0, 0)
+		if _chef_mat:
+			_chef_mat.set_shader_parameter("sprite_tex", _chef_run_tex)
+
+
 func _enter_phase(next_phase: ChasePhase) -> void:
 	_phase = next_phase
 	_phase_t = 0.0
 	match _phase:
 		ChasePhase.CHEF_APPEAR:
-			# Lock Mouse & CameraRig, swing camera behind Mouse to reveal Chef sliding out!
+			# Lock Mouse & CameraRig, swing camera behind Mouse: Beat 1 Chef stands IDLE far back, Beat 2 charges close yelling "HEYYY!!"
+			_chef_charge_started = false
 			_mouse.velocity = Vector3.ZERO
 			_mouse.treadmill_drift_z = 0.0
 			_mouse.set_physics_process(false)
 			if _mouse.camera_rig:
 				_saved_cam_yaw = _mouse.camera_rig._yaw
 				_mouse.camera_rig.set_process_input(false)
-				if _mouse.camera_rig.has_method("add_trauma"):
-					_mouse.camera_rig.add_trauma(0.42)
 			if _chef_sprite:
 				_chef_sprite.visible = true
 				_chef_x = clampf(_mouse.position.x, -1.35, 1.15)
-				_chef_z = _mouse.position.z + 8.5
+				_chef_z = _mouse.position.z + 11.5
 				_chef_sprite.position = Vector3(_chef_x, 0.0, _chef_z)
-				_chef_sprite.frame_coords = Vector2i(0, 0)
+				_set_chef_sprite_mode(false)
 				_chef_sprite.modulate = Color(1.0, 1.0, 1.0, 1.0)
 			if _center_shout_lbl:
-				_center_shout_lbl.text = "HEYYY!!"
-				_center_shout_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.55, 1.0))
-				_center_shout_lbl.visible = true
+				_center_shout_lbl.visible = false
 			if _hint_lbl:
 				_hint_lbl.text = ""
-			_play_chef_hey_voice()
-			_start_chase_bgm()
-			_play_subconscious_cue("act2_chef_behind")
 		ChasePhase.RUN_FLASH:
 			# Red strobe + giant "RUN!!" + whip camera forward and unlock Mouse!
 			if _center_shout_lbl:
@@ -796,18 +822,41 @@ func _physics_process(delta: float) -> void:
 			_enter_phase(ChasePhase.CHEF_APPEAR)
 		return
 
-	# === PHASE 2: LOCK CAMERA BEHIND MOUSE -> CHEF SLIDES OUT YELLING "HEYYY!!" ===
+	# === PHASE 2: LOCK CAMERA BEHIND MOUSE -> BEAT 1 IDLE FAR -> BEAT 2 FULL SPRINT CLOSE + "HEYYY!!" ===
 	if _phase == ChasePhase.CHEF_APPEAR:
-		var t := clampf(_phase_t / CHEF_APPEAR_DURATION, 0.0, 1.0)
 		if _mouse.camera_rig:
 			_mouse.camera_rig._yaw = lerp_angle(_mouse.camera_rig._yaw, PI, minf(delta * 9.5, 1.0))
-			_mouse.camera_rig._pitch = lerpf(_mouse.camera_rig._pitch, deg_to_rad(-10.0), minf(delta * 7.0, 1.0))
-		if _chef_sprite:
-			# Slide out aggressively from Z + 8.5 -> Z + 3.6 with braking ease-out!
-			var ease_slide := 1.0 - pow(1.0 - minf(t / 0.55, 1.0), 3.0)
-			_chef_z = lerpf(_mouse.position.z + 8.5, _mouse.position.z + 3.6, ease_slide)
-			_chef_sprite.position = Vector3(_chef_x, 0.0, _chef_z)
-			_chef_sprite.frame_coords = Vector2i(int(_anim_t * 12.0) % _chef_run_cols, 0)
+			_mouse.camera_rig._pitch = lerpf(_mouse.camera_rig._pitch, deg_to_rad(-8.5), minf(delta * 7.0, 1.0))
+		if _phase_t < CHEF_IDLE_BEAT_DURATION:
+			# Beat 1: Chef stands completely stationary in true IDLE pose at far distance (zero running-in-place!)
+			if _chef_sprite:
+				_chef_z = _mouse.position.z + 11.5
+				_chef_sprite.position = Vector3(_chef_x, 0.0, _chef_z)
+		else:
+			# Beat 2: Switch to RUN sprite and sprint continuously all the way to Z + 2.35 (never stops early!)
+			if not _chef_charge_started:
+				_chef_charge_started = true
+				_set_chef_sprite_mode(true)
+				if _center_shout_lbl:
+					_center_shout_lbl.text = "HEYYY!!"
+					_center_shout_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.55, 1.0))
+					_center_shout_lbl.visible = true
+				if _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
+					_mouse.camera_rig.add_trauma(0.45)
+				_play_chef_hey_voice()
+				_start_chase_bgm()
+				_play_subconscious_cue("act2_chef_behind")
+			var charge_u := clampf((_phase_t - CHEF_IDLE_BEAT_DURATION) / maxf(CHEF_APPEAR_DURATION - CHEF_IDLE_BEAT_DURATION, 0.1), 0.0, 1.0)
+			if _chef_sprite:
+				_chef_z = lerpf(_mouse.position.z + 11.5, _mouse.position.z + 2.35, pow(charge_u, 1.12))
+				_chef_sprite.position = Vector3(_chef_x, 0.0, _chef_z)
+				_chef_sprite.frame_coords = Vector2i(int(_anim_t * 14.0) % _chef_run_cols, 0)
+			_footstep_timer -= delta
+			if _footstep_timer <= 0.0:
+				_footstep_timer = 0.24
+				var am_step := get_node_or_null("/root/AudioManager")
+				if am_step and am_step.has_method("play_sfx_2d"):
+					am_step.play_sfx_2d("chef_footstep", -4.0, randf_range(0.95, 1.08))
 		if _phase_t >= CHEF_APPEAR_DURATION:
 			_enter_phase(ChasePhase.RUN_FLASH)
 		return
@@ -818,6 +867,10 @@ func _physics_process(delta: float) -> void:
 		if _mouse.camera_rig:
 			_mouse.camera_rig._yaw = lerp_angle(_mouse.camera_rig._yaw, 0.0, minf(delta * 14.0, 1.0))
 			_mouse.camera_rig._pitch = lerpf(_mouse.camera_rig._pitch, deg_to_rad(_mouse.camera_rig.fixed_pitch_deg), minf(delta * 12.0, 1.0))
+		if _chef_sprite:
+			_chef_z = move_toward(_chef_z, _mouse.position.z + 2.05, delta * 0.65)
+			_chef_sprite.position = Vector3(_chef_x, 0.0, _chef_z)
+			_chef_sprite.frame_coords = Vector2i(int(_anim_t * 14.0) % _chef_run_cols, 0)
 		if _run_flash_rect:
 			var strobe := 0.42 if int(_phase_t * 14.0) % 2 == 0 else 0.10
 			_run_flash_rect.color.a = strobe * (1.0 - t_r * 0.4)
@@ -887,11 +940,18 @@ func _physics_process(delta: float) -> void:
 		if seg.position.z > 18.0:
 			seg.position.z -= 96.0
 
-	# 3. Spawn & scroll real-mesh sidewalk obstacles + Multi-Tier Parkour Box Clusters!
+	# 3. Spawn & scroll real-mesh sidewalk obstacles + Multi-Tier Parkour Box Clusters + Periodic Full-Sidewalk Trash Pile Barricades!
+	if not is_grace:
+		_trash_wall_timer -= delta
+		if _trash_wall_timer <= 0.0:
+			_trash_wall_timer = randf_range(7.5, 9.5)
+			_spawn_trash_pile_parkour()
+			_obs_spawn_timer = maxf(_obs_spawn_timer, 1.95)
+
 	_obs_spawn_timer -= delta
 	if _obs_spawn_timer <= 0.0:
 		_obs_spawn_timer = randf_range(1.15, 1.85) if is_grace else randf_range(0.95, 1.55)
-		if not is_grace and randf() < 0.42:
+		if not is_grace and randf() < 0.36:
 			_spawn_parkour_box_cluster()
 		else:
 			_spawn_obstacle()
@@ -919,8 +979,8 @@ func _physics_process(delta: float) -> void:
 			ob.queue_free()
 			_obstacles.remove_at(i)
 
-	# 4. Update Scripted Chasing Chef (grounded FLUSH at Y = 0.0 using chef_run_5dir.png!)
-	var desired_chef_z := clampf(_mouse.position.z + 2.85, 1.85, 5.40)
+	# 4. Update Scripted Chasing Chef (grounded FLUSH at Y = 0.0, closer & more menacing!)
+	var desired_chef_z := clampf(_mouse.position.z + 2.25, 1.55, 4.40)
 	if is_grace:
 		_chef_z = move_toward(_chef_z, maxf(desired_chef_z, _mouse.position.z + 2.15), delta * 2.0)
 	elif _mouse.position.z > 1.55:
@@ -1033,11 +1093,12 @@ func _spawn_projectile_mesh(start_pos: Vector3) -> Node3D:
 	return proj
 
 
-func _spawn_impact_smoke(origin: Vector3) -> void:
-	for _k in 14:
+func _spawn_impact_smoke(origin: Vector3, intensity: float = 1.0) -> void:
+	var count := maxi(int(roundf(14.0 * intensity)), 5)
+	for _k in count:
 		var puff := MeshInstance3D.new()
 		var sm := SphereMesh.new()
-		sm.radius = randf_range(0.11, 0.20)
+		sm.radius = randf_range(0.11, 0.20) * lerpf(0.65, 1.0, intensity)
 		sm.height = sm.radius * 2.0
 		sm.radial_segments = 8
 		sm.rings = 5
@@ -1051,17 +1112,51 @@ func _spawn_impact_smoke(origin: Vector3) -> void:
 		puff.material_override = mat
 
 		var angle := randf() * TAU
-		var radial := randf_range(0.45, 1.55)
+		var radial := randf_range(0.45, 1.55) * lerpf(0.65, 1.0, intensity)
 		puff.position = origin + Vector3(cos(angle) * 0.14, randf_range(0.02, 0.12), sin(angle) * 0.14)
 		add_child(puff)
 
 		_smoke_puffs.append({
 			"node": puff,
 			"mat": mat,
-			"vel": Vector3(cos(angle) * radial, randf_range(1.15, 2.55), sin(angle) * radial),
+			"vel": Vector3(cos(angle) * radial, randf_range(1.15, 2.55) * lerpf(0.65, 1.0, intensity), sin(angle) * radial),
 			"t": 0.0,
-			"dur": randf_range(0.65, 0.95),
+			"dur": randf_range(0.55, 0.88),
 		})
+
+
+func _update_bouncing_debris(delta: float, scroll_speed: float) -> void:
+	for i in range(_bouncing_debris.size() - 1, -1, -1):
+		var d: Dictionary = _bouncing_debris[i]
+		var proj := d["node"] as Node3D
+		if not is_instance_valid(proj):
+			_bouncing_debris.remove_at(i)
+			continue
+		var vel: Vector3 = d["vel"]
+		vel.y -= 23.0 * delta
+		proj.position += vel * delta
+		proj.position.z += scroll_speed * 0.35 * delta
+		proj.rotation_degrees += (d["spin"] as Vector3) * delta
+		if proj.position.y <= 0.12 and vel.y < 0.0:
+			proj.position.y = 0.12
+			var bounces: int = int(d["bounces"])
+			if bounces > 0:
+				d["bounces"] = bounces - 1
+				var bounce_scale := 0.65 if bounces == 3 else (0.45 if bounces == 2 else 0.30)
+				_spawn_impact_smoke(Vector3(proj.position.x, 0.08, proj.position.z), bounce_scale)
+				_play_heavy_impact_sfx(1.08 + float(3 - bounces) * 0.14, -4.5 - float(3 - bounces) * 3.5)
+				vel.y = maxf(absf(vel.y) * 0.56, 1.8)
+				vel.x *= 0.82
+				d["spin"] = (d["spin"] as Vector3) * 0.72
+			else:
+				vel.y = 0.0
+				vel.x *= maxf(1.0 - delta * 4.0, 0.0)
+				d["spin"] = (d["spin"] as Vector3) * maxf(1.0 - delta * 3.5, 0.0)
+		d["vel"] = vel
+		d["age"] = float(d["age"]) + delta
+		if proj.position.z > 12.0 or float(d["age"]) > 3.2:
+			proj.queue_free()
+			_bouncing_debris.remove_at(i)
 
 
 func _update_smoke_puffs(delta: float, scroll_speed: float) -> void:
@@ -1089,6 +1184,7 @@ func _update_smoke_puffs(delta: float, scroll_speed: float) -> void:
 
 func _update_thrown_items(delta: float, scroll_speed: float) -> bool:
 	_update_smoke_puffs(delta, scroll_speed)
+	_update_bouncing_debris(delta, scroll_speed)
 	for i in range(_thrown_items.size() - 1, -1, -1):
 		var item: Dictionary = _thrown_items[i]
 		var star := item["star"] as Node3D
@@ -1106,15 +1202,15 @@ func _update_thrown_items(delta: float, scroll_speed: float) -> bool:
 		var age: float = float(item["age"])
 		var is_thrown: bool = bool(item["thrown"])
 
-		# Trigger Chef's throw ONLY once the scrolling star gets close (Z >= -10.5)!
-		if not is_thrown and star.position.z >= -10.5:
+		# Trigger Chef's FAST throw so the object lands right IN FRONT OF MOUSE (Z = mouse.z - 1.25)!
+		if not is_thrown and star.position.z >= -8.8:
 			is_thrown = true
 			item["thrown"] = true
 			item["fly_t"] = 0.0
-			var target_land_z := clampf(_mouse.position.z + 0.35, -0.8, 1.2)
-			var dist_to_land := maxf(target_land_z - star.position.z, 5.2)
-			item["fly_dur"] = clampf(dist_to_land / maxf(scroll_speed, 4.5), 0.72, 1.15)
-			var start_pos := Vector3(_chef_x, 1.72, _chef_z)
+			var target_land_z := clampf(_mouse.position.z - 1.25, -3.1, 0.4)
+			var dist_to_land := maxf(target_land_z - star.position.z, 3.8)
+			item["fly_dur"] = clampf(dist_to_land / maxf(scroll_speed * 1.45, 9.2), 0.42, 0.60)
+			var start_pos := Vector3(_chef_x, 1.78, _chef_z)
 			item["start"] = start_pos
 			proj = _spawn_projectile_mesh(start_pos)
 			item["proj"] = proj
@@ -1124,11 +1220,11 @@ func _update_thrown_items(delta: float, scroll_speed: float) -> bool:
 			item["fly_t"] = float(item["fly_t"]) + delta
 			fly_u = clampf(float(item["fly_t"]) / float(item["fly_dur"]), 0.0, 1.0)
 
-		var approach_u := clampf((star.position.z + 24.0) / 13.5, 0.0, 1.0) * 0.5 + fly_u * 0.5
+		var approach_u := clampf((star.position.z + 24.0) / 15.2, 0.0, 1.0) * 0.5 + fly_u * 0.5
 
 		# 3 ascending "pip - pip - pip" warning beeps as the star scrolls closer!
 		var beeps: int = int(item["beeps"])
-		if (beeps == 0 and star.position.z >= -19.5) or (beeps == 1 and star.position.z >= -13.5) or (beeps == 2 and is_thrown and fly_u >= 0.45):
+		if (beeps == 0 and star.position.z >= -19.5) or (beeps == 1 and star.position.z >= -13.5) or (beeps == 2 and is_thrown and fly_u >= 0.40):
 			item["beeps"] = beeps + 1
 			var am_b := get_node_or_null("/root/AudioManager")
 			if am_b and am_b.has_method("play_sfx_2d"):
@@ -1145,35 +1241,134 @@ func _update_thrown_items(delta: float, scroll_speed: float) -> bool:
 		var sc := lerpf(0.78, 1.16, approach_u)
 		star.scale = Vector3(sc, 1.0, sc)
 
-		# Parabolic 3D throw trajectory dynamically landing on the scrolling star's position!
+		# Fast parabolic 3D throw trajectory landing right in front of Mouse!
 		if is_thrown and proj and is_instance_valid(proj):
 			var s_pos: Vector3 = item["start"]
 			var end_pos := Vector3(star.position.x, 0.14, star.position.z)
 			var p := s_pos.lerp(end_pos, fly_u)
-			p.y += sin(fly_u * PI) * 2.55
+			p.y += sin(fly_u * PI) * 2.95
 			proj.position = p
-			proj.rotation_degrees += Vector3(440.0, 320.0, 270.0) * delta
+			proj.rotation_degrees += Vector3(680.0, 520.0, 440.0) * delta
 
-			# Impact check!
+			# Primary Impact check -> then launch into 3-bounce debris with dust on EVERY bounce!
 			if fly_u >= 1.0:
-				var impact_pos := Vector3(star.position.x, 0.10, star.position.z)
+				var impact_pos := Vector3(star.position.x, 0.12, star.position.z)
 				_play_heavy_impact_sfx(randf_range(0.92, 1.08), 0.5)
-				_spawn_impact_smoke(impact_pos)
+				_spawn_impact_smoke(impact_pos, 1.0)
 				if _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 					_mouse.camera_rig.add_trauma(0.38)
 				var hit_d := Vector2(_mouse.position.x - impact_pos.x, _mouse.position.z - impact_pos.z).length()
 				star.queue_free()
-				proj.queue_free()
 				_thrown_items.remove_at(i)
 				if hit_d <= 0.68:
+					proj.queue_free()
 					_finish_lost("ENDING_4_NO_RETURN")
 					return true
+				# Hand off projectile to multi-bounce physics!
+				proj.position = impact_pos
+				_bouncing_debris.append({
+					"node": proj,
+					"vel": Vector3(randf_range(-1.25, 1.25), randf_range(4.6, 5.6), scroll_speed * 0.55),
+					"spin": Vector3(540.0, 420.0, 360.0),
+					"bounces": 3,
+					"age": 0.0,
+				})
 				continue
 
 		if not is_thrown and star.position.z > 8.0:
 			star.queue_free()
 			_thrown_items.remove_at(i)
 	return false
+
+
+func _spawn_trash_pile_parkour() -> void:
+	## Periodic Full-Sidewalk 3-Tier Trash Pile Parkour Barricade:
+	## Forces Mouse to climb UP trash bags (0.38m) -> OVER full-width metal cans & green dumpster (0.76m) -> DOWN crates (0.40m)!
+	var base_z := -56.0
+	# Tier 1: Approach step-up row (black trash bags + low crates across sidewalk)
+	for bx in [-1.35, -0.45, 0.45, 1.10]:
+		var step := StaticBody3D.new()
+		step.collision_layer = 1
+		step.collision_mask = 0
+		step.position = Vector3(bx, 0.0, base_z + 1.08)
+		add_child(step)
+		var bag := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.28
+		sm.height = 0.38
+		sm.radial_segments = 10
+		bag.mesh = sm
+		bag.position = Vector3(0.0, 0.19, 0.0)
+		bag.material_override = _mat_trash_bag
+		step.add_child(bag)
+		var col := CollisionShape3D.new()
+		var cbox := BoxShape3D.new()
+		cbox.size = Vector3(0.82, 0.38, 0.72)
+		col.position = Vector3(0.0, 0.19, 0.0)
+		col.shape = cbox
+		step.add_child(col)
+		step.set_meta("obs_height", 0.38)
+		step.set_meta("obs_radius", 0.36)
+		_obstacles.append(step)
+
+	# Tier 2: Full-width high Trash Can & Green Mini-Dumpster Wall (0.76m high)
+	var dumpster_mat := StandardMaterial3D.new()
+	dumpster_mat.albedo_color = Color(0.16, 0.34, 0.22, 1.0)
+	dumpster_mat.roughness = 0.72
+	dumpster_mat.metallic = 0.15
+
+	var center_dump := StaticBody3D.new()
+	center_dump.collision_layer = 1
+	center_dump.collision_mask = 0
+	center_dump.position = Vector3(-0.20, 0.0, base_z)
+	add_child(center_dump)
+	_add_vbox(center_dump, Vector3(0.0, 0.36, 0.0), Vector3(1.55, 0.72, 0.88), dumpster_mat)
+	_add_vbox(center_dump, Vector3(0.0, 0.74, 0.0), Vector3(1.62, 0.06, 0.94), _mat_cast_iron)
+	var dcol := CollisionShape3D.new()
+	var dbox := BoxShape3D.new()
+	dbox.size = Vector3(1.60, 0.76, 0.92)
+	dcol.position = Vector3(0.0, 0.38, 0.0)
+	dcol.shape = dbox
+	center_dump.add_child(dcol)
+	center_dump.set_meta("obs_height", 0.76)
+	center_dump.set_meta("obs_radius", 0.46)
+	_obstacles.append(center_dump)
+
+	for cx in [-1.42, 1.02]:
+		var can := StaticBody3D.new()
+		can.collision_layer = 1
+		can.collision_mask = 0
+		can.position = Vector3(cx, 0.0, base_z)
+		add_child(can)
+		_add_vcyl(can, Vector3(0.0, 0.35, 0.0), 0.34, 0.29, 0.70, _mat_trash_can)
+		_add_vcyl(can, Vector3(0.0, 0.72, 0.0), 0.37, 0.37, 0.05, _mat_cast_iron)
+		var ccol := CollisionShape3D.new()
+		var ccbox := BoxShape3D.new()
+		ccbox.size = Vector3(0.76, 0.75, 0.76)
+		ccol.position = Vector3(0.0, 0.375, 0.0)
+		ccol.shape = ccbox
+		can.add_child(ccol)
+		can.set_meta("obs_height", 0.75)
+		can.set_meta("obs_radius", 0.38)
+		_obstacles.append(can)
+
+	# Tier 3: Landing step-down crates behind the trash wall (0.40m high)
+	for lx in [-1.15, -0.15, 0.85]:
+		var land := StaticBody3D.new()
+		land.collision_layer = 1
+		land.collision_mask = 0
+		land.position = Vector3(lx, 0.0, base_z - 1.02)
+		add_child(land)
+		_attach_gltf(land, "res://assets/models/kaykit_restaurant/crate.gltf", 0.60, Vector3(0.0, randf_range(-10.0, 10.0), 0.0))
+		var lcol := CollisionShape3D.new()
+		var lbox := BoxShape3D.new()
+		lbox.size = Vector3(0.74, 0.40, 0.70)
+		lcol.position = Vector3(0.0, 0.20, 0.0)
+		lcol.shape = lbox
+		land.add_child(lcol)
+		land.set_meta("obs_height", 0.40)
+		land.set_meta("obs_radius", 0.35)
+		_obstacles.append(land)
 
 
 func _spawn_parkour_box_cluster() -> void:
