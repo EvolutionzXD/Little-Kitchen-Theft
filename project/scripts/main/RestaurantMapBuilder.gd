@@ -869,9 +869,24 @@ func _build_kitchen_room() -> void:
 	_add_solid_box(root, Vector3(15.35, 0.15, -2.5), Vector3(1.0, 0.30, 0.2), _mat_cast_iron)
 	_add_solid_box(root, Vector3(15.35, 0.15, 1.3), Vector3(1.0, 0.30, 0.2), _mat_cast_iron)
 	_add_hide_zone(root, Vector3(15.35, 0.14, -0.6), "Gầm quầy chuẩn bị Đông")
-	_add_solid_box(root, Vector3(15.78, 1.75, -0.6), Vector3(0.32, 0.06, 3.0), _mat_wood_warm)
-	for j in 7:
-		_add_visual_cyl(root, Vector3(15.74, 1.90, -1.9 + float(j) * 0.42), 0.065, 0.075, 0.22, _mat_glass_amber)
+	# Widened East Kitchen Spice Shelf (Top Y = 1.78m) + Diegetic Stepping Boxes to Parkour onto Fridge Top (Y = 2.80m) & High Vent!
+	_add_solid_box(root, Vector3(15.70, 1.75, -0.6), Vector3(0.48, 0.06, 3.0), _mat_wood_warm)
+	for j in range(1, 7):
+		_add_visual_cyl(root, Vector3(15.84, 1.90, -1.9 + float(j) * 0.42), 0.065, 0.075, 0.22, _mat_glass_amber)
+	# Floor -> East Counter stepping crates (Y=0.0 -> 0.38 -> 0.74 -> Counter 1.00)
+	_add_solid_box(root, Vector3(14.48, 0.19, 1.32), Vector3(0.56, 0.38, 0.56), _mat_wood_dark, Vector3.ZERO, true)
+	_build_lowpoly_cardboard_box(root, Vector3(14.48, 0.37, 0.72), Vector3(0.58, 0.74, 0.58), 3.0)
+	# Counter (Y=1.00) -> Cardboard Supply Box on Counter (Top Y=1.40) -> Spice Shelf (Top Y=1.78)
+	_build_lowpoly_cardboard_box(root, Vector3(15.24, 1.20, 0.32), Vector3(0.58, 0.40, 0.60), -4.0)
+	# Spice Shelf (Y=1.78) -> Cardboard Box on North End (Top Y=2.14) -> High Wall Shelf beside Fridge (Top Y=2.48) -> Fridge Top (Y=2.80)
+	_build_lowpoly_cardboard_box(root, Vector3(15.62, 1.96, -1.78), Vector3(0.48, 0.36, 0.50), 5.0)
+	_add_parkour_platform(root, Vector3(15.52, 2.44, -2.46), Vector3(0.66, 0.08, 0.72), _mat_wood_warm)
+	for bz in [-2.24, -2.68]:
+		_add_visual_box(root, Vector3(15.84, 2.30, bz), Vector3(0.14, 0.22, 0.06), _mat_cast_iron)
+	# Fridge Top (Y=2.80, Z=-5.27) -> Vent Bridge Ledge (Top Y=2.86, Z=-5.88) -> High Ceiling Vent Sill (Top Y=3.06, Z=-6.50)
+	_add_parkour_platform(root, Vector3(14.85, 2.82, -5.88), Vector3(0.84, 0.08, 0.74), _mat_wood_warm)
+	for bx in [14.55, 15.15]:
+		_add_visual_box(root, Vector3(bx, 2.68, -6.22), Vector3(0.06, 0.22, 0.14), _mat_cast_iron)
 
 	# Centered Prep Island ("Đảo Bếp" at X = 8.5, Z = -0.8 — wide balanced walkways on all 4 sides!)
 	_add_solid_box(root, Vector3(8.5, 0.65, -0.8), Vector3(3.4, 0.70, 1.45), _mat_wood_warm, Vector3.ZERO, true)
