@@ -2016,6 +2016,60 @@
         }
       ]
     },
+    "chef_broom_seen_first": {
+      "one_shot": true,
+      "priority": 5,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Every time we mess something up, he goes to that room.",
+          "voice_en": "Every time we mess something up, he goes to that room.",
+          "audio": "res://assets/audio/voice/subconscious_broom_seen_1a.mp3",
+          "duration": 3.2
+        },
+        {
+          "speaker": "You",
+          "text": "What's he hiding?",
+          "voice_en": "What's he hiding?",
+          "audio": "res://assets/audio/voice/subconscious_broom_seen_1b.mp3",
+          "duration": 1.8
+        },
+        {
+          "speaker": "You",
+          "text": "So he acts like an NPC whenever we break something...",
+          "voice_en": "So he acts like an NPC whenever we break something...",
+          "audio": "res://assets/audio/voice/subconscious_broom_seen_1c.mp3",
+          "duration": 3.1
+        },
+        {
+          "speaker": "You",
+          "text": "Neat!",
+          "voice_en": "Neat!",
+          "audio": "res://assets/audio/voice/subconscious_broom_seen_1d.mp3",
+          "duration": 1.4
+        }
+      ]
+    },
+    "chef_broom_seen_second": {
+      "one_shot": true,
+      "priority": 5,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Same room?",
+          "voice_en": "Same room?",
+          "audio": "res://assets/audio/voice/subconscious_broom_seen_2a.mp3",
+          "duration": 1.6
+        },
+        {
+          "speaker": "You",
+          "text": "Is this exploitable?",
+          "voice_en": "Is this exploitable?",
+          "audio": "res://assets/audio/voice/subconscious_broom_seen_2b.mp3",
+          "duration": 2.1
+        }
+      ]
+    },
     "death_alley_caught_1": {
       "one_shot": false,
       "priority": 10,

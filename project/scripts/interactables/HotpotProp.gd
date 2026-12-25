@@ -25,6 +25,43 @@ var _near_joke_played: bool = false
 func _ready() -> void:
 	add_to_group("kitchen_hotpot")
 	_build_hotpot_mesh()
+	_build_stove_counter_warning_hitbox()
+
+
+func _build_stove_counter_warning_hitbox() -> void:
+	## Dedicated Area3D hitbox sitting strictly ON TOP of the Kitchen stove counter (Kitchen side only!).
+	## Prevents the "careful hot!" joke from ever firing through the wall while Mouse is in Storage!
+	var area := Area3D.new()
+	area.name = "StoveCounterWarningZone"
+	area.collision_layer = 0
+	area.collision_mask = 2 | 1
+	area.monitoring = true
+	area.monitorable = false
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.60, 0.85, 0.88)
+	shape.shape = box
+	# Offset +0.18 along +Z (into Kitchen) so the box never crosses the Kitchen<->Storage wall at Z = -6.5!
+	shape.position = Vector3(0.0, 0.42, 0.18)
+	area.add_child(shape)
+	area.body_entered.connect(_on_stove_warning_body_entered)
+	add_child(area)
+
+
+func _on_stove_warning_body_entered(body: Node3D) -> void:
+	if _near_joke_played or body == null or not is_instance_valid(body):
+		return
+	if not body.is_in_group("player"):
+		return
+	# Extra safety guard: Mouse must be on the Kitchen side (Z > -6.30) and climbed up onto the stove counter (Y >= 0.85)
+	if body.global_position.z <= -6.30 or body.global_position.y < 0.85:
+		return
+	_near_joke_played = true
+	var svs := get_node_or_null("/root/SubconsciousVoiceSystem")
+	if svs == null and get_tree() and get_tree().root != null:
+		svs = get_tree().root.find_child("SubconsciousVoiceSystem", true, false)
+	if svs and svs.has_method("play_cue"):
+		svs.call("play_cue", "hotpot_near_first_time", false)
 
 
 func _build_hotpot_mesh() -> void:
@@ -113,19 +150,6 @@ func _process(delta: float) -> void:
 
 	if not is_inside_tree() or get_tree() == null:
 		return
-
-	# First time Mouse climbs high enough near the boiling hotpot -> Rat-atouille joke!
-	if not _near_joke_played:
-		var mp := get_tree().get_first_node_in_group("player") as Node3D
-		if mp != null and is_instance_valid(mp):
-			var d_xz := Vector2(mp.global_position.x - global_position.x, mp.global_position.z - global_position.z).length()
-			if d_xz <= 1.25 and mp.global_position.y >= 0.85:
-				_near_joke_played = true
-				var svs := get_node_or_null("/root/SubconsciousVoiceSystem")
-				if svs == null and get_tree().root != null:
-					svs = get_tree().root.find_child("SubconsciousVoiceSystem", true, false)
-				if svs and svs.has_method("play_cue"):
-					svs.call("play_cue", "hotpot_near_first_time", false)
 
 	# 1. Detect ANY dropped CarryableItem (Pebble, Paper, Banana Peel, etc.) landing in the hotpot!
 	for item in get_tree().get_nodes_in_group("carryable_items"):

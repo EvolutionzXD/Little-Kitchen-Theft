@@ -418,6 +418,8 @@ func _on_game_run_reset() -> void:
 	_cleanup_stage_elapsed = 0.0
 	_cleanup_stuck_timer = 0.0
 	_cleanup_target_node = null
+	_broom_seen_count = 0
+	_broom_seen_this_trip = false
 	if _vomit_sprite and is_instance_valid(_vomit_sprite):
 		_vomit_sprite.visible = false
 	if _broom_sprite and is_instance_valid(_broom_sprite):
@@ -1113,6 +1115,37 @@ func _ensure_broom_sprite() -> void:
 	add_child(_broom_sprite)
 
 
+var _broom_seen_count: int = 0
+var _broom_seen_this_trip: bool = false
+
+
+func _check_mouse_spotted_broom() -> void:
+	if _broom_seen_this_trip or _broom_seen_count >= 2:
+		return
+	if _mouse == null or not is_instance_valid(_mouse) or not is_inside_tree() or get_tree() == null:
+		return
+	var dist := global_position.distance_to(_mouse.global_position)
+	if dist > 11.0:
+		return
+	var space := get_world_3d().direct_space_state if get_world_3d() else null
+	if space != null:
+		var q := PhysicsRayQueryParameters3D.create(
+			_mouse.global_position + Vector3(0.0, 0.28, 0.0),
+			global_position + Vector3(0.0, 1.15, 0.0),
+			1
+		)
+		q.exclude = [get_rid(), _mouse.get_rid()]
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			return
+	_broom_seen_this_trip = true
+	_broom_seen_count += 1
+	var cue_id := "chef_broom_seen_first" if _broom_seen_count == 1 else "chef_broom_seen_second"
+	var svs := get_tree().get_first_node_in_group("subconscious_voice")
+	if svs and svs.has_method("play_cue"):
+		svs.call("play_cue", cue_id, true)
+
+
 func _update_broom_8dir_anim(delta: float) -> void:
 	_ensure_broom_sprite()
 	if _broom_sprite == null:
@@ -1120,6 +1153,7 @@ func _update_broom_8dir_anim(delta: float) -> void:
 	if billboard:
 		billboard.visible = false
 	_broom_sprite.visible = true
+	_check_mouse_spotted_broom()
 	_broom_anim_t += delta * 7.0
 	var col := int(_broom_anim_t) % 4
 	var facing := billboard.facing_angle_rad if billboard else 0.0
@@ -1144,6 +1178,7 @@ func _update_broom_8dir_anim(delta: float) -> void:
 
 
 func _clear_broom_visual() -> void:
+	_broom_seen_this_trip = false
 	if _broom_sprite:
 		_broom_sprite.visible = false
 	if billboard and not _nausea_active:
@@ -1537,6 +1572,8 @@ func _abort_cleanup_chore() -> void:
 	_cleanup_stage_elapsed = 0.0
 	_cleanup_stuck_timer = 0.0
 	_cleanup_target_node = null
+	_broom_seen_count = 0
+	_broom_seen_this_trip = false
 	_clear_broom_visual()
 	_set_carried_gas_visual(false)
 	if billboard:
