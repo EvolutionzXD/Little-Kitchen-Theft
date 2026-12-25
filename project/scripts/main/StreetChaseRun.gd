@@ -118,7 +118,12 @@ var _mat_taillight: StandardMaterial3D
 
 
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+	if get_tree():
+		get_tree().paused = false
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_method("set_state") and int(gm.get("current_state")) != gm.GameState.PLAYING:
+		gm.set_state(gm.GameState.PLAYING)
 	_init_materials()
 	_build_chase_environment()
 	_build_static_treadmill_colliders()
@@ -393,6 +398,10 @@ func _build_real_mouse_and_chef() -> void:
 		_mouse.camera_rig._pitch = deg_to_rad(_mouse.camera_rig.fixed_pitch_deg)
 		if _mouse.camera_rig.camera:
 			_mouse.camera_rig.camera.current = true
+		if _mouse.camera_rig.has_method("reset_input_locks"):
+			_mouse.camera_rig.reset_input_locks()
+		if _mouse.camera_rig.has_method("sync_mouse_capture_state"):
+			_mouse.camera_rig.call_deferred("sync_mouse_capture_state")
 
 	# 2. Scripted Chasing Chef using real chef_idle_8dir.png + chef_run_5dir.png grounded FLUSH at Y = 0.0!
 	_chef_sprite = Sprite3D.new()

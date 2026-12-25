@@ -465,6 +465,13 @@ func _launch_temple_run_chase(victory_ending_id: String, stats: Dictionary) -> v
 	_save_act_progress(2, stats, victory_ending_id)
 	if is_instance_valid(_active_chase_node):
 		_active_chase_node.queue_free()
+	# Critical: Act 1 escape sets GameState.ESCAPED + get_tree().paused = true!
+	# Always restore PLAYING & unpause BEFORE spawning Act 2 so StreetChaseRun's MousePlayer sprite & input are active!
+	if get_tree():
+		get_tree().paused = false
+	var gm_chase := get_node_or_null("/root/GameManager")
+	if gm_chase and gm_chase.has_method("set_state"):
+		gm_chase.set_state(gm_chase.GameState.PLAYING)
 	if kitchen_level:
 		kitchen_level.visible = false
 	if mouse_player:
@@ -493,15 +500,29 @@ func _launch_temple_run_chase(victory_ending_id: String, stats: Dictionary) -> v
 		(chase as Node3D).position = Vector3(0.0, 0.0, 220.0)
 	add_child(chase)
 	_active_chase_node = chase
+	if pause_menu and chase.get("_mouse") != null:
+		var chase_mouse: MouseController = chase.get("_mouse") as MouseController
+		if chase_mouse and chase_mouse.camera_rig:
+			pause_menu.apply_saved_settings(chase_mouse.camera_rig)
+			if chase_mouse.camera_rig.has_method("reset_input_locks"):
+				chase_mouse.camera_rig.reset_input_locks()
+			if chase_mouse.camera_rig.has_method("sync_mouse_capture_state"):
+				chase_mouse.camera_rig.call_deferred("sync_mouse_capture_state")
 	_sync_act_audio()
 
 	chase.connect("chase_won", func():
 		_cleanup_temple_run_chase()
+		var gm_w := get_node_or_null("/root/GameManager")
+		if gm_w and gm_w.has_method("set_state"):
+			gm_w.set_state(gm_w.GameState.ESCAPED)
 		if ending_screen:
 			ending_screen.show_ending(victory_ending_id, stats)
 	)
 	chase.connect("chase_lost", func(reason: String):
 		_cleanup_temple_run_chase()
+		var gm_l := get_node_or_null("/root/GameManager")
+		if gm_l and gm_l.has_method("set_state"):
+			gm_l.set_state(gm_l.GameState.DEAD)
 		if death_menu:
 			death_menu.show_death_menu(reason, stats)
 	)
@@ -516,8 +537,11 @@ func _cleanup_temple_run_chase() -> void:
 	if mouse_player:
 		mouse_player.process_mode = Node.PROCESS_MODE_INHERIT
 		mouse_player.visible = true
-		if mouse_player.camera_rig and mouse_player.camera_rig.camera:
-			mouse_player.camera_rig.camera.current = true
+		if mouse_player.camera_rig:
+			if mouse_player.camera_rig.camera:
+				mouse_player.camera_rig.camera.current = true
+			if pause_menu:
+				pause_menu.apply_saved_settings(mouse_player.camera_rig)
 	if chef_ai:
 		chef_ai.visible = true
 	if prototype_hud:
