@@ -111,19 +111,19 @@ func _build_clean_right_menu() -> void:
 
 	# Clean Title
 	var title := Label.new()
-	title.text = "MAD KITCHEN"
+	title.text = "LITTLE KITCHEN THIEF"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	title.add_theme_font_size_override("font_size", 44)
+	title.add_theme_font_size_override("font_size", 34)
 	title.add_theme_color_override("font_color", Color(0.98, 0.94, 0.84, 1.0))
 	title.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.01, 0.95))
 	title.add_theme_constant_override("outline_size", 8)
 	vbox.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "LITTLE KITCHEN THEFT"
+	subtitle.text = "MAD KITCHEN"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	subtitle.add_theme_font_size_override("font_size", 14)
-	subtitle.add_theme_color_override("font_color", Color(0.92, 0.74, 0.36, 0.90))
+	subtitle.add_theme_font_size_override("font_size", 15)
+	subtitle.add_theme_color_override("font_color", Color(0.92, 0.74, 0.36, 0.92))
 	vbox.add_child(subtitle)
 
 	var spacer := Control.new()
