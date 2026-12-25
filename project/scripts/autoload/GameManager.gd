@@ -158,7 +158,8 @@ func trigger_caught() -> void:
 
 func trigger_escape(is_secret_exit: bool = false, incident_count: int = 0) -> String:
 	var quota := maxi(good_ending_food_quota, required_food_for_good_ending)
-	var is_good := is_secret_exit and royal_cheese_secured and food_count >= quota
+	# East Back Door is the sole restaurant exit; Good Ending requires Royal Cheese + food quota (>= 5).
+	var is_good := royal_cheese_secured and food_count >= quota
 	active_ending_id = "GOOD_ENDING" if is_good else "BAD_ENDING"
 	set_state(GameState.ESCAPED)
 	var stats := {

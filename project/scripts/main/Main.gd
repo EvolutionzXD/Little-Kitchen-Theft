@@ -772,9 +772,14 @@ func _setup_menus_and_settings() -> void:
 						mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
 					_sync_act_audio()
 				elif act_idx == 2:
-					# Direct Act 2 launch defaults to NO Royal Cheese -> Empty Stomach Bad Ending on win!
-					var st := {"royal_cheese_secured": false, "food_count": 0, "detection_count": 1, "survival_time": 0.0}
-					_launch_temple_run_chase("BAD_ENDING", st)
+					# Preserve saved Act 2 Royal Cheese / Good Ending stats if earned in Act 1; otherwise default to Empty Stomach Bad Ending.
+					var saved_a2 := _load_act_progress()
+					var has_saved_good := bool(saved_a2.get("royal_cheese_secured", false)) and int(saved_a2.get("food_count", 0)) >= 5
+					var eid_a2 := "GOOD_ENDING" if has_saved_good else str(saved_a2.get("ending_id", "BAD_ENDING"))
+					if eid_a2 != "GOOD_ENDING":
+						eid_a2 = "BAD_ENDING"
+					var st := saved_a2 if has_saved_good else {"royal_cheese_secured": false, "food_count": 0, "detection_count": 1, "survival_time": 0.0}
+					_launch_temple_run_chase(eid_a2, st)
 			)
 		if main_menu.has_signal("continue_requested"):
 			main_menu.continue_requested.connect(func():
