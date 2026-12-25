@@ -669,6 +669,7 @@ func _consume_climb_wire_confirm() -> bool:
 	return action_pressed or key_just_pressed
 
 
+@export var enable_landing_brake: bool = true
 var _landing_brake_timer: float = 0.0
 var _stuck_input_timer: float = 0.0
 var _stuck_hint_cooldown: float = 0.0
@@ -782,8 +783,8 @@ func _handle_movement(delta: float) -> void:
 		_landing_brake_timer = 0.0
 		billboard_sprite.trigger_jump()
 	elif not _was_on_floor and on_floor_now:
-		# Parkour Landing Brake: damp horizontal momentum immediately so Mouse sticks cleanly to boxes/shelves!
-		if treadmill_drift_z == 0.0:
+		# Parkour Landing Brake: damp horizontal momentum immediately so Mouse sticks cleanly to boxes/shelves (disabled in Act 2)!
+		if enable_landing_brake and treadmill_drift_z == 0.0:
 			velocity.x *= 0.25
 			velocity.z *= 0.25
 			_landing_brake_timer = 0.22

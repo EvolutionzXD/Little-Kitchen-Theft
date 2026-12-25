@@ -381,6 +381,7 @@ func _build_real_mouse_and_chef() -> void:
 	# Belt starts STOPPED during the 5s free orientation phase!
 	mp.treadmill_drift_z = 0.0
 	mp.infinite_sprint_stamina = true
+	mp.enable_landing_brake = false
 	add_child(mp)
 	_mouse = mp
 
@@ -1283,27 +1284,19 @@ func _update_thrown_items(delta: float, scroll_speed: float) -> bool:
 
 func _spawn_trash_pile_parkour() -> void:
 	## Periodic Full-Sidewalk 3-Tier Trash Pile Parkour Barricade:
-	## Forces Mouse to climb UP trash bags (0.38m) -> OVER full-width metal cans & green dumpster (0.76m) -> DOWN crates (0.40m)!
+	## Wooden crates IN FRONT OF the trash cans/dumpster so Mouse hops onto crates (0.38m) -> OVER trash cans & dumpster (0.76m) -> DOWN trash bags (0.38m)!
 	var base_z := -56.0
-	# Tier 1: Approach step-up row (black trash bags + low crates across sidewalk)
-	for bx in [-1.35, -0.45, 0.45, 1.10]:
+	# Tier 1: Wooden Crates IN FRONT OF the trash cans (step-up across sidewalk)
+	for bx in [-1.32, -0.44, 0.44, 1.12]:
 		var step := StaticBody3D.new()
 		step.collision_layer = 1
 		step.collision_mask = 0
-		step.position = Vector3(bx, 0.0, base_z + 1.08)
+		step.position = Vector3(bx, 0.0, base_z + 1.06)
 		add_child(step)
-		var bag := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.28
-		sm.height = 0.38
-		sm.radial_segments = 10
-		bag.mesh = sm
-		bag.position = Vector3(0.0, 0.19, 0.0)
-		bag.material_override = _mat_trash_bag
-		step.add_child(bag)
+		_attach_gltf(step, "res://assets/models/kaykit_restaurant/crate.gltf", 0.58, Vector3(0.0, randf_range(-10.0, 10.0), 0.0))
 		var col := CollisionShape3D.new()
 		var cbox := BoxShape3D.new()
-		cbox.size = Vector3(0.82, 0.38, 0.72)
+		cbox.size = Vector3(0.76, 0.38, 0.72)
 		col.position = Vector3(0.0, 0.19, 0.0)
 		col.shape = cbox
 		step.add_child(col)
