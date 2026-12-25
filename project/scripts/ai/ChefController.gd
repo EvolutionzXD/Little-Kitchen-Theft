@@ -121,7 +121,7 @@ signal annoyance_level_changed(new_level: int, raw_value: float)
 @export var high_grab_active_time: float = 0.35
 @export var high_grab_recovery_time: float = 0.50
 @export var high_grab_miss_cooldown: float = 1.0
-@export var too_high_frustration_time: float = 3.8
+@export var too_high_frustration_time: float = 2.6
 
 @export_group("Hide Spot & Incident Rule")
 @export var hide_lose_sight_time: float = 0.75
@@ -143,6 +143,12 @@ signal annoyance_level_changed(new_level: int, raw_value: float)
 @export var use_grid_pathfinder: bool = true
 @export var grid_path_recalc_interval: float = 0.25
 @export var grid_waypoint_reach_dist: float = 0.38
+
+@export_group("Chase Anti-Loop Safeguard")
+@export var max_chase_loop_count: int = 3
+@export var max_continuous_unreachable_chase_time: float = 7.5
+@export var chase_loop_window_sec: float = 12.0
+@export var chase_disengage_cooldown_sec: float = 5.5
 
 @export_group("Blackout & Escalation")
 @export var blackout_vision_range: float = 3.8
@@ -176,6 +182,10 @@ var actual_horizontal_speed: float = 0.0
 var is_peeking_low: bool = false
 var saw_mouse_enter_hide: bool = false
 var forced_hide_bend_roll: float = -1.0
+var chase_loop_count: int = 0
+var chase_loop_timer: float = 0.0
+var _chase_loop_window_timer: float = 0.0
+var _chase_disengage_timer: float = 0.0
 
 var _mouse: MouseController = null
 var _suspicion: ChefSuspicion = null
@@ -388,6 +398,9 @@ func _on_game_run_reset() -> void:
 	_pause_timer = 0.0
 	_grab_miss_cooldown_timer = 0.0
 	_high_grab_miss_cooldown_timer = 0.0
+	_reset_chase_loop_state()
+	_chase_disengage_timer = 0.0
+	saw_mouse_enter_hide = false
 	velocity = Vector3.ZERO
 	actual_horizontal_speed = 0.0
 	_nausea_active = false
@@ -571,8 +584,70 @@ func get_state_name(state: AIState = current_state) -> String:
 	return "UNKNOWN"
 
 
+func _reset_chase_loop_state() -> void:
+	chase_loop_count = 0
+	chase_loop_timer = 0.0
+	_chase_loop_window_timer = 0.0
+	_too_high_timer = 0.0
+	_consecutive_grab_misses = 0
+	_grab_miss_cooldown_timer = 0.0
+	_high_grab_miss_cooldown_timer = 0.0
+
+
+func _advance_patrol_away_from_mouse() -> void:
+	if patrol_points.is_empty() or _mouse == null or not is_instance_valid(_mouse):
+		return
+	var best_idx := _current_wp_idx
+	var best_dist_sq := -1.0
+	var mp := Vector3(_mouse.global_position.x, 0.0, _mouse.global_position.z)
+	for i in patrol_points.size():
+		var d_sq := Vector3(patrol_points[i].x, 0.0, patrol_points[i].z).distance_squared_to(mp)
+		if d_sq > best_dist_sq:
+			best_dist_sq = d_sq
+			best_idx = i
+	_current_wp_idx = best_idx
+
+
+func _disengage_from_chase_loop() -> void:
+	## Cleanly exits an unreachable chase loop (Mouse up high or under a hide spot),
+	## resets ALL loop counters & combat states immediately, and applies a brief
+	## self-expiring cooldown so Chef walks away and then resumes normal chasing!
+	_reset_chase_loop_state()
+	_chase_disengage_timer = chase_disengage_cooldown_sec
+	saw_mouse_enter_hide = false
+	is_peeking_low = false
+	_player_in_catch_area = false
+	_has_pending_sound = false
+	_lose_sight_timer = 0.0
+	set_low_vision_mode(false)
+	set_alert_flash("", 0.0)
+	if billboard:
+		billboard.set_posture_pose("NORMAL")
+		billboard.set_crushing(false)
+	if _suspicion:
+		_suspicion.cool_down_to_patrol()
+		_suspicion.suspicion = 0.0
+		_suspicion.clear_investigation_targets()
+	if _virtual_mouse:
+		_virtual_mouse.deactivate()
+	_advance_patrol_away_from_mouse()
+	transition_to(AIState.PATROL)
+
+
 func transition_to(new_state: AIState) -> void:
+	if new_state == AIState.CHASE and _chase_disengage_timer > 0.0:
+		new_state = AIState.PATROL
+	var prev_state := current_state
 	var changed := current_state != new_state
+	if changed and new_state == AIState.CHASE and prev_state != AIState.HOLDING_PLAYER:
+		if _chase_loop_window_timer > 0.0:
+			chase_loop_count += 1
+		else:
+			chase_loop_count = 1
+		_chase_loop_window_timer = chase_loop_window_sec
+		if chase_loop_count > max_chase_loop_count:
+			_disengage_from_chase_loop()
+			return
 	current_state = new_state
 	set_low_vision_mode(false)
 	set_alert_flash("", 0.0)
@@ -720,6 +795,13 @@ func _physics_process(delta: float) -> void:
 			velocity = Vector3.ZERO
 			actual_horizontal_speed = 0.0
 			return
+	if _chase_disengage_timer > 0.0:
+		_chase_disengage_timer = maxf(_chase_disengage_timer - delta, 0.0)
+	elif current_state in [AIState.PATROL, AIState.COOLDOWN_CURSE, AIState.TRAP_AMBUSH]:
+		if _chase_loop_window_timer > 0.0:
+			_chase_loop_window_timer = maxf(_chase_loop_window_timer - delta, 0.0)
+			if _chase_loop_window_timer <= 0.0:
+				_reset_chase_loop_state()
 	if not ai_active:
 		velocity = Vector3.ZERO
 		actual_horizontal_speed = 0.0
@@ -1620,6 +1702,10 @@ func on_power_restored_at_breaker(breaker_pos: Vector3, total_blackouts: int) ->
 func evaluate_vision(delta: float) -> bool:
 	if _mouse == null or _suspicion == null:
 		return false
+	if _chase_disengage_timer > 0.0:
+		if _suspicion.is_player_in_sight:
+			_suspicion.set_player_in_sight(false, _mouse.global_position)
+		return false
 
 	if _mouse.is_in_mouse_tunnel():
 		if _virtual_mouse != null and _virtual_mouse.is_synced_to_real:
@@ -2182,17 +2268,20 @@ func _process_chase(delta: float) -> void:
 			_set_facing_angle(lerp_angle(billboard.facing_angle_rad, glare_ang, minf(turn_speed * delta, 1.0)))
 			set_alert_flash("HIDE_TELEGRAPH", _too_high_timer)
 			if _too_high_timer >= too_high_frustration_time:
-				_too_high_timer = 0.0
-				set_alert_flash("", 0.0)
-				if _suspicion:
-					_suspicion.notify_lost_sight(75.0)
-				if not _room_zones.is_empty():
-					start_cross_room_search(_last_chase_target, last_known_move_dir)
-				else:
-					transition_to(AIState.PATROL)
+				_disengage_from_chase_loop()
 				return
 	else:
 		_too_high_timer = 0.0
+
+	var is_unreachable_chase := mouse_too_high or (_mouse != null and (_mouse.global_position.y - global_position.y >= high_grab_min_height or _mouse.is_hidden_in_hide_zone())) or stopped_at_edge or stopped_at_hide_edge or is_stuck
+	if is_unreachable_chase:
+		chase_loop_timer += delta
+		_chase_loop_window_timer = chase_loop_window_sec
+		if chase_loop_timer >= max_continuous_unreachable_chase_time:
+			_disengage_from_chase_loop()
+			return
+	else:
+		chase_loop_timer = maxf(chase_loop_timer - delta * 1.5, 0.0)
 
 	var vm_in_low := (_virtual_mouse != null and _virtual_mouse.went_into_low_gap) or stopped_at_hide_edge or _is_near_hide_spot(_last_chase_target)
 	if vm_in_low and (stopped_at_edge or stopped_at_hide_edge or is_stuck or _lose_sight_timer >= 0.45):
@@ -2204,6 +2293,9 @@ func _process_chase(delta: float) -> void:
 
 	var max_lose_time := hide_lose_sight_time if (_mouse != null and _mouse.is_hidden_in_hide_zone()) else lose_sight_time
 	if _lose_sight_timer >= max_lose_time:
+		if mouse_too_high:
+			_disengage_from_chase_loop()
+			return
 		if _suspicion:
 			_suspicion.notify_lost_sight(85.0)
 		if vm_in_low:
@@ -2334,6 +2426,11 @@ func _process_grab_attempt(delta: float) -> void:
 			stop_moving(delta)
 			billboard.set_posture_pose("NORMAL")
 			if _grab_timer >= grab_recovery_time:
+				chase_loop_count += 1
+				_chase_loop_window_timer = chase_loop_window_sec
+				if chase_loop_count >= max_chase_loop_count or chase_loop_timer >= max_continuous_unreachable_chase_time:
+					_disengage_from_chase_loop()
+					return
 				if _consecutive_grab_misses >= 2:
 					if _mouse != null and (_mouse.is_hidden_in_hide_zone() or _is_near_hide_spot(_mouse.global_position)):
 						_consecutive_grab_misses = 0
@@ -2395,6 +2492,11 @@ func _process_high_grab_attempt(delta: float) -> void:
 			billboard.set_anim_state(ChefBillboard.AnimState.IDLE)
 			billboard.set_posture_pose("NORMAL")
 			if _grab_timer >= high_grab_recovery_time:
+				chase_loop_count += 1
+				_chase_loop_window_timer = chase_loop_window_sec
+				if chase_loop_count >= max_chase_loop_count or chase_loop_timer >= max_continuous_unreachable_chase_time:
+					_disengage_from_chase_loop()
+					return
 				if _suspicion and _suspicion.is_player_in_sight and _suspicion.suspicion >= _suspicion.alert_threshold:
 					transition_to(AIState.CHASE)
 				else:
@@ -2458,6 +2560,12 @@ func _process_check_hidespot(delta: float) -> void:
 		HideCheckPhase.STANDUP:
 			billboard.set_posture_pose("NORMAL")
 			if _hide_phase_timer >= hide_standup_time:
+				saw_mouse_enter_hide = false
+				chase_loop_count += 1
+				_chase_loop_window_timer = chase_loop_window_sec
+				if chase_loop_count >= max_chase_loop_count or chase_loop_timer >= max_continuous_unreachable_chase_time:
+					_disengage_from_chase_loop()
+					return
 				if _suspicion:
 					_suspicion.cool_down_to_patrol()
 					_suspicion.clear_investigation_targets()
@@ -2675,6 +2783,8 @@ func _trigger_grab_hit() -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_method("start_struggle"):
 		if gm.start_struggle():
+			_reset_chase_loop_state()
+			_chase_disengage_timer = 0.0
 			transition_to(AIState.HOLDING_PLAYER)
 			_mouse.begin_struggle(self, get_raised_hand_world_pos(), int(gm.get("grab_count_in_run")))
 			mouse_caught_started.emit()
@@ -2872,6 +2982,8 @@ func _sync_alert_indicator(suspicion: float) -> void:
 
 
 func _on_mouse_detected() -> void:
+	if _chase_disengage_timer > 0.0:
+		return
 	if _annoyance_system:
 		_annoyance_system.record_detection(false)
 	if _prediction_skill_tree and _mouse != null:
