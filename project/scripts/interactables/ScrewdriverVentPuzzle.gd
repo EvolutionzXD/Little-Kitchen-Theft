@@ -13,6 +13,12 @@ class_name ScrewdriverVentPuzzle
 ## ============================================================================
 
 const REQUIRED_SPINS: int = 5
+const SCREWDRIVER_SPAWN_POOL: Array[Vector3] = [
+	Vector3(11.05, 1.14, -11.78),
+	Vector3(6.65, 1.14, -11.82),
+	Vector3(15.35, 1.14, -10.35),
+]
+static var _last_sd_idx: int = -1
 
 @export var screwdriver_pickup_pos: Vector3 = Vector3(11.05, 1.14, -11.78)
 @export var vent_center_pos: Vector3 = Vector3(14.85, 3.38, -6.50)
@@ -85,7 +91,25 @@ func _make_mat(col: Color, rough: float = 0.5, metal: float = 0.2) -> StandardMa
 	return m
 
 
+func get_screwdriver_pos() -> Vector3:
+	return screwdriver_pickup_pos
+
+
+func _pick_random_screwdriver_pos() -> Vector3:
+	if SCREWDRIVER_SPAWN_POOL.is_empty():
+		return screwdriver_pickup_pos
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var idx := rng.randi_range(0, SCREWDRIVER_SPAWN_POOL.size() - 1)
+	if SCREWDRIVER_SPAWN_POOL.size() > 1 and idx == _last_sd_idx:
+		idx = (idx + rng.randi_range(1, SCREWDRIVER_SPAWN_POOL.size() - 1)) % SCREWDRIVER_SPAWN_POOL.size()
+	_last_sd_idx = idx
+	screwdriver_pickup_pos = SCREWDRIVER_SPAWN_POOL[idx]
+	return screwdriver_pickup_pos
+
+
 func _spawn_carryable_screwdriver() -> void:
+	_pick_random_screwdriver_pos()
 	_screwdriver_item = ScrewdriverItem.new()
 	_screwdriver_item.name = "StorageScrewdriver"
 	_screwdriver_item.position = screwdriver_pickup_pos

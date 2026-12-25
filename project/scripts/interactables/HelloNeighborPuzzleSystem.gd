@@ -48,9 +48,22 @@ const KEY_SPAWN_POOL: Array[Dictionary] = [
 	{ "label": "Thùng rác Bàn Ăn Nam Đông", "pos": Vector3(-5.6, 0.10, 9.8) },
 ]
 
+const BREAKER_KEY_SPAWN_POOL: Array[Dictionary] = [
+	{ "label": "Bàn Quản Lý (Phải)",    "pos": Vector3(12.35, 1.12, 10.65) },
+	{ "label": "Quầy Cà Phê Phòng Sếp", "pos": Vector3(15.20, 1.05, 6.85) },
+	{ "label": "Bồn Rửa WC Tây",        "pos": Vector3(2.48, 1.05, 7.95) },
+	{ "label": "Quầy Order Thu Ngân",   "pos": Vector3(0.80, 1.07, -0.55) },
+	{ "label": "Đảo Bếp Trung Tâm",     "pos": Vector3(9.55, 1.05, -1.10) },
+	{ "label": "Quầy Chuẩn Bị Đông",    "pos": Vector3(15.25, 1.05, -1.75) },
+]
+
+static var _last_breaker_key_idx: int = -1
+static var _last_safe_key_bin_idx: int = -1
+
 var _breaker_pos: Vector3 = Vector3(13.4, 1.05, -12.35)
 var _breaker_stand_pos: Vector3 = Vector3(13.4, 0.0, -10.75)
-var _breaker_key_pos: Vector3 = Vector3(12.2, 1.12, 10.6)
+var _breaker_key_pos: Vector3 = Vector3(12.35, 1.12, 10.65)
+var _breaker_key_location_label: String = "Bàn Quản Lý (Phải)"
 var _key_pos: Vector3 = Vector3(-10.8, 0.10, -9.6)
 var _key_location_label: String = "Thùng rác Phòng Ăn"
 var _vault_pos: Vector3 = Vector3(15.1, 0.0, 9.6)
@@ -117,10 +130,44 @@ func _ready() -> void:
 	_build_brass_key()
 	_build_breaker_spare_key()
 	_build_royal_cheese_vault()
+	randomize_breaker_key_location()
 	randomize_key_location()
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_puzzle_state):
 		gm.run_reset.connect(reset_puzzle_state)
+
+
+func get_reserved_key_positions() -> Array[Vector3]:
+	return [_breaker_key_pos, _key_pos, _vault_pos]
+
+
+func randomize_breaker_key_location(custom_seed: int = -1) -> Vector3:
+	if BREAKER_KEY_SPAWN_POOL.is_empty():
+		return _breaker_key_pos
+	var rng := RandomNumberGenerator.new()
+	if custom_seed >= 0:
+		rng.seed = custom_seed
+	else:
+		rng.randomize()
+	var chosen_idx := rng.randi_range(0, BREAKER_KEY_SPAWN_POOL.size() - 1)
+	if custom_seed < 0 and BREAKER_KEY_SPAWN_POOL.size() > 1 and chosen_idx == _last_breaker_key_idx:
+		chosen_idx = (chosen_idx + rng.randi_range(1, BREAKER_KEY_SPAWN_POOL.size() - 1)) % BREAKER_KEY_SPAWN_POOL.size()
+	_last_breaker_key_idx = chosen_idx
+	var spec: Dictionary = BREAKER_KEY_SPAWN_POOL[chosen_idx]
+	_breaker_key_pos = spec["pos"] as Vector3
+	_breaker_key_location_label = str(spec["label"])
+	if _breaker_key_node and is_instance_valid(_breaker_key_node):
+		if _breaker_key_node.get_parent() != self:
+			_breaker_key_node.reparent(self, false)
+		_breaker_key_node.rotation = Vector3.ZERO
+		if "_fall_vel" in _breaker_key_node:
+			_breaker_key_node.set("_fall_vel", Vector3.ZERO)
+		if _breaker_key_node.has_method("reveal_at_world_pos"):
+			_breaker_key_node.call("reveal_at_world_pos", _breaker_key_pos)
+		else:
+			_breaker_key_node.visible = true
+			_breaker_key_node.position = _breaker_key_pos
+	return _breaker_key_pos
 
 
 func randomize_key_location(custom_seed: int = -1) -> Vector3:
@@ -132,6 +179,9 @@ func randomize_key_location(custom_seed: int = -1) -> Vector3:
 	else:
 		rng.randomize()
 	var chosen_idx := rng.randi_range(0, _dining_trash_bins.size() - 1)
+	if custom_seed < 0 and _dining_trash_bins.size() > 1 and chosen_idx == _last_safe_key_bin_idx:
+		chosen_idx = (chosen_idx + rng.randi_range(1, _dining_trash_bins.size() - 1)) % _dining_trash_bins.size()
+	_last_safe_key_bin_idx = chosen_idx
 	var manual_idx := chosen_idx
 	if _dining_trash_bins.size() > 1:
 		manual_idx = (chosen_idx + rng.randi_range(1, _dining_trash_bins.size() - 1)) % _dining_trash_bins.size()
@@ -233,6 +283,7 @@ func reset_puzzle_state() -> void:
 			var back_exit_r := root_r.find_child("Escape_BackDoor", true, false)
 			if back_exit_r != null:
 				back_exit_r.set("is_unlocked", false)
+	randomize_breaker_key_location()
 	randomize_key_location()
 	if _breaker_door_pivot:
 		_breaker_door_pivot.rotation_degrees.y = 0.0

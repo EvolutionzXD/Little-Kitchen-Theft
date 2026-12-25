@@ -3,26 +3,34 @@ class_name LevelExpansionBuilder
 ## Builds the 3-Tier Map Expansion (MouseHoleTunnels, Deep L-Hide baffles, Tabletop distraction props,
 ## High-Altitude Parkour walkways, SurfaceZones, AmbientNoiseZone) plus Phase 2-4 interactables.
 
-@export var random_cheese_spawn_count: int = 5
+@export var random_cheese_spawn_count: int = 7
 @export var poison_cheese_min_annoyance: int = 5
 @export var poison_cheese_chance: float = 0.40
 
+const MIN_KEY_CHEESE_SEPARATION_XZ: float = 1.85
+
 const RANDOM_CHEESE_SPAWN_POOL: Array[Dictionary] = [
-	{ "label": "Bếp Nướng Bắc", "pos": Vector3(4.2, 1.05, -5.85) },
-	{ "label": "Bồn Rửa Bếp", "pos": Vector3(7.35, 1.05, -5.85) },
-	{ "label": "Quầy Chuẩn Bị Đông", "pos": Vector3(15.2, 1.05, -0.6) },
-	{ "label": "Kệ Kho Tây", "pos": Vector3(6.8, 1.10, -11.95) },
-	{ "label": "Kệ Kho Đông", "pos": Vector3(15.35, 1.14, -9.2) },
-	{ "label": "Quầy Order Thu Ngân", "pos": Vector3(0.8, 1.05, 1.4) },
-	{ "label": "Trạm Nước Góc Tây-Nam", "pos": Vector3(-14.8, 1.05, 11.4) },
-	{ "label": "Bàn Ăn Bắc Tây", "pos": Vector3(-12.2, 0.88, -9.6) },
-	{ "label": "Bàn Ăn Bắc Đông", "pos": Vector3(-7.0, 0.88, -5.2) },
-	{ "label": "Bàn Ăn Nam Tây", "pos": Vector3(-12.2, 0.88, 9.8) },
-	{ "label": "Bàn Ăn Nam Đông", "pos": Vector3(-7.0, 0.88, 5.8) },
-	{ "label": "Bàn Quản Lý", "pos": Vector3(12.2, 1.08, 10.6) },
-	{ "label": "Quầy Cà Phê Nhân Viên", "pos": Vector3(15.2, 1.05, 6.95) },
-	{ "label": "Bồn Rửa Nhà Vệ Sinh", "pos": Vector3(2.48, 1.06, 8.4) },
+	{ "label": "Bếp Nướng Bắc",         "pos": Vector3(4.20, 1.05, -5.85) },
+	{ "label": "Bồn Rửa Bếp",           "pos": Vector3(7.35, 1.05, -5.85) },
+	{ "label": "Đảo Bếp Tây",           "pos": Vector3(8.55, 1.05, -0.45) },
+	{ "label": "Quầy Chuẩn Bị Đông",    "pos": Vector3(15.20, 1.05, -0.60) },
+	{ "label": "Kệ Kho Tây",            "pos": Vector3(6.75, 1.12, -11.95) },
+	{ "label": "Kệ Kho Đông",           "pos": Vector3(15.35, 1.14, -7.85) },
+	{ "label": "Quầy Order Giữa",       "pos": Vector3(0.80, 1.05, 0.45) },
+	{ "label": "Quầy Order Nam",        "pos": Vector3(0.80, 1.05, 2.45) },
+	{ "label": "Trạm Nước Góc Tây-Nam", "pos": Vector3(-14.80, 1.05, 11.40) },
+	{ "label": "Băng Ghế Tây Bắc",      "pos": Vector3(-15.25, 0.62, -3.40) },
+	{ "label": "Băng Ghế Tây Nam",      "pos": Vector3(-15.25, 0.62, 3.50) },
+	{ "label": "Bàn Ăn Bắc Tây",        "pos": Vector3(-12.20, 0.88, -9.60) },
+	{ "label": "Bàn Ăn Bắc Đông",       "pos": Vector3(-7.00, 0.88, -5.20) },
+	{ "label": "Bàn Ăn Nam Tây",        "pos": Vector3(-12.20, 0.88, 9.80) },
+	{ "label": "Bàn Ăn Nam Đông",       "pos": Vector3(-7.45, 0.88, 5.80) },
+	{ "label": "Bàn Quản Lý (Trái)",    "pos": Vector3(10.85, 1.10, 10.25) },
+	{ "label": "Quầy Cà Phê Nhân Viên", "pos": Vector3(15.20, 1.05, 7.95) },
+	{ "label": "Bồn Rửa WC Đông",       "pos": Vector3(8.02, 1.05, 8.85) },
 ]
+
+static var _last_cheese_labels: Array[String] = []
 
 const OUTER_EXIT_SPAWN_POOL: Array[Dictionary] = [
 	{
@@ -35,6 +43,7 @@ const OUTER_EXIT_SPAWN_POOL: Array[Dictionary] = [
 ]
 
 var _random_cheeses_root: Node3D = null
+var _cheese_respawn_queued: bool = false
 var _stash_zone: StashZone = null
 var _back_exit: EscapeZone = null
 var _back_exit_light: OmniLight3D = null
@@ -327,6 +336,15 @@ func _add_solid_platform_box(parent: Node3D, node_name: String, pos: Vector3, sz
 
 func _on_run_reset_cheeses() -> void:
 	randomize_exit_and_stash_location()
+	if not _cheese_respawn_queued:
+		_cheese_respawn_queued = true
+		call_deferred("_run_deferred_cheese_respawn")
+
+
+func _run_deferred_cheese_respawn() -> void:
+	if not _cheese_respawn_queued:
+		return
+	_cheese_respawn_queued = false
 	respawn_random_cheeses()
 
 
@@ -351,7 +369,34 @@ func randomize_exit_and_stash_location(custom_seed: int = -1) -> Dictionary:
 	return spec
 
 
+func _collect_reserved_item_positions() -> Array[Vector3]:
+	var reserved: Array[Vector3] = []
+	if not is_inside_tree() or get_tree() == null:
+		return reserved
+	var puzzle := get_tree().get_first_node_in_group("puzzle_system")
+	if puzzle != null and is_instance_valid(puzzle) and puzzle.has_method("get_reserved_key_positions"):
+		var kpos: Array = puzzle.call("get_reserved_key_positions")
+		for p in kpos:
+			if p is Vector3:
+				reserved.append(p as Vector3)
+	var svp := get_tree().get_first_node_in_group("screwdriver_vent_puzzle")
+	if svp != null and is_instance_valid(svp) and svp.has_method("get_screwdriver_pos"):
+		var sp: Variant = svp.call("get_screwdriver_pos")
+		if sp is Vector3:
+			reserved.append(sp as Vector3)
+	return reserved
+
+
+func _is_clear_of_reserved(pos: Vector3, reserved: Array[Vector3]) -> bool:
+	for r in reserved:
+		var dxz := Vector2(pos.x - r.x, pos.z - r.z).length()
+		if dxz < MIN_KEY_CHEESE_SEPARATION_XZ:
+			return false
+	return true
+
+
 func respawn_random_cheeses(custom_seed: int = -1) -> Array[CheeseCollectible]:
+	_cheese_respawn_queued = false
 	if _random_cheeses_root == null:
 		_random_cheeses_root = Node3D.new()
 		_random_cheeses_root.name = "RandomCheeses"
@@ -359,9 +404,21 @@ func respawn_random_cheeses(custom_seed: int = -1) -> Array[CheeseCollectible]:
 	for child in _random_cheeses_root.get_children():
 		child.queue_free()
 
-	var indices: Array[int] = []
+	var reserved := _collect_reserved_item_positions()
+	var fresh_indices: Array[int] = []
+	var prev_indices: Array[int] = []
+	var fallback_indices: Array[int] = []
 	for i in range(RANDOM_CHEESE_SPAWN_POOL.size()):
-		indices.append(i)
+		var sp: Dictionary = RANDOM_CHEESE_SPAWN_POOL[i]
+		var spos: Vector3 = sp["pos"] as Vector3
+		var slbl: String = str(sp["label"])
+		if _is_clear_of_reserved(spos, reserved):
+			if custom_seed < 0 and _last_cheese_labels.has(slbl):
+				prev_indices.append(i)
+			else:
+				fresh_indices.append(i)
+		else:
+			fallback_indices.append(i)
 
 	var rng := RandomNumberGenerator.new()
 	if custom_seed >= 0:
@@ -369,16 +426,24 @@ func respawn_random_cheeses(custom_seed: int = -1) -> Array[CheeseCollectible]:
 	else:
 		rng.randomize()
 
-	for i in range(indices.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var tmp := indices[i]
-		indices[i] = indices[j]
-		indices[j] = tmp
+	for bucket in [fresh_indices, prev_indices, fallback_indices]:
+		var b_arr: Array[int] = bucket
+		for i in range(b_arr.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var tmp: int = b_arr[i]
+			b_arr[i] = b_arr[j]
+			b_arr[j] = tmp
+
+	var ordered: Array[int] = []
+	ordered.append_array(fresh_indices)
+	ordered.append_array(prev_indices)
+	ordered.append_array(fallback_indices)
 
 	var spawned: Array[CheeseCollectible] = []
-	var count := mini(random_cheese_spawn_count, indices.size())
+	var new_labels: Array[String] = []
+	var count := mini(random_cheese_spawn_count, ordered.size())
 	for k in range(count):
-		var spec: Dictionary = RANDOM_CHEESE_SPAWN_POOL[indices[k]]
+		var spec: Dictionary = RANDOM_CHEESE_SPAWN_POOL[ordered[k]]
 		var cheese := CheeseCollectible.new()
 		cheese.name = "RandomCheese_%d" % k
 		cheese.item_name = "Phô Mai Vàng (%s)" % str(spec["label"])
@@ -389,6 +454,10 @@ func respawn_random_cheeses(custom_seed: int = -1) -> Array[CheeseCollectible]:
 			if bool(snapped.get("valid", false)):
 				cheese.global_position = snapped["pos"] as Vector3
 		spawned.append(cheese)
+		new_labels.append(str(spec["label"]))
+
+	if custom_seed < 0:
+		_last_cheese_labels = new_labels
 
 	call_deferred("_snap_all_spawned_cheeses_to_surfaces")
 	return spawned

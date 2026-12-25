@@ -170,6 +170,7 @@ func _ready() -> void:
 			mouse_sense_ui.bind_targets(mouse_player, chef_ai, chef_suspicion)
 
 	if kitchen_level and prototype_hud:
+		_sync_non_overlapping_cheeses()
 		_bind_level_interactables(kitchen_level)
 		call_deferred("_bind_expansion_interactables")
 
@@ -636,7 +637,24 @@ func _on_run_reset() -> void:
 		prototype_hud.set_chase_fear(0.0)
 		prototype_hud.set_chew_progress(0.0)
 	if kitchen_level and prototype_hud:
-		call_deferred("_bind_level_interactables", kitchen_level)
+		call_deferred("_sync_non_overlapping_cheeses_and_bind")
+
+
+func _sync_non_overlapping_cheeses() -> void:
+	if kitchen_level == null:
+		return
+	var expansion := kitchen_level.get_node_or_null("LevelExpansionBuilder")
+	if expansion and expansion.has_method("respawn_random_cheeses"):
+		expansion.call("respawn_random_cheeses")
+
+
+func _sync_non_overlapping_cheeses_and_bind() -> void:
+	if kitchen_level != null:
+		var expansion := kitchen_level.get_node_or_null("LevelExpansionBuilder")
+		if expansion != null and bool(expansion.get("_cheese_respawn_queued")) and expansion.has_method("respawn_random_cheeses"):
+			expansion.call("respawn_random_cheeses")
+	if kitchen_level and prototype_hud:
+		_bind_level_interactables(kitchen_level)
 
 
 func _on_game_state_changed(new_state: int) -> void:
