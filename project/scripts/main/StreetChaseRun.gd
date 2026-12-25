@@ -951,8 +951,8 @@ func _physics_process(delta: float) -> void:
 
 	_obs_spawn_timer -= delta
 	if _obs_spawn_timer <= 0.0:
-		_obs_spawn_timer = randf_range(1.15, 1.85) if is_grace else randf_range(0.95, 1.55)
-		if not is_grace and randf() < 0.36:
+		_obs_spawn_timer = randf_range(1.25, 1.95) if is_grace else randf_range(1.15, 1.75)
+		if not is_grace and randf() < 0.20:
 			_spawn_parkour_box_cluster()
 		else:
 			_spawn_obstacle()
@@ -1282,18 +1282,27 @@ func _update_thrown_items(delta: float, scroll_speed: float) -> bool:
 	return false
 
 
+func _add_solid_wooden_box(parent: Node3D, sz: Vector3) -> void:
+	## Solid closed wooden crate (flat top + dark wood trim) so Mouse can parkour cleanly on top!
+	_add_vbox(parent, Vector3(0.0, sz.y * 0.5, 0.0), sz, _mat_wood_warm)
+	var trim_h := 0.045
+	_add_vbox(parent, Vector3(0.0, sz.y - trim_h * 0.5, 0.0), Vector3(sz.x + 0.03, trim_h, sz.z + 0.03), _mat_wood_dark)
+	_add_vbox(parent, Vector3(0.0, trim_h * 0.5, 0.0), Vector3(sz.x + 0.03, trim_h, sz.z + 0.03), _mat_wood_dark)
+	_add_vbox(parent, Vector3(0.0, sz.y + 0.006, 0.0), Vector3(sz.x * 0.92, 0.012, 0.06), _mat_wood_dark)
+
+
 func _spawn_trash_pile_parkour() -> void:
 	## Periodic Full-Sidewalk 3-Tier Trash Pile Parkour Barricade:
-	## Wooden crates IN FRONT OF the trash cans/dumpster so Mouse hops onto crates (0.38m) -> OVER trash cans & dumpster (0.76m) -> DOWN trash bags (0.38m)!
+	## Solid closed wooden boxes IN FRONT OF the trash cans/dumpster so Mouse hops onto boxes (0.38m) -> OVER trash cans & dumpster (0.76m) -> DOWN solid boxes (0.40m)!
 	var base_z := -56.0
-	# Tier 1: Wooden Crates IN FRONT OF the trash cans (step-up across sidewalk)
-	for bx in [-1.32, -0.44, 0.44, 1.12]:
+	# Tier 1: 2 Solid Closed Wooden Boxes IN FRONT OF the trash cans (clean step-up!)
+	for bx in [-0.78, 0.42]:
 		var step := StaticBody3D.new()
 		step.collision_layer = 1
 		step.collision_mask = 0
 		step.position = Vector3(bx, 0.0, base_z + 1.06)
 		add_child(step)
-		_attach_gltf(step, "res://assets/models/kaykit_restaurant/crate.gltf", 0.58, Vector3(0.0, randf_range(-10.0, 10.0), 0.0))
+		_add_solid_wooden_box(step, Vector3(0.76, 0.38, 0.72))
 		var col := CollisionShape3D.new()
 		var cbox := BoxShape3D.new()
 		cbox.size = Vector3(0.76, 0.38, 0.72)
@@ -1345,14 +1354,14 @@ func _spawn_trash_pile_parkour() -> void:
 		can.set_meta("obs_radius", 0.38)
 		_obstacles.append(can)
 
-	# Tier 3: Landing step-down crates behind the trash wall (0.40m high)
-	for lx in [-1.15, -0.15, 0.85]:
+	# Tier 3: 2 Landing step-down solid boxes behind the trash wall (0.40m high)
+	for lx in [-0.65, 0.55]:
 		var land := StaticBody3D.new()
 		land.collision_layer = 1
 		land.collision_mask = 0
 		land.position = Vector3(lx, 0.0, base_z - 1.02)
 		add_child(land)
-		_attach_gltf(land, "res://assets/models/kaykit_restaurant/crate.gltf", 0.60, Vector3(0.0, randf_range(-10.0, 10.0), 0.0))
+		_add_solid_wooden_box(land, Vector3(0.74, 0.40, 0.70))
 		var lcol := CollisionShape3D.new()
 		var lbox := BoxShape3D.new()
 		lbox.size = Vector3(0.74, 0.40, 0.70)
@@ -1365,7 +1374,7 @@ func _spawn_trash_pile_parkour() -> void:
 
 
 func _spawn_parkour_box_cluster() -> void:
-	# Multi-tier climbable KayKit crate cluster for running Parkour!
+	# Multi-tier climbable solid wooden box cluster for running Parkour!
 	var lane_xs: Array[float] = [-1.15, -0.10, 0.85]
 	var base_x: float = lane_xs[randi() % lane_xs.size()]
 	var steps := [
@@ -1379,11 +1388,11 @@ func _spawn_parkour_box_cluster() -> void:
 		ob.collision_mask = 0
 		ob.position = Vector3(base_x + float(st["dx"]), 0.0, -56.0 + float(st["dz"]))
 		add_child(ob)
-		_attach_gltf(ob, "res://assets/models/kaykit_restaurant/crate.gltf", float(st["scale"]), Vector3(0.0, randf_range(-8.0, 8.0), 0.0))
+		var h: float = float(st["h"])
+		_add_solid_wooden_box(ob, Vector3(0.68, h, 0.68))
 		var col := CollisionShape3D.new()
 		var cbox := BoxShape3D.new()
-		var h: float = float(st["h"])
-		cbox.size = Vector3(0.66, h, 0.66)
+		cbox.size = Vector3(0.68, h, 0.68)
 		col.position = Vector3(0.0, h * 0.5, 0.0)
 		col.shape = cbox
 		ob.add_child(col)
@@ -1408,9 +1417,9 @@ func _spawn_obstacle() -> void:
 
 	match kind:
 		0:
-			# Real KayKit Wooden Crate (jumpable!)
-			_attach_gltf(ob, "res://assets/models/kaykit_restaurant/crate.gltf", 0.62, Vector3(0.0, randf_range(-20.0, 20.0), 0.0))
-			cbox.size = Vector3(0.62, 0.44, 0.62)
+			# Solid Closed Wooden Box (jumpable!)
+			_add_solid_wooden_box(ob, Vector3(0.64, 0.44, 0.64))
+			cbox.size = Vector3(0.64, 0.44, 0.64)
 			col.position = Vector3(0.0, 0.22, 0.0)
 			ob.set_meta("obs_height", 0.44)
 			ob.set_meta("obs_radius", 0.36)
