@@ -4,28 +4,30 @@ extends Node3D
 ## ============================================================================
 ## Plays ONLY on NEW GAME right before Act0IntroSequence:
 ## 1) Pitch-black void, 1st-person human height (1.60m), soft light ring under feet.
-## 2) "???": "Hello... do you hear what I say?" -> Live Narrator Volume popup
-##    linked directly to AudioManager (Voice bus + user://settings.cfg).
+## 2) "???": "Hello... do you hear what I say?" -> Minimalist Frosted-Blur
+##    Audio Calibration overlay (Master Volume + Narrator & Voice Volume) synced
+##    directly with AudioManager & PauseMenu Settings!
 ## 3) Glowing Light Orb (SphereMesh + OmniLight3D) with Squash-and-Stretch oval
 ##    compression while moving, cute beep SFX, and sparkling firefly trail,
-##    surrounded by ~110 ambient floating fireflies for clear 3D parallax/speed.
-## 4) 5 friendly tutorial stages: [WASD] Move -> [Space] Easy Parkour ->
-##    [Shift] Crouch Arch -> [Ctrl] Sprint Gap (instant respawn + random retry
-##    encouragement) -> Push Box to Climb Tall Wall.
-## 5) Final chase along upper walkway -> Light stops -> Player stops ->
-##    Loud car horn + camera locks & whips RIGHT -> Blinding white headlights
-##    rush straight into player -> Instant blackout -> Transitions into Act 0!
+##    surrounded by ~170 ambient floating fireflies across a 118m dark journey.
+## 4) 5 friendly tutorial stages: [WASD] Move -> [Space] 5-Step Easy Parkour ->
+##    [Shift] Long Crouch Tunnel -> [Ctrl] Sprint Gap (instant respawn + random
+##    encouragement) -> Manual Push Box to Climb Tall Wall.
+## 5) Long upper-corridor chase -> Light stops -> Player stops ->
+##    3-beat 2.45s Car Crash Twist (Silence -> Horn + Lock Right -> Blinding
+##    Headlights rush from 54m with shake -> Impact -> Blackout -> Act 0!).
 ## ============================================================================
 
 signal prologue_finished
 
+const BLUR_SHADER: Shader = preload("res://shaders/ui_blur_dark.gdshader")
 const ARENA_ORIGIN := Vector3(0.0, 0.0, -240.0)
 const STAND_EYE_Y: float = 1.60
 const CROUCH_EYE_Y: float = 0.84
-const WALK_SPEED: float = 4.6
-const SPRINT_SPEED: float = 7.4
-const CROUCH_SPEED: float = 2.8
-const JUMP_VEL: float = 7.6
+const WALK_SPEED: float = 4.8
+const SPRINT_SPEED: float = 7.6
+const CROUCH_SPEED: float = 2.9
+const JUMP_VEL: float = 7.65
 const GRAVITY: float = 19.5
 
 enum Phase {
@@ -54,15 +56,14 @@ var _foot_ring: MeshInstance3D = null
 var _yaw: float = 0.0
 var _pitch: float = 0.0
 var _is_crouching: bool = false
-var _checkpoint_pos: Vector3 = Vector3(0.0, 0.1, 0.0)
+var _checkpoint_pos: Vector3 = Vector3(0.0, 0.12, 0.0)
 var _in_sprint_gap_zone: bool = false
 
 # Light Orb ("LightWisp")
 var _wisp_root: Node3D = null
 var _wisp_mesh: MeshInstance3D = null
 var _wisp_light: OmniLight3D = null
-var _wisp_target: Vector3 = Vector3(0.0, 1.45, -3.5)
-var _wisp_prev_pos: Vector3 = Vector3(0.0, 1.45, -3.5)
+var _wisp_target: Vector3 = Vector3(0.0, 1.45, -4.0)
 var _wisp_speed: float = 8.5
 var _wisp_bob_t: float = 0.0
 var _wisp_trail_timer: float = 0.0
@@ -72,7 +73,7 @@ var _zigzag_pts: Array[Vector3] = []
 # Stage progression (0=WASD, 1=Space, 2=Shift, 3=Ctrl, 4=PushBox, 5=FinalChase, 6=Stopped)
 var _stage: int = 0
 var _push_box: StaticBody3D = null
-var _push_box_pushed: bool = false
+var _push_box_sfx_cd: float = 0.0
 var _push_hint_lbl: Label = null
 
 # Fireflies (ambient parallax + orb trail)
@@ -80,15 +81,18 @@ var _ambient_flies: Array[Dictionary] = []
 var _trail_flies: Array[Dictionary] = []
 var _fly_sphere_mesh: SphereMesh = null
 
-# Car Crash Twist props
+# Car Crash Twist props (3-beat 2.45s cinematic!)
 var _car_root: Node3D = null
+var _car_horn_fired: bool = false
 var _car_impact_fired: bool = false
 var _crash_start_yaw: float = 0.0
 var _crash_start_pitch: float = 0.0
 
-# UI & Audio
+# Minimalist UI & Audio
 var _ui_layer: CanvasLayer = null
-var _calib_panel: PanelContainer = null
+var _calib_root: Control = null
+var _master_slider: HSlider = null
+var _master_val_lbl: Label = null
 var _voice_slider: HSlider = null
 var _voice_val_lbl: Label = null
 var _black_curtain: ColorRect = null
@@ -114,7 +118,7 @@ func _ready() -> void:
 	_build_light_orb()
 	_build_ambient_fireflies()
 	_build_car_prop()
-	_build_ui()
+	_build_minimalist_ui()
 
 
 func start_prologue() -> void:
@@ -126,27 +130,31 @@ func start_prologue() -> void:
 	_yaw = 0.0
 	_pitch = -0.04
 	_is_crouching = false
+	_car_horn_fired = false
 	_car_impact_fired = false
-	_push_box_pushed = false
 	_checkpoint_pos = Vector3(0.0, 0.12, 0.0)
 	if _player:
 		_player.position = _checkpoint_pos
 		_player.velocity = Vector3.ZERO
+	if _push_box:
+		_push_box.position = Vector3(0.0, 0.55, -65.5)
 	if _fp_cam:
 		_fp_cam.current = true
+		_fp_cam.h_offset = 0.0
+		_fp_cam.v_offset = 0.0
 	if _ui_layer:
 		_ui_layer.visible = true
 	if _black_curtain:
 		_black_curtain.visible = true
 		_black_curtain.color = Color(0.0, 0.0, 0.0, 1.0)
 		var tw := create_tween()
-		tw.tween_property(_black_curtain, "color:a", 0.0, 0.9)
+		tw.tween_property(_black_curtain, "color:a", 0.0, 0.95)
 		tw.tween_callback(func():
 			if _black_curtain:
 				_black_curtain.visible = false
 		)
-	if _calib_panel:
-		_calib_panel.visible = false
+	if _calib_root:
+		_calib_root.visible = false
 	if _wisp_root:
 		_wisp_root.visible = false
 	if _car_root:
@@ -164,7 +172,6 @@ func start_prologue() -> void:
 	if DisplayServer.get_name() != "headless":
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
-	# Play "Hello... do you hear what I say?"
 	_play_voice_cue("prologue_hear_me")
 
 
@@ -248,7 +255,6 @@ func _add_platform(pos: Vector3, sz: Vector3, mat: Material) -> StaticBody3D:
 
 
 func _build_void_arena() -> void:
-	# Pure pitch-black sky & zero ambient light so only our foot ring, Light Orb, and Fireflies illuminate the world!
 	_void_env = WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -266,49 +272,53 @@ func _build_void_arena() -> void:
 	var mat_step := _make_dark_mat(Color(0.16, 0.14, 0.16), 0.82)
 	var mat_wall := _make_dark_mat(Color(0.13, 0.12, 0.14), 0.88)
 
-	# Stage 1: Starting walkway (Z: +3.0 -> -13.0, Y = 0.0)
-	_add_platform(Vector3(0.0, -0.25, -5.0), Vector3(5.2, 0.5, 16.0), mat_floor)
+	# Stage 1: Longer Starting Walkway (22m, Z: +3.0 -> -19.0, Y = 0.0)
+	_add_platform(Vector3(0.0, -0.25, -8.0), Vector3(5.4, 0.5, 22.0), mat_floor)
 
-	# Stage 2: Super easy 3-step Parkour platforms (Z: -13.5 -> -23.5, rising 0.40m -> 0.80m -> 1.20m -> back to 0.0)
-	_add_platform(Vector3(0.0, 0.20, -14.8), Vector3(4.2, 0.40, 2.6), mat_step)
-	_add_platform(Vector3(0.0, 0.60, -17.9), Vector3(4.2, 0.40, 2.6), mat_step)
-	_add_platform(Vector3(0.0, 1.00, -21.0), Vector3(4.2, 0.40, 2.8), mat_step)
+	# Stage 2: 5-Step Easy Forgiving Parkour Platforms (Z: -20.2 -> -37.2)
+	_add_platform(Vector3(0.0, 0.18, -21.2), Vector3(4.4, 0.36, 2.8), mat_step)
+	_add_platform(Vector3(0.0, 0.54, -24.6), Vector3(4.4, 0.36, 2.8), mat_step)
+	_add_platform(Vector3(0.0, 0.90, -28.0), Vector3(4.4, 0.36, 2.8), mat_step)
+	_add_platform(Vector3(0.0, 1.26, -31.6), Vector3(4.4, 0.36, 3.0), mat_step)
+	_add_platform(Vector3(0.0, 0.82, -35.4), Vector3(4.4, 0.36, 3.2), mat_step)
 
-	# Stage 3: Crouch walkway (Z: -22.5 -> -33.8, Y = 0.0) + Low Arch Beam (clearance 1.15m!)
-	_add_platform(Vector3(0.0, -0.25, -28.2), Vector3(4.6, 0.5, 11.4), mat_floor)
-	_add_platform(Vector3(0.0, 2.05, -28.0), Vector3(4.8, 1.75, 2.4), mat_wall) # Bottom at Y = 1.175m!
+	# Stage 3: Longer Crouch Tunnel + Sprint Runway (Z: -38.0 -> -53.8, Y = 0.0)
+	_add_platform(Vector3(0.0, -0.25, -45.9), Vector3(4.8, 0.5, 15.8), mat_floor)
+	# Long low arch ceiling (Z: -41.5 -> -48.5, bottom clearance Y = 1.18m!)
+	_add_platform(Vector3(0.0, 2.08, -45.0), Vector3(5.0, 1.80, 7.0), mat_wall)
 
-	# Stage 4: Sprint Gap (3.0m open void between Z = -33.9 and Z = -36.9) -> Landing pad (Z: -36.9 -> -45.0)
-	_add_platform(Vector3(0.0, -0.25, -41.0), Vector3(5.0, 0.5, 8.2), mat_floor)
+	# Stage 4: Wide Sprint Gap (3.2m open void between Z = -53.8 and Z = -57.0)
+	# Stage 5: Spacious Push-Box Courtyard (Z: -57.0 -> -74.0, Y = 0.0)
+	_add_platform(Vector3(0.0, -0.25, -65.5), Vector3(5.4, 0.5, 17.0), mat_floor)
 
-	# Stage 5: Tall Vertical Wall at Z = -45.2 (top Y = 2.00m) + Upper Final Corridor (Z: -45.0 -> -72.0, Y = 2.00m)
-	_add_platform(Vector3(0.0, 1.00, -58.5), Vector3(5.6, 2.0, 27.0), mat_wall)
+	# Stage 5 Tall Vertical Wall (Z = -74.0, top Y = 2.00m) + Long 44m Upper Chase Corridor (Z: -74.0 -> -118.0)
+	_add_platform(Vector3(0.0, 1.00, -96.0), Vector3(5.8, 2.0, 44.0), mat_wall)
 
-	# Glowing subtle edge markers along platforms so the player has gentle spatial readability
+	# Subtle warm gold edge markers along key transitions
 	var mat_edge := StandardMaterial3D.new()
 	mat_edge.albedo_color = Color(0.88, 0.76, 0.45)
 	mat_edge.emission_enabled = true
 	mat_edge.emission = Color(0.92, 0.78, 0.42)
 	mat_edge.emission_energy_multiplier = 0.55
-	for ez in [-13.5, -22.5, -33.8, -37.0, -45.0]:
+	for ez in [-19.0, -38.0, -53.7, -57.1, -74.0]:
 		var strip := MeshInstance3D.new()
 		var sbm := BoxMesh.new()
-		sbm.size = Vector3(4.0, 0.03, 0.08)
+		sbm.size = Vector3(4.2, 0.03, 0.08)
 		strip.mesh = sbm
-		strip.position = Vector3(0.0, 0.02 if ez > -45.0 else 2.02, ez)
+		strip.position = Vector3(0.0, 0.02 if ez > -74.0 else 2.02, ez)
 		strip.material_override = mat_edge
 		add_child(strip)
 
-	# Stage 5 Pushable Wooden Box (starts at Z = -41.2, slides smoothly to Z = -44.35 right against the wall!)
+	# Stage 5 Manual Pushable Wooden Box (starts at Z = -65.5, player manually pushes it to Z = -73.35!)
 	_push_box = StaticBody3D.new()
 	_push_box.name = "ProloguePushBox"
 	_push_box.collision_layer = 1
 	_push_box.collision_mask = 0
-	_push_box.position = Vector3(0.0, 0.55, -41.2)
+	_push_box.position = Vector3(0.0, 0.55, -65.5)
 	add_child(_push_box)
 	var bmesh := MeshInstance3D.new()
 	var bbm := BoxMesh.new()
-	bbm.size = Vector3(1.18, 1.10, 1.18)
+	bbm.size = Vector3(1.20, 1.10, 1.20)
 	bmesh.mesh = bbm
 	var bmat := StandardMaterial3D.new()
 	bmat.albedo_color = Color(0.52, 0.36, 0.20)
@@ -320,7 +330,7 @@ func _build_void_arena() -> void:
 	_push_box.add_child(bmesh)
 	var bcol := CollisionShape3D.new()
 	var bbs := BoxShape3D.new()
-	bbs.size = Vector3(1.18, 1.10, 1.18)
+	bbs.size = Vector3(1.20, 1.10, 1.20)
 	bcol.shape = bbs
 	_push_box.add_child(bcol)
 
@@ -348,7 +358,6 @@ func _build_player() -> void:
 	_fp_cam.position = Vector3(0.0, STAND_EYE_Y, 0.0)
 	_player.add_child(_fp_cam)
 
-	# Warm circular light directly under the player's feet!
 	_foot_light = SpotLight3D.new()
 	_foot_light.position = Vector3(0.0, 2.35, 0.0)
 	_foot_light.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
@@ -402,8 +411,8 @@ func _build_light_orb() -> void:
 
 	_wisp_light = OmniLight3D.new()
 	_wisp_light.light_color = Color(1.0, 0.88, 0.55)
-	_wisp_light.light_energy = 3.4
-	_wisp_light.omni_range = 9.5
+	_wisp_light.light_energy = 3.6
+	_wisp_light.omni_range = 10.5
 	_wisp_light.omni_attenuation = 1.3
 	_wisp_root.add_child(_wisp_light)
 
@@ -415,7 +424,7 @@ func _build_ambient_fireflies() -> void:
 	_fly_sphere_mesh.radial_segments = 6
 	_fly_sphere_mesh.rings = 4
 
-	for i in 115:
+	for i in 170:
 		var mi := MeshInstance3D.new()
 		mi.mesh = _fly_sphere_mesh
 		var fmat := StandardMaterial3D.new()
@@ -426,7 +435,7 @@ func _build_ambient_fireflies() -> void:
 		fmat.emission_energy_multiplier = randf_range(1.6, 3.0)
 		fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mi.material_override = fmat
-		var base_p := Vector3(randf_range(-7.5, 7.5), randf_range(0.35, 5.2), randf_range(-74.0, 4.0))
+		var base_p := Vector3(randf_range(-8.0, 8.0), randf_range(0.35, 5.4), randf_range(-122.0, 5.0))
 		mi.position = base_p
 		var sc := randf_range(0.55, 1.35)
 		mi.scale = Vector3.ONE * sc
@@ -441,7 +450,7 @@ func _build_ambient_fireflies() -> void:
 
 
 func _spawn_wisp_trail_firefly(origin: Vector3) -> void:
-	if _trail_flies.size() >= 48:
+	if _trail_flies.size() >= 56:
 		return
 	var mi := MeshInstance3D.new()
 	mi.mesh = _fly_sphere_mesh
@@ -470,151 +479,227 @@ func _build_car_prop() -> void:
 	_car_root.visible = false
 	add_child(_car_root)
 
-	# Dark car silhouette body
 	var body := MeshInstance3D.new()
 	var bbm := BoxMesh.new()
-	bbm.size = Vector3(2.2, 1.45, 4.4)
+	bbm.size = Vector3(2.4, 1.55, 4.6)
 	body.mesh = bbm
-	body.position = Vector3(0.0, 0.92, 0.0)
+	body.position = Vector3(0.0, 0.95, 0.0)
 	body.material_override = _make_dark_mat(Color(0.03, 0.03, 0.04), 0.35)
 	_car_root.add_child(body)
 
-	# Twin blinding white headlights facing -X (car rushes from right +X toward player at X=0!)
 	var hmat := StandardMaterial3D.new()
 	hmat.albedo_color = Color(1.0, 0.99, 0.95)
 	hmat.emission_enabled = true
 	hmat.emission = Color(1.0, 0.98, 0.90)
-	hmat.emission_energy_multiplier = 12.0
-	for hz in [-0.68, 0.68]:
+	hmat.emission_energy_multiplier = 15.0
+	for hz in [-0.72, 0.72]:
 		var lamp := MeshInstance3D.new()
 		var sm := SphereMesh.new()
-		sm.radius = 0.24
-		sm.height = 0.48
+		sm.radius = 0.28
+		sm.height = 0.56
 		lamp.mesh = sm
-		lamp.position = Vector3(-1.12, 0.95, hz)
+		lamp.position = Vector3(-1.22, 0.98, hz)
 		lamp.material_override = hmat
 		_car_root.add_child(lamp)
 
 		var beam := SpotLight3D.new()
-		beam.position = Vector3(-1.20, 0.95, hz)
+		beam.position = Vector3(-1.30, 0.98, hz)
 		beam.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 		beam.light_color = Color(1.0, 0.98, 0.90)
-		beam.light_energy = 16.0
-		beam.spot_range = 32.0
+		beam.light_energy = 24.0
+		beam.spot_range = 62.0
 		beam.spot_angle = 36.0
 		_car_root.add_child(beam)
 
 
-func _build_ui() -> void:
+func _make_minimal_btn(label_text: String, accent_gold: bool = false) -> Button:
+	var b := Button.new()
+	b.text = label_text
+	b.custom_minimum_size = Vector2(175, 40)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size", 17)
+	var col := Color(0.85, 0.76, 0.48, 0.98) if accent_gold else Color(0.92, 0.91, 0.88, 0.90)
+	b.add_theme_color_override("font_color", col)
+	b.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.84, 1.0))
+	b.add_theme_color_override("font_pressed_color", Color(1.0, 0.96, 0.84, 1.0))
+
+	var norm := StyleBoxEmpty.new()
+	var hov := StyleBoxFlat.new()
+	hov.bg_color = Color(0.02, 0.02, 0.03, 0.72)
+	hov.border_color = Color(0.85, 0.76, 0.48, 0.55)
+	hov.border_width_bottom = 2
+	hov.content_margin_left = 14.0
+	hov.content_margin_right = 14.0
+	b.add_theme_stylebox_override("normal", norm)
+	b.add_theme_stylebox_override("hover", hov)
+	b.add_theme_stylebox_override("pressed", hov)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	return b
+
+
+func _make_minimal_slider(init_val: float) -> HSlider:
+	var s := HSlider.new()
+	s.min_value = 0.0
+	s.max_value = 1.0
+	s.step = 0.05
+	s.value = init_val
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(1.0, 1.0, 1.0, 0.16)
+	track.set_corner_radius_all(2)
+	track.content_margin_top = 2.0
+	track.content_margin_bottom = 2.0
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.85, 0.76, 0.48, 0.92)
+	fill.set_corner_radius_all(2)
+	fill.content_margin_top = 2.0
+	fill.content_margin_bottom = 2.0
+	s.add_theme_stylebox_override("slider", track)
+	s.add_theme_stylebox_override("grabber_area", fill)
+	s.add_theme_stylebox_override("grabber_area_highlight", fill)
+	return s
+
+
+func _build_minimalist_ui() -> void:
 	_ui_layer = CanvasLayer.new()
 	_ui_layer.name = "PrologueUILayer"
 	_ui_layer.layer = 18
 	_ui_layer.visible = false
 	add_child(_ui_layer)
 
-	# Minimalist Narrator Volume Calibration Popup (linked directly to AudioManager & Settings!)
-	_calib_panel = PanelContainer.new()
-	_calib_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_calib_panel.offset_left = -260.0
-	_calib_panel.offset_right = 260.0
-	_calib_panel.offset_top = -125.0
-	_calib_panel.offset_bottom = 125.0
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.045, 0.04, 0.92)
-	sb.border_color = Color(0.85, 0.76, 0.48, 0.85)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 28.0
-	sb.content_margin_right = 28.0
-	sb.content_margin_top = 24.0
-	sb.content_margin_bottom = 24.0
-	_calib_panel.add_theme_stylebox_override("panel", sb)
-	_calib_panel.visible = false
-	_ui_layer.add_child(_calib_panel)
+	# Fullscreen Minimalist Dark Frosted-Blur Calibration Overlay (zero bulky boxes — matches PauseMenu!)
+	_calib_root = Control.new()
+	_calib_root.name = "MinimalistAudioCalibration"
+	_calib_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_calib_root.visible = false
+	_ui_layer.add_child(_calib_root)
+
+	var blur_bg := ColorRect.new()
+	blur_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var bmat := ShaderMaterial.new()
+	bmat.shader = BLUR_SHADER
+	bmat.set_shader_parameter("blur_amount", 2.4)
+	bmat.set_shader_parameter("darkness", 0.62)
+	blur_bg.material = bmat
+	_calib_root.add_child(blur_bg)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_calib_root.add_child(center)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 14)
-	_calib_panel.add_child(vb)
+	vb.custom_minimum_size = Vector2(520.0, 0.0)
+	vb.add_theme_constant_override("separation", 20)
+	center.add_child(vb)
 
 	var title := Label.new()
-	title.text = "NARRATOR VOICE VOLUME"
+	title.text = "AUDIO CALIBRATION"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 20)
-	title.add_theme_color_override("font_color", Color(0.85, 0.76, 0.48, 1.0))
+	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88, 1.0))
 	vb.add_child(title)
 
-	var sub := Label.new()
-	sub.text = "Adjust narrator volume to your comfort (synced with Settings)"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", 13)
-	sub.add_theme_color_override("font_color", Color(0.82, 0.78, 0.72, 0.90))
-	vb.add_child(sub)
+	var divider := ColorRect.new()
+	divider.custom_minimum_size = Vector2(0.0, 1.0)
+	divider.color = Color(0.85, 0.76, 0.48, 0.45)
+	vb.add_child(divider)
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	vb.add_child(row)
-
-	_voice_slider = HSlider.new()
-	_voice_slider.min_value = 0.0
-	_voice_slider.max_value = 1.0
-	_voice_slider.step = 0.05
-	_voice_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var init_vol := 1.0
+	var init_master := 1.0
+	var init_voice := 1.0
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("get_cached_settings"):
-		init_vol = clampf(float((am.get_cached_settings() as Dictionary).get("voice_volume", 1.0)), 0.0, 1.0)
-	_voice_slider.value = init_vol
-	_voice_slider.value_changed.connect(_on_voice_slider_changed)
-	row.add_child(_voice_slider)
+		var cfg: Dictionary = am.get_cached_settings()
+		init_master = clampf(float(cfg.get("master_volume", 1.0)), 0.0, 1.0)
+		init_voice = clampf(float(cfg.get("voice_volume", 1.0)), 0.0, 1.0)
 
+	# Row 1: Master Volume
+	var m_row := HBoxContainer.new()
+	m_row.add_theme_constant_override("separation", 18)
+	vb.add_child(m_row)
+	var m_lbl := Label.new()
+	m_lbl.text = "Master Volume"
+	m_lbl.custom_minimum_size = Vector2(180.0, 0.0)
+	m_lbl.add_theme_font_size_override("font_size", 16)
+	m_lbl.add_theme_color_override("font_color", Color(0.92, 0.90, 0.86, 0.92))
+	m_row.add_child(m_lbl)
+	_master_slider = _make_minimal_slider(init_master)
+	_master_slider.value_changed.connect(_on_master_slider_changed)
+	m_row.add_child(_master_slider)
+	_master_val_lbl = Label.new()
+	_master_val_lbl.text = "%d%%" % int(roundf(init_master * 100.0))
+	_master_val_lbl.custom_minimum_size = Vector2(52.0, 0.0)
+	_master_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_master_val_lbl.add_theme_font_size_override("font_size", 15)
+	_master_val_lbl.add_theme_color_override("font_color", Color(0.85, 0.76, 0.48, 0.95))
+	m_row.add_child(_master_val_lbl)
+
+	# Row 2: Narrator & Voice Volume
+	var v_row := HBoxContainer.new()
+	v_row.add_theme_constant_override("separation", 18)
+	vb.add_child(v_row)
+	var v_lbl := Label.new()
+	v_lbl.text = "Narrator & Voices"
+	v_lbl.custom_minimum_size = Vector2(180.0, 0.0)
+	v_lbl.add_theme_font_size_override("font_size", 16)
+	v_lbl.add_theme_color_override("font_color", Color(0.92, 0.90, 0.86, 0.92))
+	v_row.add_child(v_lbl)
+	_voice_slider = _make_minimal_slider(init_voice)
+	_voice_slider.value_changed.connect(_on_voice_slider_changed)
+	v_row.add_child(_voice_slider)
 	_voice_val_lbl = Label.new()
-	_voice_val_lbl.text = "%d%%" % int(roundf(init_vol * 100.0))
-	_voice_val_lbl.custom_minimum_size = Vector2(46, 0)
+	_voice_val_lbl.text = "%d%%" % int(roundf(init_voice * 100.0))
+	_voice_val_lbl.custom_minimum_size = Vector2(52.0, 0.0)
+	_voice_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_voice_val_lbl.add_theme_font_size_override("font_size", 15)
-	_voice_val_lbl.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88, 1.0))
-	row.add_child(_voice_val_lbl)
+	_voice_val_lbl.add_theme_color_override("font_color", Color(0.85, 0.76, 0.48, 0.95))
+	v_row.add_child(_voice_val_lbl)
+
+	var sub := Label.new()
+	sub.text = "Synced directly with Settings"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_size_override("font_size", 13)
+	sub.add_theme_color_override("font_color", Color(0.75, 0.72, 0.66, 0.72))
+	vb.add_child(sub)
+
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0.0, 8.0)
+	vb.add_child(spacer)
 
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	btn_row.add_theme_constant_override("separation", 16)
+	btn_row.add_theme_constant_override("separation", 28)
 	vb.add_child(btn_row)
 
-	var test_btn := Button.new()
-	test_btn.text = "Test Voice"
-	test_btn.custom_minimum_size = Vector2(140, 38)
+	var test_btn := _make_minimal_btn("TEST VOICE", false)
 	test_btn.pressed.connect(func():
 		_play_voice_cue("prologue_test_voice")
 	)
 	btn_row.add_child(test_btn)
 
-	var ok_btn := Button.new()
-	ok_btn.text = "Continue  ▸"
-	ok_btn.custom_minimum_size = Vector2(160, 38)
+	var ok_btn := _make_minimal_btn("CONTINUE  ▸", true)
 	ok_btn.pressed.connect(_on_calibration_confirmed)
 	btn_row.add_child(ok_btn)
 
-	# Prompt for Push Box
+	# Prompt for Manual Push Box
 	_push_hint_lbl = Label.new()
-	_push_hint_lbl.text = "[E] Push Box"
+	_push_hint_lbl.text = "Hold [W] or [E] to Push Box"
 	_push_hint_lbl.set_anchors_preset(Control.PRESET_CENTER)
-	_push_hint_lbl.offset_left = -140.0
-	_push_hint_lbl.offset_right = 140.0
+	_push_hint_lbl.offset_left = -180.0
+	_push_hint_lbl.offset_right = 180.0
 	_push_hint_lbl.offset_top = 48.0
 	_push_hint_lbl.offset_bottom = 84.0
 	_push_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_push_hint_lbl.add_theme_font_size_override("font_size", 20)
-	_push_hint_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.76, 0.96))
+	_push_hint_lbl.add_theme_font_size_override("font_size", 18)
+	_push_hint_lbl.add_theme_color_override("font_color", Color(0.98, 0.94, 0.80, 0.92))
 	_push_hint_lbl.visible = false
 	_ui_layer.add_child(_push_hint_lbl)
 
-	# Blinding white flash for headlight impact
 	_flash_rect = ColorRect.new()
 	_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_flash_rect.color = Color(1.0, 0.98, 0.92, 0.0)
 	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui_layer.add_child(_flash_rect)
 
-	# Pitch-black fade curtain
 	_black_curtain = ColorRect.new()
 	_black_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_black_curtain.color = Color(0.0, 0.0, 0.0, 0.0)
@@ -622,7 +707,6 @@ func _build_ui() -> void:
 	_black_curtain.visible = false
 	_ui_layer.add_child(_black_curtain)
 
-	# Subtle skip hint
 	_skip_lbl = Label.new()
 	_skip_lbl.text = "[F8] Skip Prologue"
 	_skip_lbl.anchor_left = 1.0
@@ -635,8 +719,24 @@ func _build_ui() -> void:
 	_skip_lbl.offset_bottom = -14.0
 	_skip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_skip_lbl.add_theme_font_size_override("font_size", 14)
-	_skip_lbl.add_theme_color_override("font_color", Color(0.85, 0.82, 0.74, 0.55))
+	_skip_lbl.add_theme_color_override("font_color", Color(0.85, 0.82, 0.74, 0.50))
 	_ui_layer.add_child(_skip_lbl)
+
+
+func _on_master_slider_changed(val: float) -> void:
+	var v := clampf(val, 0.0, 1.0)
+	if _master_val_lbl:
+		_master_val_lbl.text = "%d%%" % int(roundf(v * 100.0))
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("set_master_volume"):
+		am.set_master_volume(v)
+	else:
+		var m_idx := AudioServer.get_bus_index("Master")
+		if m_idx >= 0:
+			AudioServer.set_bus_mute(m_idx, v <= 0.001)
+			AudioServer.set_bus_volume_db(m_idx, linear_to_db(maxf(v, 0.0001)))
+	if am and am.has_method("save_settings"):
+		am.save_settings({"master_volume": v})
 
 
 func _on_voice_slider_changed(val: float) -> void:
@@ -655,8 +755,8 @@ func _on_voice_slider_changed(val: float) -> void:
 func _on_calibration_confirmed() -> void:
 	if _phase != Phase.CALIBRATE_UI:
 		return
-	if _calib_panel:
-		_calib_panel.visible = false
+	if _calib_root:
+		_calib_root.visible = false
 	if DisplayServer.get_name() != "headless":
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	_phase = Phase.MISSION_INTRO
@@ -681,9 +781,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			if vp_lock:
 				vp_lock.set_input_as_handled()
 			return
-		if k.physical_keycode == KEY_E:
-			_try_push_box()
-			return
 	if _phase == Phase.PLAYING_TUTORIAL or _phase == Phase.ZIGZAG_SHOW or _phase == Phase.MISSION_INTRO:
 		if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			var mm := event as InputEventMouseMotion
@@ -692,22 +789,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event is InputEventMouseButton and event.pressed and _phase == Phase.PLAYING_TUTORIAL:
 			if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 				Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
-
-
-func _try_push_box() -> void:
-	if _push_box == null or _push_box_pushed or _player == null:
-		return
-	var d := _player.position.distance_to(_push_box.position)
-	if d <= 2.35:
-		_push_box_pushed = true
-		if _push_hint_lbl:
-			_push_hint_lbl.visible = false
-		var am := get_node_or_null("/root/AudioManager")
-		if am and am.has_method("play_sfx_2d"):
-			am.play_sfx_2d("heavy_drag", -2.0, 1.0)
-		var tw := create_tween()
-		tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tw.tween_property(_push_box, "position:z", -44.35, 0.72)
 
 
 func _set_wisp_target(new_target: Vector3, speed: float = 8.5, beep_pitch: float = 1.0) -> void:
@@ -758,13 +839,11 @@ func _update_wisp(delta: float) -> void:
 	var cur := _wisp_root.position
 	var to_t := _wisp_target - cur
 	var dist := to_t.length()
-	var vel := Vector3.ZERO
 	if dist > 0.04:
 		var step := minf(_wisp_speed * delta, dist)
 		var dir := to_t / dist
 		_wisp_root.position = cur + dir * step
-		vel = dir * (step / maxf(delta, 0.001))
-		# Squash & Stretch into sleek oval along velocity vector (Sketch 2!)
+		var vel := dir * (step / maxf(delta, 0.001))
 		if _wisp_mesh:
 			var speed_ratio := clampf(vel.length() / 7.0, 0.0, 1.0)
 			var target_scale := Vector3(
@@ -773,20 +852,16 @@ func _update_wisp(delta: float) -> void:
 				lerpf(1.0, 1.62, speed_ratio)
 			)
 			_wisp_mesh.scale = _wisp_mesh.scale.lerp(target_scale, minf(delta * 14.0, 1.0))
-			if dir.length_squared() > 0.001:
-				var look_pt := _wisp_root.global_position + dir
-				if absf(dir.dot(Vector3.UP)) < 0.98:
-					_wisp_mesh.look_at(look_pt, Vector3.UP)
+			if dir.length_squared() > 0.001 and absf(dir.dot(Vector3.UP)) < 0.98:
+				_wisp_mesh.look_at(_wisp_root.global_position + dir, Vector3.UP)
 		_wisp_trail_timer -= delta
 		if _wisp_trail_timer <= 0.0:
-			_wisp_trail_timer = 0.065
+			_wisp_trail_timer = 0.06
 			_spawn_wisp_trail_firefly(_wisp_root.position)
 	else:
-		# Idle gentle bobbing sphere!
 		_wisp_root.position.y = _wisp_target.y + sin(_wisp_bob_t * 3.2) * 0.09
 		if _wisp_mesh:
 			_wisp_mesh.scale = _wisp_mesh.scale.lerp(Vector3.ONE, minf(delta * 10.0, 1.0))
-	_wisp_prev_pos = _wisp_root.position
 
 
 func _process(delta: float) -> void:
@@ -804,26 +879,26 @@ func _process(delta: float) -> void:
 			if _phase_t >= 0.85 and not _is_voice_busy():
 				_phase = Phase.CALIBRATE_UI
 				_phase_t = 0.0
-				if _calib_panel:
-					_calib_panel.visible = true
+				if _calib_root:
+					_calib_root.visible = true
 				if DisplayServer.get_name() != "headless":
 					Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 		Phase.MISSION_INTRO:
 			if _phase_t >= 2.2 and _wisp_root and not _wisp_root.visible:
 				_wisp_root.visible = true
-				_wisp_root.position = Vector3(0.0, 1.45, -3.2)
-				_wisp_target = Vector3(0.0, 1.45, -3.2)
+				_wisp_root.position = Vector3(0.0, 1.45, -3.5)
+				_wisp_target = Vector3(0.0, 1.45, -3.5)
 				_play_wisp_beep(1.0)
 			if _phase_t >= 2.5 and not _is_voice_busy():
 				_phase = Phase.ZIGZAG_SHOW
 				_phase_t = 0.0
 				_zigzag_idx = 0
 				_zigzag_pts = [
-					Vector3(-1.6, 1.65, -4.4),
-					Vector3(1.5, 1.35, -5.8),
-					Vector3(-1.2, 1.75, -7.2),
-					Vector3(0.0, 1.45, -10.5),
+					Vector3(-1.8, 1.65, -5.0),
+					Vector3(1.7, 1.35, -7.2),
+					Vector3(-1.5, 1.75, -9.8),
+					Vector3(0.0, 1.45, -15.5),
 				]
 				_set_wisp_target(_zigzag_pts[0], 9.5, 1.05)
 
@@ -839,19 +914,39 @@ func _process(delta: float) -> void:
 					_play_voice_cue("prologue_wasd")
 
 		Phase.CAR_CRASH_TWIST:
-			# 0.0-0.25s: Lock & whip camera sharply RIGHT (-90 deg) + loud car horn!
-			# 0.25-0.95s: Blinding white headlights rush from X = +24 -> X = +1.1 straight into player!
-			var whip_u := clampf(_phase_t / 0.28, 0.0, 1.0)
-			var ease_u := 1.0 - pow(1.0 - whip_u, 3.0)
-			_yaw = lerp_angle(_crash_start_yaw, -PI * 0.5, ease_u)
-			_pitch = lerpf(_crash_start_pitch, -0.02, ease_u)
-			if _car_root:
-				var car_u := clampf(_phase_t / 0.92, 0.0, 1.0)
-				_car_root.position = Vector3(lerpf(26.0, 1.25, car_u * car_u), 2.0, _player.position.z)
+			# 3-Beat 2.45s Cinematic Car Crash:
+			# Beat 1 (0.00 - 0.50s): Eerie stillness as Light & Player stop.
+			# Beat 2 (0.50 - 1.25s): Loud car horn blares! Camera locks & whips smoothly RIGHT (-90 deg) seeing blazing headlights from 54m away!
+			# Beat 3 (1.25 - 2.45s): Car screams from X=54m -> X=1.2m with rising shake & blinding glare -> IMPACT -> Blackout!
+			if _phase_t >= 0.50 and not _car_horn_fired:
+				_car_horn_fired = true
+				if _car_root:
+					_car_root.visible = true
+					_car_root.position = Vector3(54.0, 2.0, _player.position.z)
+				if _horn_player and DisplayServer.get_name() != "headless" and _horn_player.stream != null:
+					_horn_player.play()
+
+			if _phase_t >= 0.50:
+				var whip_u := clampf((_phase_t - 0.50) / 0.55, 0.0, 1.0)
+				var ease_u := 1.0 - pow(1.0 - whip_u, 3.0)
+				_yaw = lerp_angle(_crash_start_yaw, -PI * 0.5, ease_u)
+				_pitch = lerpf(_crash_start_pitch, -0.02, ease_u)
+
+				var rush_u := clampf((_phase_t - 0.55) / 1.90, 0.0, 1.0)
+				if _car_root:
+					_car_root.position = Vector3(lerpf(54.0, 1.25, pow(rush_u, 1.85)), 2.0, _player.position.z)
+				if _fp_cam:
+					var shake := pow(rush_u, 2.2) * 0.14
+					_fp_cam.h_offset = randf_range(-shake, shake)
+					_fp_cam.v_offset = randf_range(-shake, shake)
 				if _flash_rect:
-					_flash_rect.color.a = clampf((car_u - 0.55) / 0.42, 0.0, 0.95)
-			if _phase_t >= 0.92 and not _car_impact_fired:
+					_flash_rect.color.a = clampf((rush_u - 0.62) / 0.36, 0.0, 0.96)
+
+			if _phase_t >= 2.45 and not _car_impact_fired:
 				_car_impact_fired = true
+				if _fp_cam:
+					_fp_cam.h_offset = 0.0
+					_fp_cam.v_offset = 0.0
 				if _impact_player and DisplayServer.get_name() != "headless" and _impact_player.stream != null:
 					_impact_player.play()
 				if _horn_player:
@@ -865,7 +960,7 @@ func _process(delta: float) -> void:
 				_phase_t = 0.0
 
 		Phase.BLACKOUT_END:
-			if _phase_t >= 0.90:
+			if _phase_t >= 1.05:
 				_finish_prologue_and_enter_act0()
 
 
@@ -875,7 +970,9 @@ func _physics_process(delta: float) -> void:
 	if _phase != Phase.PLAYING_TUTORIAL:
 		return
 
-	# Movement input (WASD + Space + Shift crouch + Ctrl sprint)
+	if _push_box_sfx_cd > 0.0:
+		_push_box_sfx_cd = maxf(_push_box_sfx_cd - delta, 0.0)
+
 	var raw_in := Vector2.ZERO
 	if Input.is_physical_key_pressed(KEY_W) or Input.is_action_pressed("move_forward"):
 		raw_in.y -= 1.0
@@ -916,13 +1013,21 @@ func _physics_process(delta: float) -> void:
 
 	_player.move_and_slide()
 
-	# Also allow gentle walk-push on the Stage 5 box!
-	if _stage >= 4 and _push_box and not _push_box_pushed:
-		var d_box := _player.position.distance_to(_push_box.position)
+	# Stage 5: TRUE MANUAL BOX PUSH (only moves while player actively presses [W] against it or holds [E]!)
+	if _stage >= 4 and _push_box and _push_box.position.z > -73.32:
+		var dx := absf(_player.position.x - _push_box.position.x)
+		var dz := _player.position.z - _push_box.position.z # positive when player is behind the box (+Z side)
+		var near_back := dx <= 1.05 and dz >= 0.45 and dz <= 1.75 and _player.position.y < 0.75
 		if _push_hint_lbl:
-			_push_hint_lbl.visible = (d_box <= 2.45)
-		if d_box <= 1.25 and raw_in.y < -0.5:
-			_try_push_box()
+			_push_hint_lbl.visible = near_back
+		var pushing := near_back and (Input.is_physical_key_pressed(KEY_E) or (dz <= 1.18 and move_dir.z < -0.35))
+		if pushing:
+			_push_box.position.z = maxf(_push_box.position.z - 2.45 * delta, -73.32)
+			if _push_box_sfx_cd <= 0.0:
+				_push_box_sfx_cd = 0.48
+				var am := get_node_or_null("/root/AudioManager")
+				if am and am.has_method("play_sfx_2d"):
+					am.play_sfx_2d("heavy_drag", -6.0, randf_range(0.92, 1.08))
 	elif _push_hint_lbl:
 		_push_hint_lbl.visible = false
 
@@ -943,55 +1048,52 @@ func _advance_tutorial_stages() -> void:
 	var pz := _player.position.z
 	var py := _player.position.y
 
-	# Stage 0 -> Stage 1 (Space parkour)
-	if _stage == 0 and pz <= -8.5:
+	# Stage 0 -> Stage 1 (5-Step Easy Parkour)
+	if _stage == 0 and pz <= -14.5:
 		_stage = 1
-		_checkpoint_pos = Vector3(0.0, 0.15, -11.5)
-		_set_wisp_target(Vector3(0.0, 2.15, -21.0), 9.0, 1.12)
+		_checkpoint_pos = Vector3(0.0, 0.15, -17.5)
+		_set_wisp_target(Vector3(0.0, 2.35, -31.6), 9.5, 1.12)
 		_play_voice_cue("prologue_space")
 
-	# Stage 1 -> Stage 2 (Shift crouch under low beam)
-	elif _stage == 1 and pz <= -19.5 and py >= 0.85:
+	# Stage 1 -> Stage 2 (Long Crouch Tunnel)
+	elif _stage == 1 and pz <= -31.0 and py >= 0.85:
 		_stage = 2
-		_checkpoint_pos = Vector3(0.0, 0.15, -24.2)
-		_set_wisp_target(Vector3(0.0, 0.68, -32.0), 8.5, 1.16)
+		_checkpoint_pos = Vector3(0.0, 0.15, -39.5)
+		_set_wisp_target(Vector3(0.0, 0.72, -51.0), 8.8, 1.16)
 		_play_voice_cue("prologue_shift")
 
-	# Stage 2 -> Stage 3 (Ctrl sprint across wide gap)
-	elif _stage == 2 and pz <= -30.5:
+	# Stage 2 -> Stage 3 (Sprint Jump across 3.2m gap)
+	elif _stage == 2 and pz <= -49.0:
 		_stage = 3
-		_checkpoint_pos = Vector3(0.0, 0.15, -32.0)
+		_checkpoint_pos = Vector3(0.0, 0.15, -51.5)
 		_in_sprint_gap_zone = true
-		_set_wisp_target(Vector3(0.0, 1.45, -39.0), 11.5, 1.22)
+		_set_wisp_target(Vector3(0.0, 1.45, -60.5), 11.5, 1.22)
 		_play_voice_cue("prologue_ctrl")
 
-	# Stage 3 -> Stage 4 (Push box to climb tall wall)
-	elif _stage == 3 and pz <= -37.2:
+	# Stage 3 -> Stage 4 (Manual Push Box to Climb Tall Wall)
+	elif _stage == 3 and pz <= -57.5:
 		_stage = 4
 		_in_sprint_gap_zone = false
-		_checkpoint_pos = Vector3(0.0, 0.15, -38.4)
-		_set_wisp_target(Vector3(0.0, 3.35, -46.8), 9.0, 1.18)
+		_checkpoint_pos = Vector3(0.0, 0.15, -59.0)
+		_set_wisp_target(Vector3(0.0, 3.35, -75.8), 9.0, 1.18)
 		_play_voice_cue("prologue_push_box")
 
-	# Stage 4 -> Stage 5 (Climbed onto upper wall -> Chase the light slowly!)
-	elif _stage == 4 and pz <= -45.2 and py >= 1.85:
+	# Stage 4 -> Stage 5 (Climbed onto upper wall -> Long 38m Chase!)
+	elif _stage == 4 and pz <= -74.2 and py >= 1.85:
 		_stage = 5
-		_checkpoint_pos = Vector3(0.0, 2.15, -46.5)
-		_set_wisp_target(Vector3(0.0, 3.30, -64.5), 4.8, 1.25)
+		_checkpoint_pos = Vector3(0.0, 2.15, -75.5)
+		_set_wisp_target(Vector3(0.0, 3.30, -111.5), 5.2, 1.25)
 
-	# Stage 5 -> Light stops dead -> Player reaches it -> CAR CRASH TWIST!!
-	elif _stage == 5 and pz <= -60.5:
+	# Stage 5 -> Light stops dead -> Player catches up -> 3-Beat 2.45s CAR CRASH TWIST!!
+	elif _stage == 5 and pz <= -107.0:
 		_stage = 6
 		_player.velocity = Vector3.ZERO
 		_crash_start_yaw = _yaw
 		_crash_start_pitch = _pitch
 		_phase = Phase.CAR_CRASH_TWIST
 		_phase_t = 0.0
-		if _car_root:
-			_car_root.visible = true
-			_car_root.position = Vector3(26.0, 2.0, _player.position.z)
-		if _horn_player and DisplayServer.get_name() != "headless" and _horn_player.stream != null:
-			_horn_player.play()
+		_car_horn_fired = false
+		_car_impact_fired = false
 
 
 func _finish_prologue_and_enter_act0() -> void:
@@ -1007,7 +1109,6 @@ func _finish_prologue_and_enter_act0() -> void:
 		_ui_layer.visible = false
 	if _void_env:
 		_void_env.environment = null
-	# Restore restaurant WorldEnvironment cleanly before Act 0 wakes up!
 	if _prev_world_env and is_instance_valid(_prev_world_env) and _prev_env_res != null:
 		_prev_world_env.environment = _prev_env_res
 		_prev_env_res = null
