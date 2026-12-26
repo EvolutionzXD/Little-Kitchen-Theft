@@ -269,6 +269,7 @@ func start_act0() -> void:
 		_paws_rect.offset_bottom = 520.0
 
 	if _mouse and is_instance_valid(_mouse):
+		_mouse.process_mode = Node.PROCESS_MODE_DISABLED
 		_mouse.set_physics_process(false)
 		_mouse.visible = false
 		_fp_cam.global_position = _mouse.global_position + Vector3(0.0, 0.25, 0.0)
@@ -570,6 +571,7 @@ func _finish_act0(skipped: bool) -> void:
 	_enable_scent_trail()
 
 	if _mouse and is_instance_valid(_mouse):
+		_mouse.process_mode = Node.PROCESS_MODE_INHERIT
 		_mouse.visible = true
 		_mouse.set_physics_process(true)
 		if _mouse.camera_rig and _mouse.camera_rig.camera:

@@ -20,6 +20,7 @@ extends Node3D
 signal prologue_finished
 
 const BLUR_SHADER: Shader = preload("res://shaders/ui_blur_dark.gdshader")
+const WATER_SHADER: Shader = preload("res://shaders/limbo_mirror_water.gdshader")
 const ARENA_ORIGIN := Vector3(0.0, 0.0, -240.0)
 const STAND_EYE_Y: float = 1.60
 const CROUCH_EYE_Y: float = 0.84
@@ -52,9 +53,6 @@ var _player: CharacterBody3D = null
 var _player_col: CollisionShape3D = null
 var _player_capsule: CapsuleShape3D = null
 var _fp_cam: Camera3D = null
-var _foot_light: SpotLight3D = null
-var _foot_ring: MeshInstance3D = null
-var _foot_ring_mat: StandardMaterial3D = null
 var _yaw: float = 0.0
 var _pitch: float = 0.0
 var _is_crouching: bool = false
@@ -63,22 +61,22 @@ var _ripple_step_cd: float = 0.0
 var _checkpoint_pos: Vector3 = Vector3(0.0, 0.12, 0.0)
 var _in_sprint_gap_zone: bool = false
 
-# Water Ripples pool
-var _ripples: Array[Dictionary] = []
-var _ripple_torus: TorusMesh = null
+# Mirror-Water Shader & Ripples ring buffer (8 slots, normal-perturbed — NO TorusMesh!)
+var _water_mat: ShaderMaterial = null
+var _ripple_slots: Array[Vector4] = []
+var _ripple_write_idx: int = 0
 
-# Light Orb ("LightWisp") + Distant Heaven Pillar
+# Light Orb ("LightWisp") — clean original glowing sphere
 var _wisp_root: Node3D = null
 var _wisp_mesh: MeshInstance3D = null
-var _wisp_halo: MeshInstance3D = null
 var _wisp_light: OmniLight3D = null
 var _wisp_target: Vector3 = Vector3(0.0, 1.45, -4.0)
 var _wisp_speed: float = 8.5
 var _wisp_bob_t: float = 0.0
 var _wisp_trail_timer: float = 0.0
+var _wisp_idle_trail_timer: float = 0.0
 var _zigzag_idx: int = 0
 var _zigzag_pts: Array[Vector3] = []
-var _heaven_pillar: Node3D = null
 
 # Stage progression (0=WASD, 1=Space, 2=Shift, 3=Ctrl, 4=PushBox, 5=FinalChase, 6=Stopped)
 var _stage: int = 0
@@ -87,10 +85,11 @@ var _push_box_sliding: bool = false
 var _push_hint_lbl: Label = null
 var _edge_mat: StandardMaterial3D = null
 
-# Fireflies (ambient parallax + orb trail)
+# Fireflies (ambient parallax + fine dense orb trail)
 var _ambient_flies: Array[Dictionary] = []
 var _trail_flies: Array[Dictionary] = []
 var _fly_sphere_mesh: SphereMesh = null
+var _trail_sphere_mesh: SphereMesh = null
 
 # Kinematic Vintage Sedan Car Twist (real velocity & acceleration!)
 var _car_root: Node3D = null
@@ -118,6 +117,10 @@ var _skip_lbl: Label = null
 var _beep_player: AudioStreamPlayer = null
 var _horn_player: AudioStreamPlayer = null
 var _impact_player: AudioStreamPlayer = null
+var _water_step_players: Array[AudioStreamPlayer] = []
+var _water_land_player: AudioStreamPlayer = null
+var _ambient_bgm_player: AudioStreamPlayer = null
+var _last_step_idx: int = -1
 var _void_env: WorldEnvironment = null
 var _prev_world_env: WorldEnvironment = null
 var _prev_env_res: Environment = null
@@ -129,17 +132,14 @@ func bind_voice(voice_sys: Node) -> void:
 
 func _ready() -> void:
 	position = ARENA_ORIGIN
-	_ripple_torus = TorusMesh.new()
-	_ripple_torus.inner_radius = 0.88
-	_ripple_torus.outer_radius = 1.00
-	_ripple_torus.rings = 28
-	_ripple_torus.ring_segments = 8
+	_ripple_slots.clear()
+	for _i in 8:
+		_ripple_slots.append(Vector4(0.0, 0.0, 99.0, 0.0))
 
 	_build_audio_players()
 	_build_limbo_water_world()
 	_build_player()
 	_build_light_orb()
-	_build_distant_heaven_pillar()
 	_build_ambient_fireflies()
 	_build_kinematic_sedan()
 	_build_minimalist_ui()
@@ -171,11 +171,15 @@ func start_prologue() -> void:
 		_fp_cam.current = true
 		_fp_cam.h_offset = 0.0
 		_fp_cam.v_offset = 0.0
-	if _foot_light:
-		_foot_light.light_energy = 0.0
-	if _foot_ring_mat:
-		_foot_ring_mat.albedo_color.a = 0.0
-		_foot_ring_mat.emission_energy_multiplier = 0.0
+	for i in _ripple_slots.size():
+		_ripple_slots[i] = Vector4(0.0, 0.0, 99.0, 0.0)
+	if _water_mat:
+		_water_mat.set_shader_parameter("ripples", _ripple_slots)
+		_water_mat.set_shader_parameter("orb_intensity", 0.0)
+		_water_mat.set_shader_parameter("car_intensity", 0.0)
+	if _ambient_bgm_player and DisplayServer.get_name() != "headless" and _ambient_bgm_player.stream != null:
+		_ambient_bgm_player.volume_db = -36.0
+		_ambient_bgm_player.play()
 	for f: Dictionary in _ambient_flies:
 		var fn := f["node"] as MeshInstance3D
 		if is_instance_valid(fn):
@@ -246,6 +250,57 @@ func _build_audio_players() -> void:
 	_impact_player.stream = _load_audio_safe("res://assets/audio/sfx/heavy_throw_impact.ogg")
 	add_child(_impact_player)
 
+	_water_step_players.clear()
+	for i in range(1, 4):
+		var wsp := AudioStreamPlayer.new()
+		wsp.name = "PrologueWaterStep_%d" % i
+		wsp.bus = &"SFX"
+		wsp.volume_db = -4.5
+		wsp.stream = _load_audio_safe("res://assets/audio/sfx/prologue_water_step_%d.wav" % i)
+		add_child(wsp)
+		_water_step_players.append(wsp)
+
+	_water_land_player = AudioStreamPlayer.new()
+	_water_land_player.name = "PrologueWaterLand"
+	_water_land_player.bus = &"SFX"
+	_water_land_player.volume_db = -2.0
+	_water_land_player.stream = _load_audio_safe("res://assets/audio/sfx/prologue_water_land.wav")
+	add_child(_water_land_player)
+
+	_ambient_bgm_player = AudioStreamPlayer.new()
+	_ambient_bgm_player.name = "PrologueLimboAmbient"
+	_ambient_bgm_player.bus = &"BGM"
+	_ambient_bgm_player.volume_db = -36.0
+	var bgm_stream := _load_audio_safe("res://assets/audio/bgm/prologue_limbo_ambient.wav")
+	if bgm_stream is AudioStreamWAV:
+		var wav := bgm_stream as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		if wav.loop_end <= 0 and wav.mix_rate > 0:
+			wav.loop_end = int(24.0 * float(wav.mix_rate))
+	_ambient_bgm_player.stream = bgm_stream
+	add_child(_ambient_bgm_player)
+
+
+func _play_water_step(heavy: bool = false) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if heavy:
+		if _water_land_player and _water_land_player.stream != null:
+			_water_land_player.pitch_scale = randf_range(0.92, 1.06)
+			_water_land_player.play()
+		return
+	if _water_step_players.is_empty():
+		return
+	var idx := randi() % _water_step_players.size()
+	if idx == _last_step_idx and _water_step_players.size() > 1:
+		idx = (idx + 1) % _water_step_players.size()
+	_last_step_idx = idx
+	var p := _water_step_players[idx]
+	if p and p.stream != null:
+		p.pitch_scale = randf_range(0.92, 1.08)
+		p.play()
+
 
 func _load_audio_safe(res_path: String) -> AudioStream:
 	if ResourceLoader.exists(res_path):
@@ -308,10 +363,14 @@ func _build_limbo_water_world() -> void:
 	env.background_color = Color(0.004, 0.005, 0.009, 1.0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.015, 0.018, 0.028, 1.0)
-	env.ambient_light_energy = 0.14
+	env.ambient_light_energy = 0.10
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.008, 0.010, 0.018, 1.0)
-	env.fog_density = 0.018
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = Color(0.004, 0.005, 0.009, 1.0)
+	env.fog_density = 1.0
+	env.fog_depth_begin = 3.2
+	env.fog_depth_end = 18.5
+	env.fog_depth_curve = 1.15
 	env.glow_enabled = true
 	env.glow_intensity = 0.85
 	env.glow_bloom = 0.30
@@ -319,18 +378,19 @@ func _build_limbo_water_world() -> void:
 	add_child(_void_env)
 
 	_edge_mat = StandardMaterial3D.new()
-	_edge_mat.albedo_color = Color(0.86, 0.78, 0.54, 0.62)
+	_edge_mat.albedo_color = Color(0.86, 0.78, 0.54, 0.56)
 	_edge_mat.emission_enabled = true
 	_edge_mat.emission = Color(0.90, 0.80, 0.52)
-	_edge_mat.emission_energy_multiplier = 0.36
+	_edge_mat.emission_energy_multiplier = 0.32
 	_edge_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
-	# Mirror-like dark Limbo water material (subtle glossy specular catching fireflies & Light Orb!)
-	var mat_water := StandardMaterial3D.new()
-	mat_water.albedo_color = Color(0.014, 0.018, 0.026, 1.0)
-	mat_water.roughness = 0.07
-	mat_water.metallic = 0.28
-	mat_water.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	# Pure obsidian black mirror-water shader with planar light reflection & physical normal-perturbed ripples!
+	_water_mat = ShaderMaterial.new()
+	_water_mat.shader = WATER_SHADER
+	_water_mat.set_shader_parameter("ripples", _ripple_slots)
+	_water_mat.set_shader_parameter("orb_intensity", 0.0)
+	_water_mat.set_shader_parameter("car_intensity", 0.0)
+	var mat_water: Material = _water_mat
 
 	# Pure pitch-black obsidian stone blocks rising straight out of the water
 	var mat_monolith := _make_dark_mat(Color(0.015, 0.015, 0.020), 0.88, 0.04)
@@ -471,33 +531,6 @@ func _build_player() -> void:
 	_fp_cam.position = Vector3(0.0, STAND_EYE_Y, 0.0)
 	_player.add_child(_fp_cam)
 
-	_foot_light = SpotLight3D.new()
-	_foot_light.position = Vector3(0.0, 2.35, 0.0)
-	_foot_light.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	_foot_light.light_color = Color(1.0, 0.92, 0.72)
-	_foot_light.light_energy = 2.6
-	_foot_light.spot_range = 6.5
-	_foot_light.spot_angle = 46.0
-	_foot_light.spot_attenuation = 1.35
-	_player.add_child(_foot_light)
-
-	_foot_ring = MeshInstance3D.new()
-	var rcyl := CylinderMesh.new()
-	rcyl.top_radius = 0.92
-	rcyl.bottom_radius = 0.92
-	rcyl.height = 0.015
-	rcyl.radial_segments = 24
-	_foot_ring.mesh = rcyl
-	_foot_ring.position = Vector3(0.0, 0.02, 0.0)
-	_foot_ring_mat = StandardMaterial3D.new()
-	_foot_ring_mat.albedo_color = Color(1.0, 0.90, 0.62, 0.15)
-	_foot_ring_mat.emission_enabled = true
-	_foot_ring_mat.emission = Color(1.0, 0.88, 0.56)
-	_foot_ring_mat.emission_energy_multiplier = 0.50
-	_foot_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_foot_ring.material_override = _foot_ring_mat
-	_player.add_child(_foot_ring)
-
 
 func _build_light_orb() -> void:
 	_wisp_root = Node3D.new()
@@ -519,118 +552,30 @@ func _build_light_orb() -> void:
 	wmat.emission = Color(1.0, 0.92, 0.62)
 	wmat.emission_energy_multiplier = 3.6
 	wmat.roughness = 0.10
+	wmat.fog_enabled = false
 	_wisp_mesh.material_override = wmat
 	_wisp_root.add_child(_wisp_mesh)
-
-	# Soft celestial outer halo ring around the guiding orb
-	_wisp_halo = MeshInstance3D.new()
-	var htor := TorusMesh.new()
-	htor.inner_radius = 0.36
-	htor.outer_radius = 0.42
-	htor.rings = 24
-	htor.ring_segments = 8
-	_wisp_halo.mesh = htor
-	var hmat := StandardMaterial3D.new()
-	hmat.albedo_color = Color(1.0, 0.95, 0.78, 0.42)
-	hmat.emission_enabled = true
-	hmat.emission = Color(1.0, 0.92, 0.65)
-	hmat.emission_energy_multiplier = 1.8
-	hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_wisp_halo.material_override = hmat
-	_wisp_root.add_child(_wisp_halo)
-
-	# Delicate thin celestial shaft shining down from above onto the orb
-	var shaft := MeshInstance3D.new()
-	var scyl := CylinderMesh.new()
-	scyl.top_radius = 0.06
-	scyl.bottom_radius = 0.55
-	scyl.height = 14.0
-	scyl.radial_segments = 14
-	shaft.mesh = scyl
-	shaft.position = Vector3(0.0, 6.8, 0.0)
-	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(1.0, 0.95, 0.78, 0.07)
-	smat.emission_enabled = true
-	smat.emission = Color(1.0, 0.92, 0.68)
-	smat.emission_energy_multiplier = 1.2
-	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	shaft.material_override = smat
-	_wisp_root.add_child(shaft)
 
 	_wisp_light = OmniLight3D.new()
 	_wisp_light.light_color = Color(1.0, 0.92, 0.66)
 	_wisp_light.light_energy = 3.8
-	_wisp_light.omni_range = 11.5
-	_wisp_light.omni_attenuation = 1.25
+	_wisp_light.omni_range = 12.5
+	_wisp_light.omni_attenuation = 1.2
 	_wisp_root.add_child(_wisp_light)
-
-
-func _build_distant_heaven_pillar() -> void:
-	## Pure environmental storytelling (ZERO text!): a serene towering pillar of warm white-gold
-	## light descending from the sky far down the Limbo horizon at Z = -114m.
-	_heaven_pillar = Node3D.new()
-	_heaven_pillar.name = "DistantHeavenPillar"
-	_heaven_pillar.position = Vector3(0.0, 2.0, -114.0)
-	add_child(_heaven_pillar)
-
-	# Inner bright celestial core beam
-	var core := MeshInstance3D.new()
-	var ccyl := CylinderMesh.new()
-	ccyl.top_radius = 1.6
-	ccyl.bottom_radius = 2.6
-	ccyl.height = 46.0
-	ccyl.radial_segments = 20
-	core.mesh = ccyl
-	core.position = Vector3(0.0, 23.0, 0.0)
-	var cmat := StandardMaterial3D.new()
-	cmat.albedo_color = Color(1.0, 0.97, 0.86, 0.22)
-	cmat.emission_enabled = true
-	cmat.emission = Color(1.0, 0.96, 0.82)
-	cmat.emission_energy_multiplier = 3.2
-	cmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	cmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	cmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	cmat.fog_enabled = false
-	core.material_override = cmat
-	_heaven_pillar.add_child(core)
-
-	# Outer wide ethereal aura cone
-	var aura := MeshInstance3D.new()
-	var acyl := CylinderMesh.new()
-	acyl.top_radius = 3.2
-	acyl.bottom_radius = 6.2
-	acyl.height = 46.0
-	acyl.radial_segments = 20
-	aura.mesh = acyl
-	aura.position = Vector3(0.0, 23.0, 0.0)
-	var amat := StandardMaterial3D.new()
-	amat.albedo_color = Color(1.0, 0.93, 0.72, 0.08)
-	amat.emission_enabled = true
-	amat.emission = Color(1.0, 0.90, 0.64)
-	amat.emission_energy_multiplier = 1.6
-	amat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	amat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	amat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	amat.fog_enabled = false
-	aura.material_override = amat
-	_heaven_pillar.add_child(aura)
-
-	var hlight := OmniLight3D.new()
-	hlight.position = Vector3(0.0, 4.0, 0.0)
-	hlight.light_color = Color(1.0, 0.95, 0.80)
-	hlight.light_energy = 5.0
-	hlight.omni_range = 24.0
-	_heaven_pillar.add_child(hlight)
 
 
 func _build_ambient_fireflies() -> void:
 	_fly_sphere_mesh = SphereMesh.new()
-	_fly_sphere_mesh.radius = 0.042
-	_fly_sphere_mesh.height = 0.084
+	_fly_sphere_mesh.radius = 0.036
+	_fly_sphere_mesh.height = 0.072
 	_fly_sphere_mesh.radial_segments = 6
 	_fly_sphere_mesh.rings = 4
+
+	_trail_sphere_mesh = SphereMesh.new()
+	_trail_sphere_mesh.radius = 0.016
+	_trail_sphere_mesh.height = 0.032
+	_trail_sphere_mesh.radial_segments = 6
+	_trail_sphere_mesh.rings = 4
 
 	for i in 170:
 		var mi := MeshInstance3D.new()
@@ -659,72 +604,63 @@ func _build_ambient_fireflies() -> void:
 		})
 
 
-func _spawn_water_ripple(world_xz: Vector3, water_y: float, max_radius: float = 2.1, alpha_peak: float = 0.62) -> void:
-	if _ripples.size() >= 28 or _ripple_torus == null:
+func _spawn_water_ripple(local_xz: Vector3, _water_y: float = 0.0, _max_radius: float = 2.0, strength: float = 0.95) -> void:
+	if _ripple_slots.is_empty():
 		return
-	var mi := MeshInstance3D.new()
-	mi.mesh = _ripple_torus
-	mi.position = Vector3(world_xz.x, water_y + 0.018, world_xz.z)
-	mi.scale = Vector3(0.24, 0.08, 0.24)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.95, 0.88, 0.68, alpha_peak)
-	mat.emission_enabled = true
-	mat.emission = Color(0.96, 0.86, 0.58)
-	mat.emission_energy_multiplier = 0.72
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mi.material_override = mat
-	add_child(mi)
-	_ripples.append({
-		"node": mi,
-		"mat": mat,
-		"t": 0.0,
-		"dur": 1.15,
-		"max_r": max_radius,
-		"alpha": alpha_peak,
-	})
+	var wp := global_position + local_xz
+	_ripple_slots[_ripple_write_idx] = Vector4(wp.x, wp.z, 0.0, clampf(strength, 0.25, 1.5))
+	_ripple_write_idx = (_ripple_write_idx + 1) % _ripple_slots.size()
+	if _water_mat:
+		_water_mat.set_shader_parameter("ripples", _ripple_slots)
 
 
 func _update_ripples(delta: float) -> void:
-	for i in range(_ripples.size() - 1, -1, -1):
-		var r: Dictionary = _ripples[i]
-		var n := r["node"] as MeshInstance3D
-		if not is_instance_valid(n):
-			_ripples.remove_at(i)
-			continue
-		r["t"] = float(r["t"]) + delta
-		var u := clampf(float(r["t"]) / float(r["dur"]), 0.0, 1.0)
-		var ease_u := 1.0 - pow(1.0 - u, 2.2)
-		var rad := lerpf(0.24, float(r["max_r"]), ease_u)
-		n.scale = Vector3(rad, 0.06, rad)
-		var mat := r["mat"] as StandardMaterial3D
-		if mat:
-			mat.albedo_color.a = float(r["alpha"]) * (1.0 - u)
-		if u >= 1.0:
-			n.queue_free()
-			_ripples.remove_at(i)
+	if _water_mat == null:
+		return
+	for i in _ripple_slots.size():
+		var r := _ripple_slots[i]
+		if r.w > 0.001 and r.z < 3.0:
+			r.z += delta
+			if r.z >= 2.6:
+				r.w = 0.0
+			_ripple_slots[i] = r
+	_water_mat.set_shader_parameter("ripples", _ripple_slots)
+	if _wisp_root and _wisp_root.visible:
+		_water_mat.set_shader_parameter("orb_pos", _wisp_root.global_position)
+		_water_mat.set_shader_parameter("orb_intensity", 1.15)
+	else:
+		_water_mat.set_shader_parameter("orb_intensity", 0.0)
+	if _car_root and _car_root.visible:
+		_water_mat.set_shader_parameter("car_pos", _car_root.global_position + Vector3(-2.3, 0.65, 0.0))
+		_water_mat.set_shader_parameter("car_intensity", 2.4)
+	else:
+		_water_mat.set_shader_parameter("car_intensity", 0.0)
 
 
 func _spawn_wisp_trail_firefly(origin: Vector3) -> void:
-	if _trail_flies.size() >= 56:
+	if _trail_flies.size() >= 220 or _trail_sphere_mesh == null:
 		return
 	var mi := MeshInstance3D.new()
-	mi.mesh = _fly_sphere_mesh
+	mi.mesh = _trail_sphere_mesh
 	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = Color(1.0, 0.92, 0.56, 0.92)
+	fmat.albedo_color = Color(1.0, 0.94, 0.62, 0.90)
 	fmat.emission_enabled = true
-	fmat.emission = Color(1.0, 0.88, 0.48)
-	fmat.emission_energy_multiplier = 2.8
+	fmat.emission = Color(1.0, 0.90, 0.54)
+	fmat.emission_energy_multiplier = 2.6
 	fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fmat.fog_enabled = false
 	mi.material_override = fmat
-	mi.position = origin + Vector3(randf_range(-0.14, 0.14), randf_range(-0.14, 0.14), randf_range(-0.14, 0.14))
-	mi.scale = Vector3.ONE * randf_range(0.65, 1.15)
+	mi.position = origin + Vector3(randf_range(-0.055, 0.055), randf_range(-0.055, 0.055), randf_range(-0.055, 0.055))
+	var sc := randf_range(0.55, 0.95)
+	mi.scale = Vector3.ONE * sc
 	add_child(mi)
 	_trail_flies.append({
 		"node": mi,
 		"mat": fmat,
-		"vel": Vector3(randf_range(-0.22, 0.22), randf_range(0.18, 0.48), randf_range(-0.22, 0.22)),
+		"base_scale": sc,
+		"vel": Vector3(randf_range(-0.045, 0.045), randf_range(0.02, 0.09), randf_range(-0.045, 0.045)),
 		"t": 0.0,
-		"dur": randf_range(1.6, 2.4),
+		"dur": randf_range(1.15, 1.85),
 	})
 
 
@@ -1104,45 +1040,52 @@ func _try_push_box_short_step() -> void:
 		var am := get_node_or_null("/root/AudioManager")
 		if am and am.has_method("play_sfx_2d"):
 			am.play_sfx_2d("heavy_drag", -4.5, randf_range(0.94, 1.08))
-		_spawn_water_ripple(_push_box.position, 0.0, 2.5, 0.55)
+		_spawn_water_ripple(_push_box.position, 0.0, 2.5, 1.15)
+		_play_water_step(true)
 		var tw := create_tween()
 		tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tw.tween_property(_push_box, "position:z", next_z, 0.28)
 		tw.tween_callback(func():
 			_push_box_sliding = false
 			if _push_box:
-				_spawn_water_ripple(_push_box.position, 0.0, 2.2, 0.45)
+				_spawn_water_ripple(_push_box.position, 0.0, 2.2, 0.90)
 		)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not _active or _finished:
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
+	var vp := get_viewport()
+	if event is InputEventKey:
 		var k := event as InputEventKey
-		if k.physical_keycode == KEY_F8:
-			var vp := get_viewport()
+		if k.pressed and not k.echo:
+			if k.physical_keycode == KEY_F8:
+				if vp:
+					vp.set_input_as_handled()
+				_finish_prologue_and_enter_act0()
+				return
+			if _phase == Phase.PLAYING_TUTORIAL and k.physical_keycode == KEY_E:
+				if vp:
+					vp.set_input_as_handled()
+				_try_push_box_short_step()
+				return
+		# Swallow all non-Escape keys so ZERO input leaks to Act 0 / Kitchen / Debug keys!
+		if k.physical_keycode != KEY_ESCAPE:
 			if vp:
 				vp.set_input_as_handled()
-			_finish_prologue_and_enter_act0()
-			return
-		# Block stray gameplay/debug keys during locked cutscene beats (AGENTS.md)
-		if _phase != Phase.PLAYING_TUTORIAL:
-			var vp_lock := get_viewport()
-			if vp_lock:
-				vp_lock.set_input_as_handled()
-			return
-		if k.physical_keycode == KEY_E:
-			_try_push_box_short_step()
-			return
+		return
 	if _phase == Phase.PLAYING_TUTORIAL or _phase == Phase.ZIGZAG_SHOW or _phase == Phase.MISSION_INTRO:
 		if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			var mm := event as InputEventMouseMotion
 			_yaw = wrapf(_yaw - mm.relative.x * 0.0024, -PI, PI)
 			_pitch = clampf(_pitch - mm.relative.y * 0.0024, deg_to_rad(-65.0), deg_to_rad(65.0))
+			if vp:
+				vp.set_input_as_handled()
 		elif event is InputEventMouseButton and event.pressed and _phase == Phase.PLAYING_TUTORIAL:
 			if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 				Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+			if vp:
+				vp.set_input_as_handled()
 
 
 func _set_wisp_target(new_target: Vector3, speed: float = 8.5, beep_pitch: float = 1.0) -> void:
@@ -1187,8 +1130,9 @@ func _update_fireflies(delta: float) -> void:
 		tn.position += (tf["vel"] as Vector3) * delta
 		var tmat := tf["mat"] as StandardMaterial3D
 		if tmat:
-			tmat.albedo_color.a = 0.90 * (1.0 - u)
-		tn.scale = Vector3.ONE * lerpf(1.0, 0.15, u)
+			tmat.albedo_color.a = 0.88 * (1.0 - u)
+		var bs := float(tf.get("base_scale", 0.75))
+		tn.scale = Vector3.ONE * lerpf(bs, 0.10, u)
 		if u >= 1.0:
 			tn.queue_free()
 			_trail_flies.remove_at(i)
@@ -1197,9 +1141,6 @@ func _update_fireflies(delta: float) -> void:
 func _update_wisp(delta: float) -> void:
 	if _wisp_root == null or not _wisp_root.visible:
 		return
-	if _wisp_halo:
-		_wisp_halo.rotation.y += delta * 1.6
-		_wisp_halo.rotation.x = sin(_wisp_bob_t * 1.4) * 0.35
 	var cur := _wisp_root.position
 	var to_t := _wisp_target - cur
 	var dist := to_t.length()
@@ -1220,12 +1161,17 @@ func _update_wisp(delta: float) -> void:
 				_wisp_mesh.look_at(_wisp_root.global_position + dir, Vector3.UP)
 		_wisp_trail_timer -= delta
 		if _wisp_trail_timer <= 0.0:
-			_wisp_trail_timer = 0.06
-			_spawn_wisp_trail_firefly(_wisp_root.position)
+			_wisp_trail_timer = 0.022
+			for _k in 2:
+				_spawn_wisp_trail_firefly(_wisp_root.position)
 	else:
 		_wisp_root.position.y = _wisp_target.y + sin(_wisp_bob_t * 3.2) * 0.09
 		if _wisp_mesh:
 			_wisp_mesh.scale = _wisp_mesh.scale.lerp(Vector3.ONE, minf(delta * 10.0, 1.0))
+		_wisp_idle_trail_timer -= delta
+		if _wisp_idle_trail_timer <= 0.0:
+			_wisp_idle_trail_timer = 0.085
+			_spawn_wisp_trail_firefly(_wisp_root.position)
 
 
 func _process(delta: float) -> void:
@@ -1239,14 +1185,13 @@ func _process(delta: float) -> void:
 	if _fp_cam:
 		_fp_cam.rotation = Vector3(_pitch, _yaw, 0.0)
 
+	# Smoothly fade in aimless Limbo ambient BGM during opening (stays active until crash!)
+	if _ambient_bgm_player and _ambient_bgm_player.playing and _phase != Phase.BLACKOUT_END:
+		var target_db := -10.5
+		_ambient_bgm_player.volume_db = lerpf(_ambient_bgm_player.volume_db, target_db, minf(delta * 0.9, 1.0))
+
 	match _phase:
 		Phase.FIREFLY_AWAKEN:
-			var foot_u := clampf((_phase_t - 0.85) / 1.85, 0.0, 1.0)
-			if _foot_light:
-				_foot_light.light_energy = 2.6 * foot_u
-			if _foot_ring_mat:
-				_foot_ring_mat.albedo_color.a = 0.15 * foot_u
-				_foot_ring_mat.emission_energy_multiplier = 0.50 * foot_u
 			if _phase_t >= 3.40:
 				_phase = Phase.VOICE_CHECK
 				_phase_t = 0.0
@@ -1338,6 +1283,8 @@ func _process(delta: float) -> void:
 						_impact_player.play()
 					if _horn_player:
 						_horn_player.stop()
+					if _ambient_bgm_player:
+						_ambient_bgm_player.stop()
 					if _flash_rect:
 						_flash_rect.color.a = 0.0
 					if _black_curtain:
@@ -1412,15 +1359,17 @@ func _physics_process(delta: float) -> void:
 
 	_player.move_and_slide()
 
-	# Spawn luminous water ripples on every step & landing on the Limbo water!
+	# Spawn physical mirror-water ripples & echoing shallow-water footsteps!
 	var on_floor_now := _player.is_on_floor()
 	var on_water := _is_standing_on_water()
 	var water_y := 2.01 if _player.position.y > 1.2 else 0.0
 	if not _was_on_floor and on_floor_now and on_water:
-		_spawn_water_ripple(_player.position, water_y, 2.7, 0.72)
+		_spawn_water_ripple(_player.position, water_y, 2.7, 1.40)
+		_play_water_step(true)
 	elif on_water and Vector2(_player.velocity.x, _player.velocity.z).length() > 0.6 and _ripple_step_cd <= 0.0:
 		_ripple_step_cd = 0.28 if want_sprint else 0.42
-		_spawn_water_ripple(_player.position, water_y, 1.95 if want_sprint else 1.55, 0.54)
+		_spawn_water_ripple(_player.position, water_y, 1.95 if want_sprint else 1.55, 1.12 if want_sprint else 0.88)
+		_play_water_step(false)
 	_was_on_floor = on_floor_now
 
 	# Stage 5: Show "[E] Đẩy hộp" prompt ONLY (NO [W] auto-push!)
@@ -1512,6 +1461,8 @@ func _finish_prologue_and_enter_act0() -> void:
 	if _prev_world_env and is_instance_valid(_prev_world_env) and _prev_env_res != null:
 		_prev_world_env.environment = _prev_env_res
 		_prev_env_res = null
+	if _ambient_bgm_player and is_instance_valid(_ambient_bgm_player):
+		_ambient_bgm_player.stop()
 	prologue_finished.emit()
 	queue_free()
 
@@ -1520,7 +1471,12 @@ func _exit_tree() -> void:
 	if _prev_world_env and is_instance_valid(_prev_world_env) and _prev_env_res != null:
 		_prev_world_env.environment = _prev_env_res
 		_prev_env_res = null
-	for ap: AudioStreamPlayer in [_beep_player, _horn_player, _impact_player]:
+	for ap: AudioStreamPlayer in [_beep_player, _horn_player, _impact_player, _water_land_player, _ambient_bgm_player]:
 		if ap and is_instance_valid(ap):
 			ap.stop()
 			ap.stream = null
+	for wsp: AudioStreamPlayer in _water_step_players:
+		if wsp and is_instance_valid(wsp):
+			wsp.stop()
+			wsp.stream = null
+	_water_step_players.clear()

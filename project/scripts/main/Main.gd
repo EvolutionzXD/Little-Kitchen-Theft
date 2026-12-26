@@ -898,27 +898,19 @@ func _setup_menus_and_settings() -> void:
 				_active_prologue = pro
 				if pro.has_method("bind_voice"):
 					pro.call("bind_voice", _subconscious_voice)
-				if mouse_player:
-					mouse_player.process_mode = Node.PROCESS_MODE_DISABLED
-				if chef_ai:
-					chef_ai.set_ai_active(false)
-					chef_ai.process_mode = Node.PROCESS_MODE_DISABLED
-				if _alley_intro and is_instance_valid(_alley_intro):
-					_alley_intro.process_mode = Node.PROCESS_MODE_DISABLED
+				_set_main_world_frozen_for_prologue(true)
 				pro.connect("prologue_finished", func():
 					_active_prologue = null
+					_set_main_world_frozen_for_prologue(false)
 					if mouse_player:
-						mouse_player.process_mode = Node.PROCESS_MODE_INHERIT
 						if mouse_player.has_method("teleport_safely"):
 							mouse_player.teleport_safely(_initial_mouse_spawn, -PI * 0.5)
 						else:
 							mouse_player.global_position = _initial_mouse_spawn
 					if chef_ai:
-						chef_ai.process_mode = Node.PROCESS_MODE_INHERIT
 						# Keep Chef AI strictly OFF during Act 0 (AlleyIntroSequence enables it when Mouse enters Act 1!)
 						chef_ai.set_ai_active(false)
 					if _alley_intro and is_instance_valid(_alley_intro):
-						_alley_intro.process_mode = Node.PROCESS_MODE_INHERIT
 						if _alley_intro.has_method("reset_intro"):
 							_alley_intro.reset_intro()
 					if _act0_intro and _act0_intro.has_method("start_act0"):
@@ -1143,7 +1135,38 @@ func _setup_debug_tools() -> void:
 	add_child(_debug_vision_drawer)
 
 
+func _set_main_world_frozen_for_prologue(frozen: bool) -> void:
+	## Completely isolates Act 0 / Act 1 world, props, pebbles, controls & audio during Prologue.
+	var mode := Node.PROCESS_MODE_DISABLED if frozen else Node.PROCESS_MODE_INHERIT
+	if mouse_player and is_instance_valid(mouse_player):
+		mouse_player.process_mode = mode
+		mouse_player.visible = not frozen
+	if chef_ai and is_instance_valid(chef_ai):
+		if frozen:
+			chef_ai.set_ai_active(false)
+		chef_ai.process_mode = mode
+	if kitchen_level and is_instance_valid(kitchen_level):
+		kitchen_level.process_mode = mode
+	if _alley_intro and is_instance_valid(_alley_intro):
+		if frozen and _alley_intro.has_method("_set_alley_crickets_active"):
+			_alley_intro.call("_set_alley_crickets_active", false)
+		_alley_intro.process_mode = mode
+	if chef_suspicion and is_instance_valid(chef_suspicion):
+		chef_suspicion.process_mode = mode
+	if _oob_deadzone and is_instance_valid(_oob_deadzone):
+		_oob_deadzone.process_mode = mode
+	if mouse_sense_ui and is_instance_valid(mouse_sense_ui):
+		mouse_sense_ui.process_mode = mode
+		mouse_sense_ui.visible = not frozen
+	for child in get_children():
+		var cname := str(child.name)
+		if cname.begins_with("AlleyPebble_") or cname.begins_with("BananaPeel_"):
+			child.process_mode = mode
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if is_instance_valid(_active_prologue):
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_F2:
 			_set_debug_overview_camera(not _debug_cam_active)
