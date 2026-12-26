@@ -390,40 +390,40 @@ func _build_limbo_water_world() -> void:
 	_void_env = WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	# Warm Parisian Espresso-Sepia Noir palette (100% unified with Act 0, Act 1 & Act 2!)
-	env.background_color = Color(0.026, 0.020, 0.015, 1.0)
+	# Cozy Midnight Parisian Cartoon-Noir sky (100% matched to Act 0's alley night palette!)
+	env.background_color = Color(0.055, 0.058, 0.095, 1.0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.11, 0.088, 0.065, 1.0)
-	env.ambient_light_energy = 0.34
-	# Cinematic ACES Filmic tonemapping + SSAO contact shadows
+	env.ambient_light_color = Color(0.22, 0.20, 0.24, 1.0)
+	env.ambient_light_energy = 0.62
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.06
+	env.tonemap_exposure = 1.08
 	env.ssao_enabled = true
-	env.ssao_radius = 1.15
-	env.ssao_intensity = 1.5
-	# Warm Sepia Depth Mist so distant fences & crates emerge smoothly as you walk close
+	env.ssao_radius = 1.0
+	env.ssao_intensity = 1.25
+	# Gentle Parisian midnight distance haze (crisp & readable — NO muddy horror fog!)
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color(0.062, 0.048, 0.034, 1.0)
+	env.fog_light_color = Color(0.068, 0.064, 0.098, 1.0)
 	env.fog_light_energy = 1.0
-	env.fog_density = 1.0
-	env.fog_depth_begin = 2.8
-	env.fog_depth_end = 19.5
+	env.fog_density = 0.85
+	env.fog_depth_begin = 18.0
+	env.fog_depth_end = 60.0
 	env.fog_depth_curve = 1.1
-	# Forward+ Volumetric Fog in warm Parisian espresso-sepia for Orb & Headlight beams!
-	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.065
-	env.volumetric_fog_albedo = Color(0.24, 0.19, 0.13)
-	env.volumetric_fog_emission = Color(0.028, 0.021, 0.013)
-	env.volumetric_fog_anisotropy = 0.68
-	env.volumetric_fog_length = 28.0
-	# Controlled HDR Bloom
+	env.volumetric_fog_enabled = false
 	env.glow_enabled = true
-	env.glow_hdr_threshold = 1.1
-	env.glow_intensity = 0.55
-	env.glow_bloom = 0.12
+	env.glow_hdr_threshold = 1.15
+	env.glow_intensity = 0.48
+	env.glow_bloom = 0.10
 	_void_env.environment = env
 	add_child(_void_env)
+
+	# Soft Parisian moonlight key light for crisp cartoon-noir 3D shading
+	var moon := DirectionalLight3D.new()
+	moon.name = "ParisMoonlight"
+	moon.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
+	moon.light_color = Color(0.76, 0.82, 0.96)
+	moon.light_energy = 0.45
+	add_child(moon)
 
 	# 1. Rain-Wet Parisian Cobblestone Street + Mirror Puddle Shader
 	var road_tex := _load_tex_safe("res://assets/textures/limbo_paris_road.png")
@@ -474,32 +474,148 @@ func _build_limbo_water_world() -> void:
 	# Vast Lower Rain-Wet Parisian Street BEFORE the Infinite Light Rift (Z: +20.0 -> -53.8, width 160m)
 	_add_solid_block(Vector3(0.0, -0.25, -16.9), Vector3(160.0, 0.5, 73.8), _water_mat)
 
-	# INFINITE WARM GOLDEN-CREAM BLINDING LIGHT RIFT (Z: -53.8 -> -57.0, 220m wide, NO edge lines!)
-	var rift_mat := StandardMaterial3D.new()
-	rift_mat.albedo_color = Color(1.0, 0.94, 0.78, 1.0)
-	rift_mat.emission_enabled = true
-	rift_mat.emission = Color(1.0, 0.92, 0.72)
-	rift_mat.emission_energy_multiplier = 7.5
-	rift_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	rift_mat.fog_enabled = false
-	var rift_visual := MeshInstance3D.new()
-	var rift_bm := BoxMesh.new()
-	rift_bm.size = Vector3(220.0, 0.08, 3.22)
-	rift_visual.mesh = rift_bm
-	rift_visual.position = Vector3(0.0, -0.18, -55.4)
-	rift_visual.material_override = rift_mat
-	add_child(rift_visual)
+	# PARISIAN STREET ROADWORK TRENCH (Z: -53.8 -> -57.0): dark excavated pit + striped barriers & amber lanterns!
+	var trench_mat := _make_dark_mat(Color(0.06, 0.045, 0.035), 0.95, 0.0)
+	var trench_floor := MeshInstance3D.new()
+	var tfm := BoxMesh.new()
+	tfm.size = Vector3(160.0, 0.15, 3.22)
+	trench_floor.mesh = tfm
+	trench_floor.position = Vector3(0.0, -2.8, -55.4)
+	trench_floor.material_override = trench_mat
+	add_child(trench_floor)
+	for tz in [-53.82, -56.98]:
+		var pit_wall := MeshInstance3D.new()
+		var pwm := BoxMesh.new()
+		pwm.size = Vector3(160.0, 2.8, 0.08)
+		pit_wall.mesh = pwm
+		pit_wall.position = Vector3(0.0, -1.42, tz)
+		pit_wall.material_override = _curb_mat
+		add_child(pit_wall)
 
-	# Upward-spilling warm golden volumetric light pouring out of the infinite light rift!
-	for lx in [-12.0, -4.5, 0.0, 4.5, 12.0]:
-		var rlight := OmniLight3D.new()
-		rlight.position = Vector3(lx, 0.35, -55.4)
-		rlight.light_color = Color(1.0, 0.90, 0.68)
-		rlight.light_energy = 5.5
-		rlight.omni_range = 10.5
-		rlight.omni_attenuation = 1.25
-		rlight.light_volumetric_fog_energy = 3.0
-		add_child(rlight)
+	# Roadwork amber warning barriers & blinking amber lanterns framing the sprint gap!
+	var bar_amber := _make_dark_mat(Color(0.92, 0.68, 0.16), 0.55, 0.05)
+	bar_amber.next_pass = _make_ink_outline_pass(0.016, dark_ink)
+	var bar_dark := _make_dark_mat(Color(0.10, 0.08, 0.07), 0.70, 0.1)
+	var lantern_mat := StandardMaterial3D.new()
+	lantern_mat.albedo_color = Color(1.0, 0.72, 0.18)
+	lantern_mat.emission_enabled = true
+	lantern_mat.emission = Color(1.0, 0.64, 0.14)
+	lantern_mat.emission_energy_multiplier = 4.2
+	for bx in [-4.2, 4.2]:
+		for bz in [-53.45, -57.35]:
+			var rail := MeshInstance3D.new()
+			var rlm := BoxMesh.new()
+			rlm.size = Vector3(2.4, 0.24, 0.10)
+			rail.mesh = rlm
+			rail.position = Vector3(bx, 0.72, bz)
+			rail.material_override = bar_amber
+			add_child(rail)
+			for lx_off in [-0.95, 0.95]:
+				var leg := MeshInstance3D.new()
+				var lgm := BoxMesh.new()
+				lgm.size = Vector3(0.10, 0.85, 0.10)
+				leg.mesh = lgm
+				leg.position = Vector3(bx + lx_off, 0.42, bz)
+				leg.material_override = bar_dark
+				add_child(leg)
+			var lant := MeshInstance3D.new()
+			var lsm := SphereMesh.new()
+			lsm.radius = 0.11
+			lsm.height = 0.22
+			lant.mesh = lsm
+			lant.position = Vector3(bx, 0.94, bz)
+			lant.material_override = lantern_mat
+			add_child(lant)
+			if bz == -53.45:
+				var al := OmniLight3D.new()
+				al.position = Vector3(bx, 1.05, -55.4)
+				al.light_color = Color(1.0, 0.72, 0.28)
+				al.light_energy = 2.8
+				al.omni_range = 9.0
+				add_child(al)
+
+	# Stylized Midnight Parisian Street Buildings & Vintage Streetlamps lining BOTH sides (X = +/-13.5m)!
+	var bldg_mat := _make_dark_mat(Color(0.13, 0.11, 0.12), 0.88, 0.02)
+	bldg_mat.next_pass = _make_ink_outline_pass(0.025, dark_ink)
+	var roof_mat := _make_dark_mat(Color(0.07, 0.065, 0.085), 0.82, 0.05)
+	var win_mat := StandardMaterial3D.new()
+	win_mat.albedo_color = Color(1.0, 0.84, 0.46)
+	win_mat.emission_enabled = true
+	win_mat.emission = Color(1.0, 0.78, 0.36)
+	win_mat.emission_energy_multiplier = 1.85
+	var iron_mat := _make_dark_mat(Color(0.06, 0.055, 0.06), 0.45, 0.65)
+	var lamp_glow := StandardMaterial3D.new()
+	lamp_glow.albedo_color = Color(1.0, 0.92, 0.68)
+	lamp_glow.emission_enabled = true
+	lamp_glow.emission = Color(1.0, 0.86, 0.52)
+	lamp_glow.emission_energy_multiplier = 4.5
+
+	for side in [-1.0, 1.0]:
+		var bx_bldg: float = side * 15.5
+		for bi in range(12):
+			var bz_b: float = 8.0 - float(bi) * 11.5
+			var bh: float = 9.5 + float((bi * 3) % 4) * 1.4
+			var by_base: float = 2.0 if bz_b < -74.0 else 0.0
+			var bldg := MeshInstance3D.new()
+			var bbm_b := BoxMesh.new()
+			bbm_b.size = Vector3(5.5, bh, 10.6)
+			bldg.mesh = bbm_b
+			bldg.position = Vector3(bx_bldg, by_base + bh * 0.5 - 0.5, bz_b)
+			bldg.material_override = bldg_mat
+			add_child(bldg)
+			var roof := MeshInstance3D.new()
+			var rfm := BoxMesh.new()
+			rfm.size = Vector3(5.9, 0.55, 11.0)
+			roof.mesh = rfm
+			roof.position = Vector3(bx_bldg, by_base + bh - 0.35, bz_b)
+			roof.material_override = roof_mat
+			add_child(roof)
+			# Cozy glowing warm Parisian apartment windows on the street-facing wall
+			for wy in [3.2, 6.4]:
+				for wz_off in [-2.6, 2.6]:
+					if ((bi + int(wy) + int(wz_off)) % 3) != 0:
+						var win := MeshInstance3D.new()
+						var wm := BoxMesh.new()
+						wm.size = Vector3(0.12, 1.55, 1.10)
+						win.mesh = wm
+						win.position = Vector3(bx_bldg - side * 2.74, by_base + wy, bz_b + wz_off)
+						win.material_override = win_mat
+						add_child(win)
+
+	# Cozy Vintage Parisian Streetlamps casting warm amber pools down the cobblestone street!
+	for lspec in [
+		[Vector3(-6.2, 0.0, -7.0)],
+		[Vector3(6.2, 0.0, -23.0)],
+		[Vector3(-6.2, 0.0, -39.0)],
+		[Vector3(6.2, 0.0, -64.0)],
+		[Vector3(-6.2, 2.0, -82.0)],
+		[Vector3(6.2, 2.0, -102.0)],
+	]:
+		var lp: Vector3 = lspec[0]
+		var pole := MeshInstance3D.new()
+		var pm := CylinderMesh.new()
+		pm.top_radius = 0.08
+		pm.bottom_radius = 0.13
+		pm.height = 4.6
+		pole.mesh = pm
+		pole.position = lp + Vector3(0.0, 2.3, 0.0)
+		pole.material_override = iron_mat
+		add_child(pole)
+		var head := MeshInstance3D.new()
+		var hm := SphereMesh.new()
+		hm.radius = 0.22
+		hm.height = 0.38
+		head.mesh = hm
+		head.position = lp + Vector3(0.0, 4.72, 0.0)
+		head.material_override = lamp_glow
+		add_child(head)
+		var sl := OmniLight3D.new()
+		sl.position = lp + Vector3(0.0, 4.5, 0.0)
+		sl.light_color = Color(1.0, 0.84, 0.52)
+		sl.light_energy = 3.2
+		sl.omni_range = 16.0
+		sl.omni_attenuation = 1.25
+		add_child(sl)
 
 	# Vast Lower Rain-Wet Parisian Street AFTER the Infinite Light Rift (Z: -57.0 -> -74.0, width 160m)
 	_add_solid_block(Vector3(0.0, -0.25, -65.5), Vector3(160.0, 0.5, 17.0), _water_mat)
@@ -1274,8 +1390,7 @@ func _process(delta: float) -> void:
 					if _fp_cam:
 						_fp_cam.h_offset = 0.0
 						_fp_cam.v_offset = 0.0
-					if _impact_player and DisplayServer.get_name() != "headless" and _impact_player.stream != null:
-						_impact_player.play()
+					# Instant cinema cut-to-black in total silence (NO post-impact rattling SFX!)
 					if _horn_player:
 						_horn_player.stop()
 					if _ambient_bgm_player:
@@ -1293,7 +1408,7 @@ func _process(delta: float) -> void:
 					_phase_t = 0.0
 
 		Phase.BLACKOUT_END:
-			if _phase_t >= 3.20:
+			if _phase_t >= 2.40:
 				_finish_prologue_and_enter_act0()
 
 
