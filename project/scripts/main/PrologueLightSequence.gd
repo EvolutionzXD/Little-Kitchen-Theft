@@ -21,6 +21,7 @@ signal prologue_finished
 const WATER_SHADER: Shader = preload("res://shaders/limbo_mirror_water.gdshader")
 const STONE_SHADER: Shader = preload("res://shaders/limbo_ink_stone.gdshader")
 const STATIC_SHADER: Shader = preload("res://shaders/limbo_void_static.gdshader")
+const INK_OUTLINE_SHADER: Shader = preload("res://shaders/ink_outline.gdshader")
 
 const ARENA_ORIGIN := Vector3(0.0, 0.0, -240.0)
 const STAND_EYE_Y: float = 1.60
@@ -98,17 +99,16 @@ var _trail_flies: Array[Dictionary] = []
 var _fly_sphere_mesh: SphereMesh = null
 var _trail_sphere_mesh: SphereMesh = null
 
-# Kinematic Vintage Sedan Car Twist (real velocity, acceleration & pre-impact slow-mo)
+# Kinematic Vintage Sedan Car Twist (fast, visceral real acceleration!)
 var _car_root: Node3D = null
 var _car_wheels: Array[Node3D] = []
-var _car_x: float = 62.0
-var _car_vel: float = 22.0
-const CAR_INIT_X: float = 62.0
-const CAR_INIT_VEL: float = 22.0
-const CAR_ACCEL: float = 7.5
+var _car_x: float = 46.0
+var _car_vel: float = 34.0
+const CAR_INIT_X: float = 46.0
+const CAR_INIT_VEL: float = 34.0
+const CAR_ACCEL: float = 18.0
 var _car_horn_fired: bool = false
 var _car_impact_fired: bool = false
-var _slowmo_timer: float = 0.0
 var _crash_start_yaw: float = 0.0
 var _crash_start_pitch: float = 0.0
 
@@ -171,7 +171,6 @@ func start_prologue() -> void:
 	_respawn_fade = 0.0
 	_car_horn_fired = false
 	_car_impact_fired = false
-	_slowmo_timer = 0.0
 	_car_x = CAR_INIT_X
 	_car_vel = CAR_INIT_VEL
 	_push_box_sliding = false
@@ -367,28 +366,24 @@ func _add_solid_block(pos: Vector3, sz: Vector3, mat: Material) -> StaticBody3D:
 	return sb
 
 
-func _make_chasm_meniscus_mat() -> StandardMaterial3D:
-	## Whisper-thin pale-silver mist line fading smoothly to 0 on left & right!
-	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75, 1.0])
-	grad.colors = PackedColorArray([
-		Color(0.86, 0.90, 0.96, 0.0),
-		Color(0.86, 0.90, 0.96, 0.22),
-		Color(0.92, 0.95, 1.00, 0.52),
-		Color(0.86, 0.90, 0.96, 0.22),
-		Color(0.86, 0.90, 0.96, 0.0),
-	])
-	var gtex := GradientTexture1D.new()
-	gtex.gradient = grad
-	gtex.width = 128
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = gtex
-	mat.emission_enabled = true
-	mat.emission = Color(0.82, 0.86, 0.94)
-	mat.emission_energy_multiplier = 0.55
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	return mat
+func _load_tex_safe(res_path: String) -> Texture2D:
+	if ResourceLoader.exists(res_path):
+		var t := ResourceLoader.load(res_path) as Texture2D
+		if t != null:
+			return t
+	if FileAccess.file_exists(res_path):
+		var img := Image.load_from_file(ProjectSettings.globalize_path(res_path))
+		if img != null:
+			return ImageTexture.create_from_image(img)
+	return null
+
+
+func _make_ink_outline_pass(width: float = 0.018, col: Color = Color(0.76, 0.80, 0.88, 1.0)) -> ShaderMaterial:
+	var om := ShaderMaterial.new()
+	om.shader = INK_OUTLINE_SHADER
+	om.set_shader_parameter("outline_color", col)
+	om.set_shader_parameter("outline_width", width)
+	return om
 
 
 func _build_limbo_water_world() -> void:
@@ -436,46 +431,61 @@ func _build_limbo_water_world() -> void:
 	_water_mat.set_shader_parameter("orb_intensity", 0.0)
 	_water_mat.set_shader_parameter("car_intensity", 0.0)
 
-	# 2. Wet Ink-Washed Obsidian Stone Shader (ZERO yellow borders!)
+	# 2. Surreal Ink-Engraved Stone Shader + Crisp 3D Ink Outline next_pass!
+	var stone_tex := _load_tex_safe("res://assets/textures/limbo_surreal_stone.png")
+	var carved_tex := _load_tex_safe("res://assets/textures/limbo_carved_monolith.png")
+
 	_stone_mat = ShaderMaterial.new()
 	_stone_mat.shader = STONE_SHADER
+	if stone_tex:
+		_stone_mat.set_shader_parameter("albedo_tex", stone_tex)
+	_stone_mat.set_shader_parameter("use_triplanar", true)
+	_stone_mat.set_shader_parameter("uv_scale", 0.42)
 	_stone_mat.set_shader_parameter("water_level_y", 0.0)
 	_stone_mat.set_shader_parameter("interact_glow", 0.0)
+	_stone_mat.next_pass = _make_ink_outline_pass(0.018, Color(0.76, 0.80, 0.88, 1.0))
 
 	_push_stone_mat = ShaderMaterial.new()
 	_push_stone_mat.shader = STONE_SHADER
+	if carved_tex:
+		_push_stone_mat.set_shader_parameter("albedo_tex", carved_tex)
+	_push_stone_mat.set_shader_parameter("use_triplanar", false)
 	_push_stone_mat.set_shader_parameter("water_level_y", 0.0)
-	_push_stone_mat.set_shader_parameter("interact_glow", 0.35)
+	_push_stone_mat.set_shader_parameter("interact_glow", 0.45)
+	_push_stone_mat.next_pass = _make_ink_outline_pass(0.022, Color(0.90, 0.93, 0.98, 1.0))
 
-	# Vast Lower Limbo Ink-Mirror Plane BEFORE Pitch-Black Chasm (Z: +20.0 -> -53.8, width 110m)
-	_add_solid_block(Vector3(0.0, -0.25, -16.9), Vector3(110.0, 0.5, 73.8), _water_mat)
+	# Vast Lower Limbo Ink-Mirror Plane BEFORE the Infinite Light Rift (Z: +20.0 -> -53.8, width 160m)
+	_add_solid_block(Vector3(0.0, -0.25, -16.9), Vector3(160.0, 0.5, 73.8), _water_mat)
 
-	# PITCH-BLACK ABYSSAL CHASM (Z: -53.8 -> -57.0): pure bottomless black void!
-	var abyss_mat := StandardMaterial3D.new()
-	abyss_mat.albedo_color = Color(0.0, 0.0, 0.0, 1.0)
-	abyss_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	abyss_mat.fog_enabled = false
-	var abyss_visual := MeshInstance3D.new()
-	var abm := BoxMesh.new()
-	abm.size = Vector3(110.0, 0.05, 3.2)
-	abyss_visual.mesh = abm
-	abyss_visual.position = Vector3(0.0, -3.2, -55.4)
-	abyss_visual.material_override = abyss_mat
-	add_child(abyss_visual)
+	# INFINITE BLINDING PURE-LIGHT RIFT (Z: -53.8 -> -57.0, 220m wide, NO edge lines!)
+	var rift_mat := StandardMaterial3D.new()
+	rift_mat.albedo_color = Color(1.0, 0.99, 0.94, 1.0)
+	rift_mat.emission_enabled = true
+	rift_mat.emission = Color(1.0, 0.98, 0.90)
+	rift_mat.emission_energy_multiplier = 7.5
+	rift_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rift_mat.fog_enabled = false
+	var rift_visual := MeshInstance3D.new()
+	var rift_bm := BoxMesh.new()
+	rift_bm.size = Vector3(220.0, 0.08, 3.22)
+	rift_visual.mesh = rift_bm
+	rift_visual.position = Vector3(0.0, -0.18, -55.4)
+	rift_visual.material_override = rift_mat
+	add_child(rift_visual)
 
-	# Vast Lower Limbo Ink-Mirror Plane AFTER Chasm (Z: -57.0 -> -74.0, width 110m)
-	_add_solid_block(Vector3(0.0, -0.25, -65.5), Vector3(110.0, 0.5, 17.0), _water_mat)
+	# Upward-spilling volumetric light pouring out of the infinite light rift!
+	for lx in [-12.0, -4.5, 0.0, 4.5, 12.0]:
+		var rlight := OmniLight3D.new()
+		rlight.position = Vector3(lx, 0.35, -55.4)
+		rlight.light_color = Color(1.0, 0.98, 0.90)
+		rlight.light_energy = 5.5
+		rlight.omni_range = 10.5
+		rlight.omni_attenuation = 1.25
+		rlight.light_volumetric_fog_energy = 3.0
+		add_child(rlight)
 
-	# Delicate pale-silver water-meniscus edge fading softly left & right at the chasm lips
-	var meniscus_mat := _make_chasm_meniscus_mat()
-	for cz in [-53.82, -56.98]:
-		var lip := MeshInstance3D.new()
-		var lbm := BoxMesh.new()
-		lbm.size = Vector3(11.0, 0.014, 0.032)
-		lip.mesh = lbm
-		lip.position = Vector3(0.0, 0.010, cz)
-		lip.material_override = meniscus_mat
-		add_child(lip)
+	# Vast Lower Limbo Ink-Mirror Plane AFTER the Infinite Light Rift (Z: -57.0 -> -74.0, width 160m)
+	_add_solid_block(Vector3(0.0, -0.25, -65.5), Vector3(160.0, 0.5, 17.0), _water_mat)
 
 	# Stage 1: 5 Sculpted Wet Obsidian Monolith Steps rising out of the black ink pool (with submerged collars!)
 	var step_specs := [
@@ -501,10 +511,10 @@ func _build_limbo_water_world() -> void:
 		collar.material_override = _stone_mat
 		add_child(collar)
 
-	# Stage 2: Heavy Brutalist Stone Crouch Archway (Z: -41.5 -> -48.5, clearance 1.18m!)
-	_add_solid_block(Vector3(0.0, 2.18, -45.0), Vector3(5.6, 2.00, 7.0), _stone_mat)
-	_add_solid_block(Vector3(-2.95, 1.0, -45.0), Vector3(0.75, 3.6, 7.2), _stone_mat)
-	_add_solid_block(Vector3(2.95, 1.0, -45.0), Vector3(0.75, 3.6, 7.2), _stone_mat)
+	# Stage 2: Un-bypassable Full-Width Surreal Wall (64m wide!) with ONLY a center crouch tunnel (3.8m x 1.18m)!
+	_add_solid_block(Vector3(0.0, 2.88, -45.0), Vector3(64.0, 3.40, 7.0), _stone_mat)
+	_add_solid_block(Vector3(-17.0, 1.10, -45.0), Vector3(30.2, 3.6, 7.2), _stone_mat)
+	_add_solid_block(Vector3(17.0, 1.10, -45.0), Vector3(30.2, 3.6, 7.2), _stone_mat)
 
 	# Stage 4-5: Monumental Obsidian Wall (Z = -74.0, top Y = 2.00m) + Upper Ink-Mirror Terrace
 	_add_solid_block(Vector3(0.0, 0.75, -101.0), Vector3(110.0, 2.5, 54.0), _stone_mat)
@@ -847,21 +857,21 @@ func _build_minimalist_ui() -> void:
 	_static_rect.material = _void_static_mat
 	_ui_layer.add_child(_static_rect)
 
-	# 2. Refined spaced typography: "F O L L O W   T H E   L I G H T"
+	# 2. Bold uppercase surreal typography: "FOLLOW THE LIGHT"
 	_follow_light_lbl = Label.new()
-	_follow_light_lbl.text = "F O L L O W    T H E    L I G H T"
+	_follow_light_lbl.text = "FOLLOW THE LIGHT"
 	_follow_light_lbl.set_anchors_preset(Control.PRESET_CENTER)
 	_follow_light_lbl.offset_left = -360.0
 	_follow_light_lbl.offset_right = 360.0
-	_follow_light_lbl.offset_top = -32.0
-	_follow_light_lbl.offset_bottom = 32.0
+	_follow_light_lbl.offset_top = -34.0
+	_follow_light_lbl.offset_bottom = 34.0
 	_follow_light_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_follow_light_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_follow_light_lbl.add_theme_font_size_override("font_size", 28)
-	_follow_light_lbl.add_theme_color_override("font_color", Color(0.95, 0.94, 0.90, 0.95))
-	_follow_light_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.90))
+	_follow_light_lbl.add_theme_font_size_override("font_size", 36)
+	_follow_light_lbl.add_theme_color_override("font_color", Color(0.98, 0.97, 0.94, 0.98))
+	_follow_light_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
 	_follow_light_lbl.add_theme_constant_override("shadow_offset_x", 0)
-	_follow_light_lbl.add_theme_constant_override("shadow_offset_y", 2)
+	_follow_light_lbl.add_theme_constant_override("shadow_offset_y", 3)
 	_follow_light_lbl.modulate.a = 0.0
 	_ui_layer.add_child(_follow_light_lbl)
 
@@ -1195,38 +1205,31 @@ func _process(delta: float) -> void:
 					_stage = 0
 
 		Phase.CAR_CRASH_TWIST:
-			# Beat 1 (0.00 - 0.45s): Eerie stillness as Light & Player halt in the mist.
-			# Beat 2 (0.45s+): Deafening horn! Camera locks & whips RIGHT (-90 deg); real kinematic sedan
-			# accelerates with volumetric headlights -> brief 0.24s pre-impact slow-mo dread -> IMPACT!
-			if _phase_t >= 0.45 and not _car_horn_fired:
+			# Beat 1 (0.00 - 0.30s): Sudden stillness as Light & Player halt.
+			# Beat 2 (0.30s+): Deafening horn! Camera whips RIGHT (-90 deg); sedan rockets
+			# out of the mist with volumetric headlights and slams into player fast!
+			if _phase_t >= 0.30 and not _car_horn_fired:
 				_car_horn_fired = true
 				_car_x = CAR_INIT_X
 				_car_vel = CAR_INIT_VEL
-				_slowmo_timer = 0.0
 				if _car_root:
 					_car_root.visible = true
 					_car_root.position = Vector3(_car_x, 2.01, _player.position.z)
 				if _horn_player and DisplayServer.get_name() != "headless" and _horn_player.stream != null:
 					_horn_player.play()
 
-			if _phase_t >= 0.45 and not _car_impact_fired:
-				var whip_u := clampf((_phase_t - 0.45) / 0.50, 0.0, 1.0)
+			if _phase_t >= 0.30 and not _car_impact_fired:
+				var whip_u := clampf((_phase_t - 0.30) / 0.34, 0.0, 1.0)
 				var ease_u := 1.0 - pow(1.0 - whip_u, 3.0)
 				_yaw = lerp_angle(_crash_start_yaw, -PI * 0.5, ease_u)
 				_pitch = lerpf(_crash_start_pitch, -0.02, ease_u)
 
-				# Split-second slow-motion dread right before impact (< 9.5m) for 0.24s!
-				var dt_car := delta
-				if _car_x <= 9.5 and _slowmo_timer < 0.24:
-					_slowmo_timer += delta
-					dt_car = delta * 0.22
-
-				_car_vel += CAR_ACCEL * dt_car
-				_car_x -= _car_vel * dt_car
+				_car_vel += CAR_ACCEL * delta
+				_car_x -= _car_vel * delta
 				if _car_root:
-					var susp_bob := sin(_phase_t * 34.0) * 0.028
+					var susp_bob := sin(_phase_t * 36.0) * 0.028
 					_car_root.position = Vector3(_car_x, 2.01 + susp_bob, _player.position.z)
-				var wheel_spin := (_car_vel / 0.36) * dt_car
+				var wheel_spin := (_car_vel / 0.36) * delta
 				for w in _car_wheels:
 					if is_instance_valid(w):
 						w.rotation.z += wheel_spin
@@ -1399,7 +1402,6 @@ func _advance_tutorial_stages() -> void:
 		_phase_t = 0.0
 		_car_horn_fired = false
 		_car_impact_fired = false
-		_slowmo_timer = 0.0
 
 
 func _finish_prologue_and_enter_act0() -> void:
