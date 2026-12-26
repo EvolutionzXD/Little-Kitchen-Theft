@@ -2070,6 +2070,169 @@
         }
       ]
     },
+    "prologue_hear_me": {
+      "one_shot": false,
+      "priority": 8,
+      "lines": [
+        {
+          "speaker": "???",
+          "text": "Hello... do you hear what I say?",
+          "voice_en": "Hello... do you hear what I say?",
+          "audio": "res://assets/audio/voice/prologue_hear_me.mp3",
+          "duration": 2.8
+        }
+      ]
+    },
+    "prologue_test_voice": {
+      "one_shot": false,
+      "priority": 8,
+      "lines": [
+        {
+          "speaker": "???",
+          "text": "Testing, testing... loud and clear, mate?",
+          "voice_en": "Testing, testing... loud and clear, mate?",
+          "audio": "res://assets/audio/voice/prologue_test_voice.mp3",
+          "duration": 2.6
+        }
+      ]
+    },
+    "prologue_mission": {
+      "one_shot": false,
+      "priority": 8,
+      "lines": [
+        {
+          "speaker": "???",
+          "text": "Remember your mission?",
+          "voice_en": "Remember your mission?",
+          "audio": "res://assets/audio/voice/prologue_mission_1.mp3",
+          "duration": 2.1
+        },
+        {
+          "speaker": "???",
+          "text": "Follow the light.",
+          "voice_en": "Follow the light.",
+          "audio": "res://assets/audio/voice/prologue_mission_2.mp3",
+          "duration": 1.9
+        }
+      ]
+    },
+    "prologue_wasd": {
+      "one_shot": false,
+      "priority": 7,
+      "lines": [
+        {
+          "speaker": "???",
+          "text": "Hurry! Use [WASD] to move toward the light.",
+          "voice_en": "Hurry! Use W, A, S, D to move toward the light!",
+          "audio": "res://assets/audio/voice/prologue_wasd.mp3",
+          "duration": 3.0
+        }
+      ]
+    },
+    "prologue_space": {
+      "one_shot": false,
+      "priority": 7,
+      "lines": [
+        {
+          "speaker": "???",
+          "text": "Use [Space] to jump!",
+          "voice_en": "Use Space to jump!",
+          "audio": "res://assets/audio/voice/prologue_space.mp3",
+          "duration": 2.0
+        }
+      ]
+    },
+    "prologue_shift": {
+      "one_shot": false,
+      "priority": 7,
+      "lines": [
+        {
+          "speaker": "???",
+          "text": "[Shift] to crouch.",
+          "voice_en": "Hold Shift to crouch.",
+          "audio": "res://assets/audio/voice/prologue_shift.mp3",
+          "duration": 2.0
+        }
+      ]
+    },
+    "prologue_ctrl": {
+      "one_shot": false,
+      "priority": 7,
+      "lines": [
+        {
+          "speaker": "???",
+          "text": "[Ctrl] to sprint!",
+          "voice_en": "Hold Control to sprint across!",
+          "audio": "res://assets/audio/voice/prologue_ctrl.mp3",
+          "duration": 2.3
+        }
+      ]
+    },
+    "prologue_push_box": {
+      "one_shot": false,
+      "priority": 7,
+      "lines": [
+        {
+          "speaker": "???",
+          "text": "Too high? Push that box to the wall and climb up!",
+          "voice_en": "Too high? Push that box to the wall and climb up!",
+          "audio": "res://assets/audio/voice/prologue_push_box.mp3",
+          "duration": 3.2
+        }
+      ]
+    },
+    "prologue_retry_1": {
+      "one_shot": false,
+      "priority": 7,
+      "lines": [
+        {
+          "speaker": "???",
+          "text": "Try again.",
+          "voice_en": "Try again.",
+          "audio": "res://assets/audio/voice/prologue_retry_1.mp3",
+          "duration": 1.6
+        }
+      ]
+    },
+    "prologue_retry_2": {
+      "one_shot": false,
+      "priority": 7,
+      "lines": [
+        {
+          "speaker": "???",
+          "text": "I believe in you!",
+          "voice_en": "I believe in you!",
+          "audio": "res://assets/audio/voice/prologue_retry_2.mp3",
+          "duration": 1.8
+        }
+      ]
+    },
+    "prologue_retry_3": {
+      "one_shot": false,
+      "priority": 7,
+      "lines": [
+        {
+          "speaker": "???",
+          "text": "Almost had it — hold [Ctrl]!",
+          "voice_en": "Almost had it — hold Control!",
+          "audio": "res://assets/audio/voice/prologue_retry_3.mp3",
+          "duration": 2.2
+        }
+      ]
+    },
+    "prologue_retry_4": {
+      "one_shot": false,
+      "priority": 7,
+      "lines": [
+        {
+          "speaker": "???",
+          "text": "One more leap, mate!",
+          "voice_en": "One more leap, mate!",
+          "audio": "res://assets/audio/voice/prologue_retry_4.mp3",
+          "duration": 1.9
+        }
+      ]
+    },
     "death_alley_caught_1": {
       "one_shot": false,
       "priority": 10,

@@ -17,6 +17,7 @@ const SUBCONSCIOUS_VOICE_SCRIPT := preload("res://scripts/audio/SubconsciousVoic
 const STREET_CHASE_SCENE := preload("res://scenes/levels/StreetChaseRun.tscn")
 const ACT_SAVE_PATH := "user://act_save.cfg"
 const ACT0_INTRO_SCRIPT := preload("res://scripts/main/Act0IntroSequence.gd")
+const PROLOGUE_LIGHT_SCRIPT := preload("res://scripts/main/PrologueLightSequence.gd")
 
 @onready var mouse_player: MouseController = $MousePlayer
 @onready var chef_ai: ChefController = $ChefAI
@@ -46,6 +47,7 @@ var _current_act: int = 0
 var _act2_saved_ending_id: String = "BAD_ENDING"
 var _act2_saved_stats: Dictionary = {}
 var _act0_intro: Node = null
+var _active_prologue: Node = null
 
 
 func _ready() -> void:
@@ -450,7 +452,7 @@ func _sync_act_audio() -> void:
 	## Ensures ONLY the active Act's soundtrack plays (prevents old Act BGM/crickets leaking on Continue/Switch!).
 	var am := get_node_or_null("/root/AudioManager")
 	var menu_open := main_menu != null and is_instance_valid(main_menu) and main_menu.visible
-	var act0_cutscene: bool = _act0_intro != null and is_instance_valid(_act0_intro) and (_act0_intro.get("_playing") == true)
+	var act0_cutscene: bool = (_act0_intro != null and is_instance_valid(_act0_intro) and (_act0_intro.get("_playing") == true)) or is_instance_valid(_active_prologue)
 	var in_act2 := is_instance_valid(_active_chase_node)
 	var in_act1_indoor := (not menu_open) and (not act0_cutscene) and (not in_act2) and (_current_act == 1 or (_alley_intro != null and int(_alley_intro.get("phase")) == AlleyIntroSequence.IntroPhase.SEALED_DONE))
 	var in_act0_alley := (not menu_open) and (not act0_cutscene) and (not in_act2) and (not in_act1_indoor)
@@ -885,10 +887,37 @@ func _setup_menus_and_settings() -> void:
 					mouse_player.teleport_safely(_initial_mouse_spawn, -PI * 0.5)
 				else:
 					mouse_player.global_position = _initial_mouse_spawn
-			if _act0_intro and _act0_intro.has_method("start_act0") and DisplayServer.get_name() != "headless":
+			if DisplayServer.get_name() != "headless":
 				if prototype_hud:
 					prototype_hud.visible = false
-				_act0_intro.call("start_act0")
+				if is_instance_valid(_active_prologue):
+					_active_prologue.queue_free()
+				var pro := PROLOGUE_LIGHT_SCRIPT.new()
+				pro.name = "PrologueLightSequence"
+				add_child(pro)
+				_active_prologue = pro
+				if pro.has_method("bind_voice"):
+					pro.call("bind_voice", _subconscious_voice)
+				if mouse_player:
+					mouse_player.process_mode = Node.PROCESS_MODE_DISABLED
+				if chef_ai:
+					chef_ai.set_ai_active(false)
+				pro.connect("prologue_finished", func():
+					_active_prologue = null
+					if mouse_player:
+						mouse_player.process_mode = Node.PROCESS_MODE_INHERIT
+					if chef_ai:
+						chef_ai.set_ai_active(true)
+					if _act0_intro and _act0_intro.has_method("start_act0"):
+						_act0_intro.call("start_act0")
+					else:
+						if prototype_hud:
+							prototype_hud.visible = true
+						if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
+							mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
+					_sync_act_audio()
+				)
+				pro.call("start_prologue")
 			else:
 				if prototype_hud:
 					prototype_hud.visible = true
