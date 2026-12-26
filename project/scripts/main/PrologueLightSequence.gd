@@ -1355,7 +1355,18 @@ func _update_void_static_and_prompts(delta: float) -> void:
 		var back_stray := maxf(0.0, (_player.position.z - _checkpoint_pos.z) - 8.0) / 7.5
 		target_static = clampf(maxf(lat_stray, back_stray), 0.0, 1.0)
 
-		# Periodic subliminal flicker into Surreal Monochrome Limbo (every 8.5..14.5s!)
+		# Escalating subliminal flicker into Surreal Monochrome Limbo:
+		# The closer you get to the final Light, the MORE FREQUENT and LONGER each glitch lasts!
+		var course_u := clampf(-_player.position.z / 105.5, 0.0, 1.0)
+		var orb_near := 0.0
+		if _wisp_root and _wisp_root.visible:
+			orb_near = clampf(1.0 - (_player.position.distance_to(_wisp_root.position) / 14.0), 0.0, 1.0)
+		var glitch_prog := clampf(course_u * 0.80 + orb_near * 0.28, 0.0, 1.0)
+		var cd_min := lerpf(11.0, 0.65, pow(glitch_prog, 1.15))
+		var cd_max := lerpf(15.0, 1.45, pow(glitch_prog, 1.15))
+		var dur_min := lerpf(0.13, 0.44, glitch_prog)
+		var dur_max := lerpf(0.19, 0.78, glitch_prog)
+
 		if _limbo_glitch_active:
 			_limbo_glitch_timer -= delta
 			if _limbo_glitch_timer <= 0.0:
@@ -1364,13 +1375,15 @@ func _update_void_static_and_prompts(delta: float) -> void:
 					_limbo_glitch_double = false
 					_limbo_glitch_cd = 0.11
 				else:
-					_limbo_glitch_cd = randf_range(8.5, 14.5)
+					_limbo_glitch_cd = randf_range(cd_min, cd_max)
 		elif target_static < 0.25:
+			# Clamp remaining cooldown as player gets closer so escalation feels immediate!
+			_limbo_glitch_cd = minf(_limbo_glitch_cd, cd_max)
 			_limbo_glitch_cd -= delta
 			if _limbo_glitch_cd <= 0.0:
 				_set_surreal_glitch_state(true)
-				_limbo_glitch_timer = randf_range(0.15, 0.22)
-				_limbo_glitch_double = (randf() < 0.35) and (_limbo_glitch_cd > -0.05)
+				_limbo_glitch_timer = randf_range(dur_min, dur_max)
+				_limbo_glitch_double = (randf() < lerpf(0.22, 0.68, glitch_prog)) and (_limbo_glitch_cd > -0.05)
 
 	if _snap_glitch_t > 0.0:
 		_snap_glitch_t = maxf(_snap_glitch_t - delta, 0.0)
