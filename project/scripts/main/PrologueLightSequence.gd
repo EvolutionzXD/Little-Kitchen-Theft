@@ -18,8 +18,7 @@ extends Node3D
 
 signal prologue_finished
 
-const WATER_SHADER: Shader = preload("res://shaders/limbo_mirror_water.gdshader")
-const STONE_SHADER: Shader = preload("res://shaders/limbo_ink_stone.gdshader")
+const NIGHT_SKY_SHADER: Shader = preload("res://shaders/night_sky_vintage.gdshader")
 const STATIC_SHADER: Shader = preload("res://shaders/limbo_void_static.gdshader")
 const INK_OUTLINE_SHADER: Shader = preload("res://shaders/ink_outline.gdshader")
 
@@ -68,13 +67,14 @@ var _void_static_mat: ShaderMaterial = null
 var _follow_light_lbl: Label = null
 var _respawn_fade: float = 0.0
 
-# Rain-Wet Parisian Cobblestone Street + Warm Parisian Ink-Noir Materials
-var _water_mat: ShaderMaterial = null
+# Act 0 Exact Materials (StandardMaterial3D + triplanar + ink_outline 0.015)
+var _road_mat: StandardMaterial3D = null
+var _curb_mat: StandardMaterial3D = null
+var _fence_mat: StandardMaterial3D = null
+var _crate_mat: StandardMaterial3D = null
+var _outline_pass: ShaderMaterial = null
 var _ripple_slots: Array[Vector4] = []
 var _ripple_write_idx: int = 0
-var _curb_mat: ShaderMaterial = null
-var _fence_mat: ShaderMaterial = null
-var _push_stone_mat: ShaderMaterial = null
 
 # Light Orb ("LightWisp") — clean original glowing golden-white sphere
 var _wisp_root: Node3D = null
@@ -187,10 +187,6 @@ func start_prologue() -> void:
 		_fp_cam.v_offset = 0.0
 	for i in _ripple_slots.size():
 		_ripple_slots[i] = Vector4(0.0, 0.0, 99.0, 0.0)
-	if _water_mat:
-		_water_mat.set_shader_parameter("ripples", _ripple_slots)
-		_water_mat.set_shader_parameter("orb_intensity", 0.0)
-		_water_mat.set_shader_parameter("car_intensity", 0.0)
 	if _void_static_mat:
 		_void_static_mat.set_shader_parameter("intensity", 0.0)
 	if _follow_light_lbl:
@@ -386,93 +382,76 @@ func _make_ink_outline_pass(width: float = 0.018, col: Color = Color(0.76, 0.80,
 	return om
 
 
+func _make_act0_tex_mat(res_path: String, col: Color, rough: float, metal: float, triplanar_scale: float = 0.5, with_outline: bool = true) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = rough
+	m.metallic = metal
+	var tex := _load_tex_safe(res_path)
+	if tex != null:
+		m.albedo_texture = tex
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = true
+		m.uv1_scale = Vector3(triplanar_scale, triplanar_scale, triplanar_scale)
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if with_outline and _outline_pass != null:
+		m.next_pass = _outline_pass
+	return m
+
+
 func _build_limbo_water_world() -> void:
+	# Exact Act 0 Starry Night Sky + Moon (copied from Kitchen_Greybox.tscn Env_HouseOfMouse!)
 	_void_env = WorldEnvironment.new()
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = NIGHT_SKY_SHADER
+	sky_mat.set_shader_parameter("zenith_color", Color(0.014, 0.022, 0.055, 1.0))
+	sky_mat.set_shader_parameter("mid_sky_color", Color(0.03, 0.044, 0.095, 1.0))
+	sky_mat.set_shader_parameter("horizon_color", Color(0.075, 0.088, 0.125, 1.0))
+	sky_mat.set_shader_parameter("ground_color", Color(0.02, 0.022, 0.028, 1.0))
+	sky_mat.set_shader_parameter("moon_dir", Vector3(0.42, 0.62, -0.66))
+	sky_mat.set_shader_parameter("moon_color", Color(0.95, 0.96, 1.0, 1.0))
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	# Cozy Midnight Parisian Cartoon-Noir sky (100% matched to Act 0's alley night palette!)
-	env.background_color = Color(0.055, 0.058, 0.095, 1.0)
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.22, 0.20, 0.24, 1.0)
-	env.ambient_light_energy = 0.62
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.08
-	env.ssao_enabled = true
-	env.ssao_radius = 1.0
-	env.ssao_intensity = 1.25
-	# Gentle Parisian midnight distance haze (crisp & readable — NO muddy horror fog!)
+	env.ambient_light_color = Color(0.24, 0.27, 0.34, 1.0)
+	env.ambient_light_energy = 0.28
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = true
+	env.glow_intensity = 0.72
+	env.glow_bloom = 0.22
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color(0.068, 0.064, 0.098, 1.0)
-	env.fog_light_energy = 1.0
-	env.fog_density = 0.85
-	env.fog_depth_begin = 18.0
-	env.fog_depth_end = 60.0
-	env.fog_depth_curve = 1.1
-	env.volumetric_fog_enabled = false
-	env.glow_enabled = true
-	env.glow_hdr_threshold = 1.15
-	env.glow_intensity = 0.48
-	env.glow_bloom = 0.10
+	env.fog_light_color = Color(0.06, 0.07, 0.10, 1.0)
+	env.fog_density = 0.45
+	env.fog_sky_affect = 0.06
+	env.fog_depth_begin = 8.0
+	env.fog_depth_end = 30.0
 	_void_env.environment = env
 	add_child(_void_env)
 
-	# Soft Parisian moonlight key light for crisp cartoon-noir 3D shading
+	# Exact Act 0 Moonlight DirectionalLight3D
 	var moon := DirectionalLight3D.new()
-	moon.name = "ParisMoonlight"
-	moon.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
-	moon.light_color = Color(0.76, 0.82, 0.96)
-	moon.light_energy = 0.45
+	moon.name = "Act0Moonlight"
+	moon.rotation_degrees = Vector3(-45.0, -30.0, 0.0)
+	moon.light_color = Color(0.58, 0.66, 0.84, 1.0)
+	moon.light_energy = 0.22
 	add_child(moon)
 
-	# 1. Rain-Wet Parisian Cobblestone Street + Mirror Puddle Shader
-	var road_tex := _load_tex_safe("res://assets/textures/limbo_paris_road.png")
-	_water_mat = ShaderMaterial.new()
-	_water_mat.shader = WATER_SHADER
-	if road_tex:
-		_water_mat.set_shader_parameter("road_tex", road_tex)
-	_water_mat.set_shader_parameter("road_uv_scale", 0.34)
-	_water_mat.set_shader_parameter("ripples", _ripple_slots)
-	_water_mat.set_shader_parameter("orb_intensity", 0.0)
-	_water_mat.set_shader_parameter("car_intensity", 0.0)
+	# Exact Act 0 Ink Outline & Materials (from RestaurantMapBuilder.gd!)
+	var dark_ink := Color(0.06, 0.04, 0.03, 1.0)
+	_outline_pass = _make_ink_outline_pass(0.015, dark_ink)
 
-	# 2. Warm Parisian Ink-Noir Diffusion Materials + Real Dark Ink 3D Outlines!
-	var curb_tex := _load_tex_safe("res://assets/textures/limbo_paris_curb.png")
-	var fence_tex := _load_tex_safe("res://assets/textures/limbo_paris_fence.png")
-	var crate_tex := _load_tex_safe("res://assets/textures/limbo_paris_crate.png")
-	var dark_ink := Color(0.035, 0.022, 0.014, 1.0)
+	_road_mat = _make_act0_tex_mat("res://assets/textures/alley_asphalt_noir.png", Color(0.92, 0.93, 0.96), 0.90, 0.0, 0.36, false)
+	_curb_mat = _make_act0_tex_mat("res://assets/textures/sidewalk_stone_grey.png", Color(0.92, 0.94, 0.96), 0.86, 0.0, 0.55, true)
+	_fence_mat = _make_act0_tex_mat("res://assets/textures/wood_plank_amber.png", Color(0.42, 0.30, 0.20), 0.78, 0.0, 0.65, true)
+	_crate_mat = _make_act0_tex_mat("res://assets/textures/wood_plank_amber.png", Color(0.84, 0.72, 0.58), 0.66, 0.0, 0.65, true)
 
-	_curb_mat = ShaderMaterial.new()
-	_curb_mat.shader = STONE_SHADER
-	if curb_tex:
-		_curb_mat.set_shader_parameter("albedo_tex", curb_tex)
-	_curb_mat.set_shader_parameter("use_triplanar", true)
-	_curb_mat.set_shader_parameter("uv_scale", 0.45)
-	_curb_mat.set_shader_parameter("water_level_y", 0.0)
-	_curb_mat.set_shader_parameter("interact_glow", 0.0)
-	_curb_mat.next_pass = _make_ink_outline_pass(0.018, dark_ink)
-
-	_fence_mat = ShaderMaterial.new()
-	_fence_mat.shader = STONE_SHADER
-	if fence_tex:
-		_fence_mat.set_shader_parameter("albedo_tex", fence_tex)
-	_fence_mat.set_shader_parameter("use_triplanar", true)
-	_fence_mat.set_shader_parameter("uv_scale", 0.48)
-	_fence_mat.set_shader_parameter("water_level_y", 0.0)
-	_fence_mat.set_shader_parameter("interact_glow", 0.0)
-	_fence_mat.next_pass = _make_ink_outline_pass(0.018, dark_ink)
-
-	_push_stone_mat = ShaderMaterial.new()
-	_push_stone_mat.shader = STONE_SHADER
-	if crate_tex:
-		_push_stone_mat.set_shader_parameter("albedo_tex", crate_tex)
-	_push_stone_mat.set_shader_parameter("use_triplanar", false)
-	_push_stone_mat.set_shader_parameter("water_level_y", 0.0)
-	_push_stone_mat.set_shader_parameter("interact_glow", 0.40)
-	_push_stone_mat.next_pass = _make_ink_outline_pass(0.020, dark_ink)
-
-	# Vast Lower Rain-Wet Parisian Street BEFORE the Infinite Light Rift (Z: +20.0 -> -53.8, width 160m)
-	_add_solid_block(Vector3(0.0, -0.25, -16.9), Vector3(160.0, 0.5, 73.8), _water_mat)
+	# Open Limbo Ground using Act 0's EXACT Asphalt Texture (NO buildings on left/right — wide open Limbo horizon!)
+	_add_solid_block(Vector3(0.0, -0.25, -16.9), Vector3(160.0, 0.5, 73.8), _road_mat)
 
 	# PARISIAN STREET ROADWORK TRENCH (Z: -53.8 -> -57.0): dark excavated pit + striped barriers & amber lanterns!
 	var trench_mat := _make_dark_mat(Color(0.06, 0.045, 0.035), 0.95, 0.0)
@@ -534,55 +513,15 @@ func _build_limbo_water_world() -> void:
 				al.omni_range = 9.0
 				add_child(al)
 
-	# Stylized Midnight Parisian Street Buildings & Vintage Streetlamps lining BOTH sides (X = +/-13.5m)!
-	var bldg_mat := _make_dark_mat(Color(0.13, 0.11, 0.12), 0.88, 0.02)
-	bldg_mat.next_pass = _make_ink_outline_pass(0.025, dark_ink)
-	var roof_mat := _make_dark_mat(Color(0.07, 0.065, 0.085), 0.82, 0.05)
-	var win_mat := StandardMaterial3D.new()
-	win_mat.albedo_color = Color(1.0, 0.84, 0.46)
-	win_mat.emission_enabled = true
-	win_mat.emission = Color(1.0, 0.78, 0.36)
-	win_mat.emission_energy_multiplier = 1.85
-	var iron_mat := _make_dark_mat(Color(0.06, 0.055, 0.06), 0.45, 0.65)
+	# Lonely Vintage Streetlamps standing out in the open starry Limbo void (NO side buildings!)
+	var iron_mat := _make_dark_mat(Color(0.12, 0.08, 0.05), 0.72, 0.45)
+	iron_mat.next_pass = _outline_pass
 	var lamp_glow := StandardMaterial3D.new()
-	lamp_glow.albedo_color = Color(1.0, 0.92, 0.68)
+	lamp_glow.albedo_color = Color(1.0, 0.86, 0.45)
 	lamp_glow.emission_enabled = true
-	lamp_glow.emission = Color(1.0, 0.86, 0.52)
-	lamp_glow.emission_energy_multiplier = 4.5
+	lamp_glow.emission = Color(1.0, 0.78, 0.30)
+	lamp_glow.emission_energy_multiplier = 3.0
 
-	for side in [-1.0, 1.0]:
-		var bx_bldg: float = side * 15.5
-		for bi in range(12):
-			var bz_b: float = 8.0 - float(bi) * 11.5
-			var bh: float = 9.5 + float((bi * 3) % 4) * 1.4
-			var by_base: float = 2.0 if bz_b < -74.0 else 0.0
-			var bldg := MeshInstance3D.new()
-			var bbm_b := BoxMesh.new()
-			bbm_b.size = Vector3(5.5, bh, 10.6)
-			bldg.mesh = bbm_b
-			bldg.position = Vector3(bx_bldg, by_base + bh * 0.5 - 0.5, bz_b)
-			bldg.material_override = bldg_mat
-			add_child(bldg)
-			var roof := MeshInstance3D.new()
-			var rfm := BoxMesh.new()
-			rfm.size = Vector3(5.9, 0.55, 11.0)
-			roof.mesh = rfm
-			roof.position = Vector3(bx_bldg, by_base + bh - 0.35, bz_b)
-			roof.material_override = roof_mat
-			add_child(roof)
-			# Cozy glowing warm Parisian apartment windows on the street-facing wall
-			for wy in [3.2, 6.4]:
-				for wz_off in [-2.6, 2.6]:
-					if ((bi + int(wy) + int(wz_off)) % 3) != 0:
-						var win := MeshInstance3D.new()
-						var wm := BoxMesh.new()
-						wm.size = Vector3(0.12, 1.55, 1.10)
-						win.mesh = wm
-						win.position = Vector3(bx_bldg - side * 2.74, by_base + wy, bz_b + wz_off)
-						win.material_override = win_mat
-						add_child(win)
-
-	# Cozy Vintage Parisian Streetlamps casting warm amber pools down the cobblestone street!
 	for lspec in [
 		[Vector3(-6.2, 0.0, -7.0)],
 		[Vector3(6.2, 0.0, -23.0)],
@@ -611,16 +550,16 @@ func _build_limbo_water_world() -> void:
 		add_child(head)
 		var sl := OmniLight3D.new()
 		sl.position = lp + Vector3(0.0, 4.5, 0.0)
-		sl.light_color = Color(1.0, 0.84, 0.52)
-		sl.light_energy = 3.2
-		sl.omni_range = 16.0
+		sl.light_color = Color(1.0, 0.82, 0.48)
+		sl.light_energy = 2.6
+		sl.omni_range = 15.0
 		sl.omni_attenuation = 1.25
 		add_child(sl)
 
-	# Vast Lower Rain-Wet Parisian Street AFTER the Infinite Light Rift (Z: -57.0 -> -74.0, width 160m)
-	_add_solid_block(Vector3(0.0, -0.25, -65.5), Vector3(160.0, 0.5, 17.0), _water_mat)
+	# Open Limbo Asphalt AFTER the trench (Z: -57.0 -> -74.0, width 160m)
+	_add_solid_block(Vector3(0.0, -0.25, -65.5), Vector3(160.0, 0.5, 17.0), _road_mat)
 
-	# Stage 1 ([Space] Jump): Parisian Curb Stone Steps & Stacked Wooden Market Crates!
+	# Stage 1 ([Space] Jump): Act 0 Stone Curb Steps & Warm Wooden Crates!
 	var step_specs := [
 		[Vector2(0.0, -21.2), 0.42, 2.8, 4.2, false],
 		[Vector2(0.0, -24.6), 0.84, 2.8, 3.9, true],
@@ -635,7 +574,7 @@ func _build_limbo_water_world() -> void:
 		var wx: float = float(sp[3])
 		var is_crate_step: bool = bool(sp[4])
 		var total_h := top_h + 1.2
-		var mat_use: Material = _push_stone_mat if is_crate_step else _curb_mat
+		var mat_use: Material = _crate_mat if is_crate_step else _curb_mat
 		_add_solid_block(Vector3(xz.x, top_h - total_h * 0.5, xz.y), Vector3(wx, total_h, dz), mat_use)
 		var curb_base := MeshInstance3D.new()
 		var cbm := BoxMesh.new()
@@ -694,16 +633,16 @@ func _build_limbo_water_world() -> void:
 	top_rail.material_override = _fence_mat
 	add_child(top_rail)
 
-	# Upper Rain-Wet Parisian Street surface (Y = 2.005)
+	# Upper Asphalt Road surface (Y = 2.005)
 	var upper_water := MeshInstance3D.new()
 	var uwm := BoxMesh.new()
 	uwm.size = Vector3(160.0, 0.02, 54.0)
 	upper_water.mesh = uwm
 	upper_water.position = Vector3(0.0, 2.005, -101.0)
-	upper_water.material_override = _water_mat
+	upper_water.material_override = _road_mat
 	add_child(upper_water)
 
-	# Stage 4: Vintage Parisian Wooden Shipping Crate ([E]-only 1.35m pushes against the Fence!)
+	# Stage 4: Vintage Wooden Crate ([E]-only 1.35m pushes against the Fence!)
 	_push_box = StaticBody3D.new()
 	_push_box.name = "PrologueParisWoodenCrate"
 	_push_box.collision_layer = 1
@@ -715,7 +654,7 @@ func _build_limbo_water_world() -> void:
 	var bbm := BoxMesh.new()
 	bbm.size = Vector3(1.22, 1.10, 1.22)
 	bmesh.mesh = bbm
-	bmesh.material_override = _push_stone_mat
+	bmesh.material_override = _crate_mat
 	_push_box.add_child(bmesh)
 
 	var bcol := CollisionShape3D.new()
@@ -827,37 +766,12 @@ func _build_ambient_fireflies() -> void:
 		})
 
 
-func _spawn_water_ripple(local_xz: Vector3, _water_y: float = 0.0, _max_radius: float = 2.0, strength: float = 0.95) -> void:
-	if _ripple_slots.is_empty():
-		return
-	var wp := global_position + local_xz
-	_ripple_slots[_ripple_write_idx] = Vector4(wp.x, wp.z, 0.0, clampf(strength, 0.25, 1.5))
-	_ripple_write_idx = (_ripple_write_idx + 1) % _ripple_slots.size()
-	if _water_mat:
-		_water_mat.set_shader_parameter("ripples", _ripple_slots)
+func _spawn_water_ripple(_local_xz: Vector3, _water_y: float = 0.0, _max_radius: float = 2.0, _strength: float = 0.95) -> void:
+	pass
 
 
-func _update_ripples(delta: float) -> void:
-	if _water_mat == null:
-		return
-	for i in _ripple_slots.size():
-		var r := _ripple_slots[i]
-		if r.w > 0.001 and r.z < 3.4:
-			r.z += delta
-			if r.z >= 3.2:
-				r.w = 0.0
-			_ripple_slots[i] = r
-	_water_mat.set_shader_parameter("ripples", _ripple_slots)
-	if _wisp_root and _wisp_root.visible:
-		_water_mat.set_shader_parameter("orb_pos", _wisp_root.global_position)
-		_water_mat.set_shader_parameter("orb_intensity", 1.15)
-	else:
-		_water_mat.set_shader_parameter("orb_intensity", 0.0)
-	if _car_root and _car_root.visible:
-		_water_mat.set_shader_parameter("car_pos", _car_root.global_position + Vector3(-2.3, 0.65, 0.0))
-		_water_mat.set_shader_parameter("car_intensity", 2.2)
-	else:
-		_water_mat.set_shader_parameter("car_intensity", 0.0)
+func _update_ripples(_delta: float) -> void:
+	pass
 
 
 func _spawn_wisp_trail_firefly(origin: Vector3) -> void:
@@ -1287,10 +1201,13 @@ func _update_void_static_and_prompts(delta: float) -> void:
 		_prompt_lbl.modulate.a = lerpf(_prompt_lbl.modulate.a, target_a, minf(delta * 6.0, 1.0))
 
 	# 3. Vintage wooden crate subtle warm highlight pulse when standing near it
-	if _push_box and _player and _push_stone_mat:
+	if _push_box and _player and _crate_mat:
 		var near_box := _stage == 4 and _push_box.position.z > -73.30 and _player.position.distance_to(_push_box.position) < 2.6
 		var pulse := 0.5 + 0.5 * sin(_wisp_bob_t * 3.0)
-		_push_stone_mat.set_shader_parameter("interact_glow", lerpf(0.28, 0.85 + 0.25 * pulse, 1.0 if near_box else 0.0))
+		_crate_mat.emission_enabled = near_box
+		if near_box:
+			_crate_mat.emission = Color(0.85, 0.72, 0.45)
+			_crate_mat.emission_energy_multiplier = 0.14 + 0.12 * pulse
 
 
 func _process(delta: float) -> void:
