@@ -72,9 +72,26 @@ var _road_mat: StandardMaterial3D = null
 var _curb_mat: StandardMaterial3D = null
 var _fence_mat: StandardMaterial3D = null
 var _crate_mat: StandardMaterial3D = null
+var _void_black_mat: StandardMaterial3D = null
 var _outline_pass: ShaderMaterial = null
 var _ripple_slots: Array[Vector4] = []
 var _ripple_write_idx: int = 0
+
+# Surreal Monochrome Glitch Flash + Final Reality Street Snap Climax
+var _env_starry: Environment = null
+var _env_void_limbo: Environment = null
+var _moon_light: DirectionalLight3D = null
+var _limbo_lamps_root: Node3D = null
+var _trench_props_root: Node3D = null
+var _glitch_rift_visual: MeshInstance3D = null
+var _glitch_swap_meshes: Array[Dictionary] = []
+var _limbo_glitch_active: bool = false
+var _limbo_glitch_timer: float = 0.0
+var _limbo_glitch_cd: float = 9.5
+var _limbo_glitch_double: bool = false
+var _reality_street_root: Node3D = null
+var _reality_snapped: bool = false
+var _snap_glitch_t: float = 0.0
 
 # Light Orb ("LightWisp") — clean original glowing golden-white sphere
 var _wisp_root: Node3D = null
@@ -169,6 +186,15 @@ func start_prologue() -> void:
 	_land_dip = 0.0
 	_void_static = 0.0
 	_respawn_fade = 0.0
+	_limbo_glitch_active = false
+	_limbo_glitch_timer = 0.0
+	_limbo_glitch_cd = randf_range(8.5, 13.5)
+	_limbo_glitch_double = false
+	_reality_snapped = false
+	_snap_glitch_t = 0.0
+	_set_surreal_glitch_state(false)
+	if _reality_street_root:
+		_reality_street_root.visible = false
 	_car_horn_fired = false
 	_car_impact_fired = false
 	_car_x = CAR_INIT_X
@@ -342,7 +368,7 @@ func _make_dark_mat(col: Color, rough: float = 0.88, metal: float = 0.0) -> Stan
 	return m
 
 
-func _add_solid_block(pos: Vector3, sz: Vector3, mat: Material) -> StaticBody3D:
+func _add_solid_block(pos: Vector3, sz: Vector3, mat: Material, track_glitch: bool = false) -> StaticBody3D:
 	var sb := StaticBody3D.new()
 	sb.collision_layer = 1
 	sb.collision_mask = 0
@@ -354,6 +380,8 @@ func _add_solid_block(pos: Vector3, sz: Vector3, mat: Material) -> StaticBody3D:
 	mi.mesh = bm
 	mi.material_override = mat
 	sb.add_child(mi)
+	if track_glitch:
+		_glitch_swap_meshes.append({"mesh": mi, "normal": mat})
 	var col := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
 	bs.size = sz
@@ -413,33 +441,52 @@ func _build_limbo_water_world() -> void:
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 
-	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.24, 0.27, 0.34, 1.0)
-	env.ambient_light_energy = 0.28
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true
-	env.glow_intensity = 0.72
-	env.glow_bloom = 0.22
-	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color(0.06, 0.07, 0.10, 1.0)
-	env.fog_density = 0.45
-	env.fog_sky_affect = 0.06
-	env.fog_depth_begin = 8.0
-	env.fog_depth_end = 30.0
-	_void_env.environment = env
+	_env_starry = Environment.new()
+	_env_starry.background_mode = Environment.BG_SKY
+	_env_starry.sky = sky
+	_env_starry.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env_starry.ambient_light_color = Color(0.24, 0.27, 0.34, 1.0)
+	_env_starry.ambient_light_energy = 0.28
+	_env_starry.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_env_starry.glow_enabled = true
+	_env_starry.glow_intensity = 0.72
+	_env_starry.glow_bloom = 0.22
+	_env_starry.fog_enabled = true
+	_env_starry.fog_mode = Environment.FOG_MODE_DEPTH
+	_env_starry.fog_light_color = Color(0.06, 0.07, 0.10, 1.0)
+	_env_starry.fog_density = 0.45
+	_env_starry.fog_sky_affect = 0.06
+	_env_starry.fog_depth_begin = 8.0
+	_env_starry.fog_depth_end = 30.0
+
+	# Alternate Subliminal Glitch Environment: Stark Cold Surreal Monochrome Limbo Void!
+	_env_void_limbo = Environment.new()
+	_env_void_limbo.background_mode = Environment.BG_COLOR
+	_env_void_limbo.background_color = Color(0.012, 0.014, 0.022, 1.0)
+	_env_void_limbo.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env_void_limbo.ambient_light_color = Color(0.05, 0.06, 0.09, 1.0)
+	_env_void_limbo.ambient_light_energy = 0.14
+	_env_void_limbo.tonemap_mode = Environment.TONE_MAPPER_ACES
+	_env_void_limbo.glow_enabled = true
+	_env_void_limbo.glow_intensity = 0.90
+	_env_void_limbo.glow_bloom = 0.32
+	_env_void_limbo.fog_enabled = true
+	_env_void_limbo.fog_mode = Environment.FOG_MODE_DEPTH
+	_env_void_limbo.fog_light_color = Color(0.012, 0.014, 0.022, 1.0)
+	_env_void_limbo.fog_density = 1.0
+	_env_void_limbo.fog_depth_begin = 2.0
+	_env_void_limbo.fog_depth_end = 15.0
+
+	_void_env.environment = _env_starry
 	add_child(_void_env)
 
 	# Exact Act 0 Moonlight DirectionalLight3D
-	var moon := DirectionalLight3D.new()
-	moon.name = "Act0Moonlight"
-	moon.rotation_degrees = Vector3(-45.0, -30.0, 0.0)
-	moon.light_color = Color(0.58, 0.66, 0.84, 1.0)
-	moon.light_energy = 0.22
-	add_child(moon)
+	_moon_light = DirectionalLight3D.new()
+	_moon_light.name = "Act0Moonlight"
+	_moon_light.rotation_degrees = Vector3(-45.0, -30.0, 0.0)
+	_moon_light.light_color = Color(0.58, 0.66, 0.84, 1.0)
+	_moon_light.light_energy = 0.22
+	add_child(_moon_light)
 
 	# Exact Act 0 Ink Outline & Materials (from RestaurantMapBuilder.gd!)
 	var dark_ink := Color(0.06, 0.04, 0.03, 1.0)
@@ -450,8 +497,16 @@ func _build_limbo_water_world() -> void:
 	_fence_mat = _make_act0_tex_mat("res://assets/textures/wood_plank_amber.png", Color(0.42, 0.30, 0.20), 0.78, 0.0, 0.65, true)
 	_crate_mat = _make_act0_tex_mat("res://assets/textures/wood_plank_amber.png", Color(0.84, 0.72, 0.58), 0.66, 0.0, 0.65, true)
 
+	_void_black_mat = StandardMaterial3D.new()
+	_void_black_mat.albedo_color = Color(0.008, 0.009, 0.014, 1.0)
+	_void_black_mat.roughness = 0.12
+	_void_black_mat.metallic = 0.25
+	_void_black_mat.next_pass = _outline_pass
+
+	_glitch_swap_meshes.clear()
+
 	# Open Limbo Ground using Act 0's EXACT Asphalt Texture (NO buildings on left/right — wide open Limbo horizon!)
-	_add_solid_block(Vector3(0.0, -0.25, -16.9), Vector3(160.0, 0.5, 73.8), _road_mat)
+	_add_solid_block(Vector3(0.0, -0.25, -16.9), Vector3(160.0, 0.5, 73.8), _road_mat, true)
 
 	# PARISIAN STREET ROADWORK TRENCH (Z: -53.8 -> -57.0): dark excavated pit + striped barriers & amber lanterns!
 	var trench_mat := _make_dark_mat(Color(0.06, 0.045, 0.035), 0.95, 0.0)
@@ -472,8 +527,12 @@ func _build_limbo_water_world() -> void:
 		add_child(pit_wall)
 
 	# Roadwork amber warning barriers & blinking amber lanterns framing the sprint gap!
+	_trench_props_root = Node3D.new()
+	_trench_props_root.name = "TrenchBarriersRoot"
+	add_child(_trench_props_root)
+
 	var bar_amber := _make_dark_mat(Color(0.92, 0.68, 0.16), 0.55, 0.05)
-	bar_amber.next_pass = _make_ink_outline_pass(0.016, dark_ink)
+	bar_amber.next_pass = _outline_pass
 	var bar_dark := _make_dark_mat(Color(0.10, 0.08, 0.07), 0.70, 0.1)
 	var lantern_mat := StandardMaterial3D.new()
 	lantern_mat.albedo_color = Color(1.0, 0.72, 0.18)
@@ -488,7 +547,7 @@ func _build_limbo_water_world() -> void:
 			rail.mesh = rlm
 			rail.position = Vector3(bx, 0.72, bz)
 			rail.material_override = bar_amber
-			add_child(rail)
+			_trench_props_root.add_child(rail)
 			for lx_off in [-0.95, 0.95]:
 				var leg := MeshInstance3D.new()
 				var lgm := BoxMesh.new()
@@ -496,7 +555,7 @@ func _build_limbo_water_world() -> void:
 				leg.mesh = lgm
 				leg.position = Vector3(bx + lx_off, 0.42, bz)
 				leg.material_override = bar_dark
-				add_child(leg)
+				_trench_props_root.add_child(leg)
 			var lant := MeshInstance3D.new()
 			var lsm := SphereMesh.new()
 			lsm.radius = 0.11
@@ -504,16 +563,36 @@ func _build_limbo_water_world() -> void:
 			lant.mesh = lsm
 			lant.position = Vector3(bx, 0.94, bz)
 			lant.material_override = lantern_mat
-			add_child(lant)
+			_trench_props_root.add_child(lant)
 			if bz == -53.45:
 				var al := OmniLight3D.new()
 				al.position = Vector3(bx, 1.05, -55.4)
 				al.light_color = Color(1.0, 0.72, 0.28)
 				al.light_energy = 2.8
 				al.omni_range = 9.0
-				add_child(al)
+				_trench_props_root.add_child(al)
+
+	# Blinding pure-white Surreal Light Rift (hidden normally; flashes ON during subliminal glitch!)
+	var glitch_rift_mat := StandardMaterial3D.new()
+	glitch_rift_mat.albedo_color = Color(1.0, 0.99, 0.96, 1.0)
+	glitch_rift_mat.emission_enabled = true
+	glitch_rift_mat.emission = Color(1.0, 0.98, 0.94)
+	glitch_rift_mat.emission_energy_multiplier = 8.0
+	glitch_rift_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glitch_rift_mat.fog_enabled = false
+	_glitch_rift_visual = MeshInstance3D.new()
+	var grbm := BoxMesh.new()
+	grbm.size = Vector3(220.0, 0.08, 3.22)
+	_glitch_rift_visual.mesh = grbm
+	_glitch_rift_visual.position = Vector3(0.0, -0.18, -55.4)
+	_glitch_rift_visual.material_override = glitch_rift_mat
+	_glitch_rift_visual.visible = false
+	add_child(_glitch_rift_visual)
 
 	# Lonely Vintage Streetlamps standing out in the open starry Limbo void (NO side buildings!)
+	_limbo_lamps_root = Node3D.new()
+	_limbo_lamps_root.name = "LimboStreetlampsRoot"
+	add_child(_limbo_lamps_root)
 	var iron_mat := _make_dark_mat(Color(0.12, 0.08, 0.05), 0.72, 0.45)
 	iron_mat.next_pass = _outline_pass
 	var lamp_glow := StandardMaterial3D.new()
@@ -539,7 +618,7 @@ func _build_limbo_water_world() -> void:
 		pole.mesh = pm
 		pole.position = lp + Vector3(0.0, 2.3, 0.0)
 		pole.material_override = iron_mat
-		add_child(pole)
+		_limbo_lamps_root.add_child(pole)
 		var head := MeshInstance3D.new()
 		var hm := SphereMesh.new()
 		hm.radius = 0.22
@@ -547,17 +626,17 @@ func _build_limbo_water_world() -> void:
 		head.mesh = hm
 		head.position = lp + Vector3(0.0, 4.72, 0.0)
 		head.material_override = lamp_glow
-		add_child(head)
+		_limbo_lamps_root.add_child(head)
 		var sl := OmniLight3D.new()
 		sl.position = lp + Vector3(0.0, 4.5, 0.0)
 		sl.light_color = Color(1.0, 0.82, 0.48)
 		sl.light_energy = 2.6
 		sl.omni_range = 15.0
 		sl.omni_attenuation = 1.25
-		add_child(sl)
+		_limbo_lamps_root.add_child(sl)
 
 	# Open Limbo Asphalt AFTER the trench (Z: -57.0 -> -74.0, width 160m)
-	_add_solid_block(Vector3(0.0, -0.25, -65.5), Vector3(160.0, 0.5, 17.0), _road_mat)
+	_add_solid_block(Vector3(0.0, -0.25, -65.5), Vector3(160.0, 0.5, 17.0), _road_mat, true)
 
 	# Stage 1 ([Space] Jump): Act 0 Stone Curb Steps & Warm Wooden Crates!
 	var step_specs := [
@@ -575,7 +654,7 @@ func _build_limbo_water_world() -> void:
 		var is_crate_step: bool = bool(sp[4])
 		var total_h := top_h + 1.2
 		var mat_use: Material = _crate_mat if is_crate_step else _curb_mat
-		_add_solid_block(Vector3(xz.x, top_h - total_h * 0.5, xz.y), Vector3(wx, total_h, dz), mat_use)
+		_add_solid_block(Vector3(xz.x, top_h - total_h * 0.5, xz.y), Vector3(wx, total_h, dz), mat_use, true)
 		var curb_base := MeshInstance3D.new()
 		var cbm := BoxMesh.new()
 		cbm.size = Vector3(wx + 0.28, 0.14, dz + 0.28)
@@ -585,9 +664,9 @@ func _build_limbo_water_world() -> void:
 		add_child(curb_base)
 
 	# Stage 2 ([Shift] Crouch): Full-Width 64m Parisian Wooden Fence with a BROKEN CRAWL HOLE in the center!
-	_add_solid_block(Vector3(0.0, 2.88, -45.0), Vector3(64.0, 3.40, 7.0), _fence_mat)
-	_add_solid_block(Vector3(-17.0, 1.10, -45.0), Vector3(30.2, 3.6, 7.2), _fence_mat)
-	_add_solid_block(Vector3(17.0, 1.10, -45.0), Vector3(30.2, 3.6, 7.2), _fence_mat)
+	_add_solid_block(Vector3(0.0, 2.88, -45.0), Vector3(64.0, 3.40, 7.0), _fence_mat, true)
+	_add_solid_block(Vector3(-17.0, 1.10, -45.0), Vector3(30.2, 3.6, 7.2), _fence_mat, true)
+	_add_solid_block(Vector3(17.0, 1.10, -45.0), Vector3(30.2, 3.6, 7.2), _fence_mat, true)
 	# Vertical wooden fence posts + splintered broken planks framing the crawl hole (Z = -41.45 & -48.55)
 	for fz in [-41.45, -48.55]:
 		for fx in [-10.0, -6.0, -2.0, 2.0, 6.0, 10.0]:
@@ -641,6 +720,7 @@ func _build_limbo_water_world() -> void:
 	upper_water.position = Vector3(0.0, 2.005, -101.0)
 	upper_water.material_override = _road_mat
 	add_child(upper_water)
+	_glitch_swap_meshes.append({"mesh": upper_water, "normal": _road_mat})
 
 	# Stage 4: Vintage Wooden Crate ([E]-only 1.35m pushes against the Fence!)
 	_push_box = StaticBody3D.new()
@@ -656,12 +736,150 @@ func _build_limbo_water_world() -> void:
 	bmesh.mesh = bbm
 	bmesh.material_override = _crate_mat
 	_push_box.add_child(bmesh)
+	_glitch_swap_meshes.append({"mesh": bmesh, "normal": _crate_mat})
 
 	var bcol := CollisionShape3D.new()
 	var bbs := BoxShape3D.new()
 	bbs.size = Vector3(1.22, 1.10, 1.22)
 	bcol.shape = bbs
 	_push_box.add_child(bcol)
+
+	_build_reality_street_overlay(iron_mat, lamp_glow)
+
+
+func _build_reality_street_overlay(iron_mat: Material, lamp_glow: Material) -> void:
+	## Pre-built Act 0 Midnight Parisian Street & Zebra Crosswalk (hidden until the Reality Snap-Glitch!).
+	_reality_street_root = Node3D.new()
+	_reality_street_root.name = "RealityParisianStreet"
+	_reality_street_root.visible = false
+	add_child(_reality_street_root)
+
+	var mat_stripe := _make_dark_mat(Color(0.84, 0.82, 0.72), 0.68, 0.0)
+	var mat_brick := _make_act0_tex_mat("res://assets/textures/alley_brick_noir.png", Color(0.92, 0.93, 0.96), 0.88, 0.0, 0.52, true)
+	var mat_win_glow := _make_dark_mat(Color(0.90, 0.78, 0.52), 0.25, 0.0)
+	mat_win_glow.emission_enabled = true
+	mat_win_glow.emission = Color(0.88, 0.74, 0.44)
+	mat_win_glow.emission_energy_multiplier = 0.85
+	var mat_win_dark := _make_dark_mat(Color(0.08, 0.09, 0.12), 0.20, 0.15)
+	var mat_trash := _make_dark_mat(Color(0.32, 0.34, 0.37), 0.45, 0.72)
+	mat_trash.next_pass = _outline_pass
+
+	# 1. White Zebra Crosswalk right beneath the player's feet (Z: -109.5..-104.5, X: -2.2..+2.2)
+	for cz in [-109.0, -108.0, -107.0, -106.0, -105.0]:
+		var zb := MeshInstance3D.new()
+		var zbm := BoxMesh.new()
+		zbm.size = Vector3(3.4, 0.018, 0.46)
+		zb.mesh = zbm
+		zb.position = Vector3(0.0, 2.025, cz)
+		zb.material_override = mat_stripe
+		_reality_street_root.add_child(zb)
+
+	# 2. Dashed white avenue center-line running East-West (X: -52..+62) right down the car's lane!
+	for ix in range(-52, 64, 5):
+		if absf(float(ix)) < 3.5:
+			continue
+		var dash := MeshInstance3D.new()
+		var dbm := BoxMesh.new()
+		dbm.size = Vector3(2.4, 0.018, 0.18)
+		dash.mesh = dbm
+		dash.position = Vector3(float(ix), 2.025, -107.0)
+		dash.material_override = mat_stripe
+		_reality_street_root.add_child(dash)
+
+	# 3. North & South Raised Sidewalk Curbs (Act 0 sidewalk_stone_grey.png) framing the 2-lane avenue
+	for sz in [-112.4, -101.6]:
+		var sw := MeshInstance3D.new()
+		var swm := BoxMesh.new()
+		swm.size = Vector3(120.0, 0.24, 3.8)
+		sw.mesh = swm
+		sw.position = Vector3(4.0, 2.12, sz)
+		sw.material_override = _curb_mat
+		_reality_street_root.add_child(sw)
+
+	# 4. Act 0-Style Parisian Brick Building Facades ("Nhà đối diện") along the North sidewalk (Z = -115.6)!
+	for bx in range(-42, 60, 12):
+		var bh := 7.2 + float((absi(bx) / 12) % 3) * 1.4
+		var bldg := MeshInstance3D.new()
+		var bbm_r := BoxMesh.new()
+		bbm_r.size = Vector3(11.4, bh, 3.4)
+		bldg.mesh = bbm_r
+		bldg.position = Vector3(float(bx), 2.0 + bh * 0.5, -116.2)
+		bldg.material_override = mat_brick
+		_reality_street_root.add_child(bldg)
+		for wx_off in [-3.2, 0.0, 3.2]:
+			for wy in [4.2, 6.8]:
+				var wframe := MeshInstance3D.new()
+				var wfm := BoxMesh.new()
+				wfm.size = Vector3(1.22, 1.38, 0.12)
+				wframe.mesh = wfm
+				wframe.position = Vector3(float(bx) + wx_off, wy, -114.48)
+				wframe.material_override = _fence_mat
+				_reality_street_root.add_child(wframe)
+				var wpane := MeshInstance3D.new()
+				var wpm := BoxMesh.new()
+				wpm.size = Vector3(0.98, 1.14, 0.08)
+				wpane.mesh = wpm
+				wpane.position = Vector3(float(bx) + wx_off, wy, -114.42)
+				wpane.material_override = mat_win_glow if ((absi(bx) + int(wy) + int(wx_off)) % 2 == 0) else mat_win_dark
+				_reality_street_root.add_child(wpane)
+
+	# 5. Real Parisian Streetlamps & Metal Trash Cans along the Avenue!
+	for lx in [-18.0, -6.0, 6.0, 18.0, 32.0, 46.0]:
+		var pole := MeshInstance3D.new()
+		var pm := CylinderMesh.new()
+		pm.top_radius = 0.08
+		pm.bottom_radius = 0.13
+		pm.height = 4.6
+		pole.mesh = pm
+		pole.position = Vector3(lx, 4.42, -111.0)
+		pole.material_override = iron_mat
+		_reality_street_root.add_child(pole)
+		var head := MeshInstance3D.new()
+		var hm := SphereMesh.new()
+		hm.radius = 0.22
+		hm.height = 0.38
+		head.mesh = hm
+		head.position = Vector3(lx, 6.84, -111.0)
+		head.material_override = lamp_glow
+		_reality_street_root.add_child(head)
+		var sl := OmniLight3D.new()
+		sl.position = Vector3(lx, 6.5, -110.2)
+		sl.light_color = Color(1.0, 0.84, 0.50)
+		sl.light_energy = 3.2
+		sl.omni_range = 16.0
+		_reality_street_root.add_child(sl)
+		if absf(lx) < 25.0:
+			var bin := MeshInstance3D.new()
+			var bcm := CylinderMesh.new()
+			bcm.top_radius = 0.26
+			bcm.bottom_radius = 0.22
+			bcm.height = 0.78
+			bin.mesh = bcm
+			bin.position = Vector3(lx + 1.1, 2.62, -111.0)
+			bin.material_override = mat_trash
+			_reality_street_root.add_child(bin)
+
+
+func _set_surreal_glitch_state(enabled: bool) -> void:
+	## Instantly flips the world into the stark Surreal Monochrome Liminal style (black void + crisp white 3D ink outlines + blinding white rift!).
+	_limbo_glitch_active = enabled
+	if _void_env:
+		_void_env.environment = _env_void_limbo if enabled else _env_starry
+	if _moon_light:
+		_moon_light.visible = not enabled
+	if _limbo_lamps_root:
+		_limbo_lamps_root.visible = not enabled
+	if _trench_props_root:
+		_trench_props_root.visible = not enabled
+	if _glitch_rift_visual:
+		_glitch_rift_visual.visible = enabled
+	if _outline_pass:
+		_outline_pass.set_shader_parameter("outline_color", Color(0.86, 0.90, 0.96, 1.0) if enabled else Color(0.06, 0.04, 0.03, 1.0))
+		_outline_pass.set_shader_parameter("outline_width", 0.022 if enabled else 0.015)
+	for entry: Dictionary in _glitch_swap_meshes:
+		var mi := entry["mesh"] as MeshInstance3D
+		if is_instance_valid(mi):
+			mi.material_override = _void_black_mat if enabled else (entry["normal"] as Material)
 
 
 func _build_player() -> void:
@@ -1130,16 +1348,41 @@ func _update_wisp(delta: float) -> void:
 
 
 func _update_void_static_and_prompts(delta: float) -> void:
-	# 1. Stray-from-the-light static calculation
+	# 1. Stray-from-the-light static + Subliminal Surreal Monochrome Glitch Flickers!
 	var target_static := 0.0
 	if _phase == Phase.PLAYING_TUTORIAL and _player != null:
 		var lat_stray := maxf(0.0, absf(_player.position.x) - 4.6) / 6.2
 		var back_stray := maxf(0.0, (_player.position.z - _checkpoint_pos.z) - 8.0) / 7.5
 		target_static = clampf(maxf(lat_stray, back_stray), 0.0, 1.0)
 
+		# Periodic subliminal flicker into Surreal Monochrome Limbo (every 8.5..14.5s!)
+		if _limbo_glitch_active:
+			_limbo_glitch_timer -= delta
+			if _limbo_glitch_timer <= 0.0:
+				_set_surreal_glitch_state(false)
+				if _limbo_glitch_double:
+					_limbo_glitch_double = false
+					_limbo_glitch_cd = 0.11
+				else:
+					_limbo_glitch_cd = randf_range(8.5, 14.5)
+		elif target_static < 0.25:
+			_limbo_glitch_cd -= delta
+			if _limbo_glitch_cd <= 0.0:
+				_set_surreal_glitch_state(true)
+				_limbo_glitch_timer = randf_range(0.15, 0.22)
+				_limbo_glitch_double = (randf() < 0.35) and (_limbo_glitch_cd > -0.05)
+
+	if _snap_glitch_t > 0.0:
+		_snap_glitch_t = maxf(_snap_glitch_t - delta, 0.0)
+
 	_void_static = lerpf(_void_static, target_static, minf(delta * (3.2 if target_static > _void_static else 4.5), 1.0))
+	var display_static := _void_static
+	if _limbo_glitch_active:
+		display_static = maxf(display_static, 0.42)
+	if _snap_glitch_t > 0.0:
+		display_static = maxf(display_static, clampf((_snap_glitch_t / 0.22) * 0.88, 0.0, 0.90))
 	if _void_static_mat:
-		_void_static_mat.set_shader_parameter("intensity", _void_static)
+		_void_static_mat.set_shader_parameter("intensity", display_static)
 
 	if _follow_light_lbl:
 		var lbl_a := clampf((_void_static - 0.14) / 0.65, 0.0, 1.0)
@@ -1152,10 +1395,15 @@ func _update_void_static_and_prompts(delta: float) -> void:
 			_follow_light_lbl.offset_bottom = 32.0 + randf_range(-jit * 0.6, jit * 0.6)
 
 	if _static_player and DisplayServer.get_name() != "headless" and _static_player.stream != null:
-		if _void_static > 0.02:
+		if display_static > 0.02 and _phase != Phase.BLACKOUT_END:
 			if not _static_player.playing:
 				_static_player.play()
-			_static_player.volume_db = lerpf(-38.0, -1.5, pow(_void_static, 0.85))
+			var st_db := lerpf(-38.0, -1.5, pow(_void_static, 0.85))
+			if _limbo_glitch_active:
+				st_db = maxf(st_db, -14.0)
+			if _snap_glitch_t > 0.0:
+				st_db = maxf(st_db, -4.0)
+			_static_player.volume_db = st_db
 		elif _static_player.playing:
 			_static_player.stop()
 
@@ -1265,10 +1513,32 @@ func _process(delta: float) -> void:
 					_stage = 0
 
 		Phase.CAR_CRASH_TWIST:
-			# Beat 1 (0.00 - 0.30s): Sudden stillness as Light & Player halt.
-			# Beat 2 (0.30s+): Deafening horn! Camera whips RIGHT (-90 deg); sedan rockets
-			# out of the mist with volumetric headlights and slams into player fast!
-			if _phase_t >= 0.30 and not _car_horn_fired:
+			# Beat 1 (0.00 - 0.22s): REALITY SNAP-GLITCH! CRT static jolt snaps the starry Limbo
+			# into a real Act 0 Parisian crosswalk & street around the player; Light & Waltz vanish!
+			if not _reality_snapped:
+				_reality_snapped = true
+				_set_surreal_glitch_state(false)
+				_snap_glitch_t = 0.22
+				if _wisp_root:
+					_wisp_root.visible = false
+				if _reality_street_root:
+					_reality_street_root.visible = true
+				if _ambient_bgm_player:
+					_ambient_bgm_player.stop()
+				if _heartbeat_player:
+					_heartbeat_player.stop()
+
+			if _phase_t < 0.22 and _fp_cam:
+				var jolt := (1.0 - _phase_t / 0.22) * 0.09
+				_fp_cam.h_offset = randf_range(-jolt, jolt)
+				_fp_cam.v_offset = randf_range(-jolt, jolt)
+			elif _phase_t < 0.52 and _fp_cam:
+				_fp_cam.h_offset = 0.0
+				_fp_cam.v_offset = 0.0
+
+			# Beat 2 (0.22 - 0.52s): 0.30s eerie silent realization standing on a real crosswalk!
+			# Beat 3 (0.52s+): HONK! Startled whip RIGHT (-90 deg) -> sedan rockets in -> instant cut-to-black!
+			if _phase_t >= 0.52 and not _car_horn_fired:
 				_car_horn_fired = true
 				_car_x = CAR_INIT_X
 				_car_vel = CAR_INIT_VEL
@@ -1278,8 +1548,8 @@ func _process(delta: float) -> void:
 				if _horn_player and DisplayServer.get_name() != "headless" and _horn_player.stream != null:
 					_horn_player.play()
 
-			if _phase_t >= 0.30 and not _car_impact_fired:
-				var whip_u := clampf((_phase_t - 0.30) / 0.34, 0.0, 1.0)
+			if _phase_t >= 0.52 and not _car_impact_fired:
+				var whip_u := clampf((_phase_t - 0.52) / 0.32, 0.0, 1.0)
 				var ease_u := 1.0 - pow(1.0 - whip_u, 3.0)
 				_yaw = lerp_angle(_crash_start_yaw, -PI * 0.5, ease_u)
 				_pitch = lerpf(_crash_start_pitch, -0.02, ease_u)
@@ -1452,13 +1722,14 @@ func _advance_tutorial_stages() -> void:
 		_checkpoint_pos = Vector3(0.0, 2.15, -75.5)
 		_set_wisp_target(Vector3(0.0, 3.30, -112.0), 5.2, 1.25)
 
-	elif _stage == 5 and pz <= -107.0:
+	elif _stage == 5 and pz <= -105.5:
 		_stage = 6
 		_player.velocity = Vector3.ZERO
 		_crash_start_yaw = _yaw
 		_crash_start_pitch = _pitch
 		_phase = Phase.CAR_CRASH_TWIST
 		_phase_t = 0.0
+		_reality_snapped = false
 		_car_horn_fired = false
 		_car_impact_fired = false
 
