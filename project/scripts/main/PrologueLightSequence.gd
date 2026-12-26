@@ -126,6 +126,8 @@ const CAR_INIT_VEL: float = 34.0
 const CAR_ACCEL: float = 18.0
 var _car_horn_fired: bool = false
 var _car_impact_fired: bool = false
+var _horn_blast_count: int = 0
+var _flicker_step_applied: int = -1
 var _crash_start_yaw: float = 0.0
 var _crash_start_pitch: float = 0.0
 
@@ -197,6 +199,8 @@ func start_prologue() -> void:
 		_reality_street_root.visible = false
 	_car_horn_fired = false
 	_car_impact_fired = false
+	_horn_blast_count = 0
+	_flicker_step_applied = -1
 	_car_x = CAR_INIT_X
 	_car_vel = CAR_INIT_VEL
 	_push_box_sliding = false
@@ -796,7 +800,7 @@ func _build_reality_street_overlay(iron_mat: Material, lamp_glow: Material) -> v
 		sw.material_override = _curb_mat
 		_reality_street_root.add_child(sw)
 
-	# 4. Act 0-Style Parisian Brick Building Facades ("Nhà đối diện") along the North sidewalk (Z = -115.6)!
+	# 4a. Act 0-Style Parisian Brick Building Facades ("Nhà đối diện") along the North sidewalk (Z = -116.2)!
 	for bx in range(-42, 60, 12):
 		var bh := 7.2 + float((absi(bx) / 12) % 3) * 1.4
 		var bldg := MeshInstance3D.new()
@@ -823,7 +827,35 @@ func _build_reality_street_overlay(iron_mat: Material, lamp_glow: Material) -> v
 				wpane.material_override = mat_win_glow if ((absi(bx) + int(wy) + int(wx_off)) % 2 == 0) else mat_win_dark
 				_reality_street_root.add_child(wpane)
 
-	# 5. Real Parisian Streetlamps & Metal Trash Cans along the Avenue!
+	# 4b. South Row of Parisian Brick Buildings BEHIND the player (Z = -97.6, leaving a small alley gap at X = 0)!
+	for bx in [-42, -30, -18, -8, 8, 18, 30, 42, 54]:
+		var bw := 8.8 if absi(bx) == 8 else 11.4
+		var bh := 7.0 + float((absi(bx) / 8) % 3) * 1.4
+		var sbldg := MeshInstance3D.new()
+		var sbbm := BoxMesh.new()
+		sbbm.size = Vector3(bw, bh, 3.4)
+		sbldg.mesh = sbbm
+		sbldg.position = Vector3(float(bx), 2.0 + bh * 0.5, -97.6)
+		sbldg.material_override = mat_brick
+		_reality_street_root.add_child(sbldg)
+		for wx_off in [-2.6, 2.6]:
+			for wy in [4.2, 6.8]:
+				var swf := MeshInstance3D.new()
+				var swfm := BoxMesh.new()
+				swfm.size = Vector3(1.22, 1.38, 0.12)
+				swf.mesh = swfm
+				swf.position = Vector3(float(bx) + wx_off, wy, -99.32)
+				swf.material_override = _fence_mat
+				_reality_street_root.add_child(swf)
+				var swp := MeshInstance3D.new()
+				var swpm := BoxMesh.new()
+				swpm.size = Vector3(0.98, 1.14, 0.08)
+				swp.mesh = swpm
+				swp.position = Vector3(float(bx) + wx_off, wy, -99.38)
+				swp.material_override = mat_win_glow if ((absi(bx) + int(wy) + int(wx_off)) % 2 == 1) else mat_win_dark
+				_reality_street_root.add_child(swp)
+
+	# 5. Act 0-Matched Parisian Streetlamps & Metal Trash Cans along North & South Curbs!
 	for lx in [-18.0, -6.0, 6.0, 18.0, 32.0, 46.0]:
 		var pole := MeshInstance3D.new()
 		var pm := CylinderMesh.new()
@@ -843,10 +875,10 @@ func _build_reality_street_overlay(iron_mat: Material, lamp_glow: Material) -> v
 		head.material_override = lamp_glow
 		_reality_street_root.add_child(head)
 		var sl := OmniLight3D.new()
-		sl.position = Vector3(lx, 6.5, -110.2)
-		sl.light_color = Color(1.0, 0.84, 0.50)
-		sl.light_energy = 3.2
-		sl.omni_range = 16.0
+		sl.position = Vector3(lx, 6.4, -110.2)
+		sl.light_color = Color(1.0, 0.80, 0.44)
+		sl.light_energy = 1.85
+		sl.omni_range = 12.5
 		_reality_street_root.add_child(sl)
 		if absf(lx) < 25.0:
 			var bin := MeshInstance3D.new()
@@ -1024,6 +1056,7 @@ func _build_kinematic_sedan() -> void:
 	## (ZERO fake plastic cone meshes!). Automatically loads res://assets/models/car_sedan.glb if present.
 	_car_root = Node3D.new()
 	_car_root.name = "PrologueKinematicSedan"
+	_car_root.scale = Vector3.ONE * 1.42
 	_car_root.visible = false
 	add_child(_car_root)
 	_car_wheels.clear()
@@ -1038,8 +1071,9 @@ func _build_kinematic_sedan() -> void:
 				inst.rotation_degrees = Vector3(0.0, -90.0, 0.0)
 				_car_root.add_child(inst)
 	else:
-		var mat_chassis := _make_dark_mat(Color(0.035, 0.04, 0.055), 0.22, 0.60)
-		var mat_glass := _make_dark_mat(Color(0.015, 0.02, 0.035), 0.08, 0.80)
+		var mat_chassis := _make_dark_mat(Color(0.06, 0.065, 0.085), 0.28, 0.45)
+		mat_chassis.next_pass = _outline_pass
+		var mat_glass := _make_dark_mat(Color(0.02, 0.025, 0.04), 0.08, 0.80)
 		var mat_chrome := _make_dark_mat(Color(0.72, 0.75, 0.80), 0.16, 0.92)
 		var mat_tire := _make_dark_mat(Color(0.02, 0.02, 0.025), 0.92, 0.0)
 
@@ -1355,17 +1389,13 @@ func _update_void_static_and_prompts(delta: float) -> void:
 		var back_stray := maxf(0.0, (_player.position.z - _checkpoint_pos.z) - 8.0) / 7.5
 		target_static = clampf(maxf(lat_stray, back_stray), 0.0, 1.0)
 
-		# Escalating subliminal flicker into Surreal Monochrome Limbo:
-		# The closer you get to the final Light, the MORE FREQUENT and LONGER each glitch lasts!
-		var course_u := clampf(-_player.position.z / 105.5, 0.0, 1.0)
-		var orb_near := 0.0
-		if _wisp_root and _wisp_root.visible:
-			orb_near = clampf(1.0 - (_player.position.distance_to(_wisp_root.position) / 14.0), 0.0, 1.0)
-		var glitch_prog := clampf(course_u * 0.80 + orb_near * 0.28, 0.0, 1.0)
+		# Pure forward-progress escalation: the further you advance (0..108.5m),
+		# the MORE FREQUENT (11..15s -> 0.65..1.45s) and LONGER (0.13..0.19s -> 0.45..0.80s) each glitch lasts!
+		var glitch_prog := clampf(-_player.position.z / 108.5, 0.0, 1.0)
 		var cd_min := lerpf(11.0, 0.65, pow(glitch_prog, 1.15))
 		var cd_max := lerpf(15.0, 1.45, pow(glitch_prog, 1.15))
-		var dur_min := lerpf(0.13, 0.44, glitch_prog)
-		var dur_max := lerpf(0.19, 0.78, glitch_prog)
+		var dur_min := lerpf(0.13, 0.45, glitch_prog)
+		var dur_max := lerpf(0.19, 0.80, glitch_prog)
 
 		if _limbo_glitch_active:
 			_limbo_glitch_timer -= delta
@@ -1526,12 +1556,38 @@ func _process(delta: float) -> void:
 					_stage = 0
 
 		Phase.CAR_CRASH_TWIST:
-			# Beat 1 (0.00 - 0.22s): REALITY SNAP-GLITCH! CRT static jolt snaps the starry Limbo
-			# into a real Act 0 Parisian crosswalk & street around the player; Light & Waltz vanish!
-			if not _reality_snapped:
+			# Beat 1 (0.00 - 0.60s): 6-beat rapid strobe across ALL 3 WORLDS
+			# (Surreal Monochrome <-> Real Parisian Street <-> Starry Limbo) -> locks onto Real Street!
+			if _phase_t < 0.60:
+				var fstep := mini(int(_phase_t / 0.10), 5)
+				if fstep != _flicker_step_applied:
+					_flicker_step_applied = fstep
+					_snap_glitch_t = 0.12
+					if fstep == 0 or fstep == 3 or fstep == 5:
+						_set_surreal_glitch_state(true)
+						if _reality_street_root:
+							_reality_street_root.visible = false
+					elif fstep == 1 or fstep == 4:
+						_set_surreal_glitch_state(false)
+						if _limbo_lamps_root:
+							_limbo_lamps_root.visible = false
+						if _reality_street_root:
+							_reality_street_root.visible = true
+					else:
+						_set_surreal_glitch_state(false)
+						if _reality_street_root:
+							_reality_street_root.visible = false
+				if _fp_cam:
+					var jolt := 0.075
+					_fp_cam.h_offset = randf_range(-jolt, jolt)
+					_fp_cam.v_offset = randf_range(-jolt, jolt)
+
+			# Beat 2 (0.60 - 1.45s): Lock permanently onto Real Parisian Street (0.85s realization pause!)
+			elif not _reality_snapped:
 				_reality_snapped = true
 				_set_surreal_glitch_state(false)
-				_snap_glitch_t = 0.22
+				if _limbo_lamps_root:
+					_limbo_lamps_root.visible = false
 				if _wisp_root:
 					_wisp_root.visible = false
 				if _reality_street_root:
@@ -1540,29 +1596,38 @@ func _process(delta: float) -> void:
 					_ambient_bgm_player.stop()
 				if _heartbeat_player:
 					_heartbeat_player.stop()
+				if _fp_cam:
+					_fp_cam.h_offset = 0.0
+					_fp_cam.v_offset = 0.0
 
-			if _phase_t < 0.22 and _fp_cam:
-				var jolt := (1.0 - _phase_t / 0.22) * 0.09
-				_fp_cam.h_offset = randf_range(-jolt, jolt)
-				_fp_cam.v_offset = randf_range(-jolt, jolt)
-			elif _phase_t < 0.52 and _fp_cam:
-				_fp_cam.h_offset = 0.0
-				_fp_cam.v_offset = 0.0
-
-			# Beat 2 (0.22 - 0.52s): 0.30s eerie silent realization standing on a real crosswalk!
-			# Beat 3 (0.52s+): HONK! Startled whip RIGHT (-90 deg) -> sedan rockets in -> instant cut-to-black!
-			if _phase_t >= 0.52 and not _car_horn_fired:
+			# Beat 3 (1.45s+): Frantic 3-blast panic horn! Startled whip RIGHT (-90 deg) ->
+			# bigger ink-outlined sedan rockets down the NORTH LANE (correct right-hand traffic!) -> instant cut-to-black!
+			if _phase_t >= 1.45 and not _car_horn_fired:
 				_car_horn_fired = true
+				_horn_blast_count = 1
 				_car_x = CAR_INIT_X
 				_car_vel = CAR_INIT_VEL
 				if _car_root:
 					_car_root.visible = true
-					_car_root.position = Vector3(_car_x, 2.01, _player.position.z)
+					_car_root.position = Vector3(_car_x, 2.01, -108.6)
 				if _horn_player and DisplayServer.get_name() != "headless" and _horn_player.stream != null:
+					_horn_player.pitch_scale = 1.0
 					_horn_player.play()
 
-			if _phase_t >= 0.52 and not _car_impact_fired:
-				var whip_u := clampf((_phase_t - 0.52) / 0.32, 0.0, 1.0)
+			if _car_horn_fired and not _car_impact_fired:
+				# Driver panicking too: 2nd & 3rd rapid frantic horn blasts!
+				if _horn_blast_count == 1 and _phase_t >= 1.74:
+					_horn_blast_count = 2
+					if _horn_player and DisplayServer.get_name() != "headless" and _horn_player.stream != null:
+						_horn_player.pitch_scale = 1.06
+						_horn_player.play()
+				elif _horn_blast_count == 2 and _phase_t >= 2.02:
+					_horn_blast_count = 3
+					if _horn_player and DisplayServer.get_name() != "headless" and _horn_player.stream != null:
+						_horn_player.pitch_scale = 1.12
+						_horn_player.play()
+
+				var whip_u := clampf((_phase_t - 1.45) / 0.32, 0.0, 1.0)
 				var ease_u := 1.0 - pow(1.0 - whip_u, 3.0)
 				_yaw = lerp_angle(_crash_start_yaw, -PI * 0.5, ease_u)
 				_pitch = lerpf(_crash_start_pitch, -0.02, ease_u)
@@ -1571,7 +1636,7 @@ func _process(delta: float) -> void:
 				_car_x -= _car_vel * delta
 				if _car_root:
 					var susp_bob := sin(_phase_t * 36.0) * 0.028
-					_car_root.position = Vector3(_car_x, 2.01 + susp_bob, _player.position.z)
+					_car_root.position = Vector3(_car_x, 2.01 + susp_bob, -108.6)
 				var wheel_spin := (_car_vel / 0.36) * delta
 				for w in _car_wheels:
 					if is_instance_valid(w):
@@ -1585,7 +1650,7 @@ func _process(delta: float) -> void:
 				if _flash_rect:
 					_flash_rect.color.a = clampf((proximity - 0.72) / 0.26, 0.0, 0.94)
 
-				if _car_x <= 2.45:
+				if _car_x <= 3.15:
 					_car_impact_fired = true
 					if _fp_cam:
 						_fp_cam.h_offset = 0.0
@@ -1735,7 +1800,7 @@ func _advance_tutorial_stages() -> void:
 		_checkpoint_pos = Vector3(0.0, 2.15, -75.5)
 		_set_wisp_target(Vector3(0.0, 3.30, -112.0), 5.2, 1.25)
 
-	elif _stage == 5 and pz <= -105.5:
+	elif _stage == 5 and pz <= -108.5:
 		_stage = 6
 		_player.velocity = Vector3.ZERO
 		_crash_start_yaw = _yaw
@@ -1743,6 +1808,8 @@ func _advance_tutorial_stages() -> void:
 		_phase = Phase.CAR_CRASH_TWIST
 		_phase_t = 0.0
 		_reality_snapped = false
+		_flicker_step_applied = -1
+		_horn_blast_count = 0
 		_car_horn_fired = false
 		_car_impact_fired = false
 
