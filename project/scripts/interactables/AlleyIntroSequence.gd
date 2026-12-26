@@ -345,9 +345,9 @@ func try_receive_item(item: Node3D, force_insert: bool = false) -> bool:
 func on_pebble_dropped_on_ground(pos: Vector3) -> void:
 	if phase != IntroPhase.OUTSIDE_LOCKED:
 		return
-	# Strictly right next to the Loose Alley Vent (<= 0.85m)!
+	# Generous radius right next to the Loose Alley Vent (<= 1.35m)!
 	var dist_xz := Vector2(pos.x - _vent_pos.x, pos.z - _vent_pos.z).length()
-	if dist_xz <= 0.85 and pos.z < -12.55:
+	if dist_xz <= 1.35 and pos.z < -12.55:
 		_play_voice("pebble_near_vent", true)
 
 

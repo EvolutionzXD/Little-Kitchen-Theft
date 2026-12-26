@@ -176,6 +176,15 @@
           "rate": "+10%",
           "pitch": "+2Hz",
           "duration": 2.8
+        },
+        {
+          "speaker": "auto",
+          "text": "Và lúc mình nói 'phía sau bạn', ý mình là cái thứ đặt tiện lợi ngay đối diện ống thông gió kia kìa!",
+          "voice_en": "And when I said behind you, I mean that conveniently placed thing right opposite the vent!",
+          "audio": "res://assets/audio/voice/subconscious_pebble_vent_p3.mp3",
+          "rate": "+6%",
+          "pitch": "+1Hz",
+          "duration": 4.6
         }
       ]
     },
