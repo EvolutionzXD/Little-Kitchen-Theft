@@ -31,6 +31,7 @@ const JUMP_VEL: float = 7.65
 const GRAVITY: float = 19.5
 
 enum Phase {
+	FIREFLY_AWAKEN,
 	VOICE_CHECK,
 	CALIBRATE_UI,
 	MISSION_INTRO,
@@ -41,8 +42,9 @@ enum Phase {
 }
 
 var _voice: Node = null
-var _phase: Phase = Phase.VOICE_CHECK
+var _phase: Phase = Phase.FIREFLY_AWAKEN
 var _phase_t: float = 0.0
+var _prologue_elapsed: float = 0.0
 var _active: bool = false
 var _finished: bool = false
 
@@ -53,6 +55,8 @@ var _player_capsule: CapsuleShape3D = null
 var _fp_cam: Camera3D = null
 var _foot_light: SpotLight3D = null
 var _foot_ring: MeshInstance3D = null
+var _foot_ring_mat: StandardMaterial3D = null
+var _platform_edge_mat: StandardMaterial3D = null
 var _yaw: float = 0.0
 var _pitch: float = 0.0
 var _is_crouching: bool = false
@@ -125,8 +129,9 @@ func start_prologue() -> void:
 	_active = true
 	_finished = false
 	_stage = 0
-	_phase = Phase.VOICE_CHECK
+	_phase = Phase.FIREFLY_AWAKEN
 	_phase_t = 0.0
+	_prologue_elapsed = 0.0
 	_yaw = 0.0
 	_pitch = -0.04
 	_is_crouching = false
@@ -142,17 +147,20 @@ func start_prologue() -> void:
 		_fp_cam.current = true
 		_fp_cam.h_offset = 0.0
 		_fp_cam.v_offset = 0.0
+	if _foot_light:
+		_foot_light.light_energy = 0.0
+	if _foot_ring_mat:
+		_foot_ring_mat.albedo_color.a = 0.0
+		_foot_ring_mat.emission_energy_multiplier = 0.0
+	for f: Dictionary in _ambient_flies:
+		var fn := f["node"] as MeshInstance3D
+		if is_instance_valid(fn):
+			fn.visible = false
 	if _ui_layer:
 		_ui_layer.visible = true
 	if _black_curtain:
-		_black_curtain.visible = true
-		_black_curtain.color = Color(0.0, 0.0, 0.0, 1.0)
-		var tw := create_tween()
-		tw.tween_property(_black_curtain, "color:a", 0.0, 0.95)
-		tw.tween_callback(func():
-			if _black_curtain:
-				_black_curtain.visible = false
-		)
+		_black_curtain.visible = false
+		_black_curtain.color = Color(0.0, 0.0, 0.0, 0.0)
 	if _calib_root:
 		_calib_root.visible = false
 	if _wisp_root:
@@ -171,8 +179,6 @@ func start_prologue() -> void:
 
 	if DisplayServer.get_name() != "headless":
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-
-	_play_voice_cue("prologue_hear_me")
 
 
 func _play_voice_cue(cue_id: String) -> void:
@@ -234,7 +240,7 @@ func _make_dark_mat(col: Color, rough: float = 0.88) -> StandardMaterial3D:
 	return m
 
 
-func _add_platform(pos: Vector3, sz: Vector3, mat: Material) -> StaticBody3D:
+func _add_platform(pos: Vector3, sz: Vector3, mat: Material, add_edge_outline: bool = true) -> StaticBody3D:
 	var sb := StaticBody3D.new()
 	sb.collision_layer = 1
 	sb.collision_mask = 0
@@ -251,6 +257,24 @@ func _add_platform(pos: Vector3, sz: Vector3, mat: Material) -> StaticBody3D:
 	bs.size = sz
 	col.shape = bs
 	sb.add_child(col)
+	if add_edge_outline and _platform_edge_mat != null:
+		# Whisper-thin glowing perimeter outline along top edges of pitch-black platform!
+		var top_y := sz.y * 0.5 + 0.012
+		var t := 0.024
+		var edges := [
+			[Vector3(0.0, top_y, -sz.z * 0.5), Vector3(sz.x, t, t)],
+			[Vector3(0.0, top_y, sz.z * 0.5), Vector3(sz.x, t, t)],
+			[Vector3(-sz.x * 0.5, top_y, 0.0), Vector3(t, t, sz.z)],
+			[Vector3(sz.x * 0.5, top_y, 0.0), Vector3(t, t, sz.z)],
+		]
+		for e in edges:
+			var em := MeshInstance3D.new()
+			var ebm := BoxMesh.new()
+			ebm.size = e[1] as Vector3
+			em.mesh = ebm
+			em.position = e[0] as Vector3
+			em.material_override = _platform_edge_mat
+			sb.add_child(em)
 	return sb
 
 
@@ -258,56 +282,57 @@ func _build_void_arena() -> void:
 	_void_env = WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.005, 0.005, 0.008, 1.0)
+	env.background_color = Color(0.004, 0.004, 0.006, 1.0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.02, 0.02, 0.03, 1.0)
-	env.ambient_light_energy = 0.12
+	env.ambient_light_color = Color(0.01, 0.01, 0.015, 1.0)
+	env.ambient_light_energy = 0.06
 	env.glow_enabled = true
 	env.glow_intensity = 0.75
 	env.glow_bloom = 0.25
 	_void_env.environment = env
 	add_child(_void_env)
 
-	var mat_floor := _make_dark_mat(Color(0.11, 0.10, 0.12), 0.86)
-	var mat_step := _make_dark_mat(Color(0.16, 0.14, 0.16), 0.82)
-	var mat_wall := _make_dark_mat(Color(0.13, 0.12, 0.14), 0.88)
+	_platform_edge_mat = StandardMaterial3D.new()
+	_platform_edge_mat.albedo_color = Color(0.86, 0.76, 0.48, 0.78)
+	_platform_edge_mat.emission_enabled = true
+	_platform_edge_mat.emission = Color(0.90, 0.78, 0.46)
+	_platform_edge_mat.emission_energy_multiplier = 0.42
+	_platform_edge_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+	# Pure pitch-black platforms blending seamlessly into the void (defined by whisper-thin gold edges!)
+	var mat_floor := _make_dark_mat(Color(0.012, 0.012, 0.015), 0.94)
+	var mat_step := _make_dark_mat(Color(0.015, 0.014, 0.018), 0.92)
+	var mat_wall := _make_dark_mat(Color(0.012, 0.012, 0.015), 0.94)
 
 	# Stage 1: Longer Starting Walkway (22m, Z: +3.0 -> -19.0, Y = 0.0)
-	_add_platform(Vector3(0.0, -0.25, -8.0), Vector3(5.4, 0.5, 22.0), mat_floor)
+	_add_platform(Vector3(0.0, -0.25, -8.0), Vector3(5.4, 0.5, 22.0), mat_floor, true)
 
 	# Stage 2: 5-Step Easy Forgiving Parkour Platforms (Z: -20.2 -> -37.2)
-	_add_platform(Vector3(0.0, 0.18, -21.2), Vector3(4.4, 0.36, 2.8), mat_step)
-	_add_platform(Vector3(0.0, 0.54, -24.6), Vector3(4.4, 0.36, 2.8), mat_step)
-	_add_platform(Vector3(0.0, 0.90, -28.0), Vector3(4.4, 0.36, 2.8), mat_step)
-	_add_platform(Vector3(0.0, 1.26, -31.6), Vector3(4.4, 0.36, 3.0), mat_step)
-	_add_platform(Vector3(0.0, 0.82, -35.4), Vector3(4.4, 0.36, 3.2), mat_step)
+	_add_platform(Vector3(0.0, 0.18, -21.2), Vector3(4.4, 0.36, 2.8), mat_step, true)
+	_add_platform(Vector3(0.0, 0.54, -24.6), Vector3(4.4, 0.36, 2.8), mat_step, true)
+	_add_platform(Vector3(0.0, 0.90, -28.0), Vector3(4.4, 0.36, 2.8), mat_step, true)
+	_add_platform(Vector3(0.0, 1.26, -31.6), Vector3(4.4, 0.36, 3.0), mat_step, true)
+	_add_platform(Vector3(0.0, 0.82, -35.4), Vector3(4.4, 0.36, 3.2), mat_step, true)
 
 	# Stage 3: Longer Crouch Tunnel + Sprint Runway (Z: -38.0 -> -53.8, Y = 0.0)
-	_add_platform(Vector3(0.0, -0.25, -45.9), Vector3(4.8, 0.5, 15.8), mat_floor)
+	_add_platform(Vector3(0.0, -0.25, -45.9), Vector3(4.8, 0.5, 15.8), mat_floor, true)
 	# Long low arch ceiling (Z: -41.5 -> -48.5, bottom clearance Y = 1.18m!)
-	_add_platform(Vector3(0.0, 2.08, -45.0), Vector3(5.0, 1.80, 7.0), mat_wall)
+	var arch := _add_platform(Vector3(0.0, 2.08, -45.0), Vector3(5.0, 1.80, 7.0), mat_wall, false)
+	# Subtle thin gold edge along the bottom lip of the crouch arch so player sees they must duck!
+	var arch_lip := MeshInstance3D.new()
+	var albm := BoxMesh.new()
+	albm.size = Vector3(5.0, 0.026, 0.026)
+	arch_lip.mesh = albm
+	arch_lip.position = Vector3(0.0, -0.90, 3.5)
+	arch_lip.material_override = _platform_edge_mat
+	arch.add_child(arch_lip)
 
 	# Stage 4: Wide Sprint Gap (3.2m open void between Z = -53.8 and Z = -57.0)
 	# Stage 5: Spacious Push-Box Courtyard (Z: -57.0 -> -74.0, Y = 0.0)
-	_add_platform(Vector3(0.0, -0.25, -65.5), Vector3(5.4, 0.5, 17.0), mat_floor)
+	_add_platform(Vector3(0.0, -0.25, -65.5), Vector3(5.4, 0.5, 17.0), mat_floor, true)
 
 	# Stage 5 Tall Vertical Wall (Z = -74.0, top Y = 2.00m) + Long 44m Upper Chase Corridor (Z: -74.0 -> -118.0)
-	_add_platform(Vector3(0.0, 1.00, -96.0), Vector3(5.8, 2.0, 44.0), mat_wall)
-
-	# Subtle warm gold edge markers along key transitions
-	var mat_edge := StandardMaterial3D.new()
-	mat_edge.albedo_color = Color(0.88, 0.76, 0.45)
-	mat_edge.emission_enabled = true
-	mat_edge.emission = Color(0.92, 0.78, 0.42)
-	mat_edge.emission_energy_multiplier = 0.55
-	for ez in [-19.0, -38.0, -53.7, -57.1, -74.0]:
-		var strip := MeshInstance3D.new()
-		var sbm := BoxMesh.new()
-		sbm.size = Vector3(4.2, 0.03, 0.08)
-		strip.mesh = sbm
-		strip.position = Vector3(0.0, 0.02 if ez > -74.0 else 2.02, ez)
-		strip.material_override = mat_edge
-		add_child(strip)
+	_add_platform(Vector3(0.0, 1.00, -96.0), Vector3(5.8, 2.0, 44.0), mat_wall, true)
 
 	# Stage 5 Manual Pushable Wooden Box (starts at Z = -65.5, player manually pushes it to Z = -73.35!)
 	_push_box = StaticBody3D.new()
@@ -376,13 +401,13 @@ func _build_player() -> void:
 	rcyl.radial_segments = 24
 	_foot_ring.mesh = rcyl
 	_foot_ring.position = Vector3(0.0, 0.02, 0.0)
-	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color(1.0, 0.88, 0.56, 0.16)
-	rmat.emission_enabled = true
-	rmat.emission = Color(1.0, 0.86, 0.52)
-	rmat.emission_energy_multiplier = 0.55
-	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_foot_ring.material_override = rmat
+	_foot_ring_mat = StandardMaterial3D.new()
+	_foot_ring_mat.albedo_color = Color(1.0, 0.88, 0.56, 0.16)
+	_foot_ring_mat.emission_enabled = true
+	_foot_ring_mat.emission = Color(1.0, 0.86, 0.52)
+	_foot_ring_mat.emission_energy_multiplier = 0.55
+	_foot_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_foot_ring.material_override = _foot_ring_mat
 	_player.add_child(_foot_ring)
 
 
@@ -439,6 +464,7 @@ func _build_ambient_fireflies() -> void:
 		mi.position = base_p
 		var sc := randf_range(0.55, 1.35)
 		mi.scale = Vector3.ONE * sc
+		mi.visible = false
 		add_child(mi)
 		_ambient_flies.append({
 			"node": mi,
@@ -446,6 +472,7 @@ func _build_ambient_fireflies() -> void:
 			"base": base_p,
 			"phase": randf() * TAU,
 			"freq": randf_range(0.8, 2.2),
+			"spawn_delay": randf_range(0.55, 2.65),
 		})
 
 
@@ -799,10 +826,17 @@ func _set_wisp_target(new_target: Vector3, speed: float = 8.5, beep_pitch: float
 
 func _update_fireflies(delta: float) -> void:
 	_wisp_bob_t += delta
+	_prologue_elapsed += delta
 	for f: Dictionary in _ambient_flies:
 		var n := f["node"] as MeshInstance3D
 		if not is_instance_valid(n):
 			continue
+		var delay := float(f.get("spawn_delay", 0.0))
+		if _prologue_elapsed < delay:
+			n.visible = false
+			continue
+		n.visible = true
+		var fade_in := clampf((_prologue_elapsed - delay) / 0.95, 0.0, 1.0)
 		var bp: Vector3 = f["base"]
 		var ph: float = float(f["phase"])
 		var fr: float = float(f["freq"])
@@ -813,7 +847,7 @@ func _update_fireflies(delta: float) -> void:
 		)
 		var mat := f["mat"] as StandardMaterial3D
 		if mat:
-			mat.albedo_color.a = 0.45 + 0.45 * (0.5 + 0.5 * sin(_wisp_bob_t * (fr * 2.4) + ph))
+			mat.albedo_color.a = fade_in * (0.45 + 0.45 * (0.5 + 0.5 * sin(_wisp_bob_t * (fr * 2.4) + ph)))
 
 	for i in range(_trail_flies.size() - 1, -1, -1):
 		var tf: Dictionary = _trail_flies[i]
@@ -875,6 +909,19 @@ func _process(delta: float) -> void:
 		_fp_cam.rotation = Vector3(_pitch, _yaw, 0.0)
 
 	match _phase:
+		Phase.FIREFLY_AWAKEN:
+			# 0.0-0.6s pure pitch black -> 0.6-3.0s fireflies & foot light bloom in -> 3.4s narrator speaks!
+			var foot_u := clampf((_phase_t - 0.85) / 1.85, 0.0, 1.0)
+			if _foot_light:
+				_foot_light.light_energy = 2.6 * foot_u
+			if _foot_ring_mat:
+				_foot_ring_mat.albedo_color.a = 0.16 * foot_u
+				_foot_ring_mat.emission_energy_multiplier = 0.55 * foot_u
+			if _phase_t >= 3.40:
+				_phase = Phase.VOICE_CHECK
+				_phase_t = 0.0
+				_play_voice_cue("prologue_hear_me")
+
 		Phase.VOICE_CHECK:
 			if _phase_t >= 0.85 and not _is_voice_busy():
 				_phase = Phase.CALIBRATE_UI
@@ -960,7 +1007,7 @@ func _process(delta: float) -> void:
 				_phase_t = 0.0
 
 		Phase.BLACKOUT_END:
-			if _phase_t >= 1.05:
+			if _phase_t >= 3.20:
 				_finish_prologue_and_enter_act0()
 
 
@@ -1078,11 +1125,12 @@ func _advance_tutorial_stages() -> void:
 		_set_wisp_target(Vector3(0.0, 3.35, -75.8), 9.0, 1.18)
 		_play_voice_cue("prologue_push_box")
 
-	# Stage 4 -> Stage 5 (Climbed onto upper wall -> Long 38m Chase!)
+	# Stage 4 -> Stage 5 (Climbed onto upper wall -> "Finally... catch that light!" + Long 38m Chase!)
 	elif _stage == 4 and pz <= -74.2 and py >= 1.85:
 		_stage = 5
 		_checkpoint_pos = Vector3(0.0, 2.15, -75.5)
 		_set_wisp_target(Vector3(0.0, 3.30, -111.5), 5.2, 1.25)
+		_play_voice_cue("prologue_final_chase")
 
 	# Stage 5 -> Light stops dead -> Player catches up -> 3-Beat 2.45s CAR CRASH TWIST!!
 	elif _stage == 5 and pz <= -107.0:
