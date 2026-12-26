@@ -2076,7 +2076,7 @@
       "lines": [
         {
           "speaker": "???",
-          "text": "Hello... do you hear what I say?",
+          "text": "Alo... bạn có nghe thấy tôi nói gì không?",
           "voice_en": "Hello... do you hear what I say?",
           "audio": "res://assets/audio/voice/prologue_hear_me.mp3",
           "duration": 2.8
@@ -2089,7 +2089,7 @@
       "lines": [
         {
           "speaker": "???",
-          "text": "Testing, testing... loud and clear, mate?",
+          "text": "Kiểm tra âm thanh... nghe rõ chứ, bạn tôi?",
           "voice_en": "Testing, testing... loud and clear, mate?",
           "audio": "res://assets/audio/voice/prologue_test_voice.mp3",
           "duration": 2.6
@@ -2102,14 +2102,14 @@
       "lines": [
         {
           "speaker": "???",
-          "text": "Remember your mission?",
+          "text": "Còn nhớ nhiệm vụ của mình không?",
           "voice_en": "Remember your mission?",
           "audio": "res://assets/audio/voice/prologue_mission_1.mp3",
           "duration": 2.1
         },
         {
           "speaker": "???",
-          "text": "Follow the light.",
+          "text": "Đi theo ánh sáng kia.",
           "voice_en": "Follow the light.",
           "audio": "res://assets/audio/voice/prologue_mission_2.mp3",
           "duration": 1.9
@@ -2122,7 +2122,7 @@
       "lines": [
         {
           "speaker": "???",
-          "text": "Hurry! Use [WASD] to move toward the light.",
+          "text": "Nhanh lên! Dùng [W A S D] tiến về phía ánh sáng!",
           "voice_en": "Hurry! Use W, A, S, D to move toward the light!",
           "audio": "res://assets/audio/voice/prologue_wasd.mp3",
           "duration": 3.0
@@ -2135,7 +2135,7 @@
       "lines": [
         {
           "speaker": "???",
-          "text": "Use [Space] to jump!",
+          "text": "Dùng [Space] để nhảy!",
           "voice_en": "Use Space to jump!",
           "audio": "res://assets/audio/voice/prologue_space.mp3",
           "duration": 2.0
@@ -2148,7 +2148,7 @@
       "lines": [
         {
           "speaker": "???",
-          "text": "[Shift] to crouch.",
+          "text": "Giữ [Shift] để cúi thấp xuống.",
           "voice_en": "Hold Shift to crouch.",
           "audio": "res://assets/audio/voice/prologue_shift.mp3",
           "duration": 2.0
@@ -2161,7 +2161,7 @@
       "lines": [
         {
           "speaker": "???",
-          "text": "[Ctrl] to sprint!",
+          "text": "Giữ [Ctrl] chạy lấy đà nhảy qua!",
           "voice_en": "Hold Control to sprint across!",
           "audio": "res://assets/audio/voice/prologue_ctrl.mp3",
           "duration": 2.3
@@ -2174,7 +2174,7 @@
       "lines": [
         {
           "speaker": "???",
-          "text": "Too high? Push that box to the wall and climb up!",
+          "text": "Cao quá hả? Bấm [E] đẩy chiếc hộp sát tường rồi trèo lên!",
           "voice_en": "Too high? Push that box to the wall and climb up!",
           "audio": "res://assets/audio/voice/prologue_push_box.mp3",
           "duration": 3.2
@@ -2187,7 +2187,7 @@
       "lines": [
         {
           "speaker": "???",
-          "text": "Finally... catch that light!",
+          "text": "Cuối cùng cũng tới nơi... bắt lấy ánh sáng đó đi!",
           "voice_en": "Finally... catch that light!",
           "audio": "res://assets/audio/voice/prologue_final_chase.mp3",
           "duration": 2.4
@@ -2200,7 +2200,7 @@
       "lines": [
         {
           "speaker": "???",
-          "text": "Try again.",
+          "text": "Thử lại nào.",
           "voice_en": "Try again.",
           "audio": "res://assets/audio/voice/prologue_retry_1.mp3",
           "duration": 1.6
@@ -2213,7 +2213,7 @@
       "lines": [
         {
           "speaker": "???",
-          "text": "I believe in you!",
+          "text": "Tôi tin ở bạn!",
           "voice_en": "I believe in you!",
           "audio": "res://assets/audio/voice/prologue_retry_2.mp3",
           "duration": 1.8
@@ -2226,7 +2226,7 @@
       "lines": [
         {
           "speaker": "???",
-          "text": "Almost had it — hold [Ctrl]!",
+          "text": "Suýt qua rồi — nhớ giữ [Ctrl] nhé!",
           "voice_en": "Almost had it — hold Control!",
           "audio": "res://assets/audio/voice/prologue_retry_3.mp3",
           "duration": 2.2
@@ -2239,7 +2239,7 @@
       "lines": [
         {
           "speaker": "???",
-          "text": "One more leap, mate!",
+          "text": "Nhảy thêm phát nữa nào, bạn tôi!",
           "voice_en": "One more leap, mate!",
           "audio": "res://assets/audio/voice/prologue_retry_4.mp3",
           "duration": 1.9

@@ -902,12 +902,25 @@ func _setup_menus_and_settings() -> void:
 					mouse_player.process_mode = Node.PROCESS_MODE_DISABLED
 				if chef_ai:
 					chef_ai.set_ai_active(false)
+					chef_ai.process_mode = Node.PROCESS_MODE_DISABLED
+				if _alley_intro and is_instance_valid(_alley_intro):
+					_alley_intro.process_mode = Node.PROCESS_MODE_DISABLED
 				pro.connect("prologue_finished", func():
 					_active_prologue = null
 					if mouse_player:
 						mouse_player.process_mode = Node.PROCESS_MODE_INHERIT
+						if mouse_player.has_method("teleport_safely"):
+							mouse_player.teleport_safely(_initial_mouse_spawn, -PI * 0.5)
+						else:
+							mouse_player.global_position = _initial_mouse_spawn
 					if chef_ai:
-						chef_ai.set_ai_active(true)
+						chef_ai.process_mode = Node.PROCESS_MODE_INHERIT
+						# Keep Chef AI strictly OFF during Act 0 (AlleyIntroSequence enables it when Mouse enters Act 1!)
+						chef_ai.set_ai_active(false)
+					if _alley_intro and is_instance_valid(_alley_intro):
+						_alley_intro.process_mode = Node.PROCESS_MODE_INHERIT
+						if _alley_intro.has_method("reset_intro"):
+							_alley_intro.reset_intro()
 					if _act0_intro and _act0_intro.has_method("start_act0"):
 						_act0_intro.call("start_act0")
 					else:
