@@ -1,26 +1,27 @@
 extends Node3D
 ## ============================================================================
-## PrologueLightSequence — Limbo Mirror-Water & Guiding Light Prologue
+## PrologueLightSequence — Silent Limbo Ink-Mirror & Guiding Light Prologue
 ## ============================================================================
-## Plays ONLY on NEW GAME right before Act0IntroSequence (100% Show, Don't Tell):
-## - Vast dark reflective shallow water plane stretching into Limbo mist;
-##   every step & jump landing spawns expanding concentric water ripples.
-## - Pitch-black abyssal chasm at the [Ctrl] sprint gap (ZERO water, ZERO ripples).
-## - Monolithic dark obsidian blocks rising out of the water for Jump, Crouch,
-##   Push Box ([E] discrete 1.35m pushes only), and the Tall Wall.
-## - Celestial Light Orb (halo + soft vertical beam + squash-and-stretch oval
-##   + cute chime beep + firefly trail) guiding toward a distant towering Pillar
-##   of Heaven's Light down the horizon...
-## - Final twist: Light stops -> Player stops -> Loud car horn + camera locks
-##   RIGHT -> Detailed vintage sedan rushes in with real kinematic velocity &
-##   acceleration (v0 = 22 m/s, a = +7.5 m/s²) & blinding headlights ->
-##   Impact -> 3.2s pitch-black silence -> Wakes up as Mouse in Act 0!
+## 100% Silent atmospheric opening (NO narrator voice, NO popups):
+## - Deep Forward+ Volumetric Fog & Depth Mist so monoliths emerge only when near.
+## - Obsidian sumi-ink mirror water with organic fBM ink-blot ripples + echoing
+##   cavernous shallow-water footsteps ("nháp - nháp - nháp... vang") & aimless
+##   Limbo ambient BGM.
+## - Minimalist softly pulsing key prompts ([W A S D] Move, [Space] Jump,
+##   [Shift] Crouch, [Ctrl] Sprint, [E] Push) — completely hidden on the final stretch.
+## - Stray-from-the-Light Void Static: wandering off the path ramps up full-screen
+##   film static + refined "FOLLOW  THE  LIGHT" text + rising static audio ->
+##   snaps back to checkpoint facing the light.
+## - Real shadowed SpotLight3D volumetric car headlights + split-second pre-impact
+##   slow-mo -> Impact -> 3.2s total pitch-black silence -> Act 0!
 ## ============================================================================
 
 signal prologue_finished
 
-const BLUR_SHADER: Shader = preload("res://shaders/ui_blur_dark.gdshader")
 const WATER_SHADER: Shader = preload("res://shaders/limbo_mirror_water.gdshader")
+const STONE_SHADER: Shader = preload("res://shaders/limbo_ink_stone.gdshader")
+const STATIC_SHADER: Shader = preload("res://shaders/limbo_void_static.gdshader")
+
 const ARENA_ORIGIN := Vector3(0.0, 0.0, -240.0)
 const STAND_EYE_Y: float = 1.60
 const CROUCH_EYE_Y: float = 0.84
@@ -32,9 +33,6 @@ const GRAVITY: float = 19.5
 
 enum Phase {
 	FIREFLY_AWAKEN,
-	VOICE_CHECK,
-	CALIBRATE_UI,
-	MISSION_INTRO,
 	ZIGZAG_SHOW,
 	PLAYING_TUTORIAL,
 	CAR_CRASH_TWIST,
@@ -58,15 +56,25 @@ var _pitch: float = 0.0
 var _is_crouching: bool = false
 var _was_on_floor: bool = true
 var _ripple_step_cd: float = 0.0
+var _bob_phase: float = 0.0
+var _land_dip: float = 0.0
 var _checkpoint_pos: Vector3 = Vector3(0.0, 0.12, 0.0)
 var _in_sprint_gap_zone: bool = false
 
-# Mirror-Water Shader & Ripples ring buffer (8 slots, normal-perturbed — NO TorusMesh!)
+# Stray-from-the-light void static
+var _void_static: float = 0.0
+var _void_static_mat: ShaderMaterial = null
+var _follow_light_lbl: Label = null
+var _respawn_fade: float = 0.0
+
+# Mirror-Water Shader & Ripples ring buffer (8 slots, organic ink-blot ripples)
 var _water_mat: ShaderMaterial = null
 var _ripple_slots: Array[Vector4] = []
 var _ripple_write_idx: int = 0
+var _stone_mat: ShaderMaterial = null
+var _push_stone_mat: ShaderMaterial = null
 
-# Light Orb ("LightWisp") — clean original glowing sphere
+# Light Orb ("LightWisp") — clean original glowing golden-white sphere
 var _wisp_root: Node3D = null
 var _wisp_mesh: MeshInstance3D = null
 var _wisp_light: OmniLight3D = null
@@ -82,16 +90,15 @@ var _zigzag_pts: Array[Vector3] = []
 var _stage: int = 0
 var _push_box: StaticBody3D = null
 var _push_box_sliding: bool = false
-var _push_hint_lbl: Label = null
-var _edge_mat: StandardMaterial3D = null
+var _push_band_mat: StandardMaterial3D = null
 
-# Fireflies (ambient parallax + fine dense orb trail)
+# Moonlight dust fireflies & fine dense orb trail
 var _ambient_flies: Array[Dictionary] = []
 var _trail_flies: Array[Dictionary] = []
 var _fly_sphere_mesh: SphereMesh = null
 var _trail_sphere_mesh: SphereMesh = null
 
-# Kinematic Vintage Sedan Car Twist (real velocity & acceleration!)
+# Kinematic Vintage Sedan Car Twist (real velocity, acceleration & pre-impact slow-mo)
 var _car_root: Node3D = null
 var _car_wheels: Array[Node3D] = []
 var _car_x: float = 62.0
@@ -101,26 +108,28 @@ const CAR_INIT_VEL: float = 22.0
 const CAR_ACCEL: float = 7.5
 var _car_horn_fired: bool = false
 var _car_impact_fired: bool = false
+var _slowmo_timer: float = 0.0
 var _crash_start_yaw: float = 0.0
 var _crash_start_pitch: float = 0.0
 
 # Minimalist UI & Audio
 var _ui_layer: CanvasLayer = null
-var _calib_root: Control = null
-var _master_slider: HSlider = null
-var _master_val_lbl: Label = null
-var _voice_slider: HSlider = null
-var _voice_val_lbl: Label = null
+var _prompt_lbl: Label = null
+var _static_rect: ColorRect = null
 var _black_curtain: ColorRect = null
 var _flash_rect: ColorRect = null
 var _skip_lbl: Label = null
+
 var _beep_player: AudioStreamPlayer = null
 var _horn_player: AudioStreamPlayer = null
 var _impact_player: AudioStreamPlayer = null
 var _water_step_players: Array[AudioStreamPlayer] = []
 var _water_land_player: AudioStreamPlayer = null
 var _ambient_bgm_player: AudioStreamPlayer = null
+var _static_player: AudioStreamPlayer = null
+var _heartbeat_player: AudioStreamPlayer = null
 var _last_step_idx: int = -1
+
 var _void_env: WorldEnvironment = null
 var _prev_world_env: WorldEnvironment = null
 var _prev_env_res: Environment = null
@@ -156,8 +165,13 @@ func start_prologue() -> void:
 	_pitch = -0.04
 	_is_crouching = false
 	_was_on_floor = true
+	_bob_phase = 0.0
+	_land_dip = 0.0
+	_void_static = 0.0
+	_respawn_fade = 0.0
 	_car_horn_fired = false
 	_car_impact_fired = false
+	_slowmo_timer = 0.0
 	_car_x = CAR_INIT_X
 	_car_vel = CAR_INIT_VEL
 	_push_box_sliding = false
@@ -169,6 +183,7 @@ func start_prologue() -> void:
 		_push_box.position = Vector3(0.0, 0.55, -65.5)
 	if _fp_cam:
 		_fp_cam.current = true
+		_fp_cam.fov = 74.0
 		_fp_cam.h_offset = 0.0
 		_fp_cam.v_offset = 0.0
 	for i in _ripple_slots.size():
@@ -177,9 +192,13 @@ func start_prologue() -> void:
 		_water_mat.set_shader_parameter("ripples", _ripple_slots)
 		_water_mat.set_shader_parameter("orb_intensity", 0.0)
 		_water_mat.set_shader_parameter("car_intensity", 0.0)
-	if _ambient_bgm_player and DisplayServer.get_name() != "headless" and _ambient_bgm_player.stream != null:
-		_ambient_bgm_player.volume_db = -36.0
-		_ambient_bgm_player.play()
+	if _void_static_mat:
+		_void_static_mat.set_shader_parameter("intensity", 0.0)
+	if _follow_light_lbl:
+		_follow_light_lbl.modulate.a = 0.0
+	if _prompt_lbl:
+		_prompt_lbl.text = ""
+		_prompt_lbl.modulate.a = 0.0
 	for f: Dictionary in _ambient_flies:
 		var fn := f["node"] as MeshInstance3D
 		if is_instance_valid(fn):
@@ -189,14 +208,12 @@ func start_prologue() -> void:
 	if _black_curtain:
 		_black_curtain.visible = false
 		_black_curtain.color = Color(0.0, 0.0, 0.0, 0.0)
-	if _calib_root:
-		_calib_root.visible = false
 	if _wisp_root:
 		_wisp_root.visible = false
 	if _car_root:
 		_car_root.visible = false
 
-	# Swap out restaurant WorldEnvironment so Limbo is purely dark & misty!
+	# Swap out restaurant WorldEnvironment so Limbo Volumetric Fog & ACES take full effect!
 	if get_tree() and get_tree().current_scene:
 		for n in get_tree().current_scene.find_children("*", "WorldEnvironment", true, false):
 			if n != _void_env and n is WorldEnvironment:
@@ -206,18 +223,10 @@ func start_prologue() -> void:
 				break
 
 	if DisplayServer.get_name() != "headless":
-		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-
-
-func _play_voice_cue(cue_id: String) -> void:
-	if _voice and is_instance_valid(_voice) and _voice.has_method("play_cue"):
-		_voice.call("play_cue", cue_id, false)
-
-
-func _is_voice_busy() -> bool:
-	if _voice and is_instance_valid(_voice) and _voice.has_method("is_playing_voice"):
-		return bool(_voice.call("is_playing_voice"))
-	return false
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+		if _ambient_bgm_player and _ambient_bgm_player.stream != null:
+			_ambient_bgm_player.volume_db = -30.0
+			_ambient_bgm_player.play()
 
 
 func _play_wisp_beep(pitch_scale: float = 1.0) -> void:
@@ -228,25 +237,36 @@ func _play_wisp_beep(pitch_scale: float = 1.0) -> void:
 		_beep_player.play()
 
 
+func _make_loop_wav(res_path: String, fallback_secs: float) -> AudioStream:
+	var s := _load_audio_safe(res_path)
+	if s is AudioStreamWAV:
+		var wav := s as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		if wav.loop_end <= 0 and wav.mix_rate > 0:
+			wav.loop_end = int(fallback_secs * float(wav.mix_rate))
+	return s
+
+
 func _build_audio_players() -> void:
 	_beep_player = AudioStreamPlayer.new()
 	_beep_player.name = "PrologueWispBeep"
 	_beep_player.bus = &"SFX"
-	_beep_player.volume_db = -3.0
+	_beep_player.volume_db = -4.0
 	_beep_player.stream = _load_audio_safe("res://assets/audio/sfx/prologue_wisp_beep.wav")
 	add_child(_beep_player)
 
 	_horn_player = AudioStreamPlayer.new()
 	_horn_player.name = "PrologueCarHorn"
 	_horn_player.bus = &"SFX"
-	_horn_player.volume_db = 3.5
+	_horn_player.volume_db = 4.0
 	_horn_player.stream = _load_audio_safe("res://assets/audio/sfx/prologue_car_horn.wav")
 	add_child(_horn_player)
 
 	_impact_player = AudioStreamPlayer.new()
 	_impact_player.name = "PrologueCarImpact"
 	_impact_player.bus = &"SFX"
-	_impact_player.volume_db = 4.0
+	_impact_player.volume_db = 4.5
 	_impact_player.stream = _load_audio_safe("res://assets/audio/sfx/heavy_throw_impact.ogg")
 	add_child(_impact_player)
 
@@ -255,7 +275,7 @@ func _build_audio_players() -> void:
 		var wsp := AudioStreamPlayer.new()
 		wsp.name = "PrologueWaterStep_%d" % i
 		wsp.bus = &"SFX"
-		wsp.volume_db = -4.5
+		wsp.volume_db = -1.5
 		wsp.stream = _load_audio_safe("res://assets/audio/sfx/prologue_water_step_%d.wav" % i)
 		add_child(wsp)
 		_water_step_players.append(wsp)
@@ -263,23 +283,30 @@ func _build_audio_players() -> void:
 	_water_land_player = AudioStreamPlayer.new()
 	_water_land_player.name = "PrologueWaterLand"
 	_water_land_player.bus = &"SFX"
-	_water_land_player.volume_db = -2.0
+	_water_land_player.volume_db = 0.0
 	_water_land_player.stream = _load_audio_safe("res://assets/audio/sfx/prologue_water_land.wav")
 	add_child(_water_land_player)
 
 	_ambient_bgm_player = AudioStreamPlayer.new()
 	_ambient_bgm_player.name = "PrologueLimboAmbient"
 	_ambient_bgm_player.bus = &"BGM"
-	_ambient_bgm_player.volume_db = -36.0
-	var bgm_stream := _load_audio_safe("res://assets/audio/bgm/prologue_limbo_ambient.wav")
-	if bgm_stream is AudioStreamWAV:
-		var wav := bgm_stream as AudioStreamWAV
-		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		wav.loop_begin = 0
-		if wav.loop_end <= 0 and wav.mix_rate > 0:
-			wav.loop_end = int(24.0 * float(wav.mix_rate))
-	_ambient_bgm_player.stream = bgm_stream
+	_ambient_bgm_player.volume_db = -30.0
+	_ambient_bgm_player.stream = _make_loop_wav("res://assets/audio/bgm/prologue_limbo_ambient.wav", 24.0)
 	add_child(_ambient_bgm_player)
+
+	_static_player = AudioStreamPlayer.new()
+	_static_player.name = "PrologueVoidStatic"
+	_static_player.bus = &"SFX"
+	_static_player.volume_db = -42.0
+	_static_player.stream = _make_loop_wav("res://assets/audio/sfx/prologue_void_static.wav", 6.0)
+	add_child(_static_player)
+
+	_heartbeat_player = AudioStreamPlayer.new()
+	_heartbeat_player.name = "PrologueHeartbeat"
+	_heartbeat_player.bus = &"SFX"
+	_heartbeat_player.volume_db = -36.0
+	_heartbeat_player.stream = _make_loop_wav("res://assets/audio/sfx/prologue_heartbeat.wav", 1.2)
+	add_child(_heartbeat_player)
 
 
 func _play_water_step(heavy: bool = false) -> void:
@@ -320,7 +347,7 @@ func _make_dark_mat(col: Color, rough: float = 0.88, metal: float = 0.0) -> Stan
 	return m
 
 
-func _add_solid_block(pos: Vector3, sz: Vector3, mat: Material, add_top_trim: bool = true) -> StaticBody3D:
+func _add_solid_block(pos: Vector3, sz: Vector3, mat: Material) -> StaticBody3D:
 	var sb := StaticBody3D.new()
 	sb.collision_layer = 1
 	sb.collision_mask = 0
@@ -337,170 +364,207 @@ func _add_solid_block(pos: Vector3, sz: Vector3, mat: Material, add_top_trim: bo
 	bs.size = sz
 	col.shape = bs
 	sb.add_child(col)
-	if add_top_trim and _edge_mat != null:
-		var top_y := sz.y * 0.5 + 0.01
-		var t := 0.022
-		for e in [
-			[Vector3(0.0, top_y, -sz.z * 0.5), Vector3(sz.x, t, t)],
-			[Vector3(0.0, top_y, sz.z * 0.5), Vector3(sz.x, t, t)],
-			[Vector3(-sz.x * 0.5, top_y, 0.0), Vector3(t, t, sz.z)],
-			[Vector3(sz.x * 0.5, top_y, 0.0), Vector3(t, t, sz.z)],
-		]:
-			var em := MeshInstance3D.new()
-			var ebm := BoxMesh.new()
-			ebm.size = e[1] as Vector3
-			em.mesh = ebm
-			em.position = e[0] as Vector3
-			em.material_override = _edge_mat
-			sb.add_child(em)
 	return sb
+
+
+func _make_chasm_meniscus_mat() -> StandardMaterial3D:
+	## Whisper-thin pale-silver mist line fading smoothly to 0 on left & right!
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.86, 0.90, 0.96, 0.0),
+		Color(0.86, 0.90, 0.96, 0.22),
+		Color(0.92, 0.95, 1.00, 0.52),
+		Color(0.86, 0.90, 0.96, 0.22),
+		Color(0.86, 0.90, 0.96, 0.0),
+	])
+	var gtex := GradientTexture1D.new()
+	gtex.gradient = grad
+	gtex.width = 128
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = gtex
+	mat.emission_enabled = true
+	mat.emission = Color(0.82, 0.86, 0.94)
+	mat.emission_energy_multiplier = 0.55
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return mat
 
 
 func _build_limbo_water_world() -> void:
 	_void_env = WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.004, 0.005, 0.009, 1.0)
+	env.background_color = Color(0.022, 0.028, 0.040, 1.0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.015, 0.018, 0.028, 1.0)
-	env.ambient_light_energy = 0.10
+	env.ambient_light_color = Color(0.06, 0.075, 0.105, 1.0)
+	env.ambient_light_energy = 0.26
+	# Cinematic ACES Filmic tonemapping + SSAO contact shadows
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.05
+	env.ssao_enabled = true
+	env.ssao_radius = 1.2
+	env.ssao_intensity = 1.6
+	# Real Depth Mist so distant monoliths stay hidden until you walk near!
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color(0.004, 0.005, 0.009, 1.0)
+	env.fog_light_color = Color(0.042, 0.052, 0.072, 1.0)
+	env.fog_light_energy = 1.0
 	env.fog_density = 1.0
-	env.fog_depth_begin = 3.2
+	env.fog_depth_begin = 2.6
 	env.fog_depth_end = 18.5
-	env.fog_depth_curve = 1.15
+	env.fog_depth_curve = 1.1
+	# Forward+ Volumetric Fog for real god-rays around the Orb & Car Headlights!
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.072
+	env.volumetric_fog_albedo = Color(0.14, 0.17, 0.24)
+	env.volumetric_fog_emission = Color(0.020, 0.026, 0.038)
+	env.volumetric_fog_anisotropy = 0.68
+	env.volumetric_fog_length = 28.0
+	# Controlled HDR Bloom (only true lights bloom!)
 	env.glow_enabled = true
-	env.glow_intensity = 0.85
-	env.glow_bloom = 0.30
+	env.glow_hdr_threshold = 1.1
+	env.glow_intensity = 0.55
+	env.glow_bloom = 0.12
 	_void_env.environment = env
 	add_child(_void_env)
 
-	_edge_mat = StandardMaterial3D.new()
-	_edge_mat.albedo_color = Color(0.86, 0.78, 0.54, 0.56)
-	_edge_mat.emission_enabled = true
-	_edge_mat.emission = Color(0.90, 0.80, 0.52)
-	_edge_mat.emission_energy_multiplier = 0.32
-	_edge_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-
-	# Pure obsidian black mirror-water shader with planar light reflection & physical normal-perturbed ripples!
+	# 1. Sumi-Ink Mirror Water Shader
 	_water_mat = ShaderMaterial.new()
 	_water_mat.shader = WATER_SHADER
 	_water_mat.set_shader_parameter("ripples", _ripple_slots)
 	_water_mat.set_shader_parameter("orb_intensity", 0.0)
 	_water_mat.set_shader_parameter("car_intensity", 0.0)
-	var mat_water: Material = _water_mat
 
-	# Pure pitch-black obsidian stone blocks rising straight out of the water
-	var mat_monolith := _make_dark_mat(Color(0.015, 0.015, 0.020), 0.88, 0.04)
+	# 2. Wet Ink-Washed Obsidian Stone Shader (ZERO yellow borders!)
+	_stone_mat = ShaderMaterial.new()
+	_stone_mat.shader = STONE_SHADER
+	_stone_mat.set_shader_parameter("water_level_y", 0.0)
+	_stone_mat.set_shader_parameter("interact_glow", 0.0)
 
-	# 1. Vast Lower Limbo Water Plane BEFORE the Pitch-Black Chasm (Z: +16.0 -> -53.8, width 90m!)
-	_add_solid_block(Vector3(0.0, -0.25, -18.9), Vector3(90.0, 0.5, 69.8), mat_water, false)
+	_push_stone_mat = ShaderMaterial.new()
+	_push_stone_mat.shader = STONE_SHADER
+	_push_stone_mat.set_shader_parameter("water_level_y", 0.0)
+	_push_stone_mat.set_shader_parameter("interact_glow", 0.35)
 
-	# 2. PITCH-BLACK ABYSSAL CHASM (Z: -53.8 -> -57.0): NO water, NO reflection, pure black void!
+	# Vast Lower Limbo Ink-Mirror Plane BEFORE Pitch-Black Chasm (Z: +20.0 -> -53.8, width 110m)
+	_add_solid_block(Vector3(0.0, -0.25, -16.9), Vector3(110.0, 0.5, 73.8), _water_mat)
+
+	# PITCH-BLACK ABYSSAL CHASM (Z: -53.8 -> -57.0): pure bottomless black void!
 	var abyss_mat := StandardMaterial3D.new()
 	abyss_mat.albedo_color = Color(0.0, 0.0, 0.0, 1.0)
 	abyss_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	abyss_mat.fog_enabled = false
 	var abyss_visual := MeshInstance3D.new()
 	var abm := BoxMesh.new()
-	abm.size = Vector3(90.0, 0.05, 3.2)
+	abm.size = Vector3(110.0, 0.05, 3.2)
 	abyss_visual.mesh = abm
-	abyss_visual.position = Vector3(0.0, -2.9, -55.4)
+	abyss_visual.position = Vector3(0.0, -3.2, -55.4)
 	abyss_visual.material_override = abyss_mat
 	add_child(abyss_visual)
 
-	# 3. Vast Lower Limbo Water Plane AFTER the Chasm (Z: -57.0 -> -74.0, width 90m!)
-	_add_solid_block(Vector3(0.0, -0.25, -65.5), Vector3(90.0, 0.5, 17.0), mat_water, false)
+	# Vast Lower Limbo Ink-Mirror Plane AFTER Chasm (Z: -57.0 -> -74.0, width 110m)
+	_add_solid_block(Vector3(0.0, -0.25, -65.5), Vector3(110.0, 0.5, 17.0), _water_mat)
 
-	# Subtle water-edge shimmer lines framing the pitch-black chasm banks
+	# Delicate pale-silver water-meniscus edge fading softly left & right at the chasm lips
+	var meniscus_mat := _make_chasm_meniscus_mat()
 	for cz in [-53.82, -56.98]:
-		var bank := MeshInstance3D.new()
-		var bbm := BoxMesh.new()
-		bbm.size = Vector3(9.0, 0.02, 0.04)
-		bank.mesh = bbm
-		bank.position = Vector3(0.0, 0.012, cz)
-		bank.material_override = _edge_mat
-		add_child(bank)
+		var lip := MeshInstance3D.new()
+		var lbm := BoxMesh.new()
+		lbm.size = Vector3(11.0, 0.014, 0.032)
+		lip.mesh = lbm
+		lip.position = Vector3(0.0, 0.010, cz)
+		lip.material_override = meniscus_mat
+		add_child(lip)
 
-	# 4. Stage 2: 5 Monolithic Obsidian Stone Blocks rising straight OUT of the water (easy parkour!)
+	# Stage 1: 5 Sculpted Wet Obsidian Monolith Steps rising out of the black ink pool (with submerged collars!)
 	var step_specs := [
-		[Vector2(0.0, -21.2), 0.42, 2.8],
-		[Vector2(0.0, -24.6), 0.84, 2.8],
-		[Vector2(0.0, -28.0), 1.26, 2.8],
-		[Vector2(0.0, -31.6), 1.62, 3.0],
-		[Vector2(0.0, -35.4), 1.06, 3.2],
+		[Vector2(0.0, -21.2), 0.42, 2.8, 4.1],
+		[Vector2(0.0, -24.6), 0.84, 2.8, 3.9],
+		[Vector2(0.0, -28.0), 1.26, 2.8, 4.0],
+		[Vector2(0.0, -31.6), 1.62, 3.0, 3.8],
+		[Vector2(0.0, -35.4), 1.06, 3.2, 4.2],
 	]
 	for sp in step_specs:
 		var xz: Vector2 = sp[0]
 		var top_h: float = float(sp[1])
 		var dz: float = float(sp[2])
+		var wx: float = float(sp[3])
 		var total_h := top_h + 1.2
-		_add_solid_block(Vector3(xz.x, top_h - total_h * 0.5, xz.y), Vector3(4.2, total_h, dz), mat_monolith, true)
+		_add_solid_block(Vector3(xz.x, top_h - total_h * 0.5, xz.y), Vector3(wx, total_h, dz), _stone_mat)
+		# Submerged flared stone plinth collar anchoring the monolith into the ink pool
+		var collar := MeshInstance3D.new()
+		var cbm := BoxMesh.new()
+		cbm.size = Vector3(wx + 0.34, 0.16, dz + 0.34)
+		collar.mesh = cbm
+		collar.position = Vector3(xz.x, 0.02, xz.y)
+		collar.material_override = _stone_mat
+		add_child(collar)
 
-	# 5. Stage 3: Massive Obsidian Stone Crouch Arch rising out of the water (Z: -41.5 -> -48.5, clearance 1.18m!)
-	var arch := _add_solid_block(Vector3(0.0, 2.18, -45.0), Vector3(5.2, 2.00, 7.0), mat_monolith, false)
-	# Two side stone pillars holding the crouch arch into the water
-	_add_solid_block(Vector3(-2.75, 1.0, -45.0), Vector3(0.55, 3.4, 7.0), mat_monolith, false)
-	_add_solid_block(Vector3(2.75, 1.0, -45.0), Vector3(0.55, 3.4, 7.0), mat_monolith, false)
-	var arch_lip := MeshInstance3D.new()
-	var albm := BoxMesh.new()
-	albm.size = Vector3(5.0, 0.025, 0.025)
-	arch_lip.mesh = albm
-	arch_lip.position = Vector3(0.0, -1.00, 3.5)
-	arch_lip.material_override = _edge_mat
-	arch.add_child(arch_lip)
+	# Stage 2: Heavy Brutalist Stone Crouch Archway (Z: -41.5 -> -48.5, clearance 1.18m!)
+	_add_solid_block(Vector3(0.0, 2.18, -45.0), Vector3(5.6, 2.00, 7.0), _stone_mat)
+	_add_solid_block(Vector3(-2.95, 1.0, -45.0), Vector3(0.75, 3.6, 7.2), _stone_mat)
+	_add_solid_block(Vector3(2.95, 1.0, -45.0), Vector3(0.75, 3.6, 7.2), _stone_mat)
 
-	# 6. Stage 5: Tall Monolith Wall (Z = -74.0, top Y = 2.00m) + Upper Mirror-Water Terrace (Z: -74.0 -> -128.0, width 90m!)
-	_add_solid_block(Vector3(0.0, 0.75, -101.0), Vector3(90.0, 2.5, 54.0), mat_monolith, false)
-	# Mirror water sheen across the upper terrace (Y = 2.005)
+	# Stage 4-5: Monumental Obsidian Wall (Z = -74.0, top Y = 2.00m) + Upper Ink-Mirror Terrace
+	_add_solid_block(Vector3(0.0, 0.75, -101.0), Vector3(110.0, 2.5, 54.0), _stone_mat)
+	# Vertical architectural slab ribs along the wall face
+	for rx in [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5]:
+		var rib := MeshInstance3D.new()
+		var rbm := BoxMesh.new()
+		rbm.size = Vector3(0.22, 2.05, 0.14)
+		rib.mesh = rbm
+		rib.position = Vector3(rx, 1.02, -73.94)
+		rib.material_override = _stone_mat
+		add_child(rib)
+	# Upper Mirror-Ink Terrace surface (Y = 2.005)
 	var upper_water := MeshInstance3D.new()
 	var uwm := BoxMesh.new()
-	uwm.size = Vector3(90.0, 0.02, 54.0)
+	uwm.size = Vector3(110.0, 0.02, 54.0)
 	upper_water.mesh = uwm
 	upper_water.position = Vector3(0.0, 2.005, -101.0)
-	upper_water.material_override = mat_water
+	upper_water.material_override = _water_mat
 	add_child(upper_water)
-	# Whisper-thin gold lip along the top front edge of the tall wall
-	var wall_lip := MeshInstance3D.new()
-	var wlbm := BoxMesh.new()
-	wlbm.size = Vector3(10.0, 0.025, 0.03)
-	wall_lip.mesh = wlbm
-	wall_lip.position = Vector3(0.0, 2.02, -74.0)
-	wall_lip.material_override = _edge_mat
-	add_child(wall_lip)
 
-	# 7. Stage 5 Pushable Monolith Block ([E] ONLY — discrete 1.35m pushes!)
+	# Stage 4: Carved Obsidian Monolith Push Block (fits ink-Limbo aesthetic, [E]-only 1.35m pushes!)
 	_push_box = StaticBody3D.new()
-	_push_box.name = "ProloguePushBox"
+	_push_box.name = "PrologueCarvedMonolith"
 	_push_box.collision_layer = 1
 	_push_box.collision_mask = 0
 	_push_box.position = Vector3(0.0, 0.55, -65.5)
 	add_child(_push_box)
+
 	var bmesh := MeshInstance3D.new()
 	var bbm := BoxMesh.new()
 	bbm.size = Vector3(1.22, 1.10, 1.22)
 	bmesh.mesh = bbm
-	var bmat := _make_dark_mat(Color(0.06, 0.055, 0.05), 0.72, 0.12)
-	bmat.emission_enabled = true
-	bmat.emission = Color(0.86, 0.74, 0.42)
-	bmat.emission_energy_multiplier = 0.14
-	bmesh.material_override = bmat
+	bmesh.material_override = _push_stone_mat
 	_push_box.add_child(bmesh)
-	# Gold outline on top of the pushable block
-	for e in [
-		[Vector3(0.0, 0.56, -0.61), Vector3(1.22, 0.024, 0.024)],
-		[Vector3(0.0, 0.56, 0.61), Vector3(1.22, 0.024, 0.024)],
-		[Vector3(-0.61, 0.56, 0.0), Vector3(0.024, 0.024, 1.22)],
-		[Vector3(0.61, 0.56, 0.0), Vector3(0.024, 0.024, 1.22)],
-	]:
-		var be := MeshInstance3D.new()
-		var bebm := BoxMesh.new()
-		bebm.size = e[1] as Vector3
-		be.mesh = bebm
-		be.position = e[0] as Vector3
-		be.material_override = _edge_mat
-		_push_box.add_child(be)
+
+	# Subtle stepped dark stone base plinth
+	var bbase := MeshInstance3D.new()
+	var bbbm := BoxMesh.new()
+	bbbm.size = Vector3(1.36, 0.14, 1.36)
+	bbase.mesh = bbbm
+	bbase.position = Vector3(0.0, -0.48, 0.0)
+	bbase.material_override = _stone_mat
+	_push_box.add_child(bbase)
+
+	# Delicate pale-silver etched horizontal sigil band (breathes gently when player is close!)
+	_push_band_mat = StandardMaterial3D.new()
+	_push_band_mat.albedo_color = Color(0.78, 0.83, 0.92, 0.55)
+	_push_band_mat.emission_enabled = true
+	_push_band_mat.emission = Color(0.76, 0.82, 0.94)
+	_push_band_mat.emission_energy_multiplier = 0.45
+	_push_band_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var band := MeshInstance3D.new()
+	var band_m := BoxMesh.new()
+	band_m.size = Vector3(1.24, 0.032, 1.24)
+	band.mesh = band_m
+	band.position = Vector3(0.0, 0.14, 0.0)
+	band.material_override = _push_band_mat
+	_push_box.add_child(band)
+
 	var bcol := CollisionShape3D.new()
 	var bbs := BoxShape3D.new()
 	bbs.size = Vector3(1.22, 1.10, 1.22)
@@ -550,7 +614,7 @@ func _build_light_orb() -> void:
 	wmat.albedo_color = Color(1.0, 0.98, 0.88)
 	wmat.emission_enabled = true
 	wmat.emission = Color(1.0, 0.92, 0.62)
-	wmat.emission_energy_multiplier = 3.6
+	wmat.emission_energy_multiplier = 3.8
 	wmat.roughness = 0.10
 	wmat.fog_enabled = false
 	_wisp_mesh.material_override = wmat
@@ -558,16 +622,19 @@ func _build_light_orb() -> void:
 
 	_wisp_light = OmniLight3D.new()
 	_wisp_light.light_color = Color(1.0, 0.92, 0.66)
-	_wisp_light.light_energy = 3.8
-	_wisp_light.omni_range = 12.5
-	_wisp_light.omni_attenuation = 1.2
+	_wisp_light.light_energy = 4.2
+	_wisp_light.omni_range = 14.5
+	_wisp_light.omni_attenuation = 1.15
+	_wisp_light.shadow_enabled = true
+	_wisp_light.light_volumetric_fog_energy = 2.2
 	_wisp_root.add_child(_wisp_light)
 
 
 func _build_ambient_fireflies() -> void:
+	# Tiny pale-moonlight dust motes so ONLY the Guiding Light Orb carries warm gold!
 	_fly_sphere_mesh = SphereMesh.new()
-	_fly_sphere_mesh.radius = 0.036
-	_fly_sphere_mesh.height = 0.072
+	_fly_sphere_mesh.radius = 0.018
+	_fly_sphere_mesh.height = 0.036
 	_fly_sphere_mesh.radial_segments = 6
 	_fly_sphere_mesh.rings = 4
 
@@ -577,20 +644,23 @@ func _build_ambient_fireflies() -> void:
 	_trail_sphere_mesh.radial_segments = 6
 	_trail_sphere_mesh.rings = 4
 
-	for i in 170:
+	for _i in 185:
+		var zp := randf_range(-122.0, 6.0)
+		# Keep the pitch-black abyssal chasm completely empty & eerie!
+		if zp < -53.2 and zp > -57.6:
+			zp -= 6.0
 		var mi := MeshInstance3D.new()
 		mi.mesh = _fly_sphere_mesh
 		var fmat := StandardMaterial3D.new()
-		var warm := randf_range(0.80, 1.0)
-		fmat.albedo_color = Color(1.0, warm, 0.48, 0.88)
+		fmat.albedo_color = Color(0.86, 0.90, 0.96, 0.72)
 		fmat.emission_enabled = true
-		fmat.emission = Color(1.0, warm * 0.92, 0.42)
-		fmat.emission_energy_multiplier = randf_range(1.6, 3.0)
+		fmat.emission = Color(0.84, 0.89, 0.96)
+		fmat.emission_energy_multiplier = randf_range(1.2, 2.2)
 		fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mi.material_override = fmat
-		var base_p := Vector3(randf_range(-9.5, 9.5), randf_range(0.35, 5.4), randf_range(-122.0, 5.0))
+		var base_p := Vector3(randf_range(-10.5, 10.5), randf_range(0.35, 5.2), zp)
 		mi.position = base_p
-		var sc := randf_range(0.55, 1.35)
+		var sc := randf_range(0.65, 1.35)
 		mi.scale = Vector3.ONE * sc
 		mi.visible = false
 		add_child(mi)
@@ -599,8 +669,8 @@ func _build_ambient_fireflies() -> void:
 			"mat": fmat,
 			"base": base_p,
 			"phase": randf() * TAU,
-			"freq": randf_range(0.8, 2.2),
-			"spawn_delay": randf_range(0.55, 2.65),
+			"freq": randf_range(0.55, 1.35),
+			"spawn_delay": randf_range(0.35, 2.20),
 		})
 
 
@@ -619,9 +689,9 @@ func _update_ripples(delta: float) -> void:
 		return
 	for i in _ripple_slots.size():
 		var r := _ripple_slots[i]
-		if r.w > 0.001 and r.z < 3.0:
+		if r.w > 0.001 and r.z < 3.4:
 			r.z += delta
-			if r.z >= 2.6:
+			if r.z >= 3.2:
 				r.w = 0.0
 			_ripple_slots[i] = r
 	_water_mat.set_shader_parameter("ripples", _ripple_slots)
@@ -632,7 +702,7 @@ func _update_ripples(delta: float) -> void:
 		_water_mat.set_shader_parameter("orb_intensity", 0.0)
 	if _car_root and _car_root.visible:
 		_water_mat.set_shader_parameter("car_pos", _car_root.global_position + Vector3(-2.3, 0.65, 0.0))
-		_water_mat.set_shader_parameter("car_intensity", 2.4)
+		_water_mat.set_shader_parameter("car_intensity", 2.2)
 	else:
 		_water_mat.set_shader_parameter("car_intensity", 0.0)
 
@@ -665,8 +735,8 @@ func _spawn_wisp_trail_firefly(origin: Vector3) -> void:
 
 
 func _build_kinematic_sedan() -> void:
-	## Detailed multi-part Noir Parisian Sedan (faces -X rushing toward player at X=0!)
-	## Automatically loads external CC0 res://assets/models/car_sedan.glb if present.
+	## Detailed Noir Parisian Sedan with REAL shadowed SpotLight3D volumetric headlights
+	## (ZERO fake plastic cone meshes!). Automatically loads res://assets/models/car_sedan.glb if present.
 	_car_root = Node3D.new()
 	_car_root.name = "PrologueKinematicSedan"
 	_car_root.visible = false
@@ -683,18 +753,18 @@ func _build_kinematic_sedan() -> void:
 				inst.rotation_degrees = Vector3(0.0, -90.0, 0.0)
 				_car_root.add_child(inst)
 	else:
-		var mat_chassis := _make_dark_mat(Color(0.04, 0.045, 0.06), 0.22, 0.55)
-		var mat_glass := _make_dark_mat(Color(0.02, 0.03, 0.05), 0.08, 0.75)
-		var mat_chrome := _make_dark_mat(Color(0.72, 0.74, 0.78), 0.18, 0.90)
+		var mat_chassis := _make_dark_mat(Color(0.035, 0.04, 0.055), 0.22, 0.60)
+		var mat_glass := _make_dark_mat(Color(0.015, 0.02, 0.035), 0.08, 0.80)
+		var mat_chrome := _make_dark_mat(Color(0.72, 0.75, 0.80), 0.16, 0.92)
 		var mat_tire := _make_dark_mat(Color(0.02, 0.02, 0.025), 0.92, 0.0)
 
-		# Lower chassis + long front hood (facing -X)
 		for part in [
-			[Vector3(0.0, 0.58, 0.0), Vector3(4.5, 0.62, 1.92), mat_chassis],      # Main lower body
-			[Vector3(0.35, 1.15, 0.0), Vector3(2.25, 0.58, 1.66), mat_chassis],    # Passenger cabin roof
-			[Vector3(-0.78, 1.12, 0.0), Vector3(0.14, 0.52, 1.54), mat_glass],     # Windshield
-			[Vector3(-2.28, 0.42, 0.0), Vector3(0.16, 0.22, 1.98), mat_chrome],    # Front chrome bumper
-			[Vector3(-2.26, 0.68, 0.0), Vector3(0.08, 0.30, 0.95), mat_chrome],    # Radiator grille
+			[Vector3(0.0, 0.58, 0.0), Vector3(4.5, 0.62, 1.92), mat_chassis],
+			[Vector3(0.35, 1.15, 0.0), Vector3(2.25, 0.58, 1.66), mat_chassis],
+			[Vector3(-0.78, 1.12, 0.0), Vector3(0.14, 0.52, 1.54), mat_glass],
+			[Vector3(-2.28, 0.42, 0.0), Vector3(0.16, 0.22, 1.98), mat_chrome],
+			[Vector3(-2.26, 0.68, 0.0), Vector3(0.08, 0.28, 0.92), mat_chrome],
+			[Vector3(2.28, 0.42, 0.0), Vector3(0.14, 0.20, 1.94), mat_chrome],
 		]:
 			var m := MeshInstance3D.new()
 			var bm := BoxMesh.new()
@@ -704,7 +774,6 @@ func _build_kinematic_sedan() -> void:
 			m.material_override = part[2] as Material
 			_car_root.add_child(m)
 
-		# 4 spinning wheels with chrome rims
 		for wx in [-1.38, 1.38]:
 			for wz in [-0.96, 0.96]:
 				var w_pivot := Node3D.new()
@@ -732,233 +801,90 @@ func _build_kinematic_sedan() -> void:
 				w_pivot.add_child(rim)
 				_car_wheels.append(w_pivot)
 
-	# Twin blazing white headlights + volumetric cones at the front (-X)
+	# Sleek recessed rectangular headlamp lenses + REAL shadowed volumetric SpotLight3D beams!
 	var hmat := StandardMaterial3D.new()
-	hmat.albedo_color = Color(1.0, 0.99, 0.96)
+	hmat.albedo_color = Color(1.0, 0.98, 0.92)
 	hmat.emission_enabled = true
-	hmat.emission = Color(1.0, 0.98, 0.92)
-	hmat.emission_energy_multiplier = 16.0
+	hmat.emission = Color(1.0, 0.96, 0.86)
+	hmat.emission_energy_multiplier = 8.5
 
-	var cone_mat := StandardMaterial3D.new()
-	cone_mat.albedo_color = Color(1.0, 0.98, 0.90, 0.14)
-	cone_mat.emission_enabled = true
-	cone_mat.emission = Color(1.0, 0.97, 0.88)
-	cone_mat.emission_energy_multiplier = 1.6
-	cone_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	cone_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	cone_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-
-	for hz in [-0.68, 0.68]:
-		var lamp := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.22
-		sm.height = 0.44
-		lamp.mesh = sm
-		lamp.position = Vector3(-2.26, 0.72, hz)
-		lamp.material_override = hmat
-		_car_root.add_child(lamp)
-
-		var cone := MeshInstance3D.new()
-		var ccyl := CylinderMesh.new()
-		ccyl.top_radius = 0.22
-		ccyl.bottom_radius = 2.4
-		ccyl.height = 11.5
-		ccyl.radial_segments = 14
-		cone.mesh = ccyl
-		cone.position = Vector3(-8.0, 0.68, hz)
-		cone.rotation_degrees = Vector3(0.0, 0.0, -90.0)
-		cone.material_override = cone_mat
-		_car_root.add_child(cone)
+	for hz in [-0.66, 0.66]:
+		var lens := MeshInstance3D.new()
+		var lbm := BoxMesh.new()
+		lbm.size = Vector3(0.06, 0.16, 0.34)
+		lens.mesh = lbm
+		lens.position = Vector3(-2.26, 0.70, hz)
+		lens.material_override = hmat
+		_car_root.add_child(lens)
 
 		var beam := SpotLight3D.new()
-		beam.position = Vector3(-2.35, 0.74, hz)
-		beam.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-		beam.light_color = Color(1.0, 0.98, 0.92)
-		beam.light_energy = 26.0
-		beam.spot_range = 68.0
-		beam.spot_angle = 38.0
+		beam.position = Vector3(-2.34, 0.72, hz)
+		beam.rotation_degrees = Vector3(-2.5, 90.0, 0.0)
+		beam.light_color = Color(1.0, 0.97, 0.88)
+		beam.light_energy = 34.0
+		beam.light_volumetric_fog_energy = 5.5
+		beam.spot_range = 76.0
+		beam.spot_angle = 36.0
+		beam.spot_attenuation = 1.15
+		beam.shadow_enabled = true
 		_car_root.add_child(beam)
-
-
-func _make_minimal_btn(label_text: String, accent_gold: bool = false) -> Button:
-	var b := Button.new()
-	b.text = label_text
-	b.custom_minimum_size = Vector2(175, 40)
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.add_theme_font_size_override("font_size", 17)
-	var col := Color(0.85, 0.76, 0.48, 0.98) if accent_gold else Color(0.92, 0.91, 0.88, 0.90)
-	b.add_theme_color_override("font_color", col)
-	b.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.84, 1.0))
-	b.add_theme_color_override("font_pressed_color", Color(1.0, 0.96, 0.84, 1.0))
-
-	var norm := StyleBoxEmpty.new()
-	var hov := StyleBoxFlat.new()
-	hov.bg_color = Color(0.02, 0.02, 0.03, 0.72)
-	hov.border_color = Color(0.85, 0.76, 0.48, 0.55)
-	hov.border_width_bottom = 2
-	hov.content_margin_left = 14.0
-	hov.content_margin_right = 14.0
-	b.add_theme_stylebox_override("normal", norm)
-	b.add_theme_stylebox_override("hover", hov)
-	b.add_theme_stylebox_override("pressed", hov)
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	return b
-
-
-func _make_minimal_slider(init_val: float) -> HSlider:
-	var s := HSlider.new()
-	s.min_value = 0.0
-	s.max_value = 1.0
-	s.step = 0.05
-	s.value = init_val
-	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color(1.0, 1.0, 1.0, 0.16)
-	track.set_corner_radius_all(2)
-	track.content_margin_top = 2.0
-	track.content_margin_bottom = 2.0
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.85, 0.76, 0.48, 0.92)
-	fill.set_corner_radius_all(2)
-	fill.content_margin_top = 2.0
-	fill.content_margin_bottom = 2.0
-	s.add_theme_stylebox_override("slider", track)
-	s.add_theme_stylebox_override("grabber_area", fill)
-	s.add_theme_stylebox_override("grabber_area_highlight", fill)
-	return s
 
 
 func _build_minimalist_ui() -> void:
 	_ui_layer = CanvasLayer.new()
-	_ui_layer.name = "PrologueUILayer"
-	_ui_layer.layer = 18
+	_ui_layer.name = "PrologueMinimalUI"
+	_ui_layer.layer = 16
 	_ui_layer.visible = false
 	add_child(_ui_layer)
 
-	_calib_root = Control.new()
-	_calib_root.name = "MinimalistAudioCalibration"
-	_calib_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_calib_root.visible = false
-	_ui_layer.add_child(_calib_root)
+	# 1. Full-screen Void Static overlay (ramps up when straying from the Light!)
+	_static_rect = ColorRect.new()
+	_static_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_static_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_void_static_mat = ShaderMaterial.new()
+	_void_static_mat.shader = STATIC_SHADER
+	_void_static_mat.set_shader_parameter("intensity", 0.0)
+	_static_rect.material = _void_static_mat
+	_ui_layer.add_child(_static_rect)
 
-	var blur_bg := ColorRect.new()
-	blur_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var bmat := ShaderMaterial.new()
-	bmat.shader = BLUR_SHADER
-	bmat.set_shader_parameter("blur_amount", 2.4)
-	bmat.set_shader_parameter("darkness", 0.62)
-	blur_bg.material = bmat
-	_calib_root.add_child(blur_bg)
+	# 2. Refined spaced typography: "F O L L O W   T H E   L I G H T"
+	_follow_light_lbl = Label.new()
+	_follow_light_lbl.text = "F O L L O W    T H E    L I G H T"
+	_follow_light_lbl.set_anchors_preset(Control.PRESET_CENTER)
+	_follow_light_lbl.offset_left = -360.0
+	_follow_light_lbl.offset_right = 360.0
+	_follow_light_lbl.offset_top = -32.0
+	_follow_light_lbl.offset_bottom = 32.0
+	_follow_light_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_follow_light_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_follow_light_lbl.add_theme_font_size_override("font_size", 28)
+	_follow_light_lbl.add_theme_color_override("font_color", Color(0.95, 0.94, 0.90, 0.95))
+	_follow_light_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.90))
+	_follow_light_lbl.add_theme_constant_override("shadow_offset_x", 0)
+	_follow_light_lbl.add_theme_constant_override("shadow_offset_y", 2)
+	_follow_light_lbl.modulate.a = 0.0
+	_ui_layer.add_child(_follow_light_lbl)
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_calib_root.add_child(center)
+	# 3. Minimalist pulsing key prompt at bottom-center (NO frame, NO narrator!)
+	_prompt_lbl = Label.new()
+	_prompt_lbl.text = ""
+	_prompt_lbl.anchor_left = 0.5
+	_prompt_lbl.anchor_right = 0.5
+	_prompt_lbl.anchor_top = 1.0
+	_prompt_lbl.anchor_bottom = 1.0
+	_prompt_lbl.offset_left = -260.0
+	_prompt_lbl.offset_right = 260.0
+	_prompt_lbl.offset_top = -92.0
+	_prompt_lbl.offset_bottom = -54.0
+	_prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt_lbl.add_theme_font_size_override("font_size", 18)
+	_prompt_lbl.add_theme_color_override("font_color", Color(0.92, 0.93, 0.95, 0.88))
+	_prompt_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	_prompt_lbl.add_theme_constant_override("shadow_offset_y", 2)
+	_prompt_lbl.modulate.a = 0.0
+	_ui_layer.add_child(_prompt_lbl)
 
-	var vb := VBoxContainer.new()
-	vb.custom_minimum_size = Vector2(520.0, 0.0)
-	vb.add_theme_constant_override("separation", 20)
-	center.add_child(vb)
-
-	var title := Label.new()
-	title.text = "AUDIO CALIBRATION"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88, 1.0))
-	vb.add_child(title)
-
-	var divider := ColorRect.new()
-	divider.custom_minimum_size = Vector2(0.0, 1.0)
-	divider.color = Color(0.85, 0.76, 0.48, 0.45)
-	vb.add_child(divider)
-
-	var init_master := 1.0
-	var init_voice := 1.0
-	var am := get_node_or_null("/root/AudioManager")
-	if am and am.has_method("get_cached_settings"):
-		var cfg: Dictionary = am.get_cached_settings()
-		init_master = clampf(float(cfg.get("master_volume", 1.0)), 0.0, 1.0)
-		init_voice = clampf(float(cfg.get("voice_volume", 1.0)), 0.0, 1.0)
-
-	var m_row := HBoxContainer.new()
-	m_row.add_theme_constant_override("separation", 18)
-	vb.add_child(m_row)
-	var m_lbl := Label.new()
-	m_lbl.text = "Master Volume"
-	m_lbl.custom_minimum_size = Vector2(180.0, 0.0)
-	m_lbl.add_theme_font_size_override("font_size", 16)
-	m_lbl.add_theme_color_override("font_color", Color(0.92, 0.90, 0.86, 0.92))
-	m_row.add_child(m_lbl)
-	_master_slider = _make_minimal_slider(init_master)
-	_master_slider.value_changed.connect(_on_master_slider_changed)
-	m_row.add_child(_master_slider)
-	_master_val_lbl = Label.new()
-	_master_val_lbl.text = "%d%%" % int(roundf(init_master * 100.0))
-	_master_val_lbl.custom_minimum_size = Vector2(52.0, 0.0)
-	_master_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_master_val_lbl.add_theme_font_size_override("font_size", 15)
-	_master_val_lbl.add_theme_color_override("font_color", Color(0.85, 0.76, 0.48, 0.95))
-	m_row.add_child(_master_val_lbl)
-
-	var v_row := HBoxContainer.new()
-	v_row.add_theme_constant_override("separation", 18)
-	vb.add_child(v_row)
-	var v_lbl := Label.new()
-	v_lbl.text = "Narrator & Voices"
-	v_lbl.custom_minimum_size = Vector2(180.0, 0.0)
-	v_lbl.add_theme_font_size_override("font_size", 16)
-	v_lbl.add_theme_color_override("font_color", Color(0.92, 0.90, 0.86, 0.92))
-	v_row.add_child(v_lbl)
-	_voice_slider = _make_minimal_slider(init_voice)
-	_voice_slider.value_changed.connect(_on_voice_slider_changed)
-	v_row.add_child(_voice_slider)
-	_voice_val_lbl = Label.new()
-	_voice_val_lbl.text = "%d%%" % int(roundf(init_voice * 100.0))
-	_voice_val_lbl.custom_minimum_size = Vector2(52.0, 0.0)
-	_voice_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_voice_val_lbl.add_theme_font_size_override("font_size", 15)
-	_voice_val_lbl.add_theme_color_override("font_color", Color(0.85, 0.76, 0.48, 0.95))
-	v_row.add_child(_voice_val_lbl)
-
-	var sub := Label.new()
-	sub.text = "Synced directly with Settings"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", 13)
-	sub.add_theme_color_override("font_color", Color(0.75, 0.72, 0.66, 0.72))
-	vb.add_child(sub)
-
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0.0, 8.0)
-	vb.add_child(spacer)
-
-	var btn_row := HBoxContainer.new()
-	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	btn_row.add_theme_constant_override("separation", 28)
-	vb.add_child(btn_row)
-
-	var test_btn := _make_minimal_btn("TEST VOICE", false)
-	test_btn.pressed.connect(func():
-		_play_voice_cue("prologue_test_voice")
-	)
-	btn_row.add_child(test_btn)
-
-	var ok_btn := _make_minimal_btn("CONTINUE  ▸", true)
-	ok_btn.pressed.connect(_on_calibration_confirmed)
-	btn_row.add_child(ok_btn)
-
-	# Prompt for [E] Push Box (short discrete push!)
-	_push_hint_lbl = Label.new()
-	_push_hint_lbl.text = "[E] Đẩy hộp"
-	_push_hint_lbl.set_anchors_preset(Control.PRESET_CENTER)
-	_push_hint_lbl.offset_left = -160.0
-	_push_hint_lbl.offset_right = 160.0
-	_push_hint_lbl.offset_top = 48.0
-	_push_hint_lbl.offset_bottom = 84.0
-	_push_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_push_hint_lbl.add_theme_font_size_override("font_size", 19)
-	_push_hint_lbl.add_theme_color_override("font_color", Color(0.98, 0.94, 0.80, 0.92))
-	_push_hint_lbl.visible = false
-	_ui_layer.add_child(_push_hint_lbl)
-
+	# 4. Headlight blinding flash & pitch-black curtain
 	_flash_rect = ColorRect.new()
 	_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_flash_rect.color = Color(1.0, 0.98, 0.92, 0.0)
@@ -973,60 +899,19 @@ func _build_minimalist_ui() -> void:
 	_ui_layer.add_child(_black_curtain)
 
 	_skip_lbl = Label.new()
-	_skip_lbl.text = "[F8] Skip Prologue"
+	_skip_lbl.text = "[F8] Skip"
 	_skip_lbl.anchor_left = 1.0
 	_skip_lbl.anchor_right = 1.0
 	_skip_lbl.anchor_top = 1.0
 	_skip_lbl.anchor_bottom = 1.0
-	_skip_lbl.offset_left = -220.0
+	_skip_lbl.offset_left = -140.0
 	_skip_lbl.offset_right = -24.0
-	_skip_lbl.offset_top = -42.0
+	_skip_lbl.offset_top = -38.0
 	_skip_lbl.offset_bottom = -14.0
 	_skip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_skip_lbl.add_theme_font_size_override("font_size", 14)
-	_skip_lbl.add_theme_color_override("font_color", Color(0.85, 0.82, 0.74, 0.50))
+	_skip_lbl.add_theme_font_size_override("font_size", 13)
+	_skip_lbl.add_theme_color_override("font_color", Color(0.80, 0.83, 0.88, 0.40))
 	_ui_layer.add_child(_skip_lbl)
-
-
-func _on_master_slider_changed(val: float) -> void:
-	var v := clampf(val, 0.0, 1.0)
-	if _master_val_lbl:
-		_master_val_lbl.text = "%d%%" % int(roundf(v * 100.0))
-	var am := get_node_or_null("/root/AudioManager")
-	if am and am.has_method("set_master_volume"):
-		am.set_master_volume(v)
-	else:
-		var m_idx := AudioServer.get_bus_index("Master")
-		if m_idx >= 0:
-			AudioServer.set_bus_mute(m_idx, v <= 0.001)
-			AudioServer.set_bus_volume_db(m_idx, linear_to_db(maxf(v, 0.0001)))
-	if am and am.has_method("save_settings"):
-		am.save_settings({"master_volume": v})
-
-
-func _on_voice_slider_changed(val: float) -> void:
-	var v := clampf(val, 0.0, 1.0)
-	if _voice_val_lbl:
-		_voice_val_lbl.text = "%d%%" % int(roundf(v * 100.0))
-	var v_idx := AudioServer.get_bus_index("Voice")
-	if v_idx >= 0:
-		AudioServer.set_bus_mute(v_idx, v <= 0.001)
-		AudioServer.set_bus_volume_db(v_idx, linear_to_db(maxf(v, 0.0001)))
-	var am := get_node_or_null("/root/AudioManager")
-	if am and am.has_method("save_settings"):
-		am.save_settings({"voice_volume": v})
-
-
-func _on_calibration_confirmed() -> void:
-	if _phase != Phase.CALIBRATE_UI:
-		return
-	if _calib_root:
-		_calib_root.visible = false
-	if DisplayServer.get_name() != "headless":
-		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
-	_phase = Phase.MISSION_INTRO
-	_phase_t = 0.0
-	_play_voice_cue("prologue_mission")
 
 
 func _try_push_box_short_step() -> void:
@@ -1034,21 +919,21 @@ func _try_push_box_short_step() -> void:
 		return
 	var dx := absf(_player.position.x - _push_box.position.x)
 	var dz := _player.position.z - _push_box.position.z
-	if dx <= 1.25 and dz >= 0.40 and dz <= 2.10 and _player.position.y < 0.75:
+	if dx <= 1.30 and dz >= 0.40 and dz <= 2.15 and _player.position.y < 0.75:
 		_push_box_sliding = true
 		var next_z := maxf(_push_box.position.z - 1.35, -73.32)
 		var am := get_node_or_null("/root/AudioManager")
 		if am and am.has_method("play_sfx_2d"):
-			am.play_sfx_2d("heavy_drag", -4.5, randf_range(0.94, 1.08))
-		_spawn_water_ripple(_push_box.position, 0.0, 2.5, 1.15)
+			am.play_sfx_2d("heavy_drag", -3.5, randf_range(0.86, 0.98))
+		_spawn_water_ripple(_push_box.position, 0.0, 2.5, 1.25)
 		_play_water_step(true)
 		var tw := create_tween()
 		tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tw.tween_property(_push_box, "position:z", next_z, 0.28)
+		tw.tween_property(_push_box, "position:z", next_z, 0.30)
 		tw.tween_callback(func():
 			_push_box_sliding = false
 			if _push_box:
-				_spawn_water_ripple(_push_box.position, 0.0, 2.2, 0.90)
+				_spawn_water_ripple(_push_box.position, 0.0, 2.2, 0.95)
 		)
 
 
@@ -1074,14 +959,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			if vp:
 				vp.set_input_as_handled()
 		return
-	if _phase == Phase.PLAYING_TUTORIAL or _phase == Phase.ZIGZAG_SHOW or _phase == Phase.MISSION_INTRO:
+	if _phase == Phase.PLAYING_TUTORIAL or _phase == Phase.ZIGZAG_SHOW or _phase == Phase.FIREFLY_AWAKEN:
 		if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			var mm := event as InputEventMouseMotion
 			_yaw = wrapf(_yaw - mm.relative.x * 0.0024, -PI, PI)
 			_pitch = clampf(_pitch - mm.relative.y * 0.0024, deg_to_rad(-65.0), deg_to_rad(65.0))
 			if vp:
 				vp.set_input_as_handled()
-		elif event is InputEventMouseButton and event.pressed and _phase == Phase.PLAYING_TUTORIAL:
+		elif event is InputEventMouseButton and event.pressed:
 			if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 				Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 			if vp:
@@ -1097,27 +982,29 @@ func _set_wisp_target(new_target: Vector3, speed: float = 8.5, beep_pitch: float
 func _update_fireflies(delta: float) -> void:
 	_wisp_bob_t += delta
 	_prologue_elapsed += delta
+	var hide_flies := (_phase == Phase.BLACKOUT_END)
 	for f: Dictionary in _ambient_flies:
 		var n := f["node"] as MeshInstance3D
 		if not is_instance_valid(n):
 			continue
 		var delay := float(f.get("spawn_delay", 0.0))
-		if _prologue_elapsed < delay:
+		if hide_flies or _prologue_elapsed < delay:
 			n.visible = false
 			continue
 		n.visible = true
-		var fade_in := clampf((_prologue_elapsed - delay) / 0.95, 0.0, 1.0)
+		var fade_in := clampf((_prologue_elapsed - delay) / 1.1, 0.0, 1.0)
 		var bp: Vector3 = f["base"]
 		var ph: float = float(f["phase"])
 		var fr: float = float(f["freq"])
+		var rise := fmod(_wisp_bob_t * 0.14 + ph, 3.2) * 0.35
 		n.position = bp + Vector3(
-			sin(_wisp_bob_t * fr + ph) * 0.35,
-			cos(_wisp_bob_t * fr * 0.8 + ph) * 0.25,
-			sin(_wisp_bob_t * fr * 0.6 + ph * 1.3) * 0.30
+			sin(_wisp_bob_t * fr + ph) * 0.24,
+			rise + cos(_wisp_bob_t * fr * 0.7 + ph) * 0.16,
+			sin(_wisp_bob_t * fr * 0.5 + ph * 1.3) * 0.22 - 0.18 * sin(_wisp_bob_t * 0.3 + ph)
 		)
 		var mat := f["mat"] as StandardMaterial3D
 		if mat:
-			mat.albedo_color.a = fade_in * (0.45 + 0.45 * (0.5 + 0.5 * sin(_wisp_bob_t * (fr * 2.4) + ph)))
+			mat.albedo_color.a = fade_in * (0.32 + 0.45 * (0.5 + 0.5 * sin(_wisp_bob_t * (fr * 2.0) + ph)))
 
 	for i in range(_trail_flies.size() - 1, -1, -1):
 		var tf: Dictionary = _trail_flies[i]
@@ -1174,6 +1061,85 @@ func _update_wisp(delta: float) -> void:
 			_spawn_wisp_trail_firefly(_wisp_root.position)
 
 
+func _update_void_static_and_prompts(delta: float) -> void:
+	# 1. Stray-from-the-light static calculation
+	var target_static := 0.0
+	if _phase == Phase.PLAYING_TUTORIAL and _player != null:
+		var lat_stray := maxf(0.0, absf(_player.position.x) - 4.6) / 6.2
+		var back_stray := maxf(0.0, (_player.position.z - _checkpoint_pos.z) - 8.0) / 7.5
+		target_static = clampf(maxf(lat_stray, back_stray), 0.0, 1.0)
+
+	_void_static = lerpf(_void_static, target_static, minf(delta * (3.2 if target_static > _void_static else 4.5), 1.0))
+	if _void_static_mat:
+		_void_static_mat.set_shader_parameter("intensity", _void_static)
+
+	if _follow_light_lbl:
+		var lbl_a := clampf((_void_static - 0.14) / 0.65, 0.0, 1.0)
+		_follow_light_lbl.modulate.a = lbl_a
+		if lbl_a > 0.02:
+			var jit := _void_static * 4.5
+			_follow_light_lbl.offset_left = -360.0 + randf_range(-jit, jit)
+			_follow_light_lbl.offset_right = 360.0 + randf_range(-jit, jit)
+			_follow_light_lbl.offset_top = -32.0 + randf_range(-jit * 0.6, jit * 0.6)
+			_follow_light_lbl.offset_bottom = 32.0 + randf_range(-jit * 0.6, jit * 0.6)
+
+	if _static_player and DisplayServer.get_name() != "headless" and _static_player.stream != null:
+		if _void_static > 0.02:
+			if not _static_player.playing:
+				_static_player.play()
+			_static_player.volume_db = lerpf(-38.0, -1.5, pow(_void_static, 0.85))
+		elif _static_player.playing:
+			_static_player.stop()
+
+	# If strayed too far -> snap blackout & return to checkpoint facing the Light!
+	if _void_static >= 0.96 and _player != null and _phase == Phase.PLAYING_TUTORIAL:
+		_player.position = _checkpoint_pos
+		_player.velocity = Vector3.ZERO
+		_yaw = 0.0
+		_pitch = -0.04
+		_void_static = 0.0
+		_respawn_fade = 1.0
+
+	# Brief silent dark fade on abyss fall / void snap-back
+	if _respawn_fade > 0.0 and _phase == Phase.PLAYING_TUTORIAL:
+		_respawn_fade = maxf(_respawn_fade - delta * 2.2, 0.0)
+		if _black_curtain:
+			_black_curtain.visible = _respawn_fade > 0.01
+			_black_curtain.color = Color(0.0, 0.0, 0.0, _respawn_fade)
+
+	# 2. Minimalist softly pulsing key prompt (hidden during final stretch & static!)
+	if _prompt_lbl:
+		var txt := ""
+		if _phase == Phase.PLAYING_TUTORIAL and _void_static < 0.25:
+			match _stage:
+				0:
+					txt = "[ W A S D ]   Move"
+				1:
+					txt = "[ Space ]   Jump"
+				2:
+					txt = "[ Shift ]   Crouch"
+				3:
+					txt = "[ Ctrl ]   Sprint"
+				4:
+					if _push_box and _player and _push_box.position.z > -73.30:
+						var dx := absf(_player.position.x - _push_box.position.x)
+						var dz := _player.position.z - _push_box.position.z
+						if dx <= 1.30 and dz >= 0.40 and dz <= 2.15 and _player.position.y < 0.75:
+							txt = "[ E ]   Push"
+				_:
+					txt = ""
+		_prompt_lbl.text = txt
+		var target_a := (0.42 + 0.46 * (0.5 + 0.5 * sin(_wisp_bob_t * 2.6))) if txt != "" else 0.0
+		_prompt_lbl.modulate.a = lerpf(_prompt_lbl.modulate.a, target_a, minf(delta * 6.0, 1.0))
+
+	# 3. Carved monolith silver sigil pulse when standing near it
+	if _push_box and _player and _push_stone_mat and _push_band_mat:
+		var near_box := _stage == 4 and _push_box.position.z > -73.30 and _player.position.distance_to(_push_box.position) < 2.6
+		var pulse := 0.5 + 0.5 * sin(_wisp_bob_t * 3.0)
+		_push_stone_mat.set_shader_parameter("interact_glow", lerpf(0.30, 0.95 + 0.25 * pulse, 1.0 if near_box else 0.0))
+		_push_band_mat.emission_energy_multiplier = (0.85 + 0.55 * pulse) if near_box else 0.32
+
+
 func _process(delta: float) -> void:
 	if not _active or _finished:
 		return
@@ -1181,87 +1147,86 @@ func _process(delta: float) -> void:
 	_update_fireflies(delta)
 	_update_ripples(delta)
 	_update_wisp(delta)
+	_update_void_static_and_prompts(delta)
 
 	if _fp_cam:
 		_fp_cam.rotation = Vector3(_pitch, _yaw, 0.0)
 
-	# Smoothly fade in aimless Limbo ambient BGM during opening (stays active until crash!)
+	# Smoothly fade in clearly audible aimless Limbo ambient BGM (-2.5 dB!)
 	if _ambient_bgm_player and _ambient_bgm_player.playing and _phase != Phase.BLACKOUT_END:
-		var target_db := -10.5
-		_ambient_bgm_player.volume_db = lerpf(_ambient_bgm_player.volume_db, target_db, minf(delta * 0.9, 1.0))
+		_ambient_bgm_player.volume_db = lerpf(_ambient_bgm_player.volume_db, -2.5, minf(delta * 0.85, 1.0))
+
+	# Final stretch (Stage 5): subtle FOV tunnel & rising deep heartbeat!
+	if _phase == Phase.PLAYING_TUTORIAL and _stage == 5 and _player != null:
+		var stretch_u := clampf((-74.5 - _player.position.z) / 32.5, 0.0, 1.0)
+		if _fp_cam:
+			_fp_cam.fov = lerpf(_fp_cam.fov, lerpf(74.0, 66.0, stretch_u), minf(delta * 2.5, 1.0))
+		if _heartbeat_player and DisplayServer.get_name() != "headless" and _heartbeat_player.stream != null:
+			if not _heartbeat_player.playing:
+				_heartbeat_player.play()
+			_heartbeat_player.volume_db = lerpf(-30.0, -5.5, stretch_u)
 
 	match _phase:
 		Phase.FIREFLY_AWAKEN:
-			if _phase_t >= 3.40:
-				_phase = Phase.VOICE_CHECK
-				_phase_t = 0.0
-				_play_voice_cue("prologue_hear_me")
-
-		Phase.VOICE_CHECK:
-			if _phase_t >= 0.85 and not _is_voice_busy():
-				_phase = Phase.CALIBRATE_UI
-				_phase_t = 0.0
-				if _calib_root:
-					_calib_root.visible = true
-				if DisplayServer.get_name() != "headless":
-					Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-
-		Phase.MISSION_INTRO:
-			if _phase_t >= 2.2 and _wisp_root and not _wisp_root.visible:
-				_wisp_root.visible = true
-				_wisp_root.position = Vector3(0.0, 1.45, -3.5)
-				_wisp_target = Vector3(0.0, 1.45, -3.5)
-				_play_wisp_beep(1.0)
-			if _phase_t >= 2.5 and not _is_voice_busy():
+			if _phase_t >= 2.65:
 				_phase = Phase.ZIGZAG_SHOW
 				_phase_t = 0.0
+				if _wisp_root:
+					_wisp_root.visible = true
+					_wisp_root.position = Vector3(0.0, 1.45, -3.5)
+					_wisp_target = Vector3(0.0, 1.45, -3.5)
 				_zigzag_idx = 0
 				_zigzag_pts = [
-					Vector3(-1.8, 1.65, -5.0),
-					Vector3(1.7, 1.35, -7.2),
-					Vector3(-1.5, 1.75, -9.8),
+					Vector3(-1.8, 1.65, -5.2),
+					Vector3(1.7, 1.35, -7.4),
+					Vector3(-1.4, 1.75, -10.2),
 					Vector3(0.0, 1.45, -15.5),
 				]
-				_set_wisp_target(_zigzag_pts[0], 9.5, 1.05)
+				_set_wisp_target(_zigzag_pts[0], 9.2, 1.02)
 
 		Phase.ZIGZAG_SHOW:
 			if _wisp_root.position.distance_to(_wisp_target) <= 0.16:
 				_zigzag_idx += 1
 				if _zigzag_idx < _zigzag_pts.size():
-					_set_wisp_target(_zigzag_pts[_zigzag_idx], 10.2, 1.05 + float(_zigzag_idx) * 0.08)
+					_set_wisp_target(_zigzag_pts[_zigzag_idx], 10.0, 1.04 + float(_zigzag_idx) * 0.08)
 				else:
 					_phase = Phase.PLAYING_TUTORIAL
 					_phase_t = 0.0
 					_stage = 0
-					_play_voice_cue("prologue_wasd")
 
 		Phase.CAR_CRASH_TWIST:
-			# Beat 1 (0.00 - 0.50s): Stillness as Light & Player stop beneath the Heaven Pillar.
-			# Beat 2 (0.50s+): Loud horn! Camera locks & whips RIGHT (-90 deg); real kinematic sedan
-			# accelerates from X = +62m (v0 = 22 m/s, a = +7.5 m/s²) straight into player!
-			if _phase_t >= 0.50 and not _car_horn_fired:
+			# Beat 1 (0.00 - 0.45s): Eerie stillness as Light & Player halt in the mist.
+			# Beat 2 (0.45s+): Deafening horn! Camera locks & whips RIGHT (-90 deg); real kinematic sedan
+			# accelerates with volumetric headlights -> brief 0.24s pre-impact slow-mo dread -> IMPACT!
+			if _phase_t >= 0.45 and not _car_horn_fired:
 				_car_horn_fired = true
 				_car_x = CAR_INIT_X
 				_car_vel = CAR_INIT_VEL
+				_slowmo_timer = 0.0
 				if _car_root:
 					_car_root.visible = true
 					_car_root.position = Vector3(_car_x, 2.01, _player.position.z)
 				if _horn_player and DisplayServer.get_name() != "headless" and _horn_player.stream != null:
 					_horn_player.play()
 
-			if _phase_t >= 0.50 and not _car_impact_fired:
-				var whip_u := clampf((_phase_t - 0.50) / 0.52, 0.0, 1.0)
+			if _phase_t >= 0.45 and not _car_impact_fired:
+				var whip_u := clampf((_phase_t - 0.45) / 0.50, 0.0, 1.0)
 				var ease_u := 1.0 - pow(1.0 - whip_u, 3.0)
 				_yaw = lerp_angle(_crash_start_yaw, -PI * 0.5, ease_u)
 				_pitch = lerpf(_crash_start_pitch, -0.02, ease_u)
 
-				# Real kinematic physics: v = v0 + a*t, x -= v*dt!
-				_car_vel += CAR_ACCEL * delta
-				_car_x -= _car_vel * delta
+				# Split-second slow-motion dread right before impact (< 9.5m) for 0.24s!
+				var dt_car := delta
+				if _car_x <= 9.5 and _slowmo_timer < 0.24:
+					_slowmo_timer += delta
+					dt_car = delta * 0.22
+
+				_car_vel += CAR_ACCEL * dt_car
+				_car_x -= _car_vel * dt_car
 				if _car_root:
-					var susp_bob := sin(_phase_t * 34.0) * 0.03
+					var susp_bob := sin(_phase_t * 34.0) * 0.028
 					_car_root.position = Vector3(_car_x, 2.01 + susp_bob, _player.position.z)
-				var wheel_spin := (_car_vel / 0.36) * delta
+				var wheel_spin := (_car_vel / 0.36) * dt_car
 				for w in _car_wheels:
 					if is_instance_valid(w):
 						w.rotation.z += wheel_spin
@@ -1272,7 +1237,7 @@ func _process(delta: float) -> void:
 					_fp_cam.h_offset = randf_range(-shake, shake)
 					_fp_cam.v_offset = randf_range(-shake, shake)
 				if _flash_rect:
-					_flash_rect.color.a = clampf((proximity - 0.68) / 0.30, 0.0, 0.96)
+					_flash_rect.color.a = clampf((proximity - 0.72) / 0.26, 0.0, 0.94)
 
 				if _car_x <= 2.45:
 					_car_impact_fired = true
@@ -1285,6 +1250,10 @@ func _process(delta: float) -> void:
 						_horn_player.stop()
 					if _ambient_bgm_player:
 						_ambient_bgm_player.stop()
+					if _heartbeat_player:
+						_heartbeat_player.stop()
+					if _static_player:
+						_static_player.stop()
 					if _flash_rect:
 						_flash_rect.color.a = 0.0
 					if _black_curtain:
@@ -1303,10 +1272,8 @@ func _is_standing_on_water() -> bool:
 		return false
 	var py := _player.position.y
 	var pz := _player.position.z
-	# Pitch-black chasm has NO water!
 	if pz < -53.8 and pz > -57.0:
 		return false
-	# Lower mirror water (Y ~ 0.0) or Upper mirror water deck (Y ~ 2.0)
 	return (absf(py) < 0.22) or (absf(py - 2.0) < 0.22 and pz <= -74.0)
 
 
@@ -1336,9 +1303,6 @@ func _physics_process(delta: float) -> void:
 		var target_h := 0.96 if _is_crouching else 1.72
 		_player_capsule.height = lerpf(_player_capsule.height, target_h, minf(delta * 14.0, 1.0))
 		_player_col.position.y = _player_capsule.height * 0.5
-	if _fp_cam:
-		var target_eye := CROUCH_EYE_Y if _is_crouching else STAND_EYE_Y
-		_fp_cam.position.y = lerpf(_fp_cam.position.y, target_eye, minf(delta * 14.0, 1.0))
 
 	var fwd := Vector3(-sin(_yaw), 0.0, -cos(_yaw))
 	var right := Vector3(cos(_yaw), 0.0, -sin(_yaw))
@@ -1359,40 +1323,37 @@ func _physics_process(delta: float) -> void:
 
 	_player.move_and_slide()
 
-	# Spawn physical mirror-water ripples & echoing shallow-water footsteps!
+	# Synced 1st-person head-bob & landing dip + ink-blot ripples & cavernous echoing footsteps!
 	var on_floor_now := _player.is_on_floor()
 	var on_water := _is_standing_on_water()
+	var horiz_spd := Vector2(_player.velocity.x, _player.velocity.z).length()
 	var water_y := 2.01 if _player.position.y > 1.2 else 0.0
-	if not _was_on_floor and on_floor_now and on_water:
-		_spawn_water_ripple(_player.position, water_y, 2.7, 1.40)
-		_play_water_step(true)
-	elif on_water and Vector2(_player.velocity.x, _player.velocity.z).length() > 0.6 and _ripple_step_cd <= 0.0:
-		_ripple_step_cd = 0.28 if want_sprint else 0.42
-		_spawn_water_ripple(_player.position, water_y, 1.95 if want_sprint else 1.55, 1.12 if want_sprint else 0.88)
-		_play_water_step(false)
+
+	if not _was_on_floor and on_floor_now:
+		_land_dip = 0.14
+		if on_water:
+			_spawn_water_ripple(_player.position, water_y, 2.7, 1.40)
+			_play_water_step(true)
+	elif on_floor_now and horiz_spd > 0.6:
+		_bob_phase += delta * (10.5 if want_sprint else 7.2)
+		if on_water and _ripple_step_cd <= 0.0:
+			_ripple_step_cd = 0.30 if want_sprint else 0.44
+			_spawn_water_ripple(_player.position, water_y, 1.95 if want_sprint else 1.55, 1.15 if want_sprint else 0.90)
+			_play_water_step(false)
+
+	_land_dip = lerpf(_land_dip, 0.0, minf(delta * 9.0, 1.0))
+	if _fp_cam:
+		var base_eye := CROUCH_EYE_Y if _is_crouching else STAND_EYE_Y
+		var bob_y := sin(_bob_phase) * (0.036 if want_sprint else 0.024) * clampf(horiz_spd / WALK_SPEED, 0.0, 1.0) if on_floor_now else 0.0
+		_fp_cam.position.y = lerpf(_fp_cam.position.y, base_eye + bob_y - _land_dip, minf(delta * 14.0, 1.0))
+
 	_was_on_floor = on_floor_now
 
-	# Stage 5: Show "[E] Đẩy hộp" prompt ONLY (NO [W] auto-push!)
-	if _stage >= 4 and _push_box and _push_box.position.z > -73.30:
-		var dx := absf(_player.position.x - _push_box.position.x)
-		var dz := _player.position.z - _push_box.position.z
-		var near_back := dx <= 1.25 and dz >= 0.40 and dz <= 2.10 and _player.position.y < 0.75
-		if _push_hint_lbl:
-			_push_hint_lbl.visible = near_back
-	elif _push_hint_lbl:
-		_push_hint_lbl.visible = false
-
-	# Keep player gently within playable corridor width so they don't wander off forever into the water
-	_player.position.x = clampf(_player.position.x, -6.5, 6.5)
-
-	# Fall into pitch-black abyss -> instant respawn + random encouraging narrator cue!
+	# Fall into pitch-black abyss -> silent instant respawn with dark blink!
 	if _player.position.y < -2.4:
 		_player.position = _checkpoint_pos
 		_player.velocity = Vector3.ZERO
-		if _in_sprint_gap_zone:
-			_play_voice_cue("prologue_retry_%d" % ((randi() % 4) + 1))
-		else:
-			_play_voice_cue("prologue_retry_1")
+		_respawn_fade = 1.0
 		return
 
 	_advance_tutorial_stages()
@@ -1405,34 +1366,29 @@ func _advance_tutorial_stages() -> void:
 	if _stage == 0 and pz <= -14.5:
 		_stage = 1
 		_checkpoint_pos = Vector3(0.0, 0.15, -17.5)
-		_set_wisp_target(Vector3(0.0, 2.55, -31.6), 9.5, 1.12)
-		_play_voice_cue("prologue_space")
+		_set_wisp_target(Vector3(0.0, 2.55, -31.6), 9.5, 1.10)
 
 	elif _stage == 1 and pz <= -31.0 and py >= 0.95:
 		_stage = 2
 		_checkpoint_pos = Vector3(0.0, 0.15, -39.5)
-		_set_wisp_target(Vector3(0.0, 0.72, -51.0), 8.8, 1.16)
-		_play_voice_cue("prologue_shift")
+		_set_wisp_target(Vector3(0.0, 0.72, -51.0), 8.8, 1.15)
 
 	elif _stage == 2 and pz <= -49.0:
 		_stage = 3
 		_checkpoint_pos = Vector3(0.0, 0.15, -51.5)
 		_in_sprint_gap_zone = true
 		_set_wisp_target(Vector3(0.0, 1.45, -60.5), 11.5, 1.22)
-		_play_voice_cue("prologue_ctrl")
 
 	elif _stage == 3 and pz <= -57.5:
 		_stage = 4
 		_in_sprint_gap_zone = false
 		_checkpoint_pos = Vector3(0.0, 0.15, -59.0)
 		_set_wisp_target(Vector3(0.0, 3.35, -75.8), 9.0, 1.18)
-		_play_voice_cue("prologue_push_box")
 
 	elif _stage == 4 and pz <= -74.2 and py >= 1.85:
 		_stage = 5
 		_checkpoint_pos = Vector3(0.0, 2.15, -75.5)
 		_set_wisp_target(Vector3(0.0, 3.30, -112.0), 5.2, 1.25)
-		_play_voice_cue("prologue_final_chase")
 
 	elif _stage == 5 and pz <= -107.0:
 		_stage = 6
@@ -1443,6 +1399,7 @@ func _advance_tutorial_stages() -> void:
 		_phase_t = 0.0
 		_car_horn_fired = false
 		_car_impact_fired = false
+		_slowmo_timer = 0.0
 
 
 func _finish_prologue_and_enter_act0() -> void:
@@ -1461,8 +1418,9 @@ func _finish_prologue_and_enter_act0() -> void:
 	if _prev_world_env and is_instance_valid(_prev_world_env) and _prev_env_res != null:
 		_prev_world_env.environment = _prev_env_res
 		_prev_env_res = null
-	if _ambient_bgm_player and is_instance_valid(_ambient_bgm_player):
-		_ambient_bgm_player.stop()
+	for ap: AudioStreamPlayer in [_ambient_bgm_player, _static_player, _heartbeat_player, _horn_player]:
+		if ap and is_instance_valid(ap):
+			ap.stop()
 	prologue_finished.emit()
 	queue_free()
 
@@ -1471,7 +1429,10 @@ func _exit_tree() -> void:
 	if _prev_world_env and is_instance_valid(_prev_world_env) and _prev_env_res != null:
 		_prev_world_env.environment = _prev_env_res
 		_prev_env_res = null
-	for ap: AudioStreamPlayer in [_beep_player, _horn_player, _impact_player, _water_land_player, _ambient_bgm_player]:
+	for ap: AudioStreamPlayer in [
+		_beep_player, _horn_player, _impact_player, _water_land_player,
+		_ambient_bgm_player, _static_player, _heartbeat_player,
+	]:
 		if ap and is_instance_valid(ap):
 			ap.stop()
 			ap.stream = null

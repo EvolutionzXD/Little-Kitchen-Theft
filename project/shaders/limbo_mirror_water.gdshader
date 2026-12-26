@@ -1,17 +1,41 @@
 shader_type spatial;
 render_mode specular_schlick_ggx;
 
-// Dark Limbo Mirror-Water Shader:
-// - Pure glossy black liquid mirror reflecting lights & orb cleanly
-// - Up to 8 active concentric ripples perturbing surface NORMAL (zero fake plastic rings!)
+// Dark Limbo Sumi-Ink Mirror Water Shader:
+// - Obsidian black liquid ink mirror reflecting lights, orb & car headlights
+// - Organic fBM-perturbed ink-blot ripples when walking, landing & pushing monoliths
 
-uniform vec4 ripples[8]; // .xy = world (x, z), .z = age (seconds), .w = strength (0..1.5)
+uniform vec4 ripples[8]; // .xy = world (x, z), .z = age (seconds), .w = strength
 uniform vec3 orb_pos = vec3(0.0, 1.5, -5.0);
 uniform float orb_intensity = 0.0;
 uniform vec3 car_pos = vec3(62.0, 2.7, -109.0);
 uniform float car_intensity = 0.0;
 
 varying vec3 v_world_pos;
+
+float hash21(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash21(i);
+	float b = hash21(i + vec2(1.0, 0.0));
+	float c = hash21(i + vec2(0.0, 1.0));
+	float d = hash21(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbm2(vec2 p) {
+	float v = 0.0;
+	v += 0.62 * vnoise(p);
+	v += 0.38 * vnoise(p * 2.13 + vec2(1.7, 3.2));
+	return v;
+}
 
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -21,12 +45,15 @@ void fragment() {
 	vec2 p = v_world_pos.xz;
 	float dh_dx = 0.0;
 	float dh_dz = 0.0;
+	float ink_mark = 0.0;
 
-	// Ultra-subtle ambient liquid breath so the mirror feels alive
-	dh_dx += cos(p.x * 1.15 + TIME * 0.55) * 0.0045;
-	dh_dz += sin(p.y * 1.05 - TIME * 0.48) * 0.0045;
+	// Viscous calm ink-pool surface breath
+	dh_dx += cos(p.x * 0.95 + TIME * 0.42) * 0.004;
+	dh_dz += sin(p.y * 0.88 - TIME * 0.38) * 0.004;
 
-	// Physical concentric normal-perturbed ripples from footsteps, landings & box push
+	float ink_noise = fbm2(p * 3.4 + vec2(TIME * 0.06, -TIME * 0.05));
+
+	// Organic sumi-ink blot ripples from footsteps, landings & monolith push
 	for (int i = 0; i < 8; i++) {
 		vec4 rp = ripples[i];
 		float strength = rp.w;
@@ -34,73 +61,81 @@ void fragment() {
 			continue;
 		}
 		float age = rp.z;
-		if (age < 0.0 || age > 2.6) {
+		if (age < 0.0 || age > 3.2) {
 			continue;
 		}
 		vec2 dvec = p - rp.xy;
-		float dist = length(dvec);
-		if (dist < 0.001 || dist > 6.5) {
+		float raw_dist = length(dvec);
+		if (raw_dist < 0.001 || raw_dist > 5.8) {
 			continue;
 		}
-		float wave_speed = 2.45;
+		// Organic jagged sumi-ink edge distortion!
+		float ang = atan(dvec.y, dvec.x);
+		float blot_warp = (fbm2(vec2(cos(ang), sin(ang)) * 2.3 + rp.xy * 0.5) - 0.5) * 0.32;
+		float dist = max(raw_dist + blot_warp * (0.35 + raw_dist * 0.25), 0.001);
+
+		float wave_speed = 1.95;
 		float wave_front = age * wave_speed;
 		float delta_r = dist - wave_front;
-		// Focused traveling ring packet + gentle trailing ripples
-		float ring_env = exp(-delta_r * delta_r * 3.8);
-		float trail_env = (dist < wave_front) ? exp(-abs(delta_r) * 1.35) * 0.45 : 0.0;
-		float decay = exp(-age * 1.35) * exp(-dist * 0.35);
-		float freq = 15.5;
-		float phase = delta_r * freq;
-		float slope = cos(phase) * (ring_env + trail_env) * decay * strength * 0.24;
-		vec2 dir = dvec / dist;
+		float ring_env = exp(-delta_r * delta_r * 4.2);
+		float decay = exp(-age * 1.15) * exp(-dist * 0.38);
+		float phase = delta_r * 13.0;
+		float slope = cos(phase) * ring_env * decay * strength * 0.22;
+		vec2 dir = dvec / raw_dist;
 		dh_dx += dir.x * slope;
 		dh_dz += dir.y * slope;
+
+		// Soft organic ink-blot stain spreading & fading into the black mirror
+		float blot_ring = exp(-delta_r * delta_r * 6.5) * (0.55 + 0.75 * ink_noise);
+		float inner_stain = exp(-raw_dist * raw_dist * 3.2) * exp(-age * 0.95) * (0.6 + 0.6 * ink_noise);
+		ink_mark += (blot_ring * decay + inner_stain * 0.55) * strength;
 	}
 
 	vec3 n_world = normalize(vec3(-dh_dx, 1.0, -dh_dz));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
 
-	// Obsidian black mirror-water PBR surface
-	ALBEDO = vec3(0.005, 0.007, 0.012);
-	METALLIC = 0.88;
-	ROUGHNESS = 0.032;
-	SPECULAR = 1.0;
+	// Obsidian black sumi-ink mirror PBR surface (ink stains subtly shift gloss/roughness!)
+	float ink_m = clamp(ink_mark, 0.0, 1.0);
+	ALBEDO = mix(vec3(0.003, 0.0035, 0.005), vec3(0.001, 0.001, 0.0015), ink_m);
+	METALLIC = mix(0.78, 0.92, ink_m);
+	ROUGHNESS = mix(0.042, 0.095, ink_m * 0.65);
+	SPECULAR = 0.95;
 
-	// Real-time planar mirror reflections distorted by the wave NORMAL!
+	// Real-time planar mirror reflections distorted by the ink ripples!
 	vec3 view_dir = normalize(v_world_pos - CAMERA_POSITION_WORLD);
 	vec3 refl_dir = reflect(view_dir, n_world);
 	float ndotv = clamp(dot(n_world, -view_dir), 0.0, 1.0);
-	float fresnel = pow(1.0 - ndotv, 4.0);
+	float fresnel = pow(1.0 - ndotv, 4.2);
 
-	vec3 mirror_emit = vec3(0.012, 0.015, 0.022) * fresnel;
+	vec3 mirror_emit = vec3(0.015, 0.019, 0.026) * fresnel;
 
-	// 1. Mirrored reflection of the Guiding Light Orb in the dark water
+	// 1. Mirrored reflection of the Guiding Light Orb in the ink mirror
 	if (orb_intensity > 0.001) {
 		vec3 to_orb = orb_pos - v_world_pos;
 		float proj = max(dot(to_orb, refl_dir), 0.0);
 		vec3 closest = refl_dir * proj;
 		float perp_d = length(to_orb - closest);
-		float dist_att = 1.0 / (1.0 + length(to_orb) * 0.09);
-		float core_refl = exp(-perp_d * perp_d * 10.5) * 2.2;
-		float halo_refl = exp(-perp_d * perp_d * 1.15) * 0.42;
-		float wave_shimmer = (abs(dh_dx) + abs(dh_dz)) * exp(-perp_d * 0.8) * 1.8;
-		vec3 gold_col = vec3(1.0, 0.91, 0.64);
-		mirror_emit += gold_col * (core_refl + halo_refl + wave_shimmer) * dist_att * orb_intensity * (0.45 + 0.55 * fresnel);
+		float dist_att = 1.0 / (1.0 + length(to_orb) * 0.11);
+		float core_refl = exp(-perp_d * perp_d * 12.0) * 1.65;
+		float halo_refl = exp(-perp_d * perp_d * 1.4) * 0.30;
+		float wave_shimmer = (abs(dh_dx) + abs(dh_dz)) * exp(-perp_d * 0.9) * 1.3;
+		vec3 gold_col = vec3(1.0, 0.90, 0.62);
+		mirror_emit += gold_col * (core_refl + halo_refl + wave_shimmer) * dist_att * orb_intensity * (0.40 + 0.60 * fresnel);
 	}
 
-	// 2. Mirrored reflection of the oncoming sedan's twin headlights
+	// 2. Mirrored reflection of oncoming car's headlights on the wet ink
 	if (car_intensity > 0.001) {
 		vec3 to_car = car_pos - v_world_pos;
 		float cproj = max(dot(to_car, refl_dir), 0.0);
 		float cperp = length(to_car - refl_dir * cproj);
-		float catt = 1.0 / (1.0 + length(to_car) * 0.045);
-		float crefl = exp(-cperp * cperp * 0.45) * 1.45;
-		mirror_emit += vec3(1.0, 0.96, 0.84) * crefl * catt * car_intensity * (0.5 + 0.5 * fresnel);
+		float catt = 1.0 / (1.0 + length(to_car) * 0.055);
+		float crefl = exp(-cperp * cperp * 0.55) * 1.15;
+		mirror_emit += vec3(1.0, 0.96, 0.86) * crefl * catt * car_intensity * (0.45 + 0.55 * fresnel);
 	}
 
-	// Subtle glint along ripple wave crests catching dark ambient light
-	float ripple_energy = clamp(length(vec2(dh_dx, dh_dz)) * 3.8, 0.0, 1.0);
-	mirror_emit += vec3(0.18, 0.20, 0.24) * ripple_energy * fresnel * 0.55;
+	// Delicate wet pale-silver meniscus glint along organic ink-ripple edges
+	float crest = clamp(length(vec2(dh_dx, dh_dz)) * 4.2, 0.0, 1.0);
+	mirror_emit += vec3(0.22, 0.25, 0.30) * (crest * 0.55 + ink_m * 0.16) * (0.35 + 0.65 * fresnel);
 
 	EMISSION = mirror_emit;
 }
