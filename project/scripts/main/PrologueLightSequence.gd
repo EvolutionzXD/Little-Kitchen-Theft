@@ -68,11 +68,12 @@ var _void_static_mat: ShaderMaterial = null
 var _follow_light_lbl: Label = null
 var _respawn_fade: float = 0.0
 
-# Mirror-Water Shader & Ripples ring buffer (8 slots, organic ink-blot ripples)
+# Rain-Wet Parisian Cobblestone Street + Warm Parisian Ink-Noir Materials
 var _water_mat: ShaderMaterial = null
 var _ripple_slots: Array[Vector4] = []
 var _ripple_write_idx: int = 0
-var _stone_mat: ShaderMaterial = null
+var _curb_mat: ShaderMaterial = null
+var _fence_mat: ShaderMaterial = null
 var _push_stone_mat: ShaderMaterial = null
 
 # Light Orb ("LightWisp") — clean original glowing golden-white sphere
@@ -87,11 +88,10 @@ var _wisp_idle_trail_timer: float = 0.0
 var _zigzag_idx: int = 0
 var _zigzag_pts: Array[Vector3] = []
 
-# Stage progression (0=WASD, 1=Space, 2=Shift, 3=Ctrl, 4=PushBox, 5=FinalChase, 6=Stopped)
+# Stage progression (0=WASD, 1=Space, 2=Shift, 3=Ctrl, 4=PushCrate, 5=FinalChase, 6=Stopped)
 var _stage: int = 0
 var _push_box: StaticBody3D = null
 var _push_box_sliding: bool = false
-var _push_band_mat: StandardMaterial3D = null
 
 # Moonlight dust fireflies & fine dense orb trail
 var _ambient_flies: Array[Dictionary] = []
@@ -390,33 +390,34 @@ func _build_limbo_water_world() -> void:
 	_void_env = WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.022, 0.028, 0.040, 1.0)
+	# Warm Parisian Espresso-Sepia Noir palette (100% unified with Act 0, Act 1 & Act 2!)
+	env.background_color = Color(0.026, 0.020, 0.015, 1.0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.06, 0.075, 0.105, 1.0)
-	env.ambient_light_energy = 0.26
+	env.ambient_light_color = Color(0.11, 0.088, 0.065, 1.0)
+	env.ambient_light_energy = 0.34
 	# Cinematic ACES Filmic tonemapping + SSAO contact shadows
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.05
+	env.tonemap_exposure = 1.06
 	env.ssao_enabled = true
-	env.ssao_radius = 1.2
-	env.ssao_intensity = 1.6
-	# Real Depth Mist so distant monoliths stay hidden until you walk near!
+	env.ssao_radius = 1.15
+	env.ssao_intensity = 1.5
+	# Warm Sepia Depth Mist so distant fences & crates emerge smoothly as you walk close
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color(0.042, 0.052, 0.072, 1.0)
+	env.fog_light_color = Color(0.062, 0.048, 0.034, 1.0)
 	env.fog_light_energy = 1.0
 	env.fog_density = 1.0
-	env.fog_depth_begin = 2.6
-	env.fog_depth_end = 18.5
+	env.fog_depth_begin = 2.8
+	env.fog_depth_end = 19.5
 	env.fog_depth_curve = 1.1
-	# Forward+ Volumetric Fog for real god-rays around the Orb & Car Headlights!
+	# Forward+ Volumetric Fog in warm Parisian espresso-sepia for Orb & Headlight beams!
 	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.072
-	env.volumetric_fog_albedo = Color(0.14, 0.17, 0.24)
-	env.volumetric_fog_emission = Color(0.020, 0.026, 0.038)
+	env.volumetric_fog_density = 0.065
+	env.volumetric_fog_albedo = Color(0.24, 0.19, 0.13)
+	env.volumetric_fog_emission = Color(0.028, 0.021, 0.013)
 	env.volumetric_fog_anisotropy = 0.68
 	env.volumetric_fog_length = 28.0
-	# Controlled HDR Bloom (only true lights bloom!)
+	# Controlled HDR Bloom
 	env.glow_enabled = true
 	env.glow_hdr_threshold = 1.1
 	env.glow_intensity = 0.55
@@ -424,44 +425,60 @@ func _build_limbo_water_world() -> void:
 	_void_env.environment = env
 	add_child(_void_env)
 
-	# 1. Sumi-Ink Mirror Water Shader
+	# 1. Rain-Wet Parisian Cobblestone Street + Mirror Puddle Shader
+	var road_tex := _load_tex_safe("res://assets/textures/limbo_paris_road.png")
 	_water_mat = ShaderMaterial.new()
 	_water_mat.shader = WATER_SHADER
+	if road_tex:
+		_water_mat.set_shader_parameter("road_tex", road_tex)
+	_water_mat.set_shader_parameter("road_uv_scale", 0.34)
 	_water_mat.set_shader_parameter("ripples", _ripple_slots)
 	_water_mat.set_shader_parameter("orb_intensity", 0.0)
 	_water_mat.set_shader_parameter("car_intensity", 0.0)
 
-	# 2. Surreal Ink-Engraved Stone Shader + Crisp 3D Ink Outline next_pass!
-	var stone_tex := _load_tex_safe("res://assets/textures/limbo_surreal_stone.png")
-	var carved_tex := _load_tex_safe("res://assets/textures/limbo_carved_monolith.png")
+	# 2. Warm Parisian Ink-Noir Diffusion Materials + Real Dark Ink 3D Outlines!
+	var curb_tex := _load_tex_safe("res://assets/textures/limbo_paris_curb.png")
+	var fence_tex := _load_tex_safe("res://assets/textures/limbo_paris_fence.png")
+	var crate_tex := _load_tex_safe("res://assets/textures/limbo_paris_crate.png")
+	var dark_ink := Color(0.035, 0.022, 0.014, 1.0)
 
-	_stone_mat = ShaderMaterial.new()
-	_stone_mat.shader = STONE_SHADER
-	if stone_tex:
-		_stone_mat.set_shader_parameter("albedo_tex", stone_tex)
-	_stone_mat.set_shader_parameter("use_triplanar", true)
-	_stone_mat.set_shader_parameter("uv_scale", 0.42)
-	_stone_mat.set_shader_parameter("water_level_y", 0.0)
-	_stone_mat.set_shader_parameter("interact_glow", 0.0)
-	_stone_mat.next_pass = _make_ink_outline_pass(0.018, Color(0.76, 0.80, 0.88, 1.0))
+	_curb_mat = ShaderMaterial.new()
+	_curb_mat.shader = STONE_SHADER
+	if curb_tex:
+		_curb_mat.set_shader_parameter("albedo_tex", curb_tex)
+	_curb_mat.set_shader_parameter("use_triplanar", true)
+	_curb_mat.set_shader_parameter("uv_scale", 0.45)
+	_curb_mat.set_shader_parameter("water_level_y", 0.0)
+	_curb_mat.set_shader_parameter("interact_glow", 0.0)
+	_curb_mat.next_pass = _make_ink_outline_pass(0.018, dark_ink)
+
+	_fence_mat = ShaderMaterial.new()
+	_fence_mat.shader = STONE_SHADER
+	if fence_tex:
+		_fence_mat.set_shader_parameter("albedo_tex", fence_tex)
+	_fence_mat.set_shader_parameter("use_triplanar", true)
+	_fence_mat.set_shader_parameter("uv_scale", 0.48)
+	_fence_mat.set_shader_parameter("water_level_y", 0.0)
+	_fence_mat.set_shader_parameter("interact_glow", 0.0)
+	_fence_mat.next_pass = _make_ink_outline_pass(0.018, dark_ink)
 
 	_push_stone_mat = ShaderMaterial.new()
 	_push_stone_mat.shader = STONE_SHADER
-	if carved_tex:
-		_push_stone_mat.set_shader_parameter("albedo_tex", carved_tex)
+	if crate_tex:
+		_push_stone_mat.set_shader_parameter("albedo_tex", crate_tex)
 	_push_stone_mat.set_shader_parameter("use_triplanar", false)
 	_push_stone_mat.set_shader_parameter("water_level_y", 0.0)
-	_push_stone_mat.set_shader_parameter("interact_glow", 0.45)
-	_push_stone_mat.next_pass = _make_ink_outline_pass(0.022, Color(0.90, 0.93, 0.98, 1.0))
+	_push_stone_mat.set_shader_parameter("interact_glow", 0.40)
+	_push_stone_mat.next_pass = _make_ink_outline_pass(0.020, dark_ink)
 
-	# Vast Lower Limbo Ink-Mirror Plane BEFORE the Infinite Light Rift (Z: +20.0 -> -53.8, width 160m)
+	# Vast Lower Rain-Wet Parisian Street BEFORE the Infinite Light Rift (Z: +20.0 -> -53.8, width 160m)
 	_add_solid_block(Vector3(0.0, -0.25, -16.9), Vector3(160.0, 0.5, 73.8), _water_mat)
 
-	# INFINITE BLINDING PURE-LIGHT RIFT (Z: -53.8 -> -57.0, 220m wide, NO edge lines!)
+	# INFINITE WARM GOLDEN-CREAM BLINDING LIGHT RIFT (Z: -53.8 -> -57.0, 220m wide, NO edge lines!)
 	var rift_mat := StandardMaterial3D.new()
-	rift_mat.albedo_color = Color(1.0, 0.99, 0.94, 1.0)
+	rift_mat.albedo_color = Color(1.0, 0.94, 0.78, 1.0)
 	rift_mat.emission_enabled = true
-	rift_mat.emission = Color(1.0, 0.98, 0.90)
+	rift_mat.emission = Color(1.0, 0.92, 0.72)
 	rift_mat.emission_energy_multiplier = 7.5
 	rift_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	rift_mat.fog_enabled = false
@@ -473,72 +490,106 @@ func _build_limbo_water_world() -> void:
 	rift_visual.material_override = rift_mat
 	add_child(rift_visual)
 
-	# Upward-spilling volumetric light pouring out of the infinite light rift!
+	# Upward-spilling warm golden volumetric light pouring out of the infinite light rift!
 	for lx in [-12.0, -4.5, 0.0, 4.5, 12.0]:
 		var rlight := OmniLight3D.new()
 		rlight.position = Vector3(lx, 0.35, -55.4)
-		rlight.light_color = Color(1.0, 0.98, 0.90)
+		rlight.light_color = Color(1.0, 0.90, 0.68)
 		rlight.light_energy = 5.5
 		rlight.omni_range = 10.5
 		rlight.omni_attenuation = 1.25
 		rlight.light_volumetric_fog_energy = 3.0
 		add_child(rlight)
 
-	# Vast Lower Limbo Ink-Mirror Plane AFTER the Infinite Light Rift (Z: -57.0 -> -74.0, width 160m)
+	# Vast Lower Rain-Wet Parisian Street AFTER the Infinite Light Rift (Z: -57.0 -> -74.0, width 160m)
 	_add_solid_block(Vector3(0.0, -0.25, -65.5), Vector3(160.0, 0.5, 17.0), _water_mat)
 
-	# Stage 1: 5 Sculpted Wet Obsidian Monolith Steps rising out of the black ink pool (with submerged collars!)
+	# Stage 1 ([Space] Jump): Parisian Curb Stone Steps & Stacked Wooden Market Crates!
 	var step_specs := [
-		[Vector2(0.0, -21.2), 0.42, 2.8, 4.1],
-		[Vector2(0.0, -24.6), 0.84, 2.8, 3.9],
-		[Vector2(0.0, -28.0), 1.26, 2.8, 4.0],
-		[Vector2(0.0, -31.6), 1.62, 3.0, 3.8],
-		[Vector2(0.0, -35.4), 1.06, 3.2, 4.2],
+		[Vector2(0.0, -21.2), 0.42, 2.8, 4.2, false],
+		[Vector2(0.0, -24.6), 0.84, 2.8, 3.9, true],
+		[Vector2(0.0, -28.0), 1.26, 2.8, 4.0, false],
+		[Vector2(0.0, -31.6), 1.62, 3.0, 3.8, true],
+		[Vector2(0.0, -35.4), 1.06, 3.2, 4.2, false],
 	]
 	for sp in step_specs:
 		var xz: Vector2 = sp[0]
 		var top_h: float = float(sp[1])
 		var dz: float = float(sp[2])
 		var wx: float = float(sp[3])
+		var is_crate_step: bool = bool(sp[4])
 		var total_h := top_h + 1.2
-		_add_solid_block(Vector3(xz.x, top_h - total_h * 0.5, xz.y), Vector3(wx, total_h, dz), _stone_mat)
-		# Submerged flared stone plinth collar anchoring the monolith into the ink pool
-		var collar := MeshInstance3D.new()
+		var mat_use: Material = _push_stone_mat if is_crate_step else _curb_mat
+		_add_solid_block(Vector3(xz.x, top_h - total_h * 0.5, xz.y), Vector3(wx, total_h, dz), mat_use)
+		var curb_base := MeshInstance3D.new()
 		var cbm := BoxMesh.new()
-		cbm.size = Vector3(wx + 0.34, 0.16, dz + 0.34)
-		collar.mesh = cbm
-		collar.position = Vector3(xz.x, 0.02, xz.y)
-		collar.material_override = _stone_mat
-		add_child(collar)
+		cbm.size = Vector3(wx + 0.28, 0.14, dz + 0.28)
+		curb_base.mesh = cbm
+		curb_base.position = Vector3(xz.x, 0.02, xz.y)
+		curb_base.material_override = _curb_mat
+		add_child(curb_base)
 
-	# Stage 2: Un-bypassable Full-Width Surreal Wall (64m wide!) with ONLY a center crouch tunnel (3.8m x 1.18m)!
-	_add_solid_block(Vector3(0.0, 2.88, -45.0), Vector3(64.0, 3.40, 7.0), _stone_mat)
-	_add_solid_block(Vector3(-17.0, 1.10, -45.0), Vector3(30.2, 3.6, 7.2), _stone_mat)
-	_add_solid_block(Vector3(17.0, 1.10, -45.0), Vector3(30.2, 3.6, 7.2), _stone_mat)
+	# Stage 2 ([Shift] Crouch): Full-Width 64m Parisian Wooden Fence with a BROKEN CRAWL HOLE in the center!
+	_add_solid_block(Vector3(0.0, 2.88, -45.0), Vector3(64.0, 3.40, 7.0), _fence_mat)
+	_add_solid_block(Vector3(-17.0, 1.10, -45.0), Vector3(30.2, 3.6, 7.2), _fence_mat)
+	_add_solid_block(Vector3(17.0, 1.10, -45.0), Vector3(30.2, 3.6, 7.2), _fence_mat)
+	# Vertical wooden fence posts + splintered broken planks framing the crawl hole (Z = -41.45 & -48.55)
+	for fz in [-41.45, -48.55]:
+		for fx in [-10.0, -6.0, -2.0, 2.0, 6.0, 10.0]:
+			var post := MeshInstance3D.new()
+			var pbm := BoxMesh.new()
+			pbm.size = Vector3(0.24, 4.7, 0.24)
+			post.mesh = pbm
+			post.position = Vector3(fx, 2.30, fz)
+			post.material_override = _fence_mat
+			add_child(post)
+		# Splintered broken boards jutting slightly around the top corners of the broken fence hole
+		for bspec in [
+			[Vector3(-1.55, 1.24, fz), Vector3(0.22, 0.52, 0.08), Vector3(0.0, 0.0, 16.0)],
+			[Vector3(1.52, 1.22, fz), Vector3(0.20, 0.48, 0.08), Vector3(0.0, 0.0, -14.0)],
+			[Vector3(-0.75, 1.28, fz), Vector3(0.24, 0.34, 0.08), Vector3(0.0, 0.0, 8.0)],
+			[Vector3(0.85, 1.26, fz), Vector3(0.22, 0.38, 0.08), Vector3(0.0, 0.0, -10.0)],
+		]:
+			var spl := MeshInstance3D.new()
+			var sbm := BoxMesh.new()
+			sbm.size = bspec[1] as Vector3
+			spl.mesh = sbm
+			spl.position = bspec[0] as Vector3
+			spl.rotation_degrees = bspec[2] as Vector3
+			spl.material_override = _fence_mat
+			add_child(spl)
 
-	# Stage 4-5: Monumental Obsidian Wall (Z = -74.0, top Y = 2.00m) + Upper Ink-Mirror Terrace
-	_add_solid_block(Vector3(0.0, 0.75, -101.0), Vector3(110.0, 2.5, 54.0), _stone_mat)
-	# Vertical architectural slab ribs along the wall face
-	for rx in [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5]:
-		var rib := MeshInstance3D.new()
+	# Stage 4-5 ([E] Push Crate): Tall 64m Parisian Fence Wall (Z = -74.0, Y = 2.00m) + Upper Rain-Wet Road!
+	_add_solid_block(Vector3(0.0, 0.75, -101.0), Vector3(160.0, 2.5, 54.0), _fence_mat)
+	# Fence posts & top horizontal rail along the Z = -74.0 fence face
+	for rx in [-10.5, -7.0, -3.5, 0.0, 3.5, 7.0, 10.5]:
+		var fpost := MeshInstance3D.new()
 		var rbm := BoxMesh.new()
-		rbm.size = Vector3(0.22, 2.05, 0.14)
-		rib.mesh = rbm
-		rib.position = Vector3(rx, 1.02, -73.94)
-		rib.material_override = _stone_mat
-		add_child(rib)
-	# Upper Mirror-Ink Terrace surface (Y = 2.005)
+		rbm.size = Vector3(0.22, 2.12, 0.22)
+		fpost.mesh = rbm
+		fpost.position = Vector3(rx, 1.04, -73.94)
+		fpost.material_override = _fence_mat
+		add_child(fpost)
+	var top_rail := MeshInstance3D.new()
+	var trm := BoxMesh.new()
+	trm.size = Vector3(26.0, 0.14, 0.18)
+	top_rail.mesh = trm
+	top_rail.position = Vector3(0.0, 1.94, -73.94)
+	top_rail.material_override = _fence_mat
+	add_child(top_rail)
+
+	# Upper Rain-Wet Parisian Street surface (Y = 2.005)
 	var upper_water := MeshInstance3D.new()
 	var uwm := BoxMesh.new()
-	uwm.size = Vector3(110.0, 0.02, 54.0)
+	uwm.size = Vector3(160.0, 0.02, 54.0)
 	upper_water.mesh = uwm
 	upper_water.position = Vector3(0.0, 2.005, -101.0)
 	upper_water.material_override = _water_mat
 	add_child(upper_water)
 
-	# Stage 4: Carved Obsidian Monolith Push Block (fits ink-Limbo aesthetic, [E]-only 1.35m pushes!)
+	# Stage 4: Vintage Parisian Wooden Shipping Crate ([E]-only 1.35m pushes against the Fence!)
 	_push_box = StaticBody3D.new()
-	_push_box.name = "PrologueCarvedMonolith"
+	_push_box.name = "PrologueParisWoodenCrate"
 	_push_box.collision_layer = 1
 	_push_box.collision_mask = 0
 	_push_box.position = Vector3(0.0, 0.55, -65.5)
@@ -550,30 +601,6 @@ func _build_limbo_water_world() -> void:
 	bmesh.mesh = bbm
 	bmesh.material_override = _push_stone_mat
 	_push_box.add_child(bmesh)
-
-	# Subtle stepped dark stone base plinth
-	var bbase := MeshInstance3D.new()
-	var bbbm := BoxMesh.new()
-	bbbm.size = Vector3(1.36, 0.14, 1.36)
-	bbase.mesh = bbbm
-	bbase.position = Vector3(0.0, -0.48, 0.0)
-	bbase.material_override = _stone_mat
-	_push_box.add_child(bbase)
-
-	# Delicate pale-silver etched horizontal sigil band (breathes gently when player is close!)
-	_push_band_mat = StandardMaterial3D.new()
-	_push_band_mat.albedo_color = Color(0.78, 0.83, 0.92, 0.55)
-	_push_band_mat.emission_enabled = true
-	_push_band_mat.emission = Color(0.76, 0.82, 0.94)
-	_push_band_mat.emission_energy_multiplier = 0.45
-	_push_band_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var band := MeshInstance3D.new()
-	var band_m := BoxMesh.new()
-	band_m.size = Vector3(1.24, 0.032, 1.24)
-	band.mesh = band_m
-	band.position = Vector3(0.0, 0.14, 0.0)
-	band.material_override = _push_band_mat
-	_push_box.add_child(band)
 
 	var bcol := CollisionShape3D.new()
 	var bbs := BoxShape3D.new()
@@ -662,10 +689,10 @@ func _build_ambient_fireflies() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = _fly_sphere_mesh
 		var fmat := StandardMaterial3D.new()
-		fmat.albedo_color = Color(0.86, 0.90, 0.96, 0.72)
+		fmat.albedo_color = Color(1.0, 0.88, 0.62, 0.68)
 		fmat.emission_enabled = true
-		fmat.emission = Color(0.84, 0.89, 0.96)
-		fmat.emission_energy_multiplier = randf_range(1.2, 2.2)
+		fmat.emission = Color(1.0, 0.85, 0.55)
+		fmat.emission_energy_multiplier = randf_range(1.1, 2.0)
 		fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mi.material_override = fmat
 		var base_p := Vector3(randf_range(-10.5, 10.5), randf_range(0.35, 5.2), zp)
@@ -908,19 +935,20 @@ func _build_minimalist_ui() -> void:
 	_black_curtain.visible = false
 	_ui_layer.add_child(_black_curtain)
 
+	# Subtle Skip Hint top-right — pixel-matched to Act0IntroSequence!
 	_skip_lbl = Label.new()
-	_skip_lbl.text = "[F8] Skip"
+	_skip_lbl.text = "[Enter] Bỏ qua"
 	_skip_lbl.anchor_left = 1.0
 	_skip_lbl.anchor_right = 1.0
-	_skip_lbl.anchor_top = 1.0
-	_skip_lbl.anchor_bottom = 1.0
-	_skip_lbl.offset_left = -140.0
-	_skip_lbl.offset_right = -24.0
-	_skip_lbl.offset_top = -38.0
-	_skip_lbl.offset_bottom = -14.0
+	_skip_lbl.anchor_top = 0.0
+	_skip_lbl.anchor_bottom = 0.0
+	_skip_lbl.offset_left = -165.0
+	_skip_lbl.offset_right = -18.0
+	_skip_lbl.offset_top = 18.0
+	_skip_lbl.offset_bottom = 44.0
 	_skip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_skip_lbl.add_theme_font_size_override("font_size", 13)
-	_skip_lbl.add_theme_color_override("font_color", Color(0.80, 0.83, 0.88, 0.40))
+	_skip_lbl.add_theme_font_size_override("font_size", 14)
+	_skip_lbl.add_theme_color_override("font_color", Color(0.95, 0.92, 0.85, 0.65))
 	_ui_layer.add_child(_skip_lbl)
 
 
@@ -954,7 +982,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var k := event as InputEventKey
 		if k.pressed and not k.echo:
-			if k.physical_keycode == KEY_F8:
+			if k.physical_keycode == KEY_ENTER or k.physical_keycode == KEY_KP_ENTER or k.physical_keycode == KEY_F8:
 				if vp:
 					vp.set_input_as_handled()
 				_finish_prologue_and_enter_act0()
@@ -1142,12 +1170,11 @@ func _update_void_static_and_prompts(delta: float) -> void:
 		var target_a := (0.42 + 0.46 * (0.5 + 0.5 * sin(_wisp_bob_t * 2.6))) if txt != "" else 0.0
 		_prompt_lbl.modulate.a = lerpf(_prompt_lbl.modulate.a, target_a, minf(delta * 6.0, 1.0))
 
-	# 3. Carved monolith silver sigil pulse when standing near it
-	if _push_box and _player and _push_stone_mat and _push_band_mat:
+	# 3. Vintage wooden crate subtle warm highlight pulse when standing near it
+	if _push_box and _player and _push_stone_mat:
 		var near_box := _stage == 4 and _push_box.position.z > -73.30 and _player.position.distance_to(_push_box.position) < 2.6
 		var pulse := 0.5 + 0.5 * sin(_wisp_bob_t * 3.0)
-		_push_stone_mat.set_shader_parameter("interact_glow", lerpf(0.30, 0.95 + 0.25 * pulse, 1.0 if near_box else 0.0))
-		_push_band_mat.emission_energy_multiplier = (0.85 + 0.55 * pulse) if near_box else 0.32
+		_push_stone_mat.set_shader_parameter("interact_glow", lerpf(0.28, 0.85 + 0.25 * pulse, 1.0 if near_box else 0.0))
 
 
 func _process(delta: float) -> void:

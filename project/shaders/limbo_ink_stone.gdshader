@@ -1,14 +1,14 @@
 shader_type spatial;
 render_mode specular_schlick_ggx;
 
-// Surreal Liminal Ink-Engraved Stone Shader:
-// - Samples bespoke monochrome surreal stone / carved monolith texture cleanly
-// - Wet glossy ink-stained base near water level + crisp pale-silver Fresnel rim
-// - Paired with ink_outline.gdshader next_pass for razor-sharp 3D graphic outlines!
+// Warm Parisian Ink-Noir Textured Shader for fences, curbs & vintage crates:
+// - Samples bespoke Warm Parisian Noir ligne-claire textures (triplanar or UV)
+// - Subtle rain-damp sheen near street level + warm cream-amber rim light
+// - Paired with dark black ink_outline.gdshader matching Little Kitchen Thief!
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool use_triplanar = true;
-uniform float uv_scale = 0.42;
+uniform float uv_scale = 0.45;
 uniform float water_level_y = 0.0;
 uniform float interact_glow = 0.0;
 
@@ -32,24 +32,19 @@ vec3 sample_triplanar(vec3 p, vec3 n) {
 void fragment() {
 	vec3 tex_col = use_triplanar ? sample_triplanar(v_world_pos, v_world_n) : texture(albedo_tex, UV).rgb;
 
-	// Subtle ink-wetness gradient near mirror-ink water surface
+	// Subtle rain-dampness near the wet midnight pavement
 	float h_above = v_world_pos.y - water_level_y;
-	float wetness = 1.0 - smoothstep(0.0, 0.36, h_above);
+	float wetness = 1.0 - smoothstep(0.0, 0.34, h_above);
 
-	// Keep stark monochrome graphic readability in dark mist
-	vec3 stone_col = tex_col * mix(0.42, 0.72, interact_glow * 0.5);
-	vec3 wet_col = stone_col * 0.32;
-	ALBEDO = mix(stone_col, wet_col, wetness * 0.78);
-	ROUGHNESS = mix(0.76, 0.14, wetness);
-	METALLIC = mix(0.06, 0.30, wetness);
-	SPECULAR = mix(0.42, 0.85, wetness);
+	vec3 base_col = tex_col * mix(0.72, 0.96, interact_glow * 0.5);
+	ALBEDO = mix(base_col, base_col * 0.52, wetness * 0.65);
+	ROUGHNESS = mix(0.78, 0.22, wetness);
+	METALLIC = mix(0.04, 0.18, wetness);
+	SPECULAR = mix(0.38, 0.78, wetness);
 
-	// Subtle self-illumination on pale engraved ink lines so architectural details read clearly in the mist!
-	float lum = dot(tex_col, vec3(0.299, 0.587, 0.114));
-	float line_pop = smoothstep(0.55, 0.90, lum);
+	// Warm Parisian amber-cream rim catch (zero cold sci-fi blue!)
 	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	float rim = pow(1.0 - ndotv, 3.2);
-	vec3 rim_col = vec3(0.22, 0.25, 0.30) * rim * (0.55 + 0.55 * interact_glow);
-	vec3 engraving_emit = vec3(0.32, 0.35, 0.40) * line_pop * (0.28 + 0.55 * interact_glow);
-	EMISSION = rim_col + engraving_emit;
+	float rim = pow(1.0 - ndotv, 3.4);
+	vec3 rim_col = vec3(0.24, 0.18, 0.11) * rim * (0.35 + 0.75 * interact_glow);
+	EMISSION = rim_col;
 }
