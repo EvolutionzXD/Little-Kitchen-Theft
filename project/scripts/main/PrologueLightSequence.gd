@@ -92,6 +92,7 @@ var _limbo_glitch_double: bool = false
 var _reality_street_root: Node3D = null
 var _reality_snapped: bool = false
 var _snap_glitch_t: float = 0.0
+var _opening_orb_shown: bool = false
 
 # Light Orb ("LightWisp") — clean original glowing golden-white sphere
 var _wisp_root: Node3D = null
@@ -194,7 +195,9 @@ func start_prologue() -> void:
 	_limbo_glitch_double = false
 	_reality_snapped = false
 	_snap_glitch_t = 0.0
-	_set_surreal_glitch_state(false)
+	_opening_orb_shown = false
+	# Opening bookend: start directly INSIDE stark Surreal Monochrome Limbo!
+	_set_surreal_glitch_state(true)
 	if _reality_street_root:
 		_reality_street_root.visible = false
 	_car_horn_fired = false
@@ -1420,7 +1423,9 @@ func _update_void_static_and_prompts(delta: float) -> void:
 
 	_void_static = lerpf(_void_static, target_static, minf(delta * (3.2 if target_static > _void_static else 4.5), 1.0))
 	var display_static := _void_static
-	if _limbo_glitch_active:
+	if _phase == Phase.FIREFLY_AWAKEN:
+		display_static = maxf(display_static, 0.24)
+	elif _limbo_glitch_active:
 		display_static = maxf(display_static, 0.42)
 	if _snap_glitch_t > 0.0:
 		display_static = maxf(display_static, clampf((_snap_glitch_t / 0.22) * 0.88, 0.0, 0.90))
@@ -1428,21 +1433,33 @@ func _update_void_static_and_prompts(delta: float) -> void:
 		_void_static_mat.set_shader_parameter("intensity", display_static)
 
 	if _follow_light_lbl:
-		var lbl_a := clampf((_void_static - 0.14) / 0.65, 0.0, 1.0)
+		var lbl_a := 0.0
+		if _phase == Phase.FIREFLY_AWAKEN:
+			var fi := clampf((_phase_t - 0.20) / 0.85, 0.0, 1.0)
+			var fo := 1.0 - clampf((_phase_t - 2.60) / 0.35, 0.0, 1.0)
+			lbl_a = fi * fo
+			_follow_light_lbl.offset_left = -360.0
+			_follow_light_lbl.offset_right = 360.0
+			_follow_light_lbl.offset_top = -34.0
+			_follow_light_lbl.offset_bottom = 34.0
+		else:
+			lbl_a = clampf((_void_static - 0.14) / 0.65, 0.0, 1.0)
+			if lbl_a > 0.02:
+				var jit := _void_static * 4.5
+				_follow_light_lbl.offset_left = -360.0 + randf_range(-jit, jit)
+				_follow_light_lbl.offset_right = 360.0 + randf_range(-jit, jit)
+				_follow_light_lbl.offset_top = -34.0 + randf_range(-jit * 0.6, jit * 0.6)
+				_follow_light_lbl.offset_bottom = 34.0 + randf_range(-jit * 0.6, jit * 0.6)
 		_follow_light_lbl.modulate.a = lbl_a
-		if lbl_a > 0.02:
-			var jit := _void_static * 4.5
-			_follow_light_lbl.offset_left = -360.0 + randf_range(-jit, jit)
-			_follow_light_lbl.offset_right = 360.0 + randf_range(-jit, jit)
-			_follow_light_lbl.offset_top = -32.0 + randf_range(-jit * 0.6, jit * 0.6)
-			_follow_light_lbl.offset_bottom = 32.0 + randf_range(-jit * 0.6, jit * 0.6)
 
 	if _static_player and DisplayServer.get_name() != "headless" and _static_player.stream != null:
 		if display_static > 0.02 and _phase != Phase.BLACKOUT_END:
 			if not _static_player.playing:
 				_static_player.play()
 			var st_db := lerpf(-38.0, -1.5, pow(_void_static, 0.85))
-			if _limbo_glitch_active:
+			if _phase == Phase.FIREFLY_AWAKEN:
+				st_db = maxf(st_db, -22.0)
+			elif _limbo_glitch_active:
 				st_db = maxf(st_db, -14.0)
 			if _snap_glitch_t > 0.0:
 				st_db = maxf(st_db, -4.0)
@@ -1529,18 +1546,26 @@ func _process(delta: float) -> void:
 
 	match _phase:
 		Phase.FIREFLY_AWAKEN:
-			if _phase_t >= 2.65:
-				_phase = Phase.ZIGZAG_SHOW
-				_phase_t = 0.0
+			# 0.00 - 1.20s: Awaken inside stark Surreal Monochrome Limbo + "FOLLOW THE LIGHT"
+			# 1.20 - 2.95s: Golden Light Orb appears right ahead and waits calmly (1.75s)
+			# 2.95s: CRT glitch snaps OUT of Limbo into Starry Act 0 World -> orb zigzags forward!
+			if _phase_t >= 1.20 and not _opening_orb_shown:
+				_opening_orb_shown = true
 				if _wisp_root:
 					_wisp_root.visible = true
-					_wisp_root.position = Vector3(0.0, 1.45, -3.5)
-					_wisp_target = Vector3(0.0, 1.45, -3.5)
+					_wisp_root.position = Vector3(0.0, 1.45, -4.5)
+					_wisp_target = Vector3(0.0, 1.45, -4.5)
+				_play_wisp_beep(0.95)
+			if _phase_t >= 2.95:
+				_snap_glitch_t = 0.20
+				_set_surreal_glitch_state(false)
+				_phase = Phase.ZIGZAG_SHOW
+				_phase_t = 0.0
 				_zigzag_idx = 0
 				_zigzag_pts = [
-					Vector3(-1.8, 1.65, -5.2),
-					Vector3(1.7, 1.35, -7.4),
-					Vector3(-1.4, 1.75, -10.2),
+					Vector3(-1.8, 1.65, -6.0),
+					Vector3(1.7, 1.35, -8.2),
+					Vector3(-1.4, 1.75, -11.0),
 					Vector3(0.0, 1.45, -15.5),
 				]
 				_set_wisp_target(_zigzag_pts[0], 9.2, 1.02)
