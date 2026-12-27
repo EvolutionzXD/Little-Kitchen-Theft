@@ -53,8 +53,15 @@ var _player_capsule: CapsuleShape3D = null
 var _fp_cam: Camera3D = null
 var _yaw: float = 0.0
 var _pitch: float = 0.0
+var _cam_eye_y: float = STAND_EYE_Y
+var _mouse_sensitivity: float = 0.0025
+var _base_fov: float = 74.0
+var _camera_shake_scale: float = 1.0
+var _shake_time: float = 0.0
 var _is_crouching: bool = false
 var _was_on_floor: bool = true
+var _want_sprint_cached: bool = false
+var _horiz_speed_cached: float = 0.0
 var _ripple_step_cd: float = 0.0
 var _bob_phase: float = 0.0
 var _land_dip: float = 0.0
@@ -86,6 +93,7 @@ var _trench_props_root: Node3D = null
 var _glitch_rift_visual: MeshInstance3D = null
 var _glitch_swap_meshes: Array[Dictionary] = []
 var _limbo_glitch_active: bool = false
+var _glitch_state_initialized: bool = false
 var _limbo_glitch_timer: float = 0.0
 var _limbo_glitch_cd: float = 9.5
 var _limbo_glitch_double: bool = false
@@ -120,11 +128,16 @@ var _stage: int = 0
 var _push_box: StaticBody3D = null
 var _push_box_sliding: bool = false
 
-# Moonlight dust fireflies & fine dense orb trail
+# Moonlight dust fireflies & fine dense orb trail (batched via MultiMeshInstance3D -> 2 draw calls!)
 var _ambient_flies: Array[Dictionary] = []
 var _trail_flies: Array[Dictionary] = []
 var _fly_sphere_mesh: SphereMesh = null
 var _trail_sphere_mesh: SphereMesh = null
+var _ambient_mm_inst: MultiMeshInstance3D = null
+var _ambient_mm: MultiMesh = null
+var _trail_mm_inst: MultiMeshInstance3D = null
+var _trail_mm: MultiMesh = null
+const MAX_TRAIL_FLIES: int = 80
 
 # Kinematic Vintage Sedan Car Twist (fast, visceral real acceleration!)
 var _car_root: Node3D = null
@@ -195,6 +208,11 @@ func start_prologue() -> void:
 	_prologue_elapsed = 0.0
 	_yaw = 0.0
 	_pitch = -0.04
+	_cam_eye_y = STAND_EYE_Y
+	_shake_time = 0.0
+	_want_sprint_cached = false
+	_horiz_speed_cached = 0.0
+	_sync_settings_from_audio_manager()
 	_is_crouching = false
 	_was_on_floor = true
 	_bob_phase = 0.0
@@ -202,6 +220,7 @@ func start_prologue() -> void:
 	_void_static = 0.0
 	_respawn_fade = 0.0
 	_limbo_glitch_active = false
+	_glitch_state_initialized = false
 	_limbo_glitch_timer = 0.0
 	_limbo_glitch_cd = randf_range(8.5, 13.5)
 	_limbo_glitch_double = false
@@ -215,6 +234,9 @@ func start_prologue() -> void:
 	_limbo_glitch_count = 0
 	_car_lane_z = -108.6
 	_wisp_path_queue.clear()
+	_trail_flies.clear()
+	if _trail_mm:
+		_trail_mm.visible_instance_count = 0
 	# Opening: awaken surrounded 360° by the Midnight Cartoon-Noir Forest under Act 0's starry sky!
 	_set_surreal_glitch_state(false)
 	if _opening_forest_root:
@@ -239,13 +261,17 @@ func start_prologue() -> void:
 	if _player:
 		_player.position = _checkpoint_pos
 		_player.velocity = Vector3.ZERO
+		_player.reset_physics_interpolation()
 	if _push_box:
 		_push_box.position = Vector3(0.0, 0.55, -65.5)
 	if _fp_cam:
 		_fp_cam.current = true
-		_fp_cam.fov = 74.0
+		_fp_cam.fov = _base_fov
 		_fp_cam.h_offset = 0.0
 		_fp_cam.v_offset = 0.0
+		if _player:
+			_fp_cam.global_position = _player.global_position + Vector3(0.0, _cam_eye_y, 0.0)
+		_fp_cam.rotation = Vector3(_pitch, _yaw, 0.0)
 	for i in _ripple_slots.size():
 		_ripple_slots[i] = Vector4(0.0, 0.0, 99.0, 0.0)
 	if _void_static_mat:
@@ -255,10 +281,8 @@ func start_prologue() -> void:
 	if _prompt_lbl:
 		_prompt_lbl.text = ""
 		_prompt_lbl.modulate.a = 0.0
-	for f: Dictionary in _ambient_flies:
-		var fn := f["node"] as MeshInstance3D
-		if is_instance_valid(fn):
-			fn.visible = false
+	if _ambient_mm:
+		_ambient_mm.visible_instance_count = 0
 	if _ui_layer:
 		_ui_layer.visible = true
 	if _black_curtain:
@@ -283,6 +307,59 @@ func start_prologue() -> void:
 		if _ambient_bgm_player and _ambient_bgm_player.stream != null:
 			_ambient_bgm_player.volume_db = -30.0
 			_ambient_bgm_player.play()
+
+
+func _sync_settings_from_audio_manager() -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am == null or not am.has_method("get_cached_settings"):
+		return
+	var cfg: Dictionary = am.get_cached_settings()
+	_mouse_sensitivity = clampf(float(cfg.get("mouse_sensitivity", 0.0025)), 0.001, 0.006)
+	_base_fov = clampf(float(cfg.get("camera_fov", 74.0)), 68.0, 100.0)
+	_camera_shake_scale = clampf(float(cfg.get("camera_shake", 1.0)), 0.0, 1.0)
+
+
+func restore_mouse_capture() -> void:
+	_sync_settings_from_audio_manager()
+	if _fp_cam and is_instance_valid(_fp_cam) and _stage != 5:
+		_fp_cam.fov = _base_fov
+	if _active and not _finished and DisplayServer.get_name() != "headless":
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+
+func _is_action_active(action_name: String, fallback_key: Key) -> bool:
+	if InputMap.has_action(action_name):
+		return Input.is_action_pressed(action_name)
+	return Input.is_physical_key_pressed(fallback_key)
+
+
+func _get_key_lbl(action_name: String, fallback_lbl: String) -> String:
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("get_action_key_label"):
+		var lbl := str(am.call("get_action_key_label", action_name))
+		if not lbl.is_empty() and lbl != "?":
+			return lbl
+	return fallback_lbl
+
+
+func _smootherstep(u: float) -> float:
+	var c := clampf(u, 0.0, 1.0)
+	return c * c * c * (c * (c * 6.0 - 15.0) + 10.0)
+
+
+func _apply_smooth_shake(amp: float) -> void:
+	if _fp_cam == null:
+		return
+	var scaled := amp * _camera_shake_scale
+	if scaled <= 0.0005:
+		_fp_cam.h_offset = 0.0
+		_fp_cam.v_offset = 0.0
+		return
+	# Smooth multi-frequency wave shake (eliminates jarring 1-frame white-noise snaps!)
+	var hx := sin(_shake_time * 31.0) * 0.65 + sin(_shake_time * 53.0 + 1.3) * 0.35
+	var vy := cos(_shake_time * 27.0 + 0.7) * 0.65 + sin(_shake_time * 47.0 + 2.4) * 0.35
+	_fp_cam.h_offset = hx * scaled
+	_fp_cam.v_offset = vy * scaled
 
 
 func _play_wisp_beep(pitch_scale: float = 1.0) -> void:
@@ -628,7 +705,7 @@ func _build_limbo_water_world() -> void:
 	glitch_rift_mat.emission = Color(1.0, 0.98, 0.94)
 	glitch_rift_mat.emission_energy_multiplier = 8.0
 	glitch_rift_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glitch_rift_mat.fog_enabled = false
+	glitch_rift_mat.disable_fog = true
 	_glitch_rift_visual = MeshInstance3D.new()
 	var grbm := BoxMesh.new()
 	grbm.size = Vector3(220.0, 0.08, 3.22)
@@ -851,12 +928,12 @@ func _build_opening_forest() -> void:
 		mlight.omni_attenuation = 1.15
 		_opening_forest_root.add_child(mlight)
 
-	# Dense 360-degree ring of 125 low-poly trees completely enclosing (0, 0, 0) while keeping the front clearing open!
+	# Dense 360-degree ring of 68 low-poly trees completely enclosing (0, 0, 0) inside the midnight fog (optimized draw calls!)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9042
-	for ti in 125:
+	for ti in 68:
 		var ang := rng.randf_range(0.0, TAU)
-		var rad := rng.randf_range(3.8, 11.0) if ti < 55 else rng.randf_range(10.5, 26.0)
+		var rad := rng.randf_range(3.8, 10.5) if ti < 34 else rng.randf_range(10.0, 22.0)
 		var tx := cos(ang) * rad
 		var tz := sin(ang) * rad - 4.0
 		# Keep the immediate clearing path directly in front of the player open for the Light Orb!
@@ -917,8 +994,8 @@ func _build_opening_forest() -> void:
 				fol.material_override = mat_oak
 				tree.add_child(fol)
 
-	# Low-poly mossy boulders & forest bushes framing the clearing (50 props!)
-	for _j in 50:
+	# Low-poly mossy boulders & forest bushes framing the clearing (28 props — optimized draw calls!)
+	for _j in 28:
 		var bang := rng.randf_range(0.0, TAU)
 		var brad := rng.randf_range(3.4, 16.5)
 		var bx := cos(bang) * brad
@@ -1190,6 +1267,9 @@ func _build_reality_street_overlay(iron_mat: Material, lamp_glow: Material) -> v
 
 func _set_surreal_glitch_state(enabled: bool) -> void:
 	## Instantly flips the world into the stark Surreal Monochrome Liminal style (black void + crisp white 3D ink outlines + blinding white rift!).
+	if _glitch_state_initialized and _limbo_glitch_active == enabled:
+		return
+	_glitch_state_initialized = true
 	_limbo_glitch_active = enabled
 	if _void_env:
 		_void_env.environment = _env_void_limbo if enabled else _env_starry
@@ -1206,7 +1286,7 @@ func _set_surreal_glitch_state(enabled: bool) -> void:
 		_outline_pass.set_shader_parameter("outline_width", 0.022 if enabled else 0.015)
 	for entry: Dictionary in _glitch_swap_meshes:
 		var mi := entry["mesh"] as MeshInstance3D
-		if is_instance_valid(mi):
+		if is_instance_valid(mi) and (not enabled or mi.is_visible_in_tree()):
 			mi.material_override = _void_black_mat if enabled else (entry["normal"] as Material)
 
 
@@ -1226,12 +1306,14 @@ func _build_player() -> void:
 	_player_col.position = Vector3(0.0, 0.86, 0.0)
 	_player.add_child(_player_col)
 
+	# Decoupled top_level Camera3D synced in _process() to _player.get_global_transform_interpolated() -> zero 60Hz stutter!
 	_fp_cam = Camera3D.new()
 	_fp_cam.name = "PrologueFirstPersonCam"
+	_fp_cam.top_level = true
 	_fp_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_fp_cam.fov = 74.0
-	_fp_cam.position = Vector3(0.0, STAND_EYE_Y, 0.0)
-	_player.add_child(_fp_cam)
+	_fp_cam.fov = _base_fov
+	add_child(_fp_cam)
+	_fp_cam.global_position = _player.global_position + Vector3(0.0, STAND_EYE_Y, 0.0)
 
 
 func _build_light_orb() -> void:
@@ -1254,7 +1336,7 @@ func _build_light_orb() -> void:
 	wmat.emission = Color(1.0, 0.92, 0.62)
 	wmat.emission_energy_multiplier = 3.8
 	wmat.roughness = 0.10
-	wmat.fog_enabled = false
+	wmat.disable_fog = true
 	_wisp_mesh.material_override = wmat
 	_wisp_root.add_child(_wisp_mesh)
 
@@ -1263,18 +1345,54 @@ func _build_light_orb() -> void:
 	_wisp_light.light_energy = 4.2
 	_wisp_light.omni_range = 14.5
 	_wisp_light.omni_attenuation = 1.15
-	_wisp_light.shadow_enabled = true
+	# Disable 6-face dynamic Omni cubemap shadows on moving orb to prevent heavy GPU frame drops!
+	_wisp_light.shadow_enabled = false
 	_wisp_light.light_volumetric_fog_energy = 2.2
 	_wisp_root.add_child(_wisp_light)
 
 
 func _build_ambient_fireflies() -> void:
-	# Tiny pale-moonlight dust motes so ONLY the Guiding Light Orb carries warm gold!
+	# Batched MultiMeshInstance3D dust motes & orb trails (2 draw calls total instead of 400+ MeshInstance3Ds!)
 	_fly_sphere_mesh = SphereMesh.new()
 	_fly_sphere_mesh.radius = 0.018
 	_fly_sphere_mesh.height = 0.036
 	_fly_sphere_mesh.radial_segments = 6
 	_fly_sphere_mesh.rings = 4
+
+	var amb_mat := StandardMaterial3D.new()
+	amb_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	amb_mat.vertex_color_use_as_albedo = true
+	amb_mat.albedo_color = Color(1.0, 0.90, 0.66, 1.0)
+	amb_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	amb_mat.disable_fog = true
+	_fly_sphere_mesh.material = amb_mat
+
+	_ambient_mm = MultiMesh.new()
+	_ambient_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_ambient_mm.use_colors = true
+	_ambient_mm.mesh = _fly_sphere_mesh
+	_ambient_mm.instance_count = 160
+	_ambient_mm.visible_instance_count = 0
+
+	_ambient_mm_inst = MultiMeshInstance3D.new()
+	_ambient_mm_inst.name = "AmbientFirefliesMultiMesh"
+	_ambient_mm_inst.multimesh = _ambient_mm
+	_ambient_mm_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_ambient_mm_inst)
+
+	_ambient_flies.clear()
+	for _i in 160:
+		var zp := randf_range(-122.0, 6.0)
+		if zp < -53.2 and zp > -57.6:
+			zp -= 6.0
+		var base_p := Vector3(randf_range(-10.5, 10.5), randf_range(0.35, 5.2), zp)
+		_ambient_flies.append({
+			"base": base_p,
+			"scale": randf_range(0.65, 1.35),
+			"phase": randf() * TAU,
+			"freq": randf_range(0.55, 1.35),
+			"spawn_delay": randf_range(0.35, 2.20),
+		})
 
 	_trail_sphere_mesh = SphereMesh.new()
 	_trail_sphere_mesh.radius = 0.016
@@ -1282,34 +1400,26 @@ func _build_ambient_fireflies() -> void:
 	_trail_sphere_mesh.radial_segments = 6
 	_trail_sphere_mesh.rings = 4
 
-	for _i in 185:
-		var zp := randf_range(-122.0, 6.0)
-		# Keep the pitch-black abyssal chasm completely empty & eerie!
-		if zp < -53.2 and zp > -57.6:
-			zp -= 6.0
-		var mi := MeshInstance3D.new()
-		mi.mesh = _fly_sphere_mesh
-		var fmat := StandardMaterial3D.new()
-		fmat.albedo_color = Color(1.0, 0.88, 0.62, 0.68)
-		fmat.emission_enabled = true
-		fmat.emission = Color(1.0, 0.85, 0.55)
-		fmat.emission_energy_multiplier = randf_range(1.1, 2.0)
-		fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mi.material_override = fmat
-		var base_p := Vector3(randf_range(-10.5, 10.5), randf_range(0.35, 5.2), zp)
-		mi.position = base_p
-		var sc := randf_range(0.65, 1.35)
-		mi.scale = Vector3.ONE * sc
-		mi.visible = false
-		add_child(mi)
-		_ambient_flies.append({
-			"node": mi,
-			"mat": fmat,
-			"base": base_p,
-			"phase": randf() * TAU,
-			"freq": randf_range(0.55, 1.35),
-			"spawn_delay": randf_range(0.35, 2.20),
-		})
+	var tr_mat := StandardMaterial3D.new()
+	tr_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tr_mat.vertex_color_use_as_albedo = true
+	tr_mat.albedo_color = Color(1.0, 0.94, 0.62, 1.0)
+	tr_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tr_mat.disable_fog = true
+	_trail_sphere_mesh.material = tr_mat
+
+	_trail_mm = MultiMesh.new()
+	_trail_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_trail_mm.use_colors = true
+	_trail_mm.mesh = _trail_sphere_mesh
+	_trail_mm.instance_count = MAX_TRAIL_FLIES
+	_trail_mm.visible_instance_count = 0
+
+	_trail_mm_inst = MultiMeshInstance3D.new()
+	_trail_mm_inst.name = "WispTrailMultiMesh"
+	_trail_mm_inst.multimesh = _trail_mm
+	_trail_mm_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_trail_mm_inst)
 
 
 func _spawn_water_ripple(_local_xz: Vector3, _water_y: float = 0.0, _max_radius: float = 2.0, _strength: float = 0.95) -> void:
@@ -1321,25 +1431,12 @@ func _update_ripples(_delta: float) -> void:
 
 
 func _spawn_wisp_trail_firefly(origin: Vector3) -> void:
-	if _trail_flies.size() >= 220 or _trail_sphere_mesh == null:
+	if _trail_flies.size() >= MAX_TRAIL_FLIES or _trail_mm == null:
 		return
-	var mi := MeshInstance3D.new()
-	mi.mesh = _trail_sphere_mesh
-	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = Color(1.0, 0.94, 0.62, 0.90)
-	fmat.emission_enabled = true
-	fmat.emission = Color(1.0, 0.90, 0.54)
-	fmat.emission_energy_multiplier = 2.6
-	fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	fmat.fog_enabled = false
-	mi.material_override = fmat
-	mi.position = origin + Vector3(randf_range(-0.055, 0.055), randf_range(-0.055, 0.055), randf_range(-0.055, 0.055))
+	var pos := origin + Vector3(randf_range(-0.055, 0.055), randf_range(-0.055, 0.055), randf_range(-0.055, 0.055))
 	var sc := randf_range(0.55, 0.95)
-	mi.scale = Vector3.ONE * sc
-	add_child(mi)
 	_trail_flies.append({
-		"node": mi,
-		"mat": fmat,
+		"pos": pos,
 		"base_scale": sc,
 		"vel": Vector3(randf_range(-0.045, 0.045), randf_range(0.02, 0.09), randf_range(-0.045, 0.045)),
 		"t": 0.0,
@@ -1567,7 +1664,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					vp.set_input_as_handled()
 				_finish_prologue_and_enter_act0()
 				return
-			if _phase == Phase.PLAYING_TUTORIAL and k.physical_keycode == KEY_E:
+			var pressed_interact: bool = (InputMap.has_action("interact") and event.is_action_pressed("interact")) or (not InputMap.has_action("interact") and k.physical_keycode == KEY_E)
+			if _phase == Phase.PLAYING_TUTORIAL and pressed_interact:
 				if vp:
 					vp.set_input_as_handled()
 				_try_push_box_short_step()
@@ -1580,8 +1678,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _phase == Phase.PLAYING_TUTORIAL or _phase == Phase.ZIGZAG_SHOW:
 		if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			var mm := event as InputEventMouseMotion
-			_yaw = wrapf(_yaw - mm.relative.x * 0.0024, -PI, PI)
-			_pitch = clampf(_pitch - mm.relative.y * 0.0024, deg_to_rad(-65.0), deg_to_rad(65.0))
+			_yaw = wrapf(_yaw - mm.relative.x * _mouse_sensitivity, -PI, PI)
+			_pitch = clampf(_pitch - mm.relative.y * _mouse_sensitivity, deg_to_rad(-65.0), deg_to_rad(65.0))
 			if vp:
 				vp.set_input_as_handled()
 		elif event is InputEventMouseButton and event.pressed:
@@ -1613,46 +1711,54 @@ func _update_fireflies(delta: float) -> void:
 	_wisp_bob_t += delta
 	_prologue_elapsed += delta
 	var hide_flies := (_phase == Phase.BLACKOUT_END)
-	for f: Dictionary in _ambient_flies:
-		var n := f["node"] as MeshInstance3D
-		if not is_instance_valid(n):
-			continue
-		var delay := float(f.get("spawn_delay", 0.0))
-		if hide_flies or _prologue_elapsed < delay:
-			n.visible = false
-			continue
-		n.visible = true
-		var fade_in := clampf((_prologue_elapsed - delay) / 1.1, 0.0, 1.0)
-		var bp: Vector3 = f["base"]
-		var ph: float = float(f["phase"])
-		var fr: float = float(f["freq"])
-		var rise := fmod(_wisp_bob_t * 0.14 + ph, 3.2) * 0.35
-		n.position = bp + Vector3(
-			sin(_wisp_bob_t * fr + ph) * 0.24,
-			rise + cos(_wisp_bob_t * fr * 0.7 + ph) * 0.16,
-			sin(_wisp_bob_t * fr * 0.5 + ph * 1.3) * 0.22 - 0.18 * sin(_wisp_bob_t * 0.3 + ph)
-		)
-		var mat := f["mat"] as StandardMaterial3D
-		if mat:
-			mat.albedo_color.a = fade_in * (0.32 + 0.45 * (0.5 + 0.5 * sin(_wisp_bob_t * (fr * 2.0) + ph)))
 
-	for i in range(_trail_flies.size() - 1, -1, -1):
-		var tf: Dictionary = _trail_flies[i]
-		var tn := tf["node"] as MeshInstance3D
-		if not is_instance_valid(tn):
-			_trail_flies.remove_at(i)
-			continue
-		tf["t"] = float(tf["t"]) + delta
-		var u := clampf(float(tf["t"]) / float(tf["dur"]), 0.0, 1.0)
-		tn.position += (tf["vel"] as Vector3) * delta
-		var tmat := tf["mat"] as StandardMaterial3D
-		if tmat:
-			tmat.albedo_color.a = 0.88 * (1.0 - u)
-		var bs := float(tf.get("base_scale", 0.75))
-		tn.scale = Vector3.ONE * lerpf(bs, 0.10, u)
-		if u >= 1.0:
-			tn.queue_free()
-			_trail_flies.remove_at(i)
+	if _ambient_mm != null:
+		if hide_flies:
+			_ambient_mm.visible_instance_count = 0
+		else:
+			var vis_idx := 0
+			for f: Dictionary in _ambient_flies:
+				var delay := float(f.get("spawn_delay", 0.0))
+				if _prologue_elapsed < delay:
+					continue
+				var fade_in := clampf((_prologue_elapsed - delay) / 1.1, 0.0, 1.0)
+				var bp: Vector3 = f["base"]
+				var ph: float = float(f["phase"])
+				var fr: float = float(f["freq"])
+				var sc: float = float(f["scale"])
+				var rise := fmod(_wisp_bob_t * 0.14 + ph, 3.2) * 0.35
+				var pos := bp + Vector3(
+					sin(_wisp_bob_t * fr + ph) * 0.24,
+					rise + cos(_wisp_bob_t * fr * 0.7 + ph) * 0.16,
+					sin(_wisp_bob_t * fr * 0.5 + ph * 1.3) * 0.22 - 0.18 * sin(_wisp_bob_t * 0.3 + ph)
+				)
+				var a := fade_in * (0.32 + 0.45 * (0.5 + 0.5 * sin(_wisp_bob_t * (fr * 2.0) + ph)))
+				_ambient_mm.set_instance_transform(vis_idx, Transform3D(Basis.from_scale(Vector3.ONE * sc), pos))
+				_ambient_mm.set_instance_color(vis_idx, Color(1.0, 0.90, 0.66, a))
+				vis_idx += 1
+			_ambient_mm.visible_instance_count = vis_idx
+
+	if _trail_mm != null:
+		for i in range(_trail_flies.size() - 1, -1, -1):
+			var tf: Dictionary = _trail_flies[i]
+			tf["t"] = float(tf["t"]) + delta
+			var u := clampf(float(tf["t"]) / float(tf["dur"]), 0.0, 1.0)
+			if u >= 1.0:
+				_trail_flies.remove_at(i)
+			else:
+				tf["pos"] = (tf["pos"] as Vector3) + (tf["vel"] as Vector3) * delta
+		if hide_flies:
+			_trail_mm.visible_instance_count = 0
+		else:
+			var t_count := mini(_trail_flies.size(), MAX_TRAIL_FLIES)
+			for i in t_count:
+				var tf: Dictionary = _trail_flies[i]
+				var u := clampf(float(tf["t"]) / float(tf["dur"]), 0.0, 1.0)
+				var bs := float(tf.get("base_scale", 0.75))
+				var sc := lerpf(bs, 0.10, u)
+				_trail_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * sc), tf["pos"] as Vector3))
+				_trail_mm.set_instance_color(i, Color(1.0, 0.94, 0.62, 0.88 * (1.0 - u)))
+			_trail_mm.visible_instance_count = t_count
 
 
 func _update_wisp(delta: float) -> void:
@@ -1799,6 +1905,7 @@ func _update_void_static_and_prompts(delta: float) -> void:
 	if _void_static >= 0.96 and _player != null and _phase == Phase.PLAYING_TUTORIAL:
 		_player.position = _checkpoint_pos
 		_player.velocity = Vector3.ZERO
+		_player.reset_physics_interpolation()
 		_yaw = 0.0
 		_pitch = -0.04
 		_void_static = 0.0
@@ -1811,25 +1918,30 @@ func _update_void_static_and_prompts(delta: float) -> void:
 			_black_curtain.visible = _respawn_fade > 0.01
 			_black_curtain.color = Color(0.0, 0.0, 0.0, _respawn_fade)
 
-	# 2. Minimalist softly pulsing key prompt (hidden during final stretch & static!)
+	# 2. Minimalist softly pulsing key prompt (dynamically reflects Settings keybindings!)
 	if _prompt_lbl:
 		var txt := ""
 		if _phase == Phase.PLAYING_TUTORIAL and _void_static < 0.25:
 			match _stage:
 				0:
-					txt = "[ W A S D ]   Move"
+					txt = "[ %s %s %s %s ]   Move" % [
+						_get_key_lbl("move_forward", "W"),
+						_get_key_lbl("move_left", "A"),
+						_get_key_lbl("move_back", "S"),
+						_get_key_lbl("move_right", "D"),
+					]
 				1:
-					txt = "[ Space ]   Jump"
+					txt = "[ %s ]   Jump" % _get_key_lbl("jump", "Space")
 				2:
-					txt = "[ Shift ]   Crouch"
+					txt = "[ %s ]   Crouch" % _get_key_lbl("crouch", "Shift")
 				3:
-					txt = "[ Ctrl ]   Sprint"
+					txt = "[ %s ]   Sprint" % _get_key_lbl("sprint", "Ctrl")
 				4:
 					if _push_box and _player and _push_box.position.z > -73.30:
 						var dx := absf(_player.position.x - _push_box.position.x)
 						var dz := _player.position.z - _push_box.position.z
 						if dx <= 1.30 and dz >= 0.40 and dz <= 2.15 and _player.position.y < 0.75:
-							txt = "[ E ]   Push"
+							txt = "[ %s ]   Push" % _get_key_lbl("interact", "E")
 				_:
 					txt = ""
 		_prompt_lbl.text = txt
@@ -1850,13 +1962,11 @@ func _process(delta: float) -> void:
 	if not _active or _finished:
 		return
 	_phase_t += delta
+	_shake_time += delta
 	_update_fireflies(delta)
 	_update_ripples(delta)
 	_update_wisp(delta)
 	_update_void_static_and_prompts(delta)
-
-	if _fp_cam:
-		_fp_cam.rotation = Vector3(_pitch, _yaw, 0.0)
 
 	# Smoothly fade in clearly audible aimless Limbo ambient BGM (-2.5 dB!)
 	if _ambient_bgm_player and _ambient_bgm_player.playing and _phase != Phase.BLACKOUT_END:
@@ -1866,7 +1976,7 @@ func _process(delta: float) -> void:
 	if _phase == Phase.PLAYING_TUTORIAL and _stage == 5 and _player != null:
 		var stretch_u := clampf((-74.5 - _player.position.z) / 32.5, 0.0, 1.0)
 		if _fp_cam:
-			_fp_cam.fov = lerpf(_fp_cam.fov, lerpf(74.0, 66.0, stretch_u), minf(delta * 2.5, 1.0))
+			_fp_cam.fov = lerpf(_fp_cam.fov, lerpf(_base_fov, maxf(_base_fov - 8.0, 62.0), stretch_u), 1.0 - exp(-2.5 * delta))
 		if _heartbeat_player and DisplayServer.get_name() != "headless" and _heartbeat_player.stream != null:
 			if not _heartbeat_player.playing:
 				_heartbeat_player.play()
@@ -1878,23 +1988,25 @@ func _process(delta: float) -> void:
 			if _phase_t < 1.15:
 				_yaw = 0.0
 				_pitch = -0.02
-			# 1.15 - 4.75s: Mouse-locked 4-direction look-around in the 360° Midnight Forest:
+				_cam_eye_y = STAND_EYE_Y
+				_apply_smooth_shake(0.0)
+			# 1.15 - 4.75s: Smooth C1-continuous 4-direction look-around in the 360° Midnight Forest:
 			#   Left (+58 deg) -> Right (-62 deg) -> Behind (+168 deg) -> Back Forward (0 deg)!
 			elif _phase_t < 2.00:
-				var u := clampf((_phase_t - 1.15) / 0.85, 0.0, 1.0)
-				_yaw = lerpf(0.0, deg_to_rad(58.0), 1.0 - pow(1.0 - u, 2.2))
+				var u := _smootherstep((_phase_t - 1.15) / 0.85)
+				_yaw = lerpf(0.0, deg_to_rad(58.0), u)
 				_pitch = lerpf(-0.02, 0.04, u)
 			elif _phase_t < 2.95:
-				var u := clampf((_phase_t - 2.00) / 0.95, 0.0, 1.0)
-				_yaw = lerpf(deg_to_rad(58.0), deg_to_rad(-62.0), u * u * (3.0 - 2.0 * u))
+				var u := _smootherstep((_phase_t - 2.00) / 0.95)
+				_yaw = lerpf(deg_to_rad(58.0), deg_to_rad(-62.0), u)
 				_pitch = lerpf(0.04, 0.02, u)
 			elif _phase_t < 4.00:
-				var u := clampf((_phase_t - 2.95) / 1.05, 0.0, 1.0)
-				_yaw = lerp_angle(deg_to_rad(-62.0), deg_to_rad(168.0), u * u * (3.0 - 2.0 * u))
+				var u := _smootherstep((_phase_t - 2.95) / 1.05)
+				_yaw = lerp_angle(deg_to_rad(-62.0), deg_to_rad(168.0), u)
 				_pitch = lerpf(0.02, -0.02, u)
 			elif _phase_t < 4.75:
-				var u := clampf((_phase_t - 4.00) / 0.75, 0.0, 1.0)
-				_yaw = lerp_angle(deg_to_rad(168.0), 0.0, 1.0 - pow(1.0 - u, 2.5))
+				var u := _smootherstep((_phase_t - 4.00) / 0.75)
+				_yaw = lerp_angle(deg_to_rad(168.0), 0.0, u)
 				_pitch = lerpf(-0.02, 0.0, u)
 			# 4.75 - 5.80s: Golden Light Orb pops right in front -> startled human stumbles 2 quick steps back!
 			elif _phase_t < 5.80:
@@ -1906,23 +2018,21 @@ func _process(delta: float) -> void:
 						_wisp_target = Vector3(0.0, 1.45, -3.8)
 					_play_wisp_beep(1.08)
 				var st_u := clampf((_phase_t - 4.75) / 0.72, 0.0, 1.0)
-				var ease_back := 1.0 - pow(1.0 - st_u, 2.4)
+				var ease_back := _smootherstep(st_u)
 				if _player:
 					_player.position.z = lerpf(0.0, 1.65, ease_back)
+					_player.reset_physics_interpolation()
 				if not _opening_step_snd_1 and _phase_t >= 4.89:
 					_opening_step_snd_1 = true
 					_play_water_step(false)
 				if not _opening_step_snd_2 and _phase_t >= 5.19:
 					_opening_step_snd_2 = true
 					_play_water_step(false)
-				_yaw = sin(_phase_t * 16.0) * (1.0 - st_u) * 0.04
+				_yaw = sin(st_u * PI * 3.0) * (1.0 - st_u) * 0.032
 				_pitch = lerpf(0.0, 0.09, ease_back)
-				if _fp_cam:
-					var stumble_dip := absf(sin(st_u * PI * 2.0)) * 0.09 * (1.0 - st_u * 0.6)
-					_fp_cam.position.y = STAND_EYE_Y - stumble_dip
-					var flinch := (1.0 - st_u) * 0.035
-					_fp_cam.h_offset = randf_range(-flinch, flinch)
-					_fp_cam.v_offset = randf_range(-flinch, flinch)
+				var stumble_dip := absf(sin(st_u * PI * 2.0)) * 0.075 * (1.0 - st_u * 0.55)
+				_cam_eye_y = STAND_EYE_Y - stumble_dip
+				_apply_smooth_shake((1.0 - st_u) * 0.022)
 			# 5.80 - 6.90s: 4-beat CRT glitch shatters the Midnight Forest into Surreal Monochrome Limbo + "FOLLOW THE LIGHT"!
 			elif _phase_t < 6.90:
 				var ostep := mini(int((_phase_t - 5.80) / 0.14), 4)
@@ -1939,15 +2049,11 @@ func _process(delta: float) -> void:
 							_limbo_lamps_root.visible = false
 						if _opening_forest_root:
 							_opening_forest_root.visible = true
-				if _fp_cam:
-					var jolt := 0.06
-					_fp_cam.h_offset = randf_range(-jolt, jolt)
-					_fp_cam.v_offset = randf_range(-jolt, jolt)
+				_cam_eye_y = STAND_EYE_Y
+				_apply_smooth_shake(0.032)
 			else:
-				if _fp_cam:
-					_fp_cam.h_offset = 0.0
-					_fp_cam.v_offset = 0.0
-					_fp_cam.position.y = STAND_EYE_Y
+				_apply_smooth_shake(0.0)
+				_cam_eye_y = STAND_EYE_Y
 				if _opening_forest_root:
 					_opening_forest_root.visible = false
 				if _limbo_trees_root:
@@ -1968,6 +2074,7 @@ func _process(delta: float) -> void:
 				_set_wisp_target(_zigzag_pts[0], 10.5, 1.04)
 
 		Phase.ZIGZAG_SHOW:
+			_apply_smooth_shake(0.0)
 			if _wisp_root.position.distance_to(_wisp_target) <= 0.16:
 				_zigzag_idx += 1
 				if _zigzag_idx < _zigzag_pts.size():
@@ -1976,6 +2083,18 @@ func _process(delta: float) -> void:
 					_phase = Phase.PLAYING_TUTORIAL
 					_phase_t = 0.0
 					_stage = 0
+
+		Phase.PLAYING_TUTORIAL:
+			_apply_smooth_shake(0.0)
+			# Frame-rate-independent head-bob & crouch eye smoothing in _process() -> silky smooth at any Hz!
+			if _player != null:
+				var on_floor_now := _player.is_on_floor()
+				if on_floor_now and _horiz_speed_cached > 0.6:
+					_bob_phase += delta * (10.5 if _want_sprint_cached else 7.2)
+				_land_dip = lerpf(_land_dip, 0.0, 1.0 - exp(-9.0 * delta))
+				var base_eye := CROUCH_EYE_Y if _is_crouching else STAND_EYE_Y
+				var bob_y := sin(_bob_phase) * (0.032 if _want_sprint_cached else 0.020) * clampf(_horiz_speed_cached / WALK_SPEED, 0.0, 1.0) if on_floor_now else 0.0
+				_cam_eye_y = lerpf(_cam_eye_y, base_eye + bob_y - _land_dip, 1.0 - exp(-14.0 * delta))
 
 		Phase.CAR_CRASH_TWIST:
 			# Beat 1 (0.00 - 0.60s): 6-beat rapid strobe across ALL 3 WORLDS
@@ -2001,10 +2120,7 @@ func _process(delta: float) -> void:
 						_set_surreal_glitch_state(false)
 						if _reality_street_root:
 							_reality_street_root.visible = false
-				if _fp_cam:
-					var jolt := 0.075
-					_fp_cam.h_offset = randf_range(-jolt, jolt)
-					_fp_cam.v_offset = randf_range(-jolt, jolt)
+				_apply_smooth_shake(0.038)
 
 			# Beat 2 (0.60 - 1.45s): Lock permanently onto Real Parisian Street (0.85s realization pause!)
 			elif not _reality_snapped:
@@ -2020,9 +2136,7 @@ func _process(delta: float) -> void:
 					_ambient_bgm_player.stop()
 				if _heartbeat_player:
 					_heartbeat_player.stop()
-				if _fp_cam:
-					_fp_cam.h_offset = 0.0
-					_fp_cam.v_offset = 0.0
+				_apply_smooth_shake(0.0)
 
 			# Beat 3 (1.45s+): Frantic 3-blast panic horn! Startled whip RIGHT (-90 deg) ->
 			# bigger ink-outlined sedan rockets down the NORTH LANE (correct right-hand traffic!) -> instant cut-to-black!
@@ -2051,8 +2165,7 @@ func _process(delta: float) -> void:
 						_horn_player.pitch_scale = 1.12
 						_horn_player.play()
 
-				var whip_u := clampf((_phase_t - 1.45) / 0.32, 0.0, 1.0)
-				var ease_u := 1.0 - pow(1.0 - whip_u, 3.0)
+				var ease_u := _smootherstep((_phase_t - 1.45) / 0.36)
 				_yaw = lerp_angle(_crash_start_yaw, -PI * 0.5, ease_u)
 				_pitch = lerpf(_crash_start_pitch, -0.02, ease_u)
 
@@ -2067,18 +2180,13 @@ func _process(delta: float) -> void:
 						w.rotation.z += wheel_spin
 
 				var proximity := clampf(1.0 - (_car_x / CAR_INIT_X), 0.0, 1.0)
-				if _fp_cam:
-					var shake := pow(proximity, 2.4) * 0.16
-					_fp_cam.h_offset = randf_range(-shake, shake)
-					_fp_cam.v_offset = randf_range(-shake, shake)
+				_apply_smooth_shake(pow(proximity, 2.2) * 0.095)
 				if _flash_rect:
 					_flash_rect.color.a = clampf((proximity - 0.72) / 0.26, 0.0, 0.94)
 
 				if _car_x <= 4.35:
 					_car_impact_fired = true
-					if _fp_cam:
-						_fp_cam.h_offset = 0.0
-						_fp_cam.v_offset = 0.0
+					_apply_smooth_shake(0.0)
 					# Instant cinema cut-to-black in total silence (NO post-impact rattling SFX!)
 					if _horn_player:
 						_horn_player.stop()
@@ -2099,6 +2207,12 @@ func _process(delta: float) -> void:
 		Phase.BLACKOUT_END:
 			if _phase_t >= 2.40:
 				_finish_prologue_and_enter_act0()
+
+	# Final unified camera transform update AFTER phase logic -> zero 1-frame lag, zero physics interpolation jitter!
+	if _fp_cam and _player:
+		var base_origin: Vector3 = _player.get_global_transform_interpolated().origin if _phase == Phase.PLAYING_TUTORIAL else _player.global_position
+		_fp_cam.global_position = base_origin + Vector3(0.0, _cam_eye_y, 0.0)
+		_fp_cam.rotation = Vector3(_pitch, _yaw, 0.0)
 
 
 func _is_standing_on_water() -> bool:
@@ -2121,17 +2235,18 @@ func _physics_process(delta: float) -> void:
 		_ripple_step_cd = maxf(_ripple_step_cd - delta, 0.0)
 
 	var raw_in := Vector2.ZERO
-	if Input.is_physical_key_pressed(KEY_W) or Input.is_action_pressed("move_forward"):
+	if _is_action_active("move_forward", KEY_W):
 		raw_in.y -= 1.0
-	if Input.is_physical_key_pressed(KEY_S) or Input.is_action_pressed("move_back"):
+	if _is_action_active("move_back", KEY_S):
 		raw_in.y += 1.0
-	if Input.is_physical_key_pressed(KEY_A) or Input.is_action_pressed("move_left"):
+	if _is_action_active("move_left", KEY_A):
 		raw_in.x -= 1.0
-	if Input.is_physical_key_pressed(KEY_D) or Input.is_action_pressed("move_right"):
+	if _is_action_active("move_right", KEY_D):
 		raw_in.x += 1.0
 
-	var want_crouch := Input.is_physical_key_pressed(KEY_SHIFT) or (InputMap.has_action("crouch") and Input.is_action_pressed("crouch"))
-	var want_sprint := Input.is_physical_key_pressed(KEY_CTRL) or (InputMap.has_action("sprint") and Input.is_action_pressed("sprint"))
+	var want_crouch := _is_action_active("crouch", KEY_SHIFT)
+	var want_sprint := _is_action_active("sprint", KEY_CTRL)
+	_want_sprint_cached = want_sprint
 	# Auto-hold crouch whenever there is a low ceiling / broken fence directly overhead!
 	var forced_crouch := _has_low_ceiling_above()
 	_is_crouching = want_crouch or forced_crouch
@@ -2154,7 +2269,7 @@ func _physics_process(delta: float) -> void:
 		_player.velocity.y -= GRAVITY * delta
 	else:
 		_player.velocity.y = 0.0
-		if Input.is_physical_key_pressed(KEY_SPACE) or (InputMap.has_action("jump") and Input.is_action_pressed("jump")):
+		if _is_action_active("jump", KEY_SPACE):
 			_player.velocity.y = JUMP_VEL
 			if DisplayServer.get_name() != "headless" and _jump_player and _jump_player.stream != null:
 				_jump_player.pitch_scale = randf_range(0.94, 1.08)
@@ -2162,29 +2277,23 @@ func _physics_process(delta: float) -> void:
 
 	_player.move_and_slide()
 
-	# Synced 1st-person head-bob & landing dip + ink-blot ripples & cavernous echoing footsteps!
+	# Synced footsteps & landing dip (camera eye height itself is smoothed in _process() at full display Hz!)
 	var on_floor_now := _player.is_on_floor()
 	var on_water := _is_standing_on_water()
 	var horiz_spd := Vector2(_player.velocity.x, _player.velocity.z).length()
+	_horiz_speed_cached = horiz_spd
 	var water_y := 2.01 if _player.position.y > 1.2 else 0.0
 
 	if not _was_on_floor and on_floor_now:
-		_land_dip = 0.14
+		_land_dip = 0.12
 		if on_water:
 			_spawn_water_ripple(_player.position, water_y, 2.7, 1.40)
 		_play_water_step(true)
 	elif on_floor_now and horiz_spd > 0.6:
-		_bob_phase += delta * (10.5 if want_sprint else 7.2)
 		if on_water and _ripple_step_cd <= 0.0:
 			_ripple_step_cd = 0.30 if want_sprint else 0.44
 			_spawn_water_ripple(_player.position, water_y, 1.95 if want_sprint else 1.55, 1.15 if want_sprint else 0.90)
 			_play_water_step(false)
-
-	_land_dip = lerpf(_land_dip, 0.0, minf(delta * 9.0, 1.0))
-	if _fp_cam:
-		var base_eye := CROUCH_EYE_Y if _is_crouching else STAND_EYE_Y
-		var bob_y := sin(_bob_phase) * (0.036 if want_sprint else 0.024) * clampf(horiz_spd / WALK_SPEED, 0.0, 1.0) if on_floor_now else 0.0
-		_fp_cam.position.y = lerpf(_fp_cam.position.y, base_eye + bob_y - _land_dip, minf(delta * 14.0, 1.0))
 
 	_was_on_floor = on_floor_now
 
@@ -2192,6 +2301,7 @@ func _physics_process(delta: float) -> void:
 	if _player.position.y < -2.4:
 		_player.position = _checkpoint_pos
 		_player.velocity = Vector3.ZERO
+		_player.reset_physics_interpolation()
 		_respawn_fade = 1.0
 		return
 
@@ -2283,25 +2393,46 @@ func _advance_tutorial_stages() -> void:
 		_car_impact_fired = false
 
 
+func _cleanup_prologue_visuals_and_audio() -> void:
+	if _voice and is_instance_valid(_voice) and _voice.has_method("stop_current"):
+		_voice.call("stop_current")
+	if _fp_cam and is_instance_valid(_fp_cam):
+		_fp_cam.current = false
+	if _ui_layer and is_instance_valid(_ui_layer):
+		_ui_layer.visible = false
+	if _void_env and is_instance_valid(_void_env):
+		_void_env.environment = null
+	if _prev_world_env and is_instance_valid(_prev_world_env) and _prev_env_res != null:
+		_prev_world_env.environment = _prev_env_res
+		_prev_env_res = null
+	for ap: AudioStreamPlayer in [
+		_beep_player, _horn_player, _impact_player, _water_land_player,
+		_jump_player, _crate_push_player,
+		_ambient_bgm_player, _static_player, _heartbeat_player,
+	]:
+		if ap and is_instance_valid(ap):
+			ap.stop()
+	for wsp: AudioStreamPlayer in _water_step_players:
+		if wsp and is_instance_valid(wsp):
+			wsp.stop()
+
+
+func abort_prologue_silent() -> void:
+	## Cleanly tears down Prologue (e.g. ESC -> Main Menu / Restart) without emitting prologue_finished.
+	if _finished:
+		return
+	_finished = true
+	_active = false
+	_cleanup_prologue_visuals_and_audio()
+	queue_free()
+
+
 func _finish_prologue_and_enter_act0() -> void:
 	if _finished:
 		return
 	_finished = true
 	_active = false
-	if _voice and is_instance_valid(_voice) and _voice.has_method("stop_current"):
-		_voice.call("stop_current")
-	if _fp_cam:
-		_fp_cam.current = false
-	if _ui_layer:
-		_ui_layer.visible = false
-	if _void_env:
-		_void_env.environment = null
-	if _prev_world_env and is_instance_valid(_prev_world_env) and _prev_env_res != null:
-		_prev_world_env.environment = _prev_env_res
-		_prev_env_res = null
-	for ap: AudioStreamPlayer in [_ambient_bgm_player, _static_player, _heartbeat_player, _horn_player]:
-		if ap and is_instance_valid(ap):
-			ap.stop()
+	_cleanup_prologue_visuals_and_audio()
 	prologue_finished.emit()
 	queue_free()
 
