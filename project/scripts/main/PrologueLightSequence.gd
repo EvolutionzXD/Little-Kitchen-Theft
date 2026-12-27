@@ -1699,9 +1699,26 @@ func _update_void_static_and_prompts(delta: float) -> void:
 	# 1. Stray-from-the-light static + Subliminal Surreal Monochrome Glitch Flickers!
 	var target_static := 0.0
 	if _phase == Phase.PLAYING_TUTORIAL and _player != null:
-		var lat_stray := maxf(0.0, absf(_player.position.x) - 4.6) / 6.2
-		var back_stray := maxf(0.0, (_player.position.z - _checkpoint_pos.z) - 8.0) / 7.5
-		target_static = clampf(maxf(lat_stray, back_stray), 0.0, 1.0)
+		var pz := _player.position.z
+		var py := _player.position.y
+		var lat_limit := 2.6 if (_stage == 1 and py < 0.65 and pz < -19.5) else 4.6
+		var lat_stray := maxf(0.0, absf(_player.position.x) - lat_limit) / (4.2 if lat_limit < 4.0 else 6.2)
+		var back_stray := maxf(0.0, (pz - _checkpoint_pos.z) - 8.0) / 7.5
+		# Going around Parkour Stage 1 on the ground instead of climbing toward the Light!
+		var parkour_bypass := 0.0
+		if _stage == 1 and pz < -22.0 and py < 0.65:
+			parkour_bypass = clampf((-22.0 - pz) / 6.5, 0.0, 1.0)
+		# Going over the Crouch wall instead of crouching through the hole!
+		var crouch_bypass := 0.0
+		if _stage == 2 and pz < -40.5 and py > 1.80:
+			crouch_bypass = clampf((-40.5 - pz) / 3.5, 0.0, 1.0)
+		# Walking past the Light's current stage destination without completing the stage (prevents soft-lock!)
+		var forward_stray := 0.0
+		if _stage >= 0 and _stage <= 4:
+			var wisp_end_z: float = _wisp_path_queue.back().z if not _wisp_path_queue.is_empty() else _wisp_target.z
+			if pz < wisp_end_z - 2.0:
+				forward_stray = clampf(((wisp_end_z - 2.0) - pz) / 4.5, 0.0, 1.0)
+		target_static = clampf(maxf(maxf(lat_stray, back_stray), maxf(maxf(parkour_bypass, crouch_bypass), forward_stray)), 0.0, 1.0)
 
 		# Pure forward-progress escalation: the further you advance (0..108.5m),
 		# the MORE FREQUENT (11..15s -> 0.65..1.45s) and LONGER (0.13..0.19s -> 0.45..0.80s) each glitch lasts!
@@ -2215,8 +2232,9 @@ func _advance_tutorial_stages() -> void:
 		_stage = 2
 		_checkpoint_pos = Vector3(0.0, 0.15, -39.5)
 		_set_wisp_zigzag_path([
-			Vector3(2.1, 3.20, -37.0),
-			Vector3(-1.5, 1.40, -40.5),
+			Vector3(1.8, 2.55, -37.2),
+			Vector3(0.0, 0.72, -40.8),
+			Vector3(0.0, 0.68, -45.0),
 			Vector3(0.0, 0.72, -51.0),
 		], 9.8, 1.14)
 
