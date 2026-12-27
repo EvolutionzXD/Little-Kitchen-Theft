@@ -662,11 +662,12 @@ func _apply_crouch_state(crouching: bool) -> void:
 
 
 func _consume_climb_wire_confirm() -> bool:
-	var action_pressed := InputMap.has_action("climb_wire") and Input.is_action_just_pressed("climb_wire")
+	if InputMap.has_action("climb_wire"):
+		return Input.is_action_just_pressed("climb_wire")
 	var key_down := Input.is_physical_key_pressed(KEY_F)
 	var key_just_pressed := key_down and not _climb_f_key_was_down
 	_climb_f_key_was_down = key_down
-	return action_pressed or key_just_pressed
+	return key_just_pressed
 
 
 @export var enable_landing_brake: bool = true

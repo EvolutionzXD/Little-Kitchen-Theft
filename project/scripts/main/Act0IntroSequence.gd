@@ -174,9 +174,9 @@ void fragment() {
 	act_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90, 1.0))
 	_act_banner.add_child(act_lbl)
 
-	# 4. Subtle Skip Hint top-right
+	# 4. Subtle Skip Hint top-right (unified with Prologue!)
 	_skip_lbl = Label.new()
-	_skip_lbl.text = "[Space] Bỏ qua"
+	_skip_lbl.text = "[Enter] Bỏ qua"
 	_skip_lbl.anchor_left = 1.0
 	_skip_lbl.anchor_right = 1.0
 	_skip_lbl.anchor_top = 0.0
@@ -573,6 +573,12 @@ func _finish_act0(skipped: bool) -> void:
 		_mouse.visible = true
 		_mouse.set_physics_process(true)
 		if _mouse.camera_rig and _mouse.camera_rig.camera:
+			# Align third-person CameraRig yaw/pitch with the ending Act 0 FP camera to prevent 1-frame snap!
+			if _fp_cam and is_instance_valid(_fp_cam):
+				_mouse.camera_rig.set("_yaw", _fp_cam.rotation.y)
+				_mouse.camera_rig.set("_pitch", clampf(_fp_cam.rotation.x, deg_to_rad(-45.0), deg_to_rad(40.0)))
+				_mouse.camera_rig.global_position = _mouse.global_position + Vector3(0.0, _mouse.camera_rig.standing_height, 0.0)
+				_mouse.camera_rig.rotation = Vector3(0.0, _fp_cam.rotation.y, 0.0)
 			_mouse.camera_rig.camera.current = true
 			if _mouse.camera_rig.has_method("focus_toward_world_pos"):
 				_mouse.camera_rig.focus_toward_world_pos(LOOSE_VENT_POS, 0.85, -14.0, false)

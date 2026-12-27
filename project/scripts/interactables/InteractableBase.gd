@@ -75,10 +75,17 @@ func _ready() -> void:
 	_build_tiny_prompt_label()
 
 
+func _format_key_prompt(raw: String) -> String:
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("format_prompt_text"):
+		return str(am.call("format_prompt_text", raw))
+	return raw
+
+
 func _build_tiny_prompt_label() -> void:
 	_tiny_prompt_lbl = Label3D.new()
 	_tiny_prompt_lbl.name = "TinyPromptLabel"
-	_tiny_prompt_lbl.text = tiny_prompt_text
+	_tiny_prompt_lbl.text = _format_key_prompt(tiny_prompt_text)
 	_tiny_prompt_lbl.position = tiny_prompt_offset
 	_tiny_prompt_lbl.pixel_size = 0.0028
 	_tiny_prompt_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -93,7 +100,9 @@ func set_tiny_prompt_visible(show_lbl: bool, custom_text: String = "") -> void:
 	if _tiny_prompt_lbl == null:
 		return
 	if not custom_text.is_empty():
-		_tiny_prompt_lbl.text = custom_text
+		_tiny_prompt_lbl.text = _format_key_prompt(custom_text)
+	elif show_lbl:
+		_tiny_prompt_lbl.text = _format_key_prompt(tiny_prompt_text)
 	_tiny_prompt_lbl.visible = show_lbl
 
 

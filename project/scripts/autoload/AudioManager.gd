@@ -5,6 +5,8 @@ extends Node
 ## - Provides Adaptive BGM crossfading (Patrol / Tension / Chase) and suspicion-driven Heartbeat
 ## - Loads real .ogg/.wav files from res://assets/audio/ when present, else generates clean procedural AudioStreamWAV fallbacks.
 
+signal keybindings_changed
+
 const SETTINGS_PATH := "user://settings.cfg"
 const SAMPLE_RATE := 22050
 const SFX_POOL_3D_SIZE := 16
@@ -276,7 +278,16 @@ func apply_keybindings(bindings: Dictionary) -> void:
 		if kc <= 0:
 			kc = int(DEFAULT_KEYBINDINGS[act])
 		_current_keybindings[act] = kc
-		_apply_single_action_key(act, kc)
+	for act in KEYBIND_ACTIONS:
+		_apply_single_action_key(act, int(_current_keybindings[act]))
+	keybindings_changed.emit()
+
+
+func _is_key_used_by_other_action(keycode_val: int, exclude_action: String) -> bool:
+	for act in KEYBIND_ACTIONS:
+		if act != exclude_action and int(_current_keybindings.get(act, 0)) == keycode_val:
+			return true
+	return false
 
 
 func _apply_single_action_key(action_name: String, physical_keycode: int) -> void:
@@ -289,8 +300,8 @@ func _apply_single_action_key(action_name: String, physical_keycode: int) -> voi
 	var kev := InputEventKey.new()
 	kev.physical_keycode = physical_keycode as Key
 	InputMap.action_add_event(action_name, kev)
-	# Keep secondary C key for crouch when default Shift is bound
-	if action_name == "crouch" and physical_keycode == KEY_SHIFT:
+	# Keep secondary C key for crouch ONLY when default Shift is bound AND no other action uses KEY_C!
+	if action_name == "crouch" and physical_keycode == KEY_SHIFT and not _is_key_used_by_other_action(KEY_C, "crouch"):
 		var alt_c := InputEventKey.new()
 		alt_c.physical_keycode = KEY_C
 		InputMap.action_add_event(action_name, alt_c)
@@ -307,7 +318,11 @@ func set_action_key(action_name: String, physical_keycode: int) -> void:
 			_apply_single_action_key(other_act, prev_kc)
 	_current_keybindings[action_name] = physical_keycode
 	_apply_single_action_key(action_name, physical_keycode)
+	# Re-sync crouch secondary KEY_C whenever another action takes or releases KEY_C
+	if action_name != "crouch" and int(_current_keybindings.get("crouch", KEY_SHIFT)) == KEY_SHIFT:
+		_apply_single_action_key("crouch", KEY_SHIFT)
 	save_settings()
+	keybindings_changed.emit()
 
 
 func reset_keybindings_to_default() -> void:
@@ -327,6 +342,51 @@ func get_action_key_label(action_name: String) -> String:
 		return "?"
 	var s := OS.get_keycode_string(kc as Key)
 	return s if not s.is_empty() else str(kc)
+
+
+func format_prompt_text(raw_text: String) -> String:
+	## Two-pass safe key-label substitution so any hardcoded prompt ([E], [Q], [F], [Shift], [Ctrl], [Space], [W/S], [W/A/S/D])
+	## dynamically reflects custom Settings keybindings without swap-collision!
+	if raw_text.is_empty() or raw_text.find("[") < 0:
+		return raw_text
+	var k_fwd := get_action_key_label("move_forward")
+	var k_back := get_action_key_label("move_back")
+	var k_left := get_action_key_label("move_left")
+	var k_right := get_action_key_label("move_right")
+	var k_jump := get_action_key_label("jump")
+	var k_crouch := get_action_key_label("crouch")
+	var k_sprint := get_action_key_label("sprint")
+	var k_interact := get_action_key_label("interact")
+	var k_env := get_action_key_label("env_interact")
+	var k_climb := get_action_key_label("climb_wire")
+
+	# Pass 1: replace default tokens with unique placeholders so swapped keys (e.g. E <-> Q) never collide!
+	var out := raw_text
+	out = out.replace("[W/A/S/D]", "\u0001")
+	out = out.replace("[W/S]", "\u0002")
+	out = out.replace("[Space / F]", "\u0003")
+	out = out.replace("[Giữ Q]", "\u0004")
+	out = out.replace("[E]", "\u0005")
+	out = out.replace("[Q]", "\u0006")
+	out = out.replace("[F]", "\u0007")
+	out = out.replace("[Shift]", "\u0008")
+	out = out.replace("[Ctrl]", "\u000B")
+	out = out.replace("[Space]", "\u000C")
+	out = out.replace("[W]", "\u000E")
+
+	# Pass 2: expand placeholders into live bound key labels
+	out = out.replace("\u0001", "[%s/%s/%s/%s]" % [k_fwd, k_left, k_back, k_right])
+	out = out.replace("\u0002", "[%s/%s]" % [k_fwd, k_back])
+	out = out.replace("\u0003", "[%s / %s]" % [k_jump, k_climb])
+	out = out.replace("\u0004", "[Giữ %s]" % k_env)
+	out = out.replace("\u0005", "[%s]" % k_interact)
+	out = out.replace("\u0006", "[%s]" % k_env)
+	out = out.replace("\u0007", "[%s]" % k_climb)
+	out = out.replace("\u0008", "[%s]" % k_crouch)
+	out = out.replace("\u000B", "[%s]" % k_sprint)
+	out = out.replace("\u000C", "[%s]" % k_jump)
+	out = out.replace("\u000E", "[%s]" % k_fwd)
+	return out
 
 
 func _read_cfg_dict(cfg: ConfigFile) -> Dictionary:

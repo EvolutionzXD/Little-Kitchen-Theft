@@ -30,6 +30,7 @@ signal pause_menu_requested
 @onready var food_label: Label = $CleanHUD/BottomLeft/VBox/FoodLabel
 @onready var objective_status_label: Label = get_node_or_null("CleanHUD/BottomLeft/VBox/ObjectiveStatusLabel") as Label
 @onready var bottom_left_panel: PanelContainer = $CleanHUD/BottomLeft
+@onready var bottom_controls_hint: Label = get_node_or_null("CleanHUD/BottomControlsHint") as Label
 @onready var top_center_alert: PanelContainer = $CleanHUD/TopCenterAlert
 @onready var center_prompt_label: Label = $CleanHUD/CenterPrompt
 @onready var chew_progress_bar: ProgressBar = $CleanHUD/ChewProgressBar
@@ -100,6 +101,10 @@ func _ready() -> void:
 	_setup_poison_overlay()
 	_ensure_annoyance_debug_label()
 	set_hearing_zone("Ngoài tầm nghe")
+	_refresh_bottom_controls_hint()
+	var am_kb := get_node_or_null("/root/AudioManager")
+	if am_kb and am_kb.has_signal("keybindings_changed") and not am_kb.keybindings_changed.is_connected(_refresh_bottom_controls_hint):
+		am_kb.keybindings_changed.connect(_refresh_bottom_controls_hint)
 
 	if camera_option:
 		camera_option.clear()
@@ -512,13 +517,23 @@ func show_notification(msg: String, duration: float = 3.5) -> void:
 	set_prompt_text(msg, duration)
 
 
+func _refresh_bottom_controls_hint() -> void:
+	if bottom_controls_hint == null:
+		return
+	var am := get_node_or_null("/root/AudioManager")
+	var base := "[E] Nhặt/Giải đố  •  [Q] Kéo/Đọc Note/Hẹn giờ/Gặm/Thoát  •  [Esc] Tạm dừng"
+	bottom_controls_hint.text = str(am.call("format_prompt_text", base)) if (am and am.has_method("format_prompt_text")) else base
+
+
 func set_prompt_text(text: String, auto_hide_after: float = 0.0) -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	var display_text := str(am.call("format_prompt_text", text)) if (am and am.has_method("format_prompt_text") and not text.is_empty()) else text
 	if prompt_label:
-		prompt_label.text = text
+		prompt_label.text = display_text
 	if center_prompt_label:
-		center_prompt_label.text = text
-		center_prompt_label.visible = not text.is_empty()
-		_prompt_hide_timer = auto_hide_after if (auto_hide_after > 0.0 and not text.is_empty()) else 0.0
+		center_prompt_label.text = display_text
+		center_prompt_label.visible = not display_text.is_empty()
+		_prompt_hide_timer = auto_hide_after if (auto_hide_after > 0.0 and not display_text.is_empty()) else 0.0
 
 
 func set_hearing_zone(zone_text: String) -> void:
