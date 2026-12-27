@@ -93,12 +93,17 @@ var _reality_street_root: Node3D = null
 var _reality_snapped: bool = false
 var _snap_glitch_t: float = 0.0
 var _opening_orb_shown: bool = false
+var _opening_forest_root: Node3D = null
+var _opening_flicker_step: int = -1
+var _opening_step_snd_1: bool = false
+var _opening_step_snd_2: bool = false
 
 # Light Orb ("LightWisp") — clean original glowing golden-white sphere
 var _wisp_root: Node3D = null
 var _wisp_mesh: MeshInstance3D = null
 var _wisp_light: OmniLight3D = null
 var _wisp_target: Vector3 = Vector3(0.0, 1.45, -4.0)
+var _wisp_path_queue: Array[Vector3] = []
 var _wisp_speed: float = 8.5
 var _wisp_bob_t: float = 0.0
 var _wisp_trail_timer: float = 0.0
@@ -196,8 +201,16 @@ func start_prologue() -> void:
 	_reality_snapped = false
 	_snap_glitch_t = 0.0
 	_opening_orb_shown = false
-	# Opening bookend: start directly INSIDE stark Surreal Monochrome Limbo!
-	_set_surreal_glitch_state(true)
+	_opening_flicker_step = -1
+	_opening_step_snd_1 = false
+	_opening_step_snd_2 = false
+	_wisp_path_queue.clear()
+	# Opening: awaken surrounded 360° by the Midnight Cartoon-Noir Forest under Act 0's starry sky!
+	_set_surreal_glitch_state(false)
+	if _opening_forest_root:
+		_opening_forest_root.visible = true
+	if _limbo_lamps_root:
+		_limbo_lamps_root.visible = false
 	if _reality_street_root:
 		_reality_street_root.visible = false
 	_car_horn_fired = false
@@ -645,13 +658,13 @@ func _build_limbo_water_world() -> void:
 	# Open Limbo Asphalt AFTER the trench (Z: -57.0 -> -74.0, width 160m)
 	_add_solid_block(Vector3(0.0, -0.25, -65.5), Vector3(160.0, 0.5, 17.0), _road_mat, true)
 
-	# Stage 1 ([Space] Jump): Act 0 Stone Curb Steps & Warm Wooden Crates!
+	# Stage 1 ([Space] Jump): Tall Parisian Curb Steps & Wooden Crates (0.95m -> 3.75m peak, JUMP_VEL=7.7 unchanged!)
 	var step_specs := [
-		[Vector2(0.0, -21.2), 0.42, 2.8, 4.2, false],
-		[Vector2(0.0, -24.6), 0.84, 2.8, 3.9, true],
-		[Vector2(0.0, -28.0), 1.26, 2.8, 4.0, false],
-		[Vector2(0.0, -31.6), 1.62, 3.0, 3.8, true],
-		[Vector2(0.0, -35.4), 1.06, 3.2, 4.2, false],
+		[Vector2(0.0, -21.2), 0.95, 2.8, 4.2, false],
+		[Vector2(0.0, -24.8), 1.90, 2.8, 3.9, true],
+		[Vector2(0.0, -28.4), 2.85, 2.8, 4.0, false],
+		[Vector2(0.0, -32.2), 3.75, 3.0, 3.8, true],
+		[Vector2(0.0, -36.2), 2.20, 3.2, 4.2, false],
 	]
 	for sp in step_specs:
 		var xz: Vector2 = sp[0]
@@ -699,6 +712,30 @@ func _build_limbo_water_world() -> void:
 			spl.rotation_degrees = bspec[2] as Vector3
 			spl.material_override = _fence_mat
 			add_child(spl)
+
+	# Childlike wax-crayon drawing of two stick-figures holding hands pinned inside the crouch tunnel!
+	var crayon_tex := _load_tex_safe("res://assets/textures/prologue_crayon_holding_hands.png")
+	if crayon_tex:
+		var cmat := StandardMaterial3D.new()
+		cmat.albedo_texture = crayon_tex
+		cmat.roughness = 0.92
+		cmat.emission_enabled = true
+		cmat.emission_texture = crayon_tex
+		cmat.emission_energy_multiplier = 0.35
+		var paper := MeshInstance3D.new()
+		var pq := QuadMesh.new()
+		pq.size = Vector2(0.96, 0.64)
+		paper.mesh = pq
+		paper.position = Vector3(1.86, 0.66, -45.0)
+		paper.rotation_degrees = Vector3(0.0, -90.0, -3.5)
+		paper.material_override = cmat
+		add_child(paper)
+		var clight := OmniLight3D.new()
+		clight.position = Vector3(1.25, 0.78, -45.0)
+		clight.light_color = Color(1.0, 0.90, 0.68)
+		clight.light_energy = 0.95
+		clight.omni_range = 3.4
+		add_child(clight)
 
 	# Stage 4-5 ([E] Push Crate): Tall 64m Parisian Fence Wall (Z = -74.0, Y = 2.00m) + Upper Rain-Wet Road!
 	_add_solid_block(Vector3(0.0, 0.75, -101.0), Vector3(160.0, 2.5, 54.0), _fence_mat)
@@ -751,7 +788,116 @@ func _build_limbo_water_world() -> void:
 	bcol.shape = bbs
 	_push_box.add_child(bcol)
 
+	_build_opening_forest()
 	_build_reality_street_overlay(iron_mat, lamp_glow)
+
+
+func _build_opening_forest() -> void:
+	## 360-degree Stylized Low-Poly Midnight Cartoon-Noir Forest surrounding the player at start!
+	## Uses faceted low-poly pines, oaks, mossy boulders & bushes wrapped in Act 0's 0.015 black ink outline.
+	_opening_forest_root = Node3D.new()
+	_opening_forest_root.name = "OpeningMidnightForest"
+	_opening_forest_root.visible = true
+	add_child(_opening_forest_root)
+
+	var mat_pine_a := _make_dark_mat(Color(0.09, 0.19, 0.13), 0.86, 0.0)
+	mat_pine_a.next_pass = _outline_pass
+	var mat_pine_b := _make_dark_mat(Color(0.06, 0.14, 0.10), 0.88, 0.0)
+	mat_pine_b.next_pass = _outline_pass
+	var mat_oak := _make_dark_mat(Color(0.12, 0.21, 0.12), 0.85, 0.0)
+	mat_oak.next_pass = _outline_pass
+	var mat_rock := _make_dark_mat(Color(0.22, 0.23, 0.25), 0.90, 0.02)
+	mat_rock.next_pass = _outline_pass
+	var mat_bush := _make_dark_mat(Color(0.08, 0.17, 0.11), 0.88, 0.0)
+	mat_bush.next_pass = _outline_pass
+
+	# Helper ring of 46 low-poly trees completely enclosing 360° around (0, 0, 0) while leaving a narrow forest clearing!
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9042
+	for _i in 52:
+		var ang := rng.randf_range(0.0, TAU)
+		var rad := rng.randf_range(4.8, 22.0)
+		var tx := cos(ang) * rad
+		var tz := sin(ang) * rad - 4.0
+		# Keep the immediate clearing path directly in front of the player open for the Light Orb!
+		if absf(tx) < 3.1 and tz > -14.0 and tz < 3.2:
+			tx = (3.4 + rng.randf_range(0.2, 2.2)) * (1.0 if tx >= 0.0 else -1.0)
+		var sc := rng.randf_range(0.85, 1.55)
+		var tree := Node3D.new()
+		tree.position = Vector3(tx, 0.0, tz)
+		tree.rotation.y = rng.randf_range(0.0, TAU)
+		tree.scale = Vector3.ONE * sc
+		_opening_forest_root.add_child(tree)
+
+		var trunk := MeshInstance3D.new()
+		var tcm := CylinderMesh.new()
+		tcm.top_radius = 0.16
+		tcm.bottom_radius = 0.28
+		tcm.height = 2.6
+		tcm.radial_segments = 6
+		trunk.mesh = tcm
+		trunk.position = Vector3(0.0, 1.3, 0.0)
+		trunk.material_override = _fence_mat
+		tree.add_child(trunk)
+
+		if rng.randf() < 0.72:
+			# Multi-tier low-poly pine tree (3 stacked 6-sided cones!)
+			var pmat := mat_pine_a if rng.randf() < 0.5 else mat_pine_b
+			for tier in [
+				[2.3, 1.65, 2.5],
+				[3.7, 1.30, 2.2],
+				[5.0, 0.90, 1.9],
+			]:
+				var cone := MeshInstance3D.new()
+				var cm := CylinderMesh.new()
+				cm.top_radius = 0.03
+				cm.bottom_radius = float(tier[1])
+				cm.height = float(tier[2])
+				cm.radial_segments = 6
+				cone.mesh = cm
+				cone.position = Vector3(0.0, float(tier[0]), 0.0)
+				cone.rotation.y = rng.randf_range(0.0, 0.6)
+				cone.material_override = pmat
+				tree.add_child(cone)
+		else:
+			# Stylized low-poly oak cluster (3 faceted spheres)
+			for cl in [
+				[Vector3(0.0, 3.4, 0.0), 1.35],
+				[Vector3(-0.75, 2.9, 0.4), 0.95],
+				[Vector3(0.75, 3.0, -0.35), 1.00],
+			]:
+				var fol := MeshInstance3D.new()
+				var sm := SphereMesh.new()
+				sm.radius = float(cl[1])
+				sm.height = float(cl[1]) * 1.7
+				sm.radial_segments = 7
+				sm.rings = 4
+				fol.mesh = sm
+				fol.position = cl[0] as Vector3
+				fol.material_override = mat_oak
+				tree.add_child(fol)
+
+	# Low-poly mossy boulders & forest bushes framing the clearing
+	for _j in 28:
+		var bang := rng.randf_range(0.0, TAU)
+		var brad := rng.randf_range(3.6, 13.5)
+		var bx := cos(bang) * brad
+		var bz := sin(bang) * brad - 2.0
+		if absf(bx) < 2.2 and bz > -7.0 and bz < 2.4:
+			continue
+		var prop := MeshInstance3D.new()
+		var psm := SphereMesh.new()
+		var pr := rng.randf_range(0.35, 0.85)
+		psm.radius = pr
+		psm.height = pr * rng.randf_range(1.1, 1.6)
+		psm.radial_segments = 6
+		psm.rings = 3
+		prop.mesh = psm
+		prop.position = Vector3(bx, pr * 0.42, bz)
+		prop.scale = Vector3(rng.randf_range(0.9, 1.4), rng.randf_range(0.7, 1.1), rng.randf_range(0.9, 1.4))
+		prop.rotation.y = rng.randf_range(0.0, TAU)
+		prop.material_override = mat_rock if rng.randf() < 0.45 else mat_bush
+		_opening_forest_root.add_child(prop)
 
 
 func _build_reality_street_overlay(iron_mat: Material, lamp_glow: Material) -> void:
@@ -1282,7 +1428,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if vp:
 				vp.set_input_as_handled()
 		return
-	if _phase == Phase.PLAYING_TUTORIAL or _phase == Phase.ZIGZAG_SHOW or _phase == Phase.FIREFLY_AWAKEN:
+	if _phase == Phase.PLAYING_TUTORIAL or _phase == Phase.ZIGZAG_SHOW:
 		if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			var mm := event as InputEventMouseMotion
 			_yaw = wrapf(_yaw - mm.relative.x * 0.0024, -PI, PI)
@@ -1297,9 +1443,21 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _set_wisp_target(new_target: Vector3, speed: float = 8.5, beep_pitch: float = 1.0) -> void:
+	_wisp_path_queue.clear()
 	_wisp_target = new_target
 	_wisp_speed = speed
 	_play_wisp_beep(beep_pitch)
+
+
+func _set_wisp_zigzag_path(pts: Array[Vector3], speed: float = 9.5, start_pitch: float = 1.04) -> void:
+	if pts.is_empty():
+		return
+	_wisp_target = pts[0]
+	_wisp_path_queue.clear()
+	for i in range(1, pts.size()):
+		_wisp_path_queue.append(pts[i])
+	_wisp_speed = speed
+	_play_wisp_beep(start_pitch)
 
 
 func _update_fireflies(delta: float) -> void:
@@ -1375,6 +1533,10 @@ func _update_wisp(delta: float) -> void:
 			for _k in 2:
 				_spawn_wisp_trail_firefly(_wisp_root.position)
 	else:
+		if not _wisp_path_queue.is_empty():
+			_wisp_target = _wisp_path_queue.pop_front()
+			_play_wisp_beep(randf_range(1.02, 1.24))
+			return
 		_wisp_root.position.y = _wisp_target.y + sin(_wisp_bob_t * 3.2) * 0.09
 		if _wisp_mesh:
 			_wisp_mesh.scale = _wisp_mesh.scale.lerp(Vector3.ONE, minf(delta * 10.0, 1.0))
@@ -1423,9 +1585,7 @@ func _update_void_static_and_prompts(delta: float) -> void:
 
 	_void_static = lerpf(_void_static, target_static, minf(delta * (3.2 if target_static > _void_static else 4.5), 1.0))
 	var display_static := _void_static
-	if _phase == Phase.FIREFLY_AWAKEN:
-		display_static = maxf(display_static, 0.24)
-	elif _limbo_glitch_active:
+	if _limbo_glitch_active:
 		display_static = maxf(display_static, 0.42)
 	if _snap_glitch_t > 0.0:
 		display_static = maxf(display_static, clampf((_snap_glitch_t / 0.22) * 0.88, 0.0, 0.90))
@@ -1435,13 +1595,16 @@ func _update_void_static_and_prompts(delta: float) -> void:
 	if _follow_light_lbl:
 		var lbl_a := 0.0
 		if _phase == Phase.FIREFLY_AWAKEN:
-			var fi := clampf((_phase_t - 0.20) / 0.85, 0.0, 1.0)
-			var fo := 1.0 - clampf((_phase_t - 2.60) / 0.35, 0.0, 1.0)
-			lbl_a = fi * fo
-			_follow_light_lbl.offset_left = -360.0
-			_follow_light_lbl.offset_right = 360.0
-			_follow_light_lbl.offset_top = -34.0
-			_follow_light_lbl.offset_bottom = 34.0
+			# Show "FOLLOW THE LIGHT" ONLY during the Forest -> Limbo glitch burst (4.65s..5.75s)!
+			if _phase_t >= 4.65:
+				var fi := clampf((_phase_t - 4.65) / 0.18, 0.0, 1.0)
+				var fo := 1.0 - clampf((_phase_t - 5.45) / 0.30, 0.0, 1.0)
+				lbl_a = fi * fo
+				var jit0 := 3.5
+				_follow_light_lbl.offset_left = -360.0 + randf_range(-jit0, jit0)
+				_follow_light_lbl.offset_right = 360.0 + randf_range(-jit0, jit0)
+				_follow_light_lbl.offset_top = -34.0 + randf_range(-jit0 * 0.5, jit0 * 0.5)
+				_follow_light_lbl.offset_bottom = 34.0 + randf_range(-jit0 * 0.5, jit0 * 0.5)
 		else:
 			lbl_a = clampf((_void_static - 0.14) / 0.65, 0.0, 1.0)
 			if lbl_a > 0.02:
@@ -1457,9 +1620,7 @@ func _update_void_static_and_prompts(delta: float) -> void:
 			if not _static_player.playing:
 				_static_player.play()
 			var st_db := lerpf(-38.0, -1.5, pow(_void_static, 0.85))
-			if _phase == Phase.FIREFLY_AWAKEN:
-				st_db = maxf(st_db, -22.0)
-			elif _limbo_glitch_active:
+			if _limbo_glitch_active:
 				st_db = maxf(st_db, -14.0)
 			if _snap_glitch_t > 0.0:
 				st_db = maxf(st_db, -4.0)
@@ -1546,29 +1707,92 @@ func _process(delta: float) -> void:
 
 	match _phase:
 		Phase.FIREFLY_AWAKEN:
-			# 0.00 - 1.20s: Awaken inside stark Surreal Monochrome Limbo + "FOLLOW THE LIGHT"
-			# 1.20 - 2.95s: Golden Light Orb appears right ahead and waits calmly (1.75s)
-			# 2.95s: CRT glitch snaps OUT of Limbo into Starry Act 0 World -> orb zigzags forward!
-			if _phase_t >= 1.20 and not _opening_orb_shown:
-				_opening_orb_shown = true
-				if _wisp_root:
-					_wisp_root.visible = true
-					_wisp_root.position = Vector3(0.0, 1.45, -4.5)
-					_wisp_target = Vector3(0.0, 1.45, -4.5)
-				_play_wisp_beep(0.95)
-			if _phase_t >= 2.95:
-				_snap_glitch_t = 0.20
+			# 0.00 - 3.60s: Mouse-locked 4-direction look-around in the 360° Midnight Forest:
+			#   Left (+58 deg) -> Right (-62 deg) -> Behind (+168 deg) -> Back Forward (0 deg)!
+			if _phase_t < 0.85:
+				var u := clampf(_phase_t / 0.85, 0.0, 1.0)
+				_yaw = lerpf(0.0, deg_to_rad(58.0), 1.0 - pow(1.0 - u, 2.2))
+				_pitch = lerpf(-0.04, 0.04, u)
+			elif _phase_t < 1.80:
+				var u := clampf((_phase_t - 0.85) / 0.95, 0.0, 1.0)
+				_yaw = lerpf(deg_to_rad(58.0), deg_to_rad(-62.0), u * u * (3.0 - 2.0 * u))
+				_pitch = lerpf(0.04, 0.02, u)
+			elif _phase_t < 2.85:
+				var u := clampf((_phase_t - 1.80) / 1.05, 0.0, 1.0)
+				_yaw = lerp_angle(deg_to_rad(-62.0), deg_to_rad(168.0), u * u * (3.0 - 2.0 * u))
+				_pitch = lerpf(0.02, -0.02, u)
+			elif _phase_t < 3.60:
+				var u := clampf((_phase_t - 2.85) / 0.75, 0.0, 1.0)
+				_yaw = lerp_angle(deg_to_rad(168.0), 0.0, 1.0 - pow(1.0 - u, 2.5))
+				_pitch = lerpf(-0.02, 0.0, u)
+			# 3.60 - 4.65s: Golden Light Orb pops right in front -> startled human stumbles 2 quick steps back!
+			elif _phase_t < 4.65:
+				if not _opening_orb_shown:
+					_opening_orb_shown = true
+					if _wisp_root:
+						_wisp_root.visible = true
+						_wisp_root.position = Vector3(0.0, 1.45, -3.8)
+						_wisp_target = Vector3(0.0, 1.45, -3.8)
+					_play_wisp_beep(1.08)
+				var st_u := clampf((_phase_t - 3.60) / 0.72, 0.0, 1.0)
+				var ease_back := 1.0 - pow(1.0 - st_u, 2.4)
+				if _player:
+					_player.position.z = lerpf(0.0, 1.65, ease_back)
+				if not _opening_step_snd_1 and _phase_t >= 3.74:
+					_opening_step_snd_1 = true
+					_play_water_step(false)
+				if not _opening_step_snd_2 and _phase_t >= 4.04:
+					_opening_step_snd_2 = true
+					_play_water_step(false)
+				_yaw = sin(_phase_t * 16.0) * (1.0 - st_u) * 0.04
+				_pitch = lerpf(0.0, 0.09, ease_back)
+				if _fp_cam:
+					var stumble_dip := absf(sin(st_u * PI * 2.0)) * 0.09 * (1.0 - st_u * 0.6)
+					_fp_cam.position.y = STAND_EYE_Y - stumble_dip
+					var flinch := (1.0 - st_u) * 0.035
+					_fp_cam.h_offset = randf_range(-flinch, flinch)
+					_fp_cam.v_offset = randf_range(-flinch, flinch)
+			# 4.65 - 5.75s: 4-beat CRT glitch shatters the Midnight Forest into Surreal Monochrome Limbo + "FOLLOW THE LIGHT"!
+			elif _phase_t < 5.75:
+				var ostep := mini(int((_phase_t - 4.65) / 0.14), 4)
+				if ostep != _opening_flicker_step:
+					_opening_flicker_step = ostep
+					_snap_glitch_t = 0.14
+					if ostep == 0 or ostep == 2 or ostep >= 4:
+						_set_surreal_glitch_state(true)
+						if _opening_forest_root:
+							_opening_forest_root.visible = false
+					else:
+						_set_surreal_glitch_state(false)
+						if _limbo_lamps_root:
+							_limbo_lamps_root.visible = false
+						if _opening_forest_root:
+							_opening_forest_root.visible = true
+				if _fp_cam:
+					var jolt := 0.06
+					_fp_cam.h_offset = randf_range(-jolt, jolt)
+					_fp_cam.v_offset = randf_range(-jolt, jolt)
+			else:
+				if _fp_cam:
+					_fp_cam.h_offset = 0.0
+					_fp_cam.v_offset = 0.0
+					_fp_cam.position.y = STAND_EYE_Y
+				if _opening_forest_root:
+					_opening_forest_root.visible = false
+				_snap_glitch_t = 0.18
 				_set_surreal_glitch_state(false)
 				_phase = Phase.ZIGZAG_SHOW
 				_phase_t = 0.0
 				_zigzag_idx = 0
 				_zigzag_pts = [
-					Vector3(-1.8, 1.65, -6.0),
-					Vector3(1.7, 1.35, -8.2),
-					Vector3(-1.4, 1.75, -11.0),
-					Vector3(0.0, 1.45, -15.5),
+					Vector3(-2.6, 1.90, -5.5),
+					Vector3(2.4, 1.20, -7.8),
+					Vector3(-2.2, 2.05, -10.2),
+					Vector3(2.0, 1.35, -12.6),
+					Vector3(-1.4, 1.85, -14.2),
+					Vector3(0.0, 1.50, -16.0),
 				]
-				_set_wisp_target(_zigzag_pts[0], 9.2, 1.02)
+				_set_wisp_target(_zigzag_pts[0], 10.5, 1.04)
 
 		Phase.ZIGZAG_SHOW:
 			if _wisp_root.position.distance_to(_wisp_target) <= 0.16:
@@ -1733,7 +1957,9 @@ func _physics_process(delta: float) -> void:
 
 	var want_crouch := Input.is_physical_key_pressed(KEY_SHIFT) or (InputMap.has_action("crouch") and Input.is_action_pressed("crouch"))
 	var want_sprint := Input.is_physical_key_pressed(KEY_CTRL) or (InputMap.has_action("sprint") and Input.is_action_pressed("sprint"))
-	_is_crouching = want_crouch
+	# Auto-hold crouch whenever there is a low ceiling / broken fence directly overhead!
+	var forced_crouch := _has_low_ceiling_above()
+	_is_crouching = want_crouch or forced_crouch
 	if _player_capsule and _player_col:
 		var target_h := 0.96 if _is_crouching else 1.72
 		_player_capsule.height = lerpf(_player_capsule.height, target_h, minf(delta * 14.0, 1.0))
@@ -1794,6 +2020,22 @@ func _physics_process(delta: float) -> void:
 	_advance_tutorial_stages()
 
 
+func _has_low_ceiling_above() -> bool:
+	if _player == null:
+		return false
+	# Fast tunnel bounds check for the broken fence (Z: -48.65..-41.35)
+	if _player.position.z <= -41.35 and _player.position.z >= -48.65 and _player.position.y < 1.30:
+		return true
+	# Physical upward raycast check for any overhead static geometry (< 1.80m above feet)
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return false
+	var origin := _player.global_position + Vector3(0.0, 0.25, 0.0)
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + Vector3(0.0, 1.60, 0.0), 1)
+	var hit := space.intersect_ray(query)
+	return not hit.is_empty()
+
+
 func _advance_tutorial_stages() -> void:
 	var pz := _player.position.z
 	var py := _player.position.y
@@ -1801,29 +2043,51 @@ func _advance_tutorial_stages() -> void:
 	if _stage == 0 and pz <= -14.5:
 		_stage = 1
 		_checkpoint_pos = Vector3(0.0, 0.15, -17.5)
-		_set_wisp_target(Vector3(0.0, 2.55, -31.6), 9.5, 1.10)
+		_set_wisp_zigzag_path([
+			Vector3(-2.2, 2.10, -21.5),
+			Vector3(2.2, 3.10, -26.5),
+			Vector3(-1.8, 4.30, -29.8),
+			Vector3(0.0, 4.75, -32.2),
+		], 10.5, 1.08)
 
-	elif _stage == 1 and pz <= -31.0 and py >= 0.95:
+	elif _stage == 1 and pz <= -31.5 and py >= 3.20:
 		_stage = 2
 		_checkpoint_pos = Vector3(0.0, 0.15, -39.5)
-		_set_wisp_target(Vector3(0.0, 0.72, -51.0), 8.8, 1.15)
+		_set_wisp_zigzag_path([
+			Vector3(2.1, 3.20, -37.0),
+			Vector3(-1.5, 1.40, -40.5),
+			Vector3(0.0, 0.72, -51.0),
+		], 9.8, 1.14)
 
 	elif _stage == 2 and pz <= -49.0:
 		_stage = 3
 		_checkpoint_pos = Vector3(0.0, 0.15, -51.5)
 		_in_sprint_gap_zone = true
-		_set_wisp_target(Vector3(0.0, 1.45, -60.5), 11.5, 1.22)
+		_set_wisp_zigzag_path([
+			Vector3(-2.0, 1.95, -54.5),
+			Vector3(1.8, 1.75, -57.5),
+			Vector3(0.0, 1.45, -60.5),
+		], 11.8, 1.20)
 
 	elif _stage == 3 and pz <= -57.5:
 		_stage = 4
 		_in_sprint_gap_zone = false
 		_checkpoint_pos = Vector3(0.0, 0.15, -59.0)
-		_set_wisp_target(Vector3(0.0, 3.35, -75.8), 9.0, 1.18)
+		_set_wisp_zigzag_path([
+			Vector3(2.2, 2.20, -66.0),
+			Vector3(-2.0, 3.10, -71.5),
+			Vector3(0.0, 3.35, -75.8),
+		], 9.8, 1.18)
 
 	elif _stage == 4 and pz <= -74.2 and py >= 1.85:
 		_stage = 5
 		_checkpoint_pos = Vector3(0.0, 2.15, -75.5)
-		_set_wisp_target(Vector3(0.0, 3.30, -112.0), 5.2, 1.25)
+		_set_wisp_zigzag_path([
+			Vector3(-2.4, 3.60, -84.0),
+			Vector3(2.4, 3.10, -93.0),
+			Vector3(-1.8, 3.50, -102.0),
+			Vector3(0.0, 3.30, -112.0),
+		], 6.2, 1.24)
 
 	elif _stage == 5 and pz <= -108.5:
 		_stage = 6
