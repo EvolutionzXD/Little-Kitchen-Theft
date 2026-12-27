@@ -466,7 +466,7 @@ func _build_limbo_water_world() -> void:
 	_env_starry.sky = sky
 	_env_starry.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env_starry.ambient_light_color = Color(0.24, 0.27, 0.34, 1.0)
-	_env_starry.ambient_light_energy = 0.28
+	_env_starry.ambient_light_energy = 0.38
 	_env_starry.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_env_starry.glow_enabled = true
 	_env_starry.glow_intensity = 0.72
@@ -505,7 +505,7 @@ func _build_limbo_water_world() -> void:
 	_moon_light.name = "Act0Moonlight"
 	_moon_light.rotation_degrees = Vector3(-45.0, -30.0, 0.0)
 	_moon_light.light_color = Color(0.58, 0.66, 0.84, 1.0)
-	_moon_light.light_energy = 0.22
+	_moon_light.light_energy = 0.36
 	add_child(_moon_light)
 
 	# Exact Act 0 Ink Outline & Materials (from RestaurantMapBuilder.gd!)
@@ -811,17 +811,27 @@ func _build_opening_forest() -> void:
 	var mat_bush := _make_dark_mat(Color(0.08, 0.17, 0.11), 0.88, 0.0)
 	mat_bush.next_pass = _outline_pass
 
-	# Helper ring of 46 low-poly trees completely enclosing 360° around (0, 0, 0) while leaving a narrow forest clearing!
+	# Soft moonbeam lights illuminating the midnight forest clearing (auto-hidden when forest vanishes into Limbo!)
+	for ml_pos in [Vector3(0.0, 6.8, -2.5), Vector3(0.0, 6.2, 7.5)]:
+		var mlight := OmniLight3D.new()
+		mlight.position = ml_pos
+		mlight.light_color = Color(0.74, 0.82, 0.98)
+		mlight.light_energy = 2.6
+		mlight.omni_range = 26.0
+		mlight.omni_attenuation = 1.15
+		_opening_forest_root.add_child(mlight)
+
+	# Dense 360-degree ring of 125 low-poly trees completely enclosing (0, 0, 0) while keeping the front clearing open!
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9042
-	for _i in 52:
+	for ti in 125:
 		var ang := rng.randf_range(0.0, TAU)
-		var rad := rng.randf_range(4.8, 22.0)
+		var rad := rng.randf_range(3.8, 11.0) if ti < 55 else rng.randf_range(10.5, 26.0)
 		var tx := cos(ang) * rad
 		var tz := sin(ang) * rad - 4.0
 		# Keep the immediate clearing path directly in front of the player open for the Light Orb!
-		if absf(tx) < 3.1 and tz > -14.0 and tz < 3.2:
-			tx = (3.4 + rng.randf_range(0.2, 2.2)) * (1.0 if tx >= 0.0 else -1.0)
+		if absf(tx) < 3.0 and tz > -14.0 and tz < 3.2:
+			tx = (3.3 + rng.randf_range(0.2, 2.4)) * (1.0 if tx >= 0.0 else -1.0)
 		var sc := rng.randf_range(0.85, 1.55)
 		var tree := Node3D.new()
 		tree.position = Vector3(tx, 0.0, tz)
@@ -877,10 +887,10 @@ func _build_opening_forest() -> void:
 				fol.material_override = mat_oak
 				tree.add_child(fol)
 
-	# Low-poly mossy boulders & forest bushes framing the clearing
-	for _j in 28:
+	# Low-poly mossy boulders & forest bushes framing the clearing (50 props!)
+	for _j in 50:
 		var bang := rng.randf_range(0.0, TAU)
-		var brad := rng.randf_range(3.6, 13.5)
+		var brad := rng.randf_range(3.4, 16.5)
 		var bx := cos(bang) * brad
 		var bz := sin(bang) * brad - 2.0
 		if absf(bx) < 2.2 and bz > -7.0 and bz < 2.4:
@@ -1595,10 +1605,10 @@ func _update_void_static_and_prompts(delta: float) -> void:
 	if _follow_light_lbl:
 		var lbl_a := 0.0
 		if _phase == Phase.FIREFLY_AWAKEN:
-			# Show "FOLLOW THE LIGHT" ONLY during the Forest -> Limbo glitch burst (4.65s..5.75s)!
-			if _phase_t >= 4.65:
-				var fi := clampf((_phase_t - 4.65) / 0.18, 0.0, 1.0)
-				var fo := 1.0 - clampf((_phase_t - 5.45) / 0.30, 0.0, 1.0)
+			# Show "FOLLOW THE LIGHT" ONLY during the Forest -> Limbo glitch burst (5.80s..6.90s)!
+			if _phase_t >= 5.80:
+				var fi := clampf((_phase_t - 5.80) / 0.18, 0.0, 1.0)
+				var fo := 1.0 - clampf((_phase_t - 6.60) / 0.30, 0.0, 1.0)
 				lbl_a = fi * fo
 				var jit0 := 3.5
 				_follow_light_lbl.offset_left = -360.0 + randf_range(-jit0, jit0)
@@ -1707,26 +1717,30 @@ func _process(delta: float) -> void:
 
 	match _phase:
 		Phase.FIREFLY_AWAKEN:
-			# 0.00 - 3.60s: Mouse-locked 4-direction look-around in the 360° Midnight Forest:
+			# 0.00 - 1.15s: Quiet stillness pause taking in the moonlit 360° forest before looking around!
+			if _phase_t < 1.15:
+				_yaw = 0.0
+				_pitch = -0.02
+			# 1.15 - 4.75s: Mouse-locked 4-direction look-around in the 360° Midnight Forest:
 			#   Left (+58 deg) -> Right (-62 deg) -> Behind (+168 deg) -> Back Forward (0 deg)!
-			if _phase_t < 0.85:
-				var u := clampf(_phase_t / 0.85, 0.0, 1.0)
+			elif _phase_t < 2.00:
+				var u := clampf((_phase_t - 1.15) / 0.85, 0.0, 1.0)
 				_yaw = lerpf(0.0, deg_to_rad(58.0), 1.0 - pow(1.0 - u, 2.2))
-				_pitch = lerpf(-0.04, 0.04, u)
-			elif _phase_t < 1.80:
-				var u := clampf((_phase_t - 0.85) / 0.95, 0.0, 1.0)
+				_pitch = lerpf(-0.02, 0.04, u)
+			elif _phase_t < 2.95:
+				var u := clampf((_phase_t - 2.00) / 0.95, 0.0, 1.0)
 				_yaw = lerpf(deg_to_rad(58.0), deg_to_rad(-62.0), u * u * (3.0 - 2.0 * u))
 				_pitch = lerpf(0.04, 0.02, u)
-			elif _phase_t < 2.85:
-				var u := clampf((_phase_t - 1.80) / 1.05, 0.0, 1.0)
+			elif _phase_t < 4.00:
+				var u := clampf((_phase_t - 2.95) / 1.05, 0.0, 1.0)
 				_yaw = lerp_angle(deg_to_rad(-62.0), deg_to_rad(168.0), u * u * (3.0 - 2.0 * u))
 				_pitch = lerpf(0.02, -0.02, u)
-			elif _phase_t < 3.60:
-				var u := clampf((_phase_t - 2.85) / 0.75, 0.0, 1.0)
+			elif _phase_t < 4.75:
+				var u := clampf((_phase_t - 4.00) / 0.75, 0.0, 1.0)
 				_yaw = lerp_angle(deg_to_rad(168.0), 0.0, 1.0 - pow(1.0 - u, 2.5))
 				_pitch = lerpf(-0.02, 0.0, u)
-			# 3.60 - 4.65s: Golden Light Orb pops right in front -> startled human stumbles 2 quick steps back!
-			elif _phase_t < 4.65:
+			# 4.75 - 5.80s: Golden Light Orb pops right in front -> startled human stumbles 2 quick steps back!
+			elif _phase_t < 5.80:
 				if not _opening_orb_shown:
 					_opening_orb_shown = true
 					if _wisp_root:
@@ -1734,14 +1748,14 @@ func _process(delta: float) -> void:
 						_wisp_root.position = Vector3(0.0, 1.45, -3.8)
 						_wisp_target = Vector3(0.0, 1.45, -3.8)
 					_play_wisp_beep(1.08)
-				var st_u := clampf((_phase_t - 3.60) / 0.72, 0.0, 1.0)
+				var st_u := clampf((_phase_t - 4.75) / 0.72, 0.0, 1.0)
 				var ease_back := 1.0 - pow(1.0 - st_u, 2.4)
 				if _player:
 					_player.position.z = lerpf(0.0, 1.65, ease_back)
-				if not _opening_step_snd_1 and _phase_t >= 3.74:
+				if not _opening_step_snd_1 and _phase_t >= 4.89:
 					_opening_step_snd_1 = true
 					_play_water_step(false)
-				if not _opening_step_snd_2 and _phase_t >= 4.04:
+				if not _opening_step_snd_2 and _phase_t >= 5.19:
 					_opening_step_snd_2 = true
 					_play_water_step(false)
 				_yaw = sin(_phase_t * 16.0) * (1.0 - st_u) * 0.04
@@ -1752,9 +1766,9 @@ func _process(delta: float) -> void:
 					var flinch := (1.0 - st_u) * 0.035
 					_fp_cam.h_offset = randf_range(-flinch, flinch)
 					_fp_cam.v_offset = randf_range(-flinch, flinch)
-			# 4.65 - 5.75s: 4-beat CRT glitch shatters the Midnight Forest into Surreal Monochrome Limbo + "FOLLOW THE LIGHT"!
-			elif _phase_t < 5.75:
-				var ostep := mini(int((_phase_t - 4.65) / 0.14), 4)
+			# 5.80 - 6.90s: 4-beat CRT glitch shatters the Midnight Forest into Surreal Monochrome Limbo + "FOLLOW THE LIGHT"!
+			elif _phase_t < 6.90:
+				var ostep := mini(int((_phase_t - 5.80) / 0.14), 4)
 				if ostep != _opening_flicker_step:
 					_opening_flicker_step = ostep
 					_snap_glitch_t = 0.14
