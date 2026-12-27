@@ -1572,7 +1572,6 @@ func _abort_cleanup_chore() -> void:
 	_cleanup_stage_elapsed = 0.0
 	_cleanup_stuck_timer = 0.0
 	_cleanup_target_node = null
-	_broom_seen_count = 0
 	_broom_seen_this_trip = false
 	_clear_broom_visual()
 	_set_carried_gas_visual(false)

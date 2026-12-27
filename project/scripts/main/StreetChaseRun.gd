@@ -733,7 +733,9 @@ func _enter_phase(next_phase: ChasePhase) -> void:
 				_center_shout_lbl.add_theme_color_override("font_color", Color(1.0, 0.16, 0.14, 1.0))
 				_center_shout_lbl.visible = true
 			if _hint_lbl:
-				_hint_lbl.text = "🏃 CHẠY NGAY!!  [W] + [Ctrl] Nước rút  •  [Space] Nhảy qua vật cản  •  TRÁNH LÀN XE!"
+				var am_h1 := get_node_or_null("/root/AudioManager")
+				var raw_h1 := "🏃 CHẠY NGAY!!  [W] + [Ctrl] Nước rút  •  [Space] Nhảy qua vật cản  •  TRÁNH LÀN XE!"
+				_hint_lbl.text = str(am_h1.call("format_prompt_text", raw_h1)) if (am_h1 and am_h1.has_method("format_prompt_text")) else raw_h1
 			if _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 				_mouse.camera_rig.add_trauma(0.55)
 			var am := get_node_or_null("/root/AudioManager")
@@ -757,7 +759,9 @@ func _enter_phase(next_phase: ChasePhase) -> void:
 			_obs_spawn_timer = 1.6
 		ChasePhase.ACTIVE_CHASE:
 			if _hint_lbl:
-				_hint_lbl.text = "🏃 ĐẦU BẾP ĐANG ĐUỔI SÁT LƯNG!!  [W/A/S/D] Chạy  •  [Ctrl] Nước rút  •  [Space] Nhảy  •  NÉ NGÔI SAO ĐỎ!"
+				var am_h2 := get_node_or_null("/root/AudioManager")
+				var raw_h2 := "🏃 ĐẦU BẾP ĐANG ĐUỔI SÁT LƯNG!!  [W/A/S/D] Chạy  •  [Ctrl] Nước rút  •  [Space] Nhảy  •  NÉ NGÔI SAO ĐỎ!"
+				_hint_lbl.text = str(am_h2.call("format_prompt_text", raw_h2)) if (am_h2 and am_h2.has_method("format_prompt_text")) else raw_h2
 		ChasePhase.VICTORY_OUTRO:
 			_outro_voice_fired = false
 			_mouse.velocity = Vector3.ZERO
@@ -917,7 +921,9 @@ func _physics_process(delta: float) -> void:
 		_mouse.treadmill_drift_z = lerpf(0.0, BASE_TREADMILL_DRIFT, ramp * ramp)
 		if _hint_lbl:
 			var left_s := maxi(ceili(GRACE_RUN_DURATION - _phase_t), 1)
-			_hint_lbl.text = "🏃 CHẠY ĐI!! (%ds chuẩn bị)  [W] + [Ctrl] Nước rút  •  [Space] Nhảy  •  TRÁNH LÀN XE!" % left_s
+			var am_h3 := get_node_or_null("/root/AudioManager")
+			var raw_h3 := "🏃 CHẠY ĐI!! (%ds chuẩn bị)  [W] + [Ctrl] Nước rút  •  [Space] Nhảy  •  TRÁNH LÀN XE!" % left_s
+			_hint_lbl.text = str(am_h3.call("format_prompt_text", raw_h3)) if (am_h3 and am_h3.has_method("format_prompt_text")) else raw_h3
 		if _phase_t >= GRACE_RUN_DURATION:
 			_enter_phase(ChasePhase.ACTIVE_CHASE)
 	else:
