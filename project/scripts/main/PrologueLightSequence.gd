@@ -23,7 +23,7 @@ const STATIC_SHADER: Shader = preload("res://shaders/limbo_void_static.gdshader"
 const INK_OUTLINE_SHADER: Shader = preload("res://shaders/ink_outline.gdshader")
 
 const ARENA_ORIGIN := Vector3(0.0, 0.0, -240.0)
-const STAND_EYE_Y: float = 1.60
+const STAND_EYE_Y: float = 1.38
 const CROUCH_EYE_Y: float = 0.84
 const WALK_SPEED: float = 4.8
 const SPRINT_SPEED: float = 7.6
@@ -94,6 +94,10 @@ var _reality_snapped: bool = false
 var _snap_glitch_t: float = 0.0
 var _opening_orb_shown: bool = false
 var _opening_forest_root: Node3D = null
+var _limbo_trees_root: Node3D = null
+var _limbo_trees: Array[Node3D] = []
+var _limbo_trees_vanished: int = 0
+var _limbo_glitch_count: int = 0
 var _opening_flicker_step: int = -1
 var _opening_step_snd_1: bool = false
 var _opening_step_snd_2: bool = false
@@ -127,6 +131,7 @@ var _car_root: Node3D = null
 var _car_wheels: Array[Node3D] = []
 var _car_x: float = 46.0
 var _car_vel: float = 34.0
+var _car_lane_z: float = -108.6
 const CAR_INIT_X: float = 46.0
 const CAR_INIT_VEL: float = 34.0
 const CAR_ACCEL: float = 18.0
@@ -150,6 +155,8 @@ var _horn_player: AudioStreamPlayer = null
 var _impact_player: AudioStreamPlayer = null
 var _water_step_players: Array[AudioStreamPlayer] = []
 var _water_land_player: AudioStreamPlayer = null
+var _jump_player: AudioStreamPlayer = null
+var _crate_push_player: AudioStreamPlayer = null
 var _ambient_bgm_player: AudioStreamPlayer = null
 var _static_player: AudioStreamPlayer = null
 var _heartbeat_player: AudioStreamPlayer = null
@@ -204,11 +211,19 @@ func start_prologue() -> void:
 	_opening_flicker_step = -1
 	_opening_step_snd_1 = false
 	_opening_step_snd_2 = false
+	_limbo_trees_vanished = 0
+	_limbo_glitch_count = 0
+	_car_lane_z = -108.6
 	_wisp_path_queue.clear()
 	# Opening: awaken surrounded 360° by the Midnight Cartoon-Noir Forest under Act 0's starry sky!
 	_set_surreal_glitch_state(false)
 	if _opening_forest_root:
 		_opening_forest_root.visible = true
+	if _limbo_trees_root:
+		_limbo_trees_root.visible = false
+	for lt in _limbo_trees:
+		if is_instance_valid(lt):
+			lt.visible = true
 	if _limbo_lamps_root:
 		_limbo_lamps_root.visible = false
 	if _reality_street_root:
@@ -324,9 +339,23 @@ func _build_audio_players() -> void:
 	_water_land_player = AudioStreamPlayer.new()
 	_water_land_player.name = "PrologueWaterLand"
 	_water_land_player.bus = &"SFX"
-	_water_land_player.volume_db = 0.0
-	_water_land_player.stream = _load_audio_safe("res://assets/audio/sfx/prologue_water_land.wav")
+	_water_land_player.volume_db = -1.0
+	_water_land_player.stream = _load_audio_safe("res://assets/audio/sfx/prologue_land.ogg")
 	add_child(_water_land_player)
+
+	_jump_player = AudioStreamPlayer.new()
+	_jump_player.name = "PrologueJumpPushOff"
+	_jump_player.bus = &"SFX"
+	_jump_player.volume_db = -5.5
+	_jump_player.stream = _load_audio_safe("res://assets/audio/sfx/prologue_jump.ogg")
+	add_child(_jump_player)
+
+	_crate_push_player = AudioStreamPlayer.new()
+	_crate_push_player.name = "PrologueCratePush"
+	_crate_push_player.bus = &"SFX"
+	_crate_push_player.volume_db = -1.5
+	_crate_push_player.stream = _load_audio_safe("res://assets/audio/sfx/prologue_crate_push.wav")
+	add_child(_crate_push_player)
 
 	_ambient_bgm_player = AudioStreamPlayer.new()
 	_ambient_bgm_player.name = "PrologueLimboAmbient"
@@ -789,6 +818,7 @@ func _build_limbo_water_world() -> void:
 	_push_box.add_child(bcol)
 
 	_build_opening_forest()
+	_build_limbo_trees()
 	_build_reality_street_overlay(iron_mat, lamp_glow)
 
 
@@ -908,6 +938,113 @@ func _build_opening_forest() -> void:
 		prop.rotation.y = rng.randf_range(0.0, TAU)
 		prop.material_override = mat_rock if rng.randf() < 0.45 else mat_bush
 		_opening_forest_root.add_child(prop)
+
+
+func _build_limbo_trees() -> void:
+	## Residual Midnight Forest trees scattered along both sides of the Limbo corridor (Z: -12..-96).
+	## Each time a Surreal Monochrome glitch fires, another batch of trees permanently vanishes!
+	_limbo_trees_root = Node3D.new()
+	_limbo_trees_root.name = "LimboResidualTrees"
+	_limbo_trees_root.visible = false
+	add_child(_limbo_trees_root)
+	_limbo_trees.clear()
+
+	var mat_pine_a := _make_dark_mat(Color(0.08, 0.17, 0.12), 0.88, 0.0)
+	mat_pine_a.next_pass = _outline_pass
+	var mat_pine_b := _make_dark_mat(Color(0.05, 0.12, 0.09), 0.90, 0.0)
+	mat_pine_b.next_pass = _outline_pass
+	var mat_oak := _make_dark_mat(Color(0.11, 0.19, 0.11), 0.86, 0.0)
+	mat_oak.next_pass = _outline_pass
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7331
+	for i in 42:
+		var side := -1.0 if (i % 2 == 0) else 1.0
+		var tz := lerpf(-12.0, -96.0, float(i) / 41.0) + rng.randf_range(-2.2, 2.2)
+		# Keep well clear of the central Limbo path, chasm, fence & wooden crate!
+		var tx := side * rng.randf_range(5.6, 17.5)
+		var base_y := 2.0 if tz <= -74.0 else 0.0
+		var sc := rng.randf_range(0.85, 1.48)
+
+		var tree := Node3D.new()
+		tree.position = Vector3(tx, base_y, tz)
+		tree.rotation.y = rng.randf_range(0.0, TAU)
+		tree.scale = Vector3.ONE * sc
+		_limbo_trees_root.add_child(tree)
+		_limbo_trees.append(tree)
+
+		var trunk := MeshInstance3D.new()
+		var tcm := CylinderMesh.new()
+		tcm.top_radius = 0.16
+		tcm.bottom_radius = 0.28
+		tcm.height = 2.6
+		tcm.radial_segments = 6
+		trunk.mesh = tcm
+		trunk.position = Vector3(0.0, 1.3, 0.0)
+		trunk.material_override = _fence_mat
+		tree.add_child(trunk)
+		_glitch_swap_meshes.append({"mesh": trunk, "normal": _fence_mat})
+
+		if rng.randf() < 0.72:
+			var pmat := mat_pine_a if rng.randf() < 0.5 else mat_pine_b
+			for tier in [
+				[2.3, 1.65, 2.5],
+				[3.7, 1.30, 2.2],
+				[5.0, 0.90, 1.9],
+			]:
+				var cone := MeshInstance3D.new()
+				var cm := CylinderMesh.new()
+				cm.top_radius = 0.03
+				cm.bottom_radius = float(tier[1])
+				cm.height = float(tier[2])
+				cm.radial_segments = 6
+				cone.mesh = cm
+				cone.position = Vector3(0.0, float(tier[0]), 0.0)
+				cone.rotation.y = rng.randf_range(0.0, 0.6)
+				cone.material_override = pmat
+				tree.add_child(cone)
+				_glitch_swap_meshes.append({"mesh": cone, "normal": pmat})
+		else:
+			for cl in [
+				[Vector3(0.0, 3.4, 0.0), 1.35],
+				[Vector3(-0.75, 2.9, 0.4), 0.95],
+				[Vector3(0.75, 3.0, -0.35), 1.00],
+			]:
+				var fol := MeshInstance3D.new()
+				var sm := SphereMesh.new()
+				sm.radius = float(cl[1])
+				sm.height = float(cl[1]) * 1.7
+				sm.radial_segments = 7
+				sm.rings = 4
+				fol.mesh = sm
+				fol.position = cl[0] as Vector3
+				fol.material_override = mat_oak
+				tree.add_child(fol)
+				_glitch_swap_meshes.append({"mesh": fol, "normal": mat_oak})
+
+	# Deterministic Fisher-Yates shuffle so trees disappear organically across the horizon!
+	for i in range(_limbo_trees.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp := _limbo_trees[i]
+		_limbo_trees[i] = _limbo_trees[j]
+		_limbo_trees[j] = tmp
+
+
+func _vanish_limbo_trees_on_glitch() -> void:
+	if _limbo_trees.is_empty():
+		return
+	_limbo_glitch_count += 1
+	var prog := clampf(-_player.position.z / 96.0, 0.0, 1.0) if _player else 0.0
+	var ratio := clampf(prog * 0.88 + float(_limbo_glitch_count) * 0.09, 0.0, 0.98)
+	var target_vanished := mini(
+		_limbo_trees.size(),
+		maxi(_limbo_trees_vanished + randi_range(4, 7), int(round(float(_limbo_trees.size()) * ratio)))
+	)
+	for i in range(_limbo_trees_vanished, target_vanished):
+		var t := _limbo_trees[i]
+		if is_instance_valid(t):
+			t.visible = false
+	_limbo_trees_vanished = target_vanished
 
 
 func _build_reality_street_overlay(iron_mat: Material, lamp_glow: Material) -> void:
@@ -1215,7 +1352,7 @@ func _build_kinematic_sedan() -> void:
 	## (ZERO fake plastic cone meshes!). Automatically loads res://assets/models/car_sedan.glb if present.
 	_car_root = Node3D.new()
 	_car_root.name = "PrologueKinematicSedan"
-	_car_root.scale = Vector3.ONE * 1.42
+	_car_root.scale = Vector3.ONE * 1.92
 	_car_root.visible = false
 	add_child(_car_root)
 	_car_wheels.clear()
@@ -1233,8 +1370,11 @@ func _build_kinematic_sedan() -> void:
 		var mat_chassis := _make_dark_mat(Color(0.06, 0.065, 0.085), 0.28, 0.45)
 		mat_chassis.next_pass = _outline_pass
 		var mat_glass := _make_dark_mat(Color(0.02, 0.025, 0.04), 0.08, 0.80)
+		mat_glass.next_pass = _outline_pass
 		var mat_chrome := _make_dark_mat(Color(0.72, 0.75, 0.80), 0.16, 0.92)
+		mat_chrome.next_pass = _outline_pass
 		var mat_tire := _make_dark_mat(Color(0.02, 0.02, 0.025), 0.92, 0.0)
+		mat_tire.next_pass = _outline_pass
 
 		for part in [
 			[Vector3(0.0, 0.58, 0.0), Vector3(4.5, 0.62, 1.92), mat_chassis],
@@ -1401,11 +1541,10 @@ func _try_push_box_short_step() -> void:
 	if dx <= 1.30 and dz >= 0.40 and dz <= 2.15 and _player.position.y < 0.75:
 		_push_box_sliding = true
 		var next_z := maxf(_push_box.position.z - 1.35, -73.32)
-		var am := get_node_or_null("/root/AudioManager")
-		if am and am.has_method("play_sfx_2d"):
-			am.play_sfx_2d("heavy_drag", -3.5, randf_range(0.86, 0.98))
+		if DisplayServer.get_name() != "headless" and _crate_push_player and _crate_push_player.stream != null:
+			_crate_push_player.pitch_scale = randf_range(0.92, 1.04)
+			_crate_push_player.play()
 		_spawn_water_ripple(_push_box.position, 0.0, 2.5, 1.25)
-		_play_water_step(true)
 		var tw := create_tween()
 		tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tw.tween_property(_push_box, "position:z", next_z, 0.30)
@@ -1587,6 +1726,7 @@ func _update_void_static_and_prompts(delta: float) -> void:
 			_limbo_glitch_cd -= delta
 			if _limbo_glitch_cd <= 0.0:
 				_set_surreal_glitch_state(true)
+				_vanish_limbo_trees_on_glitch()
 				_limbo_glitch_timer = randf_range(dur_min, dur_max)
 				_limbo_glitch_double = (randf() < lerpf(0.22, 0.68, glitch_prog)) and (_limbo_glitch_cd > -0.05)
 
@@ -1793,6 +1933,8 @@ func _process(delta: float) -> void:
 					_fp_cam.position.y = STAND_EYE_Y
 				if _opening_forest_root:
 					_opening_forest_root.visible = false
+				if _limbo_trees_root:
+					_limbo_trees_root.visible = true
 				_snap_glitch_t = 0.18
 				_set_surreal_glitch_state(false)
 				_phase = Phase.ZIGZAG_SHOW
@@ -1822,6 +1964,8 @@ func _process(delta: float) -> void:
 			# Beat 1 (0.00 - 0.60s): 6-beat rapid strobe across ALL 3 WORLDS
 			# (Surreal Monochrome <-> Real Parisian Street <-> Starry Limbo) -> locks onto Real Street!
 			if _phase_t < 0.60:
+				if _limbo_trees_root:
+					_limbo_trees_root.visible = false
 				var fstep := mini(int(_phase_t / 0.10), 5)
 				if fstep != _flicker_step_applied:
 					_flicker_step_applied = fstep
@@ -1872,7 +2016,7 @@ func _process(delta: float) -> void:
 				_car_vel = CAR_INIT_VEL
 				if _car_root:
 					_car_root.visible = true
-					_car_root.position = Vector3(_car_x, 2.01, -108.6)
+					_car_root.position = Vector3(_car_x, 2.01, _car_lane_z)
 				if _horn_player and DisplayServer.get_name() != "headless" and _horn_player.stream != null:
 					_horn_player.pitch_scale = 1.0
 					_horn_player.play()
@@ -1899,7 +2043,7 @@ func _process(delta: float) -> void:
 				_car_x -= _car_vel * delta
 				if _car_root:
 					var susp_bob := sin(_phase_t * 36.0) * 0.028
-					_car_root.position = Vector3(_car_x, 2.01 + susp_bob, -108.6)
+					_car_root.position = Vector3(_car_x, 2.01 + susp_bob, _car_lane_z)
 				var wheel_spin := (_car_vel / 0.36) * delta
 				for w in _car_wheels:
 					if is_instance_valid(w):
@@ -1913,7 +2057,7 @@ func _process(delta: float) -> void:
 				if _flash_rect:
 					_flash_rect.color.a = clampf((proximity - 0.72) / 0.26, 0.0, 0.94)
 
-				if _car_x <= 3.15:
+				if _car_x <= 4.35:
 					_car_impact_fired = true
 					if _fp_cam:
 						_fp_cam.h_offset = 0.0
@@ -1995,6 +2139,9 @@ func _physics_process(delta: float) -> void:
 		_player.velocity.y = 0.0
 		if Input.is_physical_key_pressed(KEY_SPACE) or (InputMap.has_action("jump") and Input.is_action_pressed("jump")):
 			_player.velocity.y = JUMP_VEL
+			if DisplayServer.get_name() != "headless" and _jump_player and _jump_player.stream != null:
+				_jump_player.pitch_scale = randf_range(0.94, 1.08)
+				_jump_player.play()
 
 	_player.move_and_slide()
 
@@ -2008,7 +2155,7 @@ func _physics_process(delta: float) -> void:
 		_land_dip = 0.14
 		if on_water:
 			_spawn_water_ripple(_player.position, water_y, 2.7, 1.40)
-			_play_water_step(true)
+		_play_water_step(true)
 	elif on_floor_now and horiz_spd > 0.6:
 		_bob_phase += delta * (10.5 if want_sprint else 7.2)
 		if on_water and _ripple_step_cd <= 0.0:
@@ -2106,6 +2253,7 @@ func _advance_tutorial_stages() -> void:
 	elif _stage == 5 and pz <= -108.5:
 		_stage = 6
 		_player.velocity = Vector3.ZERO
+		_car_lane_z = clampf(_player.position.z, -110.2, -107.6)
 		_crash_start_yaw = _yaw
 		_crash_start_pitch = _pitch
 		_phase = Phase.CAR_CRASH_TWIST
@@ -2146,6 +2294,7 @@ func _exit_tree() -> void:
 		_prev_env_res = null
 	for ap: AudioStreamPlayer in [
 		_beep_player, _horn_player, _impact_player, _water_land_player,
+		_jump_player, _crate_push_player,
 		_ambient_bgm_player, _static_player, _heartbeat_player,
 	]:
 		if ap and is_instance_valid(ap):
