@@ -173,6 +173,7 @@ func _add_visual_box(parent: Node3D, pos: Vector3, sz: Vector3, mat: Material, r
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
 
@@ -183,11 +184,13 @@ func _add_visual_cyl(parent: Node3D, pos: Vector3, r_top: float, r_bot: float, h
 	m.top_radius = r_top
 	m.bottom_radius = r_bot
 	m.height = h
-	m.radial_segments = 16
+	m.radial_segments = 12
+	m.rings = 1
 	mi.mesh = m
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
 
@@ -1120,22 +1123,15 @@ func _build_outdoor_trash_alley() -> void:
 			win_spot.position = Vector3(wx, lower_y + 0.12, -16.62)
 			win_spot.rotation_degrees = Vector3(-42.0, 180.0, 0.0)
 			win_spot.light_color = Color(1.0, 0.82, 0.48)
-			win_spot.light_energy = 3.2
-			win_spot.spot_range = 7.8
-			win_spot.spot_angle = 68.0
-			win_spot.spot_attenuation = 1.25
+			win_spot.light_energy = 3.8
+			win_spot.spot_range = 8.4
+			win_spot.spot_angle = 72.0
+			win_spot.spot_attenuation = 1.20
 			win_spot.shadow_enabled = false
+			win_spot.distance_fade_enabled = true
+			win_spot.distance_fade_begin = 11.0
+			win_spot.distance_fade_length = 4.5
 			alley.add_child(win_spot)
-	# Extra soft warm window spill right above the Barrel & Paint Can parkour ledges so every jump is crystal clear!
-	for spill_pos in [Vector3(-8.8, 2.15, -15.85), Vector3(-5.5, 2.25, -15.95), Vector3(-2.0, 2.35, -15.65)]:
-		var sp_light := OmniLight3D.new()
-		sp_light.position = spill_pos
-		sp_light.light_color = Color(1.0, 0.84, 0.52)
-		sp_light.light_energy = 1.35
-		sp_light.omni_range = 4.6
-		sp_light.omni_attenuation = 1.4
-		sp_light.shadow_enabled = false
-		alley.add_child(sp_light)
 
 	# West Dead-End Wall (X = -10.5) + Back Kitchen Service Stairs ("Cầu thang vào bếp")
 	_add_solid_box(alley, Vector3(-10.55, 2.5, -14.85), Vector3(0.35, 5.0, 4.7), mat_neighbor, Vector3.ZERO, true)
@@ -1431,6 +1427,10 @@ func _build_lighting_and_beams() -> void:
 		spot.spot_range = float(spec["range"]) + 1.5
 		spot.spot_angle = 65.0
 		spot.spot_attenuation = 1.20
+		spot.shadow_enabled = false
+		spot.distance_fade_enabled = true
+		spot.distance_fade_begin = 12.0
+		spot.distance_fade_length = 4.5
 		if zone == "dining":
 			spot.add_to_group("dining_hall_lights")
 			spot.visible = false
@@ -1453,9 +1453,12 @@ func _build_lighting_and_beams() -> void:
 		omni.position = fp
 		omni.light_color = Color(0.86, 0.91, 0.98) if fz == "cool_storage" else Color(1.0, 0.76, 0.34)
 		omni.light_energy = 1.25 if fz == "warm" else 1.05
-		omni.omni_range = 10.5
+		omni.omni_range = 9.5
 		omni.omni_attenuation = 1.35
 		omni.shadow_enabled = false
+		omni.distance_fade_enabled = true
+		omni.distance_fade_begin = 11.5
+		omni.distance_fade_length = 4.0
 		if fz == "dining":
 			omni.add_to_group("dining_hall_lights")
 			omni.visible = false

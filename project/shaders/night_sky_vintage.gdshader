@@ -30,14 +30,10 @@ float value_noise(vec2 p) {
 }
 
 float fbm(vec2 p) {
-	float v = 0.0;
-	float amp = 0.5;
-	for (int i = 0; i < 4; i++) {
-		v += amp * value_noise(p);
-		p *= 2.05;
-		amp *= 0.5;
-	}
-	return v;
+	// 2-octave fast FBM (2x lighter on laptop GPUs with virtually identical soft night clouds)
+	float v = 0.5 * value_noise(p);
+	v += 0.25 * value_noise(p * 2.05);
+	return v * 1.28;
 }
 
 float star_layer(vec2 uv, float density, float size_scale, float time_speed) {
@@ -92,7 +88,7 @@ void sky() {
 		float halo_wide = pow(max(m_dot, 0.0), 10.0) * 0.24;
 		float halo_tight = pow(max(m_dot, 0.0), 64.0) * 0.45;
 		float disc = smoothstep(0.9960, 0.9978, m_dot);
-		float crater = fbm(d.xz * 28.0) * 0.16;
+		float crater = disc > 0.001 ? fbm(d.xz * 28.0) * 0.16 : 0.0;
 		col += vec3(0.72, 0.82, 0.98) * halo_wide;
 		col += moon_color * halo_tight;
 		col = mix(col, moon_color * (1.28 - crater), disc);

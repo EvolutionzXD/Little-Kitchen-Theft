@@ -199,9 +199,12 @@ func _process(delta: float) -> void:
 	_hide_factor = lerpf(_hide_factor, target_hide, 1.0 - exp(-hide_darkness_speed * delta))
 	_blackout_factor = lerpf(_blackout_factor, target_blackout, 1.0 - exp(-blackout_transition_speed * delta))
 
-	if _hide_shader_mat:
-		_hide_shader_mat.set_shader_parameter("hide_amount", _hide_factor)
-		_hide_shader_mat.set_shader_parameter("blackout_amount", _blackout_factor)
+	if _hide_vignette_rect:
+		var show_vig := _hide_factor > 0.005 or _blackout_factor > 0.005
+		_hide_vignette_rect.visible = show_vig
+		if show_vig and _hide_shader_mat:
+			_hide_shader_mat.set_shader_parameter("hide_amount", _hide_factor)
+			_hide_shader_mat.set_shader_parameter("blackout_amount", _blackout_factor)
 
 	_apply_world_lighting()
 
@@ -227,7 +230,8 @@ func _apply_world_lighting() -> void:
 		l.light_energy = base_e * light_scale
 
 	if _mouse_night_light and is_instance_valid(_mouse_night_light):
-		# Warm amber night-vision ONLY during blackout (strictly 0.0 in lit kitchen)
+		# Warm amber night-vision ONLY during blackout (disabled completely when lit to save GPU shading!)
+		_mouse_night_light.visible = _blackout_factor > 0.01
 		_mouse_night_light.light_energy = 0.16 * _blackout_factor
 
 	if _mouse and is_instance_valid(_mouse) and _mouse.billboard_sprite and _mouse.billboard_sprite.has_method("set_environment_tint"):

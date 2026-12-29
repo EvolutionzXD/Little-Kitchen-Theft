@@ -161,11 +161,16 @@ func _build_visual() -> void:
 	_base_vis_y = _visual_root.position.y
 
 	# Subtle ghostly white-gold shimmer so observant players spot Memory Echoes even in Blackout!
+	# Tight distance_fade ensures zero GPU light cost from other rooms.
 	_glint_light = OmniLight3D.new()
 	_glint_light.position = Vector3(0.0, 0.22, 0.0)
 	_glint_light.light_color = Color(0.96, 0.95, 0.88)
 	_glint_light.light_energy = 0.36
 	_glint_light.omni_range = 1.45
+	_glint_light.shadow_enabled = false
+	_glint_light.distance_fade_enabled = true
+	_glint_light.distance_fade_begin = 3.5
+	_glint_light.distance_fade_length = 2.0
 	_glint_light.set_meta("keep_on_in_blackout", true)
 	add_child(_glint_light)
 

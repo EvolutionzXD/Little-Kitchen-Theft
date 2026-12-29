@@ -773,15 +773,19 @@ func _create_box_prop(parent: Node3D, label: String, pos: Vector3, sz: Vector3, 
 	return prop
 
 
+var _shared_outline_mat: ShaderMaterial = null
+
+
 func _attach_ink_outline(mat: StandardMaterial3D) -> void:
-	var sh := load("res://shaders/ink_outline.gdshader") as Shader
-	if sh == null:
-		return
-	var sm := ShaderMaterial.new()
-	sm.shader = sh
-	sm.set_shader_parameter("outline_color", Color(0.06, 0.04, 0.03, 1.0))
-	sm.set_shader_parameter("outline_width", 0.012)
-	mat.next_pass = sm
+	if _shared_outline_mat == null:
+		var sh := load("res://shaders/ink_outline.gdshader") as Shader
+		if sh == null:
+			return
+		_shared_outline_mat = ShaderMaterial.new()
+		_shared_outline_mat.shader = sh
+		_shared_outline_mat.set_shader_parameter("outline_color", Color(0.06, 0.04, 0.03, 1.0))
+		_shared_outline_mat.set_shader_parameter("outline_width", 0.012)
+	mat.next_pass = _shared_outline_mat
 
 
 func _create_cyl_prop(parent: Node3D, label: String, pos: Vector3, radius: float, height: float, col: Color, m: float) -> PushableProp:
@@ -1445,42 +1449,58 @@ func _build_royal_cheese_vault() -> void:
 		spoke.material_override = trim_mat
 		_vault_cage_bars.add_child(spoke)
 
-	# Glowing Royal Cheese Wedge inside the Safe!
+	# Glowing Low-Poly Royal Cheese Wedge inside the Safe (~100 verts vs 35,628-vert ZBrush sculpt!)
 	_vault_cheese = Node3D.new()
 	_vault_cheese.position = Vector3(0.0, 0.34, 0.0)
 	vault.add_child(_vault_cheese)
 
-	var cheese_gltf_path := "res://assets/models/cheese_wedge/scene.gltf"
-	var model_scene := load(cheese_gltf_path) as PackedScene if ResourceLoader.exists(cheese_gltf_path) else null
-	if model_scene != null:
-		var cheese_model := model_scene.instantiate() as Node3D
-		if cheese_model:
-			cheese_model.name = "CheeseWedgeModel"
-			cheese_model.scale = Vector3.ONE * 0.14
-			_vault_cheese.add_child(cheese_model)
-	else:
-		var cmat := StandardMaterial3D.new()
-		cmat.albedo_color = Color(1.0, 0.84, 0.22)
-		cmat.roughness = 0.35
-		cmat.emission_enabled = true
-		cmat.emission = Color(1.0, 0.72, 0.14)
-		cmat.emission_energy_multiplier = 1.1
+	var cmat := StandardMaterial3D.new()
+	cmat.albedo_color = Color(1.0, 0.85, 0.22)
+	cmat.roughness = 0.30
+	cmat.metallic = 0.14
+	cmat.emission_enabled = true
+	cmat.emission = Color(1.0, 0.72, 0.14)
+	cmat.emission_energy_multiplier = 1.25
 
-		var cheese_mi := MeshInstance3D.new()
-		var chm := CylinderMesh.new()
-		chm.top_radius = 0.18
-		chm.bottom_radius = 0.18
-		chm.height = 0.16
-		chm.radial_segments = 3
-		cheese_mi.mesh = chm
-		cheese_mi.material_override = cmat
-		_vault_cheese.add_child(cheese_mi)
+	var cheese_mi := MeshInstance3D.new()
+	cheese_mi.name = "CheeseWedgeModel"
+	var chm := CylinderMesh.new()
+	chm.top_radius = 0.18
+	chm.bottom_radius = 0.19
+	chm.height = 0.16
+	chm.radial_segments = 3
+	chm.rings = 1
+	cheese_mi.mesh = chm
+	cheese_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cheese_mi.material_override = cmat
+	_vault_cheese.add_child(cheese_mi)
+
+	var vhole_mat := StandardMaterial3D.new()
+	vhole_mat.albedo_color = Color(0.76, 0.48, 0.08)
+	vhole_mat.roughness = 0.62
+	for vho in [Vector3(0.04, 0.082, 0.025), Vector3(-0.048, 0.082, 0.032), Vector3(0.0, 0.082, -0.06)]:
+		var hmi := MeshInstance3D.new()
+		var hm := CylinderMesh.new()
+		hm.top_radius = 0.028
+		hm.bottom_radius = 0.028
+		hm.height = 0.01
+		hm.radial_segments = 6
+		hm.rings = 1
+		hmi.mesh = hm
+		hmi.position = vho
+		hmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		hmi.material_override = vhole_mat
+		_vault_cheese.add_child(hmi)
 
 	var vlight := OmniLight3D.new()
 	vlight.position = Vector3(0.0, 0.30, 0.0)
 	vlight.light_color = Color(1.0, 0.78, 0.24)
-	vlight.light_energy = 1.0
-	vlight.omni_range = 2.6
+	vlight.light_energy = 0.95
+	vlight.omni_range = 2.4
+	vlight.shadow_enabled = false
+	vlight.distance_fade_enabled = true
+	vlight.distance_fade_begin = 5.5
+	vlight.distance_fade_length = 2.5
 	vault.add_child(vlight)
 
 	_vault_mode_lbl = Label3D.new()

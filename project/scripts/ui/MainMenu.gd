@@ -305,8 +305,20 @@ func bind_orbit_backdrop(player_cam: Camera3D, chef_node: Node3D = null) -> void
 		_orbit_cam.name = "MainMenuKitchenCam"
 		_orbit_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		_orbit_cam.fov = 54.0
+		_orbit_cam.far = 20.0
 		_orbit_cam.current = false
 		add_child(_orbit_cam)
+
+
+func _apply_menu_fps_throttle(menu_open: bool) -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	var target_fps := 60
+	if am and am.has_method("get_cached_settings"):
+		target_fps = int((am.get_cached_settings() as Dictionary).get("max_fps", 60))
+	if menu_open:
+		Engine.max_fps = 30 if (target_fps == 0 or target_fps > 30) else target_fps
+	else:
+		Engine.max_fps = target_fps
 
 
 func open_menu() -> void:
@@ -332,12 +344,14 @@ func open_menu() -> void:
 		_orbit_cam.current = true
 	if _player_cam:
 		_player_cam.current = false
+	_apply_menu_fps_throttle(true)
 	if DisplayServer.get_name() != "headless":
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 
 func close_menu(resume_playing: bool = true) -> void:
 	visible = false
+	_apply_menu_fps_throttle(false)
 	if _chef_node and is_instance_valid(_chef_node):
 		_chef_node.visible = true
 	if _orbit_cam:

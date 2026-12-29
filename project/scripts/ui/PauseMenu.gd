@@ -54,10 +54,13 @@ var _mute_all_btn: CheckButton = null
 
 # GRAPHIC controls
 var _preset_opt: OptionButton = null
+var _fps_cap_opt: OptionButton = null
+var _render_scale_opt: OptionButton = null
 var _fullscreen_btn: CheckButton = null
 var _render_dist_slider: HSlider = null
 var _render_dist_val: Label = null
 var _meshes_btn: CheckButton = null
+var _outlines_btn: CheckButton = null
 var _shadows_btn: CheckButton = null
 var _glow_btn: CheckButton = null
 var _vsync_btn: CheckButton = null
@@ -86,15 +89,22 @@ var _quit_btn: Button = null
 
 # Cached runtime values
 var _voice_volume: float = 1.0
-var _graphics_preset: int = 2
-var _render_distance: float = 55.0
+var _graphics_preset: int = 1
+var _render_distance: float = 36.0
 var _detailed_meshes: bool = true
-var _shadows_enabled: bool = true
-var _glow_enabled: bool = true
+var _ink_outlines_enabled: bool = false
+var _shadows_enabled: bool = false
+var _glow_enabled: bool = false
 var _vsync_enabled: bool = true
+var _max_fps: int = 60
+var _render_scale: float = 0.85
 var _camera_fov: float = 82.0
 var _camera_shake: float = 1.0
 var _light_default_shadows: Dictionary = {}
+var _mat_default_next_pass: Dictionary = {}
+
+const FPS_CAP_CHOICES: Array[int] = [30, 60, 120, 0]
+const RENDER_SCALE_CHOICES: Array[float] = [0.70, 0.85, 1.0]
 
 
 func _cam_mode_to_ui_idx(cam_mode: int) -> int:
@@ -132,12 +142,15 @@ func apply_saved_settings(camera_rig: CameraRig) -> void:
 	var sens := clampf(float(cfg.get("mouse_sensitivity", 0.0025)), 0.001, 0.006)
 	var cam_mode := clampi(int(cfg.get("camera_mode", 4)), 0, 4)
 	_voice_volume = clampf(float(cfg.get("voice_volume", 1.0)), 0.0, 1.0)
-	_graphics_preset = clampi(int(cfg.get("graphics_preset", 2)), 0, 2)
-	_render_distance = clampf(float(cfg.get("render_distance", 55.0)), 15.0, 80.0)
+	_graphics_preset = clampi(int(cfg.get("graphics_preset", 1)), 0, 2)
+	_render_distance = clampf(float(cfg.get("render_distance", 36.0)), 15.0, 80.0)
 	_detailed_meshes = bool(cfg.get("detailed_meshes", true))
-	_shadows_enabled = bool(cfg.get("shadows", true))
-	_glow_enabled = bool(cfg.get("glow", true))
+	_ink_outlines_enabled = bool(cfg.get("ink_outlines", false))
+	_shadows_enabled = bool(cfg.get("shadows", false))
+	_glow_enabled = bool(cfg.get("glow", false))
 	_vsync_enabled = bool(cfg.get("vsync", true))
+	_max_fps = clampi(int(cfg.get("max_fps", 60)), 0, 240)
+	_render_scale = clampf(float(cfg.get("render_scale", 0.85)), 0.5, 1.0)
 	_camera_fov = clampf(float(cfg.get("camera_fov", 82.0)), 70.0, 100.0)
 	_camera_shake = clampf(float(cfg.get("camera_shake", 1.0)), 0.0, 1.0)
 
@@ -489,12 +502,32 @@ func _build_sound_page(parent: VBoxContainer) -> void:
 func _build_graphic_page(parent: VBoxContainer) -> void:
 	var page := _make_page("graphic", parent)
 
-	_preset_opt = _add_option_row(page, "Graphics Quality", ["Low (Fastest)", "Medium", "High (Default)"], "Chất lượng đồ họa")
-	_preset_opt.selected = 2
+	_preset_opt = _add_option_row(page, "Graphics Quality", ["Low (Fastest)", "Medium (Recommended)", "High"], "Chất lượng đồ họa")
+	_preset_opt.selected = 1
 	_preset_opt.item_selected.connect(func(idx: int):
 		if _syncing_ui: return
 		_play_click()
 		_apply_graphics_preset(idx)
+	)
+
+	_fps_cap_opt = _add_option_row(page, "FPS Limit", ["30 FPS", "60 FPS (Default)", "120 FPS", "Unlimited"], "Giới hạn FPS")
+	_fps_cap_opt.selected = 1
+	_fps_cap_opt.item_selected.connect(func(idx: int):
+		if _syncing_ui: return
+		_play_click()
+		_max_fps = FPS_CAP_CHOICES[clampi(idx, 0, FPS_CAP_CHOICES.size() - 1)]
+		_apply_graphics_to_world()
+		_save_current_settings()
+	)
+
+	_render_scale_opt = _add_option_row(page, "3D Render Scale", ["70% (Lightest)", "85% (Balanced)", "100% (Native)"], "Độ phân giải 3D")
+	_render_scale_opt.selected = 1
+	_render_scale_opt.item_selected.connect(func(idx: int):
+		if _syncing_ui: return
+		_play_click()
+		_render_scale = RENDER_SCALE_CHOICES[clampi(idx, 0, RENDER_SCALE_CHOICES.size() - 1)]
+		_apply_graphics_to_world()
+		_save_current_settings()
 	)
 
 	_fullscreen_btn = _add_toggle_row(page, "Fullscreen (Borderless)", true, "Toàn màn hình")
@@ -526,6 +559,15 @@ func _build_graphic_page(parent: VBoxContainer) -> void:
 		if _syncing_ui: return
 		_play_click()
 		_detailed_meshes = on
+		_apply_graphics_to_world()
+		_save_current_settings()
+	)
+
+	_outlines_btn = _add_toggle_row(page, "3D Ink Outlines (Heavier GPU)", false, "Viền mực 3D (Nặng GPU)")
+	_outlines_btn.toggled.connect(func(on: bool):
+		if _syncing_ui: return
+		_play_click()
+		_ink_outlines_enabled = on
 		_apply_graphics_to_world()
 		_save_current_settings()
 	)
@@ -807,29 +849,55 @@ func _apply_graphics_preset(preset_idx: int) -> void:
 	_graphics_preset = clampi(preset_idx, 0, 2)
 	match _graphics_preset:
 		0: # Low (Fastest)
-			_render_distance = 25.0
+			_render_distance = 24.0
 			_detailed_meshes = false
+			_ink_outlines_enabled = false
 			_shadows_enabled = false
 			_glow_enabled = false
-		1: # Medium
-			_render_distance = 40.0
+			_render_scale = 0.70
+			_max_fps = 60
+		1: # Medium (Recommended — light on laptop GPUs!)
+			_render_distance = 36.0
 			_detailed_meshes = true
+			_ink_outlines_enabled = false
 			_shadows_enabled = false
-			_glow_enabled = true
+			_glow_enabled = false
+			_render_scale = 0.85
+			_max_fps = 60
 		_: # High
 			_render_distance = 55.0
 			_detailed_meshes = true
+			_ink_outlines_enabled = true
 			_shadows_enabled = true
 			_glow_enabled = true
+			_render_scale = 1.0
+			_max_fps = 60
 	_syncing_ui = true
 	if _render_dist_slider: _render_dist_slider.set_value_no_signal(_render_distance)
 	if _render_dist_val: _render_dist_val.text = "%dm" % int(round(_render_distance))
 	if _meshes_btn: _meshes_btn.set_pressed_no_signal(_detailed_meshes)
+	if _outlines_btn: _outlines_btn.set_pressed_no_signal(_ink_outlines_enabled)
 	if _shadows_btn: _shadows_btn.set_pressed_no_signal(_shadows_enabled)
 	if _glow_btn: _glow_btn.set_pressed_no_signal(_glow_enabled)
+	if _fps_cap_opt:
+		var fi := FPS_CAP_CHOICES.find(_max_fps)
+		_fps_cap_opt.selected = fi if fi >= 0 else 1
+	if _render_scale_opt:
+		_render_scale_opt.selected = _nearest_scale_idx(_render_scale)
 	_syncing_ui = false
 	_apply_graphics_to_world()
 	_save_current_settings()
+
+
+func _nearest_scale_idx(val: float) -> int:
+	var best_i := 1
+	var best_d := 999.0
+	for i in range(RENDER_SCALE_CHOICES.size()):
+		var d := absf(RENDER_SCALE_CHOICES[i] - val)
+		if d < best_d:
+			best_d = d
+			best_i = i
+	return best_i
 
 
 func _apply_graphics_to_world() -> void:
@@ -837,18 +905,43 @@ func _apply_graphics_to_world() -> void:
 	if tree == null or tree.root == null:
 		return
 
+	# 0. Apply FPS cap & 3D render scale (keep MainMenu throttled to <= 30 FPS when open!)
+	var main_menu_open := _main_menu != null and is_instance_valid(_main_menu) and _main_menu.visible
+	if main_menu_open:
+		Engine.max_fps = 30 if (_max_fps == 0 or _max_fps > 30) else _max_fps
+	else:
+		Engine.max_fps = _max_fps
+	if DisplayServer.get_name() != "headless" and get_viewport() != null:
+		get_viewport().scaling_3d_scale = _render_scale
+
 	# 1. Detailed 3D Meshes toggle (hides heavy KayKit decorative meshes while keeping colliders!)
 	for n in tree.get_nodes_in_group("optional_detail_mesh"):
 		if n is Node3D:
 			(n as Node3D).visible = _detailed_meshes
 
-	# 2. Walk scene for Camera3D (far), WorldEnvironment (glow & fog_depth_end), Light3D (shadows)
+	# 2. Walk scene for Camera3D (far), WorldEnvironment (glow & fog), Light3D (shadows/fade), and Ink Outline next_pass
 	_apply_graphics_recursive(tree.root)
+
+
+func _toggle_material_outline(mat: Material) -> void:
+	if mat == null:
+		return
+	var mid := mat.get_instance_id()
+	if not _mat_default_next_pass.has(mid):
+		if mat.next_pass != null:
+			_mat_default_next_pass[mid] = mat.next_pass
+		else:
+			return
+	mat.next_pass = _mat_default_next_pass[mid] if _ink_outlines_enabled else null
 
 
 func _apply_graphics_recursive(node: Node) -> void:
 	if node is Camera3D:
-		(node as Camera3D).far = maxf(_render_distance + 12.0, 28.0)
+		var cam := node as Camera3D
+		if cam.name == "MainMenuKitchenCam":
+			cam.far = minf(maxf(_render_distance + 6.0, 20.0), 22.0)
+		else:
+			cam.far = maxf(_render_distance + 10.0, 26.0)
 	elif node is WorldEnvironment:
 		var env := (node as WorldEnvironment).environment
 		if env:
@@ -861,6 +954,25 @@ func _apply_graphics_recursive(node: Node) -> void:
 		if not _light_default_shadows.has(lid):
 			_light_default_shadows[lid] = l.shadow_enabled
 		l.shadow_enabled = bool(_light_default_shadows[lid]) and _shadows_enabled
+		if (l is OmniLight3D or l is SpotLight3D) and not l.distance_fade_enabled:
+			l.distance_fade_enabled = true
+			l.distance_fade_begin = clampf(_render_distance * 0.35, 8.0, 16.0)
+			l.distance_fade_length = 4.0
+	elif node is CSGShape3D:
+		var csg := node as CSGShape3D
+		if "material" in csg:
+			var cm: Variant = csg.get("material")
+			if cm is Material:
+				_toggle_material_outline(cm as Material)
+	elif node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.material_override != null:
+			_toggle_material_outline(mi.material_override)
+		elif mi.mesh != null:
+			for s in range(mi.mesh.get_surface_count()):
+				var sm := mi.get_active_material(s)
+				if sm != null:
+					_toggle_material_outline(sm)
 	for child in node.get_children():
 		_apply_graphics_recursive(child)
 
@@ -1087,9 +1199,15 @@ func _refresh_all_ui_from_manager() -> void:
 	if _fullscreen_btn and am.has_method("is_fullscreen"):
 		_fullscreen_btn.set_pressed_no_signal(bool(am.is_fullscreen()))
 	if _preset_opt: _preset_opt.selected = _graphics_preset
+	if _fps_cap_opt:
+		var f_idx := FPS_CAP_CHOICES.find(_max_fps)
+		_fps_cap_opt.selected = f_idx if f_idx >= 0 else 1
+	if _render_scale_opt:
+		_render_scale_opt.selected = _nearest_scale_idx(_render_scale)
 	if _render_dist_slider: _render_dist_slider.set_value_no_signal(_render_distance)
 	if _render_dist_val: _render_dist_val.text = "%dm" % int(round(_render_distance))
 	if _meshes_btn: _meshes_btn.set_pressed_no_signal(_detailed_meshes)
+	if _outlines_btn: _outlines_btn.set_pressed_no_signal(_ink_outlines_enabled)
 	if _shadows_btn: _shadows_btn.set_pressed_no_signal(_shadows_enabled)
 	if _glow_btn: _glow_btn.set_pressed_no_signal(_glow_enabled)
 	if _vsync_btn: _vsync_btn.set_pressed_no_signal(_vsync_enabled)
@@ -1119,9 +1237,12 @@ func _save_current_settings() -> void:
 		"graphics_preset": _graphics_preset,
 		"render_distance": _render_distance,
 		"detailed_meshes": _detailed_meshes,
+		"ink_outlines": _ink_outlines_enabled,
 		"shadows": _shadows_enabled,
 		"glow": _glow_enabled,
 		"vsync": _vsync_enabled,
+		"max_fps": _max_fps,
+		"render_scale": _render_scale,
 	})
 
 

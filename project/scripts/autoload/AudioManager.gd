@@ -243,6 +243,12 @@ func save_settings(controls_dict: Dictionary = {}) -> void:
 		cfg.set_value("graphics", "glow", bool(controls_dict["glow"]))
 	if controls_dict.has("vsync"):
 		cfg.set_value("graphics", "vsync", bool(controls_dict["vsync"]))
+	if controls_dict.has("max_fps"):
+		cfg.set_value("graphics", "max_fps", clampi(int(controls_dict["max_fps"]), 0, 240))
+	if controls_dict.has("render_scale"):
+		cfg.set_value("graphics", "render_scale", clampf(float(controls_dict["render_scale"]), 0.5, 1.0))
+	if controls_dict.has("ink_outlines"):
+		cfg.set_value("graphics", "ink_outlines", bool(controls_dict["ink_outlines"]))
 	if controls_dict.has("language"):
 		var lang_v := str(controls_dict["language"]).to_lower()
 		_language = "en" if lang_v == "en" else "vi"
@@ -283,6 +289,12 @@ func load_settings() -> Dictionary:
 		if cfg.has_section_key("general", "language"):
 			var lv := str(cfg.get_value("general", "language", "vi")).to_lower()
 			_language = "en" if lv == "en" else "vi"
+	# Always enforce FPS cap & 3D render scale from startup so laptop GPUs never saturate at 99%!
+	var boot_fps := int(cfg.get_value("graphics", "max_fps", 60)) if err == OK else 60
+	Engine.max_fps = clampi(boot_fps, 0, 240)
+	if DisplayServer.get_name() != "headless" and get_viewport() != null:
+		var boot_scale := clampf(float(cfg.get_value("graphics", "render_scale", 0.85)) if err == OK else 0.85, 0.5, 1.0)
+		get_viewport().scaling_3d_scale = boot_scale
 	var loaded_kb: Dictionary = DEFAULT_KEYBINDINGS.duplicate(true)
 	if err == OK and cfg.has_section("keybindings"):
 		for act in KEYBIND_ACTIONS:
@@ -502,11 +514,14 @@ func _read_cfg_dict(cfg: ConfigFile) -> Dictionary:
 		"camera_fov": float(cfg.get_value("controls", "camera_fov", 82.0)),
 		"camera_shake": float(cfg.get_value("controls", "camera_shake", 1.0)),
 		"fullscreen": bool(cfg.get_value("display", "fullscreen", true)),
-		"graphics_preset": int(cfg.get_value("graphics", "preset", 2)),
-		"render_distance": float(cfg.get_value("graphics", "render_distance", 55.0)),
+		"graphics_preset": int(cfg.get_value("graphics", "preset", 1)),
+		"render_distance": float(cfg.get_value("graphics", "render_distance", 36.0)),
 		"detailed_meshes": bool(cfg.get_value("graphics", "detailed_meshes", true)),
-		"shadows": bool(cfg.get_value("graphics", "shadows", true)),
-		"glow": bool(cfg.get_value("graphics", "glow", true)),
+		"shadows": bool(cfg.get_value("graphics", "shadows", false)),
+		"glow": bool(cfg.get_value("graphics", "glow", false)),
+		"ink_outlines": bool(cfg.get_value("graphics", "ink_outlines", false)),
+		"max_fps": int(cfg.get_value("graphics", "max_fps", 60)),
+		"render_scale": float(cfg.get_value("graphics", "render_scale", 0.85)),
 		"language": str(cfg.get_value("general", "language", _language)),
 		"vsync": bool(cfg.get_value("graphics", "vsync", true)),
 	}

@@ -23,6 +23,7 @@ var _mouse: MouseController = null
 var _showing_prompt: bool = false
 var _visual_root: Node3D = null
 var _glow_light: OmniLight3D = null
+var _cheese_mat: StandardMaterial3D = null
 var _bob_time: float = 0.0
 var _poison_proximity_timer: float = 0.0
 var _poison_revealed: bool = false
@@ -72,39 +73,45 @@ func _build_visuals() -> void:
 	_visual_root.name = "CheeseVisual"
 	add_child(_visual_root)
 
-	var model_scene := load(CHEESE_MODEL_PATH) as PackedScene if ResourceLoader.exists(CHEESE_MODEL_PATH) else null
-	if model_scene != null:
-		var model_inst := model_scene.instantiate() as Node3D
-		if model_inst:
-			model_inst.name = "CheeseWedgeModel"
-			model_inst.position = Vector3(0.0, 0.04, 0.0)
-			model_inst.scale = Vector3.ONE * 0.10
-			_visual_root.add_child(model_inst)
-	else:
-		var mi := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.10
-		cm.bottom_radius = 0.11
-		cm.height = 0.10
-		cm.radial_segments = 3
-		mi.mesh = cm
-		mi.position = Vector3(0.0, 0.05, 0.0)
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(1.0, 0.85, 0.22)
-		mat.emission_enabled = true
-		mat.emission = Color(1.0, 0.74, 0.16)
-		mat.emission_energy_multiplier = 1.0
-		mi.material_override = mat
-		_visual_root.add_child(mi)
+	# Stylized low-poly Swiss Cheese wedge (~84 vertices vs 35,628-vertex ZBrush GLTF = 99.7% lighter on GPU!)
+	var wedge := MeshInstance3D.new()
+	wedge.name = "CheeseWedgeModel"
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.135
+	cm.bottom_radius = 0.145
+	cm.height = 0.105
+	cm.radial_segments = 3
+	cm.rings = 1
+	wedge.mesh = cm
+	wedge.position = Vector3(0.0, 0.055, 0.0)
+	wedge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.84, 0.22)
+	mat.roughness = 0.42
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.72, 0.14)
+	mat.emission_energy_multiplier = 0.75
+	wedge.material_override = mat
+	_cheese_mat = mat
+	_visual_root.add_child(wedge)
 
-	var glow := OmniLight3D.new()
-	glow.position = Vector3(0.0, 0.16, 0.0)
-	glow.light_color = Color(1.0, 0.84, 0.28)
-	glow.light_energy = 0.45
-	glow.omni_range = 1.4
-	glow.set_meta("keep_on_in_blackout", true)
-	_visual_root.add_child(glow)
-	_glow_light = glow
+	# 3 cute recessed Swiss cheese holes (emissive amber-brown, zero dynamic OmniLight3D needed!)
+	var hole_mat := StandardMaterial3D.new()
+	hole_mat.albedo_color = Color(0.82, 0.56, 0.10)
+	hole_mat.roughness = 0.65
+	for h_off in [Vector3(0.03, 0.108, 0.02), Vector3(-0.04, 0.108, 0.03), Vector3(0.0, 0.108, -0.05)]:
+		var h_mi := MeshInstance3D.new()
+		var h_mesh := CylinderMesh.new()
+		h_mesh.top_radius = 0.022
+		h_mesh.bottom_radius = 0.022
+		h_mesh.height = 0.008
+		h_mesh.radial_segments = 6
+		h_mesh.rings = 1
+		h_mi.mesh = h_mesh
+		h_mi.position = h_off
+		h_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		h_mi.material_override = hole_mat
+		_visual_root.add_child(h_mi)
 
 
 func set_poisoned(enabled: bool) -> void:
@@ -112,6 +119,10 @@ func set_poisoned(enabled: bool) -> void:
 	_poison_proximity_timer = 0.0
 	_poison_revealed = false
 	_last_emitted_aura = -1.0
+	if _cheese_mat and not enabled:
+		_cheese_mat.albedo_color = Color(1.0, 0.84, 0.22)
+		_cheese_mat.emission = Color(1.0, 0.72, 0.14)
+		_cheese_mat.emission_energy_multiplier = 0.75
 	if _glow_light and not enabled:
 		_glow_light.light_color = Color(1.0, 0.84, 0.28)
 		_glow_light.light_energy = 0.45
@@ -124,6 +135,10 @@ func step_poison_proximity(delta: float, dist: float) -> void:
 		_poison_proximity_timer += delta
 		if _poison_proximity_timer >= poison_detect_delay:
 			_poison_revealed = true
+			if _cheese_mat:
+				_cheese_mat.albedo_color = Color(0.45, 0.92, 0.28)
+				_cheese_mat.emission = Color(0.28, 0.95, 0.22)
+				_cheese_mat.emission_energy_multiplier = 1.35
 			if _glow_light:
 				_glow_light.light_color = Color(0.28, 0.95, 0.22)
 				_glow_light.light_energy = 0.95
