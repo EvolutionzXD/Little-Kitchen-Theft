@@ -58,16 +58,24 @@ func _ready() -> void:
 			mouse_player.global_position.z
 		)
 	_setup_atmosphere_particles()
-	var is_compat := OS.has_feature("web") or RenderingServer.get_current_rendering_method() == "gl_compatibility"
-	if is_compat and kitchen_level:
-		# GL Compatibility / WebGL2 renders sky & fog in sRGB -> darken BEFORE AtmosphereDarknessController caches base values!
+	if OS.has_feature("web") and kitchen_level:
+		# WebGL2 renders sky & fog brighter in sRGB -> darken BEFORE AtmosphereDarknessController caches base values!
 		for we in kitchen_level.find_children("*", "WorldEnvironment", true, false):
 			if we is WorldEnvironment and (we as WorldEnvironment).environment != null:
 				var we_env := (we as WorldEnvironment).environment
-				we_env.background_energy_multiplier = 0.28
-				we_env.ambient_light_energy = minf(we_env.ambient_light_energy, 0.22)
-				we_env.fog_light_color = Color(0.015, 0.018, 0.026, 1.0)
-				we_env.tonemap_exposure = 0.88
+				we_env.background_energy_multiplier = 0.22
+				we_env.ambient_light_energy = minf(we_env.ambient_light_energy, 0.18)
+				we_env.fog_light_color = Color(0.012, 0.015, 0.024, 1.0)
+				we_env.tonemap_exposure = 0.85
+	elif RenderingServer.get_current_rendering_method() == "gl_compatibility" and kitchen_level:
+		# Desktop GL Compatibility: preserve rich night sky & balanced ambient fill so alley walls aren't pitch black!
+		for we in kitchen_level.find_children("*", "WorldEnvironment", true, false):
+			if we is WorldEnvironment and (we as WorldEnvironment).environment != null:
+				var we_env := (we as WorldEnvironment).environment
+				we_env.background_energy_multiplier = 0.90
+				we_env.ambient_light_energy = maxf(we_env.ambient_light_energy, 0.36)
+				we_env.fog_light_color = Color(0.04, 0.048, 0.075, 1.0)
+				we_env.tonemap_exposure = 1.0
 	_setup_darkness_controller()
 	_setup_puzzle_system()
 	_setup_alley_intro()

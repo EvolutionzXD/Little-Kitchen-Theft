@@ -62,8 +62,9 @@ void sky() {
 		col = mix(horizon_color, mid_sky_color, t1);
 		col = mix(col, zenith_color, t2);
 
-		// Subtle luminous Milky Way / atmospheric starlight band
-		float band = exp(-pow((d.x * 0.72 + d.z * 0.68 - 0.12) * 3.2, 2.0)) * smoothstep(0.10, 0.50, y);
+		// Subtle luminous Milky Way / atmospheric starlight band (avoid pow(negative, 2.0) NaN in OpenGL!)
+		float band_d = (d.x * 0.72 + d.z * 0.68 - 0.12) * 3.2;
+		float band = exp(-(band_d * band_d)) * smoothstep(0.10, 0.50, y);
 		col += vec3(0.045, 0.062, 0.115) * band;
 
 		// Soft drifting night clouds (FBM)
@@ -82,11 +83,11 @@ void sky() {
 		col += vec3(0.82, 0.90, 1.0) * s2 * 0.90 * fade;
 		col += vec3(0.95, 0.88, 0.72) * s3 * 0.55 * fade;
 
-		// Bright luminous full moon with soft silvery-blue halo & subtle craters
+		// Bright luminous full moon with soft silvery-blue halo & subtle craters (guard pow base > 0 for OpenGL!)
 		vec3 mdir = normalize(moon_dir);
-		float m_dot = dot(d, mdir);
-		float halo_wide = pow(max(m_dot, 0.0), 10.0) * 0.24;
-		float halo_tight = pow(max(m_dot, 0.0), 64.0) * 0.45;
+		float m_dot = max(dot(d, mdir), 0.0001);
+		float halo_wide = pow(m_dot, 10.0) * 0.24;
+		float halo_tight = pow(m_dot, 64.0) * 0.45;
 		float disc = smoothstep(0.9960, 0.9978, m_dot);
 		float crater = disc > 0.001 ? fbm(d.xz * 28.0) * 0.16 : 0.0;
 		col += vec3(0.72, 0.82, 0.98) * halo_wide;
@@ -96,5 +97,5 @@ void sky() {
 		col = mix(horizon_color, ground_color, smoothstep(0.0, -0.35, y));
 	}
 
-	COLOR = col;
+	COLOR = clamp(col, vec3(0.0), vec3(1.5));
 }
