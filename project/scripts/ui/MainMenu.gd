@@ -124,10 +124,10 @@ func _build_clean_right_menu() -> void:
 	# Sleek Right-Side Menu Column (Hello-Neighbor minimalist style!)
 	var vbox := VBoxContainer.new()
 	vbox.name = "RightMenuVBox"
-	vbox.anchor_left = 0.62
+	vbox.anchor_left = 0.56
 	vbox.anchor_right = 0.96
-	vbox.anchor_top = 0.18
-	vbox.anchor_bottom = 0.84
+	vbox.anchor_top = 0.14
+	vbox.anchor_bottom = 0.88
 	vbox.offset_left = 0.0
 	vbox.offset_right = 0.0
 	vbox.offset_top = 0.0
@@ -149,7 +149,7 @@ func _build_clean_right_menu() -> void:
 	if logo_tex != null:
 		_logo_holder = Control.new()
 		_logo_holder.name = "GameTitleLogoHolder"
-		_logo_holder.custom_minimum_size = Vector2(400, 174)
+		_logo_holder.custom_minimum_size = Vector2(510, 224)
 		_logo_holder.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		_logo_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		title_block.add_child(_logo_holder)
@@ -159,8 +159,8 @@ func _build_clean_right_menu() -> void:
 		_logo_shadow.texture = logo_tex
 		_logo_shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_logo_shadow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-		_logo_shadow.size = Vector2(394, 170)
-		_logo_shadow.position = Vector2(7.0, 9.0)
+		_logo_shadow.size = Vector2(500, 216)
+		_logo_shadow.position = Vector2(8.0, 10.0)
 		_logo_shadow.modulate = Color(0.02, 0.015, 0.01, 0.72)
 		_logo_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_logo_holder.add_child(_logo_shadow)
@@ -170,7 +170,7 @@ func _build_clean_right_menu() -> void:
 		_logo_rect.texture = logo_tex
 		_logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-		_logo_rect.size = Vector2(394, 170)
+		_logo_rect.size = Vector2(500, 216)
 		_logo_rect.position = Vector2.ZERO
 		_logo_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_logo_holder.add_child(_logo_rect)
@@ -180,7 +180,7 @@ func _build_clean_right_menu() -> void:
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		if _display_font:
 			title.add_theme_font_override("font", _display_font)
-		title.add_theme_font_size_override("font_size", 40)
+		title.add_theme_font_size_override("font_size", 48)
 		title.add_theme_color_override("font_color", Color(0.98, 0.94, 0.84, 1.0))
 		title.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.01, 0.95))
 		title.add_theme_constant_override("outline_size", 8)
@@ -189,10 +189,10 @@ func _build_clean_right_menu() -> void:
 	# Tight brass-accented "MAD KITCHEN" subtitle row right underneath the logo!
 	var sub_row := HBoxContainer.new()
 	sub_row.name = "SubtitleRow"
-	sub_row.custom_minimum_size = Vector2(394, 24)
+	sub_row.custom_minimum_size = Vector2(500, 26)
 	sub_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	sub_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	sub_row.add_theme_constant_override("separation", 12)
+	sub_row.add_theme_constant_override("separation", 14)
 	title_block.add_child(sub_row)
 
 	for side_i in 2:
@@ -202,7 +202,7 @@ func _build_clean_right_menu() -> void:
 			subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			if _display_font:
 				subtitle.add_theme_font_override("font", _display_font)
-			subtitle.add_theme_font_size_override("font_size", 16)
+			subtitle.add_theme_font_size_override("font_size", 18)
 			subtitle.add_theme_color_override("font_color", Color(0.94, 0.74, 0.34, 0.95))
 			subtitle.add_theme_color_override("font_shadow_color", Color(0.02, 0.01, 0.0, 0.85))
 			subtitle.add_theme_constant_override("shadow_offset_y", 2)
@@ -386,12 +386,6 @@ func _process(delta: float) -> void:
 	if not visible or _orbit_cam == null:
 		return
 	_sway_time += delta
-	# Subtle alive floating breath on the Vector Logo + shadow depth offset
-	if _logo_rect and is_instance_valid(_logo_rect):
-		var float_y := sin(_sway_time * 1.45) * 3.0
-		_logo_rect.position.y = float_y
-		if _logo_shadow and is_instance_valid(_logo_shadow):
-			_logo_shadow.position.y = 9.0 + float_y * 0.65
 	# Frame the warm glowing Kitchen stove & copper cookware on the LEFT half of the screen!
 	# (No Chef posed cooking — just the atmospheric live 3D Kitchen hearth!)
 	var base_pos := Vector3(11.4, 2.05, 0.25)
