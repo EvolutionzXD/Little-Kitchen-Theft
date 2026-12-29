@@ -58,15 +58,16 @@ func _ready() -> void:
 			mouse_player.global_position.z
 		)
 	_setup_atmosphere_particles()
-	if OS.has_feature("web") and kitchen_level:
-		# WebGL2 (Compatibility) renders sky & fog in sRGB -> darken BEFORE AtmosphereDarknessController caches base values!
+	var is_compat := OS.has_feature("web") or RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	if is_compat and kitchen_level:
+		# GL Compatibility / WebGL2 renders sky & fog in sRGB -> darken BEFORE AtmosphereDarknessController caches base values!
 		for we in kitchen_level.find_children("*", "WorldEnvironment", true, false):
 			if we is WorldEnvironment and (we as WorldEnvironment).environment != null:
 				var we_env := (we as WorldEnvironment).environment
-				we_env.background_energy_multiplier = 0.22
-				we_env.ambient_light_energy = minf(we_env.ambient_light_energy, 0.18)
-				we_env.fog_light_color = Color(0.012, 0.015, 0.024, 1.0)
-				we_env.tonemap_exposure = 0.85
+				we_env.background_energy_multiplier = 0.28
+				we_env.ambient_light_energy = minf(we_env.ambient_light_energy, 0.22)
+				we_env.fog_light_color = Color(0.015, 0.018, 0.026, 1.0)
+				we_env.tonemap_exposure = 0.88
 	_setup_darkness_controller()
 	_setup_puzzle_system()
 	_setup_alley_intro()
@@ -1052,7 +1053,64 @@ func _on_chef_footstep(world_pos: Vector3, intensity: float) -> void:
 		mouse_player.camera_rig.add_trauma(trauma_add)
 
 
+var _cull_timer: float = 0.0
+var _cull_nodes_cached: bool = false
+var _cull_alley: Node3D = null
+var _cull_dining: Node3D = null
+var _cull_storage: Node3D = null
+var _cull_office_wc: Node3D = null
+var _cull_janitor: Node3D = null
+var _cull_expansion: Node3D = null
+
+
+func _update_zone_visibility_culling(delta: float) -> void:
+	if DisplayServer.get_name() == "headless" or kitchen_level == null or not kitchen_level.visible:
+		return
+	_cull_timer -= delta
+	if _cull_timer > 0.0:
+		return
+	_cull_timer = 0.25
+	if not _cull_nodes_cached:
+		_cull_nodes_cached = true
+		var map_b := kitchen_level.get_node_or_null("RestaurantMapBuilder")
+		if map_b:
+			_cull_alley = map_b.get_node_or_null("Outdoor_TrashAlley") as Node3D
+			_cull_dining = map_b.get_node_or_null("Room_FastFoodDining") as Node3D
+			_cull_storage = map_b.get_node_or_null("Room_Storage") as Node3D
+			_cull_office_wc = map_b.get_node_or_null("Room_StaffAndRestrooms") as Node3D
+			_cull_janitor = map_b.get_node_or_null("Room_JanitorCloset") as Node3D
+		_cull_expansion = kitchen_level.get_node_or_null("LevelExpansionBuilder") as Node3D
+
+	var menu_open := main_menu != null and is_instance_valid(main_menu) and main_menu.visible
+	if menu_open:
+		# MainMenu backdrop ONLY frames the Kitchen stove — hide all unseen wings & 213 alley meshes!
+		if _cull_alley: _cull_alley.visible = false
+		if _cull_dining: _cull_dining.visible = false
+		if _cull_storage: _cull_storage.visible = false
+		if _cull_office_wc: _cull_office_wc.visible = false
+		if _cull_janitor: _cull_janitor.visible = false
+		if _cull_expansion: _cull_expansion.visible = false
+		if _puzzle_system and is_instance_valid(_puzzle_system):
+			_puzzle_system.visible = false
+		return
+
+	if _cull_storage: _cull_storage.visible = true
+	if _cull_janitor: _cull_janitor.visible = true
+	if _cull_expansion: _cull_expansion.visible = true
+	if _puzzle_system and is_instance_valid(_puzzle_system):
+		_puzzle_system.visible = true
+
+	var in_alley := mouse_player != null and is_instance_valid(mouse_player) and mouse_player.global_position.z <= -12.0
+	if _cull_alley:
+		_cull_alley.visible = in_alley
+	if _cull_dining:
+		_cull_dining.visible = true
+	if _cull_office_wc:
+		_cull_office_wc.visible = not in_alley
+
+
 func _process(delta: float) -> void:
+	_update_zone_visibility_culling(delta)
 	_sync_act_audio()
 	var am := get_node_or_null("/root/AudioManager")
 	if am:

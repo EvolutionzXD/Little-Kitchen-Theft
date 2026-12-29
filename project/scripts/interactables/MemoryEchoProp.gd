@@ -160,19 +160,17 @@ func _build_visual() -> void:
 
 	_base_vis_y = _visual_root.position.y
 
-	# Subtle ghostly white-gold shimmer so observant players spot Memory Echoes even in Blackout!
-	# Tight distance_fade ensures zero GPU light cost from other rooms.
-	_glint_light = OmniLight3D.new()
-	_glint_light.position = Vector3(0.0, 0.22, 0.0)
-	_glint_light.light_color = Color(0.96, 0.95, 0.88)
-	_glint_light.light_energy = 0.36
-	_glint_light.omni_range = 1.45
-	_glint_light.shadow_enabled = false
-	_glint_light.distance_fade_enabled = true
-	_glint_light.distance_fade_begin = 3.5
-	_glint_light.distance_fade_length = 2.0
-	_glint_light.set_meta("keep_on_in_blackout", true)
-	add_child(_glint_light)
+	# Zero-light GPU optimization: Memory Echoes glow via emissive materials (visible even in Blackout without 4 extra OmniLight3Ds!)
+	for ch in _visual_root.get_children():
+		if ch is MeshInstance3D:
+			var mi := ch as MeshInstance3D
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if mi.material_override is StandardMaterial3D:
+				var sm := mi.material_override as StandardMaterial3D
+				sm.emission_enabled = true
+				if sm.emission_energy_multiplier < 0.35:
+					sm.emission = sm.albedo_color.lerp(Color(1.0, 0.96, 0.84), 0.35)
+					sm.emission_energy_multiplier = 0.55
 
 
 func _process(delta: float) -> void:

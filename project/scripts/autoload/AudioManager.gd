@@ -234,19 +234,20 @@ func save_settings(controls_dict: Dictionary = {}) -> void:
 	if controls_dict.has("graphics_preset"):
 		cfg.set_value("graphics", "preset", clampi(int(controls_dict["graphics_preset"]), 0, 2))
 	if controls_dict.has("render_distance"):
-		cfg.set_value("graphics", "render_distance", clampf(float(controls_dict["render_distance"]), 15.0, 80.0))
+		cfg.set_value("graphics", "render_distance", clampf(float(controls_dict["render_distance"]), 15.0, 32.0))
 	if controls_dict.has("detailed_meshes"):
 		cfg.set_value("graphics", "detailed_meshes", bool(controls_dict["detailed_meshes"]))
 	if controls_dict.has("shadows"):
-		cfg.set_value("graphics", "shadows", bool(controls_dict["shadows"]))
+		cfg.set_value("graphics", "shadows", false)
 	if controls_dict.has("glow"):
 		cfg.set_value("graphics", "glow", bool(controls_dict["glow"]))
 	if controls_dict.has("vsync"):
 		cfg.set_value("graphics", "vsync", bool(controls_dict["vsync"]))
 	if controls_dict.has("max_fps"):
-		cfg.set_value("graphics", "max_fps", clampi(int(controls_dict["max_fps"]), 0, 240))
+		var raw_fps := int(controls_dict["max_fps"])
+		cfg.set_value("graphics", "max_fps", clampi(raw_fps if raw_fps > 0 else 60, 24, 60))
 	if controls_dict.has("render_scale"):
-		cfg.set_value("graphics", "render_scale", clampf(float(controls_dict["render_scale"]), 0.5, 1.0))
+		cfg.set_value("graphics", "render_scale", clampf(float(controls_dict["render_scale"]), 0.55, 0.85))
 	if controls_dict.has("ink_outlines"):
 		cfg.set_value("graphics", "ink_outlines", bool(controls_dict["ink_outlines"]))
 	if controls_dict.has("language"):
@@ -289,11 +290,12 @@ func load_settings() -> Dictionary:
 		if cfg.has_section_key("general", "language"):
 			var lv := str(cfg.get_value("general", "language", "vi")).to_lower()
 			_language = "en" if lv == "en" else "vi"
-	# Always enforce FPS cap & 3D render scale from startup so laptop GPUs never saturate at 99%!
-	var boot_fps := int(cfg.get_value("graphics", "max_fps", 60)) if err == OK else 60
-	Engine.max_fps = clampi(boot_fps, 0, 240)
+	# Hard-enforced GPU ceiling from frame 1 (never uncapped FPS, max 60 FPS, max 0.85 3D render scale!)
+	var raw_boot_fps := int(cfg.get_value("graphics", "max_fps", 60)) if err == OK else 60
+	var boot_fps := clampi(raw_boot_fps if raw_boot_fps > 0 else 60, 24, 60)
+	Engine.max_fps = boot_fps
 	if DisplayServer.get_name() != "headless" and get_viewport() != null:
-		var boot_scale := clampf(float(cfg.get_value("graphics", "render_scale", 0.85)) if err == OK else 0.85, 0.5, 1.0)
+		var boot_scale := clampf(float(cfg.get_value("graphics", "render_scale", 0.75)) if err == OK else 0.75, 0.55, 0.85)
 		get_viewport().scaling_3d_scale = boot_scale
 	var loaded_kb: Dictionary = DEFAULT_KEYBINDINGS.duplicate(true)
 	if err == OK and cfg.has_section("keybindings"):
@@ -515,16 +517,31 @@ func _read_cfg_dict(cfg: ConfigFile) -> Dictionary:
 		"camera_shake": float(cfg.get_value("controls", "camera_shake", 1.0)),
 		"fullscreen": bool(cfg.get_value("display", "fullscreen", true)),
 		"graphics_preset": int(cfg.get_value("graphics", "preset", 1)),
-		"render_distance": float(cfg.get_value("graphics", "render_distance", 36.0)),
+		"render_distance": clampf(float(cfg.get_value("graphics", "render_distance", 26.0)), 15.0, 32.0),
 		"detailed_meshes": bool(cfg.get_value("graphics", "detailed_meshes", true)),
-		"shadows": bool(cfg.get_value("graphics", "shadows", false)),
+		"shadows": false,
 		"glow": bool(cfg.get_value("graphics", "glow", false)),
 		"ink_outlines": bool(cfg.get_value("graphics", "ink_outlines", false)),
-		"max_fps": int(cfg.get_value("graphics", "max_fps", 60)),
-		"render_scale": float(cfg.get_value("graphics", "render_scale", 0.85)),
+		"max_fps": clampi(int(cfg.get_value("graphics", "max_fps", 60)) if int(cfg.get_value("graphics", "max_fps", 60)) > 0 else 60, 24, 60),
+		"render_scale": clampf(float(cfg.get_value("graphics", "render_scale", 0.75)), 0.55, 0.85),
 		"language": str(cfg.get_value("general", "language", _language)),
 		"vsync": bool(cfg.get_value("graphics", "vsync", true)),
 	}
+
+
+var _saved_fps_before_unfocus: int = 60
+
+
+func _notification(what: int) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_saved_fps_before_unfocus = Engine.max_fps if Engine.max_fps > 0 else 60
+		# Drop GPU usage to near-zero while window is unfocused/alt-tabbed!
+		Engine.max_fps = 12
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		var target := clampi(_saved_fps_before_unfocus if _saved_fps_before_unfocus > 0 else 60, 24, 60)
+		Engine.max_fps = target
 
 
 func get_cached_settings() -> Dictionary:

@@ -87,24 +87,25 @@ var _resume_btn: Button = null
 var _main_btn: Button = null
 var _quit_btn: Button = null
 
-# Cached runtime values
+# Cached runtime values (strict hard-capped GPU defaults!)
 var _voice_volume: float = 1.0
 var _graphics_preset: int = 1
-var _render_distance: float = 36.0
+var _render_distance: float = 26.0
 var _detailed_meshes: bool = true
 var _ink_outlines_enabled: bool = false
 var _shadows_enabled: bool = false
 var _glow_enabled: bool = false
 var _vsync_enabled: bool = true
 var _max_fps: int = 60
-var _render_scale: float = 0.85
+var _render_scale: float = 0.75
 var _camera_fov: float = 82.0
 var _camera_shake: float = 1.0
 var _light_default_shadows: Dictionary = {}
 var _mat_default_next_pass: Dictionary = {}
 
-const FPS_CAP_CHOICES: Array[int] = [30, 60, 120, 0]
-const RENDER_SCALE_CHOICES: Array[float] = [0.70, 0.85, 1.0]
+# Hard-capped render limits (NEVER uncapped FPS, NEVER > 85% 3D scale!)
+const FPS_CAP_CHOICES: Array[int] = [30, 45, 60]
+const RENDER_SCALE_CHOICES: Array[float] = [0.60, 0.75, 0.85]
 
 
 func _cam_mode_to_ui_idx(cam_mode: int) -> int:
@@ -143,14 +144,15 @@ func apply_saved_settings(camera_rig: CameraRig) -> void:
 	var cam_mode := clampi(int(cfg.get("camera_mode", 4)), 0, 4)
 	_voice_volume = clampf(float(cfg.get("voice_volume", 1.0)), 0.0, 1.0)
 	_graphics_preset = clampi(int(cfg.get("graphics_preset", 1)), 0, 2)
-	_render_distance = clampf(float(cfg.get("render_distance", 36.0)), 15.0, 80.0)
+	_render_distance = clampf(float(cfg.get("render_distance", 26.0)), 15.0, 32.0)
 	_detailed_meshes = bool(cfg.get("detailed_meshes", true))
 	_ink_outlines_enabled = bool(cfg.get("ink_outlines", false))
-	_shadows_enabled = bool(cfg.get("shadows", false))
+	_shadows_enabled = false
 	_glow_enabled = bool(cfg.get("glow", false))
 	_vsync_enabled = bool(cfg.get("vsync", true))
-	_max_fps = clampi(int(cfg.get("max_fps", 60)), 0, 240)
-	_render_scale = clampf(float(cfg.get("render_scale", 0.85)), 0.5, 1.0)
+	var raw_fps := int(cfg.get("max_fps", 60))
+	_max_fps = clampi(raw_fps if raw_fps > 0 else 60, 24, 60)
+	_render_scale = clampf(float(cfg.get("render_scale", 0.75)), 0.55, 0.85)
 	_camera_fov = clampf(float(cfg.get("camera_fov", 82.0)), 70.0, 100.0)
 	_camera_shake = clampf(float(cfg.get("camera_shake", 1.0)), 0.0, 1.0)
 
@@ -229,6 +231,7 @@ func open_pause() -> void:
 	_refresh_all_ui_from_manager()
 	_apply_language_labels()
 	_switch_tab(_active_tab)
+	Engine.max_fps = mini(clampi(_max_fps, 24, 60), 24)
 	if DisplayServer.get_name() != "headless":
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
@@ -240,6 +243,7 @@ func open_settings_only() -> void:
 	_refresh_all_ui_from_manager()
 	_apply_language_labels()
 	_switch_tab("sound" if _active_tab == "menu" else _active_tab)
+	Engine.max_fps = mini(clampi(_max_fps, 24, 60), 24)
 	if DisplayServer.get_name() != "headless":
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
@@ -255,6 +259,7 @@ func close_pause() -> void:
 		is_settings_only = false
 		settings_closed_only.emit()
 		return
+	Engine.max_fps = clampi(_max_fps if _max_fps > 0 else 60, 24, 60)
 	if get_tree():
 		get_tree().paused = false
 	var gm := get_node_or_null("/root/GameManager")
@@ -334,15 +339,11 @@ func _unhandled_input(event: InputEvent) -> void:
 # MINIMALIST DARK FROSTED-BLUR UI BUILDER
 # ============================================================================
 func _build_minimalist_ui() -> void:
-	# 1. Fullscreen Frosted Dark Blur Backdrop
+	# 1. Zero-shader Dark Translucent Backdrop (eliminates heavy 9-tap fullscreen blur GPU pass!)
 	var backdrop := ColorRect.new()
 	backdrop.name = "FrostedBackdrop"
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	backdrop.color = Color(0.02, 0.024, 0.032, 0.84)
-	if DisplayServer.get_name() != "headless":
-		var smat := ShaderMaterial.new()
-		smat.shader = BLUR_SHADER
-		backdrop.material = smat
+	backdrop.color = Color(0.022, 0.025, 0.034, 0.90)
 	add_child(backdrop)
 
 	# 2. Centered Spacious Layout (NO heavy frame box — floating cleanly over blurred dark screen!)
@@ -510,8 +511,8 @@ func _build_graphic_page(parent: VBoxContainer) -> void:
 		_apply_graphics_preset(idx)
 	)
 
-	_fps_cap_opt = _add_option_row(page, "FPS Limit", ["30 FPS", "60 FPS (Default)", "120 FPS", "Unlimited"], "Giới hạn FPS")
-	_fps_cap_opt.selected = 1
+	_fps_cap_opt = _add_option_row(page, "FPS Limit (Max 60)", ["30 FPS (Eco)", "45 FPS", "60 FPS (Max)"], "Giới hạn FPS (Tối đa 60)")
+	_fps_cap_opt.selected = 2
 	_fps_cap_opt.item_selected.connect(func(idx: int):
 		if _syncing_ui: return
 		_play_click()
@@ -520,7 +521,7 @@ func _build_graphic_page(parent: VBoxContainer) -> void:
 		_save_current_settings()
 	)
 
-	_render_scale_opt = _add_option_row(page, "3D Render Scale", ["70% (Lightest)", "85% (Balanced)", "100% (Native)"], "Độ phân giải 3D")
+	_render_scale_opt = _add_option_row(page, "3D Render Scale (Max 85%)", ["60% (Ultra Light)", "75% (Default)", "85% (Max)"], "Độ phân giải 3D (Tối đa 85%)")
 	_render_scale_opt.selected = 1
 	_render_scale_opt.item_selected.connect(func(idx: int):
 		if _syncing_ui: return
@@ -542,10 +543,10 @@ func _build_graphic_page(parent: VBoxContainer) -> void:
 		_save_current_settings()
 	)
 
-	var rd_row := _add_slider_row(page, "Render Distance", 15.0, 80.0, 5.0, 55.0, "Tầm nhìn hiển thị")
+	var rd_row := _add_slider_row(page, "Render Distance (Max 32m)", 15.0, 32.0, 1.0, 26.0, "Tầm nhìn tối đa (≤ 32m)")
 	_render_dist_slider = rd_row["slider"]
 	_render_dist_val = rd_row["val"]
-	_render_dist_val.text = "55m"
+	_render_dist_val.text = "26m"
 	_render_dist_slider.value_changed.connect(func(v: float):
 		if _syncing_ui: return
 		_render_distance = v
@@ -848,29 +849,29 @@ func _build_menu_page(parent: VBoxContainer) -> void:
 func _apply_graphics_preset(preset_idx: int) -> void:
 	_graphics_preset = clampi(preset_idx, 0, 2)
 	match _graphics_preset:
-		0: # Low (Fastest)
-			_render_distance = 24.0
+		0: # Low (Ultra-Low GPU Eco)
+			_render_distance = 18.0
 			_detailed_meshes = false
 			_ink_outlines_enabled = false
 			_shadows_enabled = false
 			_glow_enabled = false
-			_render_scale = 0.70
-			_max_fps = 60
-		1: # Medium (Recommended — light on laptop GPUs!)
-			_render_distance = 36.0
+			_render_scale = 0.60
+			_max_fps = 30
+		1: # Medium (Recommended — hard-capped ultra-light GPU!)
+			_render_distance = 26.0
 			_detailed_meshes = true
 			_ink_outlines_enabled = false
 			_shadows_enabled = false
 			_glow_enabled = false
-			_render_scale = 0.85
+			_render_scale = 0.75
 			_max_fps = 60
-		_: # High
-			_render_distance = 55.0
+		_: # High (Capped at 60 FPS / 85% / 32m — no heavy shadows!)
+			_render_distance = 32.0
 			_detailed_meshes = true
-			_ink_outlines_enabled = true
-			_shadows_enabled = true
+			_ink_outlines_enabled = false
+			_shadows_enabled = false
 			_glow_enabled = true
-			_render_scale = 1.0
+			_render_scale = 0.85
 			_max_fps = 60
 	_syncing_ui = true
 	if _render_dist_slider: _render_dist_slider.set_value_no_signal(_render_distance)
@@ -880,13 +881,23 @@ func _apply_graphics_preset(preset_idx: int) -> void:
 	if _shadows_btn: _shadows_btn.set_pressed_no_signal(_shadows_enabled)
 	if _glow_btn: _glow_btn.set_pressed_no_signal(_glow_enabled)
 	if _fps_cap_opt:
-		var fi := FPS_CAP_CHOICES.find(_max_fps)
-		_fps_cap_opt.selected = fi if fi >= 0 else 1
+		_fps_cap_opt.selected = _nearest_fps_idx(_max_fps)
 	if _render_scale_opt:
 		_render_scale_opt.selected = _nearest_scale_idx(_render_scale)
 	_syncing_ui = false
 	_apply_graphics_to_world()
 	_save_current_settings()
+
+
+func _nearest_fps_idx(val: int) -> int:
+	var best_i := FPS_CAP_CHOICES.size() - 1
+	var best_d := 999
+	for i in range(FPS_CAP_CHOICES.size()):
+		var d := absi(FPS_CAP_CHOICES[i] - val)
+		if d < best_d:
+			best_d = d
+			best_i = i
+	return best_i
 
 
 func _nearest_scale_idx(val: float) -> int:
@@ -905,14 +916,15 @@ func _apply_graphics_to_world() -> void:
 	if tree == null or tree.root == null:
 		return
 
-	# 0. Apply FPS cap & 3D render scale (keep MainMenu throttled to <= 30 FPS when open!)
+	# 0. Enforce strict hard GPU ceilings (<= 60 FPS gameplay, <= 24 FPS in menus, <= 0.85 3D scale!)
 	var main_menu_open := _main_menu != null and is_instance_valid(_main_menu) and _main_menu.visible
-	if main_menu_open:
-		Engine.max_fps = 30 if (_max_fps == 0 or _max_fps > 30) else _max_fps
+	var clamped_fps := clampi(_max_fps if _max_fps > 0 else 60, 24, 60)
+	if main_menu_open or is_open:
+		Engine.max_fps = mini(clamped_fps, 24)
 	else:
-		Engine.max_fps = _max_fps
+		Engine.max_fps = clamped_fps
 	if DisplayServer.get_name() != "headless" and get_viewport() != null:
-		get_viewport().scaling_3d_scale = _render_scale
+		get_viewport().scaling_3d_scale = clampf(_render_scale, 0.55, 0.85)
 
 	# 1. Detailed 3D Meshes toggle (hides heavy KayKit decorative meshes while keeping colliders!)
 	for n in tree.get_nodes_in_group("optional_detail_mesh"):
@@ -1200,8 +1212,7 @@ func _refresh_all_ui_from_manager() -> void:
 		_fullscreen_btn.set_pressed_no_signal(bool(am.is_fullscreen()))
 	if _preset_opt: _preset_opt.selected = _graphics_preset
 	if _fps_cap_opt:
-		var f_idx := FPS_CAP_CHOICES.find(_max_fps)
-		_fps_cap_opt.selected = f_idx if f_idx >= 0 else 1
+		_fps_cap_opt.selected = _nearest_fps_idx(_max_fps)
 	if _render_scale_opt:
 		_render_scale_opt.selected = _nearest_scale_idx(_render_scale)
 	if _render_dist_slider: _render_dist_slider.set_value_no_signal(_render_distance)

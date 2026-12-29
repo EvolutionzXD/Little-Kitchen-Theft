@@ -134,9 +134,11 @@ func _make_tex_mat(res_path: String, col: Color, rough: float, metal: float, tri
 	var tex := _load_texture_safe(res_path)
 	if tex != null:
 		m.albedo_texture = tex
-		m.uv1_triplanar = true
-		m.uv1_world_triplanar = true
-		m.uv1_scale = Vector3(triplanar_scale, triplanar_scale, triplanar_scale)
+		# Avoid expensive 3-sample per-pixel triplanar projection on every wall/floor!
+		m.uv1_triplanar = false
+		m.uv1_world_triplanar = false
+		var uv_s := clampf(triplanar_scale * 3.0, 1.0, 4.0)
+		m.uv1_scale = Vector3(uv_s, uv_s, uv_s)
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return m
 
@@ -174,6 +176,8 @@ func _add_visual_box(parent: Node3D, pos: Vector3, sz: Vector3, mat: Material, r
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if maxf(sz.x, maxf(sz.y, sz.z)) <= 2.2:
+		mi.visibility_range_end = 18.0
 	parent.add_child(mi)
 	return mi
 
@@ -184,13 +188,15 @@ func _add_visual_cyl(parent: Node3D, pos: Vector3, r_top: float, r_bot: float, h
 	m.top_radius = r_top
 	m.bottom_radius = r_bot
 	m.height = h
-	m.radial_segments = 12
+	m.radial_segments = 10
 	m.rings = 1
 	mi.mesh = m
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if maxf(h, maxf(r_top, r_bot) * 2.0) <= 2.2:
+		mi.visibility_range_end = 18.0
 	parent.add_child(mi)
 	return mi
 
@@ -1423,14 +1429,14 @@ func _build_lighting_and_beams() -> void:
 		spot.position = Vector3(0.0, -0.08, 0.0)
 		spot.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 		spot.light_color = Color(0.86, 0.92, 1.0) if is_cool else Color(1.0, 0.72, 0.24)
-		spot.light_energy = float(spec["energy"]) * 1.25
+		spot.light_energy = float(spec["energy"]) * 1.40
 		spot.spot_range = float(spec["range"]) + 1.5
-		spot.spot_angle = 65.0
-		spot.spot_attenuation = 1.20
+		spot.spot_angle = 68.0
+		spot.spot_attenuation = 1.15
 		spot.shadow_enabled = false
 		spot.distance_fade_enabled = true
-		spot.distance_fade_begin = 12.0
-		spot.distance_fade_length = 4.5
+		spot.distance_fade_begin = 9.5
+		spot.distance_fade_length = 3.5
 		if zone == "dining":
 			spot.add_to_group("dining_hall_lights")
 			spot.visible = false
@@ -1439,26 +1445,24 @@ func _build_lighting_and_beams() -> void:
 			spot.visible = false
 		h.add_child(spot)
 
+	# Keep ONLY the 2 Dining fill lights (hidden until dining lights turn on); Kitchen/Storage/Office are lit cleanly by Spots!
 	var fill_lights := [
 		{ "pos": Vector3(-9.0, 3.2, -7.5), "zone": "dining" },
 		{ "pos": Vector3(-9.0, 3.2, 7.5),  "zone": "dining" },
-		{ "pos": Vector3(8.8, 3.2, -1.5),  "zone": "warm" },
-		{ "pos": Vector3(9.0, 3.2, -9.5),  "zone": "cool_storage" },
-		{ "pos": Vector3(11.8, 3.2, 9.0),  "zone": "warm" },
 	]
 	for fl in fill_lights:
 		var fp: Vector3 = fl["pos"]
 		var fz: String = str(fl["zone"])
 		var omni := OmniLight3D.new()
 		omni.position = fp
-		omni.light_color = Color(0.86, 0.91, 0.98) if fz == "cool_storage" else Color(1.0, 0.76, 0.34)
-		omni.light_energy = 1.25 if fz == "warm" else 1.05
-		omni.omni_range = 9.5
+		omni.light_color = Color(1.0, 0.76, 0.34)
+		omni.light_energy = 1.05
+		omni.omni_range = 8.5
 		omni.omni_attenuation = 1.35
 		omni.shadow_enabled = false
 		omni.distance_fade_enabled = true
-		omni.distance_fade_begin = 11.5
-		omni.distance_fade_length = 4.0
+		omni.distance_fade_begin = 9.0
+		omni.distance_fade_length = 3.0
 		if fz == "dining":
 			omni.add_to_group("dining_hall_lights")
 			omni.visible = false
