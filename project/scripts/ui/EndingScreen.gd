@@ -41,6 +41,7 @@ var _pending_banner_text: String = ""
 var _pending_dialogue_cue: String = ""
 var _pending_is_perfect: bool = false
 var _pending_is_good: bool = false
+var _pending_is_secret_lore: bool = false
 
 
 func _load_ui_tex_safe(res_path: String, fallback: Texture2D = null) -> Texture2D:
@@ -214,10 +215,14 @@ func _get_narrator() -> Node:
 	return get_tree().get_first_node_in_group("subconscious_voice")
 
 
-func _start_pre_ending_dialogue(is_perfect: bool, is_good: bool) -> void:
+func _start_pre_ending_dialogue(is_perfect: bool, is_good: bool, is_secret_lore: bool = false) -> void:
 	_pending_is_perfect = is_perfect
 	_pending_is_good = is_good
-	_pending_dialogue_cue = "ending_perfect_crime_intro" if is_perfect else "ending_act2_victory_intro"
+	_pending_is_secret_lore = is_secret_lore
+	if is_secret_lore:
+		_pending_dialogue_cue = "ending_secret_lore_intro"
+	else:
+		_pending_dialogue_cue = "ending_perfect_crime_intro" if is_perfect else "ending_act2_victory_intro"
 	_in_dialogue = true
 	_in_transition = true
 	_trans_elapsed = 0.0
@@ -245,7 +250,16 @@ func _begin_bespoke_transition() -> void:
 	var vp_size := get_viewport().get_visible_rect().size if get_viewport() else Vector2(1280, 720)
 	_trans_tween = create_tween()
 
-	if _pending_is_perfect:
+	if _pending_is_secret_lore:
+		# Ending 9 (Secret Lore): Surreal white-to-gold awakening flash echoing Prologue!
+		_play_ending_wav("res://assets/audio/sfx/ending_6_perfect.wav")
+		if _black_curtain:
+			_black_curtain.color = Color(0.96, 0.96, 0.98, 1.0)
+			_trans_tween.tween_property(_black_curtain, "color", Color(0.02, 0.02, 0.03, 1.0), 0.55)
+		_trans_tween.tween_property(_bg_art, "modulate:a", 1.0, 0.85)
+		_trans_tween.parallel().tween_property(_bg_tint, "modulate:a", 1.0, 0.85)
+		_trans_tween.tween_callback(_finish_transition_reveal)
+	elif _pending_is_perfect:
 		# Ending 6: Crime Scene Police Tape zips diagonally across screen!
 		_play_ending_wav("res://assets/audio/sfx/ending_6_perfect.wav")
 		if _tape_top and _tape_bot:
@@ -370,10 +384,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func show_ending(ending_id: String, stats: Dictionary) -> void:
 	visible = true
+	var is_secret_lore := ending_id == "SECRET_LORE_ENDING"
 	var is_perfect := ending_id == "PERFECT_CRIME"
 	var is_good := ending_id == "GOOD_ENDING"
 	if _bg_art:
-		if is_perfect:
+		if is_secret_lore:
+			_bg_art.texture = _load_ui_tex_safe("res://assets/textures/prologue_crayon_holding_hands.png", GOOD_ENDING_IMG)
+		elif is_perfect:
 			_bg_art.texture = _load_ui_tex_safe("res://assets/ui/ending_6_perfect_crime.jpg", GOOD_ENDING_IMG)
 		elif is_good:
 			_bg_art.texture = _load_ui_tex_safe("res://assets/ui/ending_good.jpg", GOOD_ENDING_IMG)
@@ -388,11 +405,19 @@ func show_ending(ending_id: String, stats: Dictionary) -> void:
 	if _ending_banner:
 		_ending_banner.visible = false
 
-	_pending_banner_text = "Ending 6: Perfect Crime" if is_perfect else ("Ending 3: Royal Thief" if is_good else "Ending 2: Empty Stomach")
+	if is_secret_lore:
+		_pending_banner_text = _tr_pair("Ending 9: Tiếng Nói Bên Trong (Secret Lore)", "Ending 9: The Voice Within (Secret Lore)")
+	elif is_perfect:
+		_pending_banner_text = "Ending 6: Perfect Crime"
+	elif is_good:
+		_pending_banner_text = "Ending 3: Royal Thief"
+	else:
+		_pending_banner_text = "Ending 2: Empty Stomach"
 
 	var food := int(stats.get("food_count", 0))
 	var quota := int(stats.get("good_ending_food_quota", 5))
 	var cheese_ok := bool(stats.get("royal_cheese_secured", false))
+	var memories := int(stats.get("memory_echoes_collected", 0))
 	var blackouts := int(stats.get("blackout_count", 0))
 	var grabs := int(stats.get("grab_count", 0))
 	var incidents := int(stats.get("incident_count", 0))
@@ -401,7 +426,10 @@ func show_ending(ending_id: String, stats: Dictionary) -> void:
 	var secs := int(time_sec) % 60
 
 	if title_label:
-		if is_perfect:
+		if is_secret_lore:
+			title_label.text = _tr_pair("✨ SECRET LORE ENDING: TIẾNG NÓI BÊN TRONG", "✨ SECRET LORE ENDING: THE VOICE WITHIN")
+			title_label.modulate = Color(0.95, 0.94, 0.80, 1.0)
+		elif is_perfect:
 			title_label.text = "🕵️ PERFECT CRIME ENDING: VỤ TRỘM KHÔNG DẤU VẾT!"
 			title_label.modulate = Color(0.75, 0.94, 1.0, 1.0)
 		elif is_good:
@@ -412,7 +440,12 @@ func show_ending(ending_id: String, stats: Dictionary) -> void:
 			title_label.modulate = Color(1.0, 0.58, 0.28, 1.0)
 
 	if subtitle_label:
-		if is_perfect:
+		if is_secret_lore:
+			subtitle_label.text = _tr_pair(
+				"Mọi mảnh ký ức đã ghép lại: giọng nói 'Bạn' chính là phần linh hồn con người còn sót lại sau đêm tai nạn phố Paris, dẫn đường cho thân xác mới tìm về sự tự do.",
+				"Every fragment clicked into place: the voice called 'You' was the last spark of your human soul after the Parisian crosswalk crash, guiding your new body home."
+			)
+		elif is_perfect:
 			subtitle_label.text = "Không một lần bị phát hiện từ đầu đến cuối! Két sắt trống trơn mà Công an cũng đành bó tay không tìm thấy bất kỳ dấu vết nào!"
 		elif is_good:
 			subtitle_label.text = "Bạn đã bảo toàn Phô Mai Hoàng Gia, gom đủ chỉ tiêu thức ăn và trốn thoát ngoạn mục!"
@@ -425,15 +458,15 @@ func show_ending(ending_id: String, stats: Dictionary) -> void:
 			subtitle_label.text = "Chuột thoát được ra ngoài nhưng %s. Hãy thử lại để đạt kết thúc hoàn hảo!" % (", ".join(missing_parts) if not missing_parts.is_empty() else "vẫn còn đói")
 
 	if stats_label:
-		stats_label.text = "Phô Mai Hoàng Gia: %s  |  Thức ăn: %d / %d\nSố lần cúp điện: %d  |  Số lần bị tóm: %d  |  Sự cố: %d\nThời gian hoàn thành: %02d:%02d" % [
-			"ĐÃ LẤY" if cheese_ok else "CHƯA CÓ", food, quota, blackouts, grabs, incidents, mins, secs
+		stats_label.text = "Ký ức: %d/4  |  Phô Mai Hoàng Gia: %s  |  Thức ăn: %d / %d\nSố lần cúp điện: %d  |  Số lần bị tóm: %d  |  Sự cố: %d\nThời gian hoàn thành: %02d:%02d" % [
+			memories, "ĐÃ LẤY" if cheese_ok else "CHƯA CÓ", food, quota, blackouts, grabs, incidents, mins, secs
 		]
 
 	if DisplayServer.get_name() != "headless":
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 	# Play Black-Screen Pre-Ending Dialogue -> Bespoke Cinematic Transition!
-	_start_pre_ending_dialogue(is_perfect, is_good)
+	_start_pre_ending_dialogue(is_perfect, is_good, is_secret_lore)
 
 
 func _on_restart_pressed() -> void:

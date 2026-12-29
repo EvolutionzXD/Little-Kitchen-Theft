@@ -370,6 +370,11 @@ func _on_game_escaped(ending_id: String, stats: Dictionary) -> void:
 	var grabs := int(stats.get("grab_count", 0))
 
 	# STEALTH REWARD: Never spotted from start to finish AND secured Royal Cheese -> Ending 6: Perfect Crime!
+	# Secret Lore Ending (4/4 Memory Echoes): stealth triggers immediately; spotted plays Act 2 -> Secret Lore Ending!
+	if ending_id == "SECRET_LORE_ENDING" and times_detected == 0 and grabs == 0:
+		if ending_screen:
+			ending_screen.show_ending("SECRET_LORE_ENDING", stats)
+		return
 	if times_detected == 0 and grabs == 0 and bool(stats.get("royal_cheese_secured", false)):
 		if ending_screen:
 			ending_screen.show_ending("PERFECT_CRIME", stats)
@@ -644,9 +649,14 @@ func _on_run_reset() -> void:
 			if is_instance_valid(item) and not item.is_in_group("carryable_keys") and not item.is_in_group("lighter_items") and item.has_method("respawn_at_origin"):
 				item.call("respawn_at_origin")
 		# Clean up dynamically spawned traps & bait foods left over from previous run!
+		# Keep persistent ambient sandbox traps (re-arm them cleanly instead of freeing).
 		for trap in get_tree().get_nodes_in_group("mouse_traps"):
 			if is_instance_valid(trap):
-				trap.queue_free()
+				if bool(trap.get("persist_across_runs")):
+					if trap.has_method("reset_trap"):
+						trap.call("reset_trap")
+				else:
+					trap.queue_free()
 		for bait in get_tree().get_nodes_in_group("bait_foods"):
 			if is_instance_valid(bait):
 				bait.queue_free()

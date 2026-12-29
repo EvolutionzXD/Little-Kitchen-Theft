@@ -2416,6 +2416,131 @@
           "voice_en": "\"That blasted mouse!!\""
         }
       ]
+    },
+    "memory_echo_1": {
+      "one_shot": true,
+      "priority": 7,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "\"Vụ tai nạn trên vạch sang đường phố Paris đêm qua\"... Chờ đã, đó chẳng phải là—",
+          "voice_en": "\"Midnight crosswalk accident on a Parisian street\"... Wait—wasn't that—",
+          "audio": "",
+          "duration": 4.2
+        }
+      ]
+    },
+    "memory_echo_2": {
+      "one_shot": true,
+      "priority": 7,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Nét vẽ sáp màu này... hai hình người nắm tay nhau. Sao mình lại thấy đau nhói thế này?",
+          "voice_en": "That crayon drawing... two stick figures holding hands. Why does my chest ache looking at it?",
+          "audio": "",
+          "duration": 4.4
+        }
+      ]
+    },
+    "memory_echo_3": {
+      "one_shot": true,
+      "priority": 7,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Chiếc khăn màu san hô... Giống hệt chiếc khăn đang quấn trên cổ chúng ta lúc này.",
+          "voice_en": "A little coral scarf... Just like the one wrapped around our neck right now.",
+          "audio": "",
+          "duration": 4.0
+        }
+      ]
+    },
+    "memory_echo_4": {
+      "one_shot": true,
+      "priority": 7,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Ánh đèn pha chói lòa... Tiếng còi xe ba hồi... Mình nhớ ra hết rồi.",
+          "voice_en": "Blinding headlights... Three frantic horn blasts... I remember everything now.",
+          "audio": "",
+          "duration": 4.2
+        }
+      ]
+    },
+    "memory_echo_complete": {
+      "one_shot": true,
+      "priority": 8,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Không còn nghi ngờ gì nữa. Giọng nói này... chính là phần con người còn sót lại của bạn sau đêm hôm đó.",
+          "voice_en": "There's no doubt left. This voice... is the last piece of who you were before that night.",
+          "audio": "",
+          "duration": 4.6
+        },
+        {
+          "speaker": "You",
+          "text": "Hãy thoát khỏi căn bếp này đi. Lần này, chúng ta sẽ sống tiếp thật trọn vẹn.",
+          "voice_en": "Let's get out of this kitchen. This time, we're going to keep living.",
+          "audio": "",
+          "duration": 4.0
+        }
+      ]
+    },
+    "ending_secret_lore_intro": {
+      "one_shot": false,
+      "priority": 10,
+      "lines": [
+        {
+          "speaker": "You",
+          "text": "Ánh sáng đêm đó không lấy đi tất cả... nó chỉ đưa chúng ta sang một cơ hội thứ hai.",
+          "voice_en": "That light on the street didn't take everything away... it gave us a second chance.",
+          "audio": "",
+          "duration": 4.2
+        },
+        {
+          "speaker": "You",
+          "text": "Dù mang hình hài một chú chuột nhỏ, ký ức của bạn chưa bao giờ biến mất.",
+          "voice_en": "Even in the body of a tiny mouse, who you are never truly vanished.",
+          "audio": "",
+          "duration": 4.0
+        },
+        {
+          "speaker": "You",
+          "text": "Tạm biệt căn bếp điên rồ này nhé... chúng ta về nhà thôi.",
+          "voice_en": "Goodbye, mad kitchen... let's go home.",
+          "audio": "",
+          "duration": 3.6
+        }
+      ]
+    },
+    "chef_adapt_timer": {
+      "one_shot": false,
+      "priority": 6,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "Lại cái đồng hồ chết tiệt này! Rút điện vứt luôn, đừng hòng lừa tao thêm lần nữa!",
+          "voice_en": "This blasted timer again! I'm unplugging it for good—won't fool me a third time!",
+          "audio": "",
+          "duration": 4.0
+        }
+      ]
+    },
+    "chef_adapt_hidecheck": {
+      "one_shot": false,
+      "priority": 6,
+      "lines": [
+        {
+          "speaker": "ĐẦU BẾP",
+          "text": "Không thể trùng hợp mãi thế được... Có thứ gì đó đang trốn quanh gầm tủ đây!",
+          "voice_en": "No way this keeps happening by accident... Something is hiding under these cabinets!",
+          "audio": "",
+          "duration": 4.0
+        }
+      ]
     }
   },
   "chef_mutters": {

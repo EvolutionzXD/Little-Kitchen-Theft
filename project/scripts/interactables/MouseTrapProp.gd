@@ -11,11 +11,15 @@ enum TrapState {
 
 signal trap_triggered_mouse(world_pos: Vector3)
 signal trap_disarmed_by_prop(world_pos: Vector3, prop_name: String)
+signal trap_lured_by_item(world_pos: Vector3)
 
 @export var snap_noise_radius: float = 22.0
 @export var snap_loudness: float = 3.0
+@export var lure_noise_radius: float = 16.5
+@export var lure_loudness: float = 3.2
 @export var mouse_hold_duration: float = 1.1
 @export var mouse_slow_duration: float = 2.5
+@export var persist_across_runs: bool = false
 
 var current_state: TrapState = TrapState.ARMED
 
@@ -41,6 +45,70 @@ func _ready() -> void:
 	_build_visuals()
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(_on_run_reset):
+		gm.run_reset.connect(_on_run_reset)
+
+
+func _on_run_reset() -> void:
+	if persist_across_runs:
+		reset_trap()
+
+
+func reset_trap() -> void:
+	current_state = TrapState.ARMED
+	if _spring_bar:
+		_spring_bar.rotation_degrees.x = -24.0
+	if _glint_light:
+		_glint_light.visible = true
+	if _warning_mat:
+		_warning_mat.emission_energy_multiplier = 1.6
+
+
+func _process(_delta: float) -> void:
+	if current_state != TrapState.ARMED or not is_inside_tree() or get_tree() == null:
+		return
+	# Emergent Stealth: Dropping/tossing ANY CarryableItem (Pebble, Paper, Banana Peel) onto the trap springs it loud ("TÁCH!") to lure Chef!
+	for item in get_tree().get_nodes_in_group("carryable_items"):
+		if not is_instance_valid(item) or not (item is Node3D):
+			continue
+		var st := int(item.get("carry_state"))
+		# Trigger when dropped/falling or landed on ground right over the trap (ignore carried/consumed items)
+		if st != 0 and st != 2:
+			continue
+		var n := item as Node3D
+		var d_xz := Vector2(n.global_position.x - global_position.x, n.global_position.z - global_position.z).length()
+		var dy := absf(n.global_position.y - global_position.y)
+		if d_xz <= 0.62 and dy <= 0.35:
+			trigger_lure_by_item(n)
+			return
+
+
+func trigger_lure_by_item(item: Node3D) -> bool:
+	if current_state != TrapState.ARMED:
+		return false
+	current_state = TrapState.SPRUNG
+	_apply_sprung_visuals()
+	if item != null and is_instance_valid(item) and item.has_method("consume_item"):
+		item.call("consume_item")
+
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("prop_crash", global_position, 18.0, 2.0, 0.05, 1.35)
+	var bus := get_node_or_null("/root/SoundEventBus")
+	if bus and bus.has_method("emit_sound"):
+		bus.emit_sound(global_position, lure_noise_radius, lure_loudness, "mouse_trap_lure_snap")
+
+	var hud := get_tree().get_first_node_in_group("hud") if (is_inside_tree() and get_tree() != null) else null
+	if hud and hud.has_method("show_notification"):
+		var msg: String = str(am.call("tr_pair",
+			"💥 TÁCH!! Bẫy chuột nổ to làm mồi nhử — Đầu bếp đang đi kiểm tra!",
+			"💥 SNAP!! Mousetrap sprung as a decoy — drawing the Chef over!"
+		)) if (am and am.has_method("tr_pair")) else "💥 TÁCH!! Bẫy chuột nổ to làm mồi nhử!"
+		hud.call("show_notification", msg, 3.2)
+
+	trap_lured_by_item.emit(global_position)
+	return true
 
 
 func _build_visuals() -> void:

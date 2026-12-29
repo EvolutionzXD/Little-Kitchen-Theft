@@ -420,6 +420,11 @@ func _on_game_run_reset() -> void:
 	_cleanup_target_node = null
 	_broom_seen_count = 0
 	_broom_seen_this_trip = false
+	_adaptive_timer_lures = 0
+	_adaptive_mess_lures = 0
+	_adaptive_last_timer_ref = null
+	_adaptive_timer_cooldown = 0.0
+	_adaptive_last_mess_pos = Vector3.ZERO
 	if _vomit_sprite and is_instance_valid(_vomit_sprite):
 		_vomit_sprite.visible = false
 	if _broom_sprite and is_instance_valid(_broom_sprite):
@@ -1126,6 +1131,11 @@ func _ensure_broom_sprite() -> void:
 
 var _broom_seen_count: int = 0
 var _broom_seen_this_trip: bool = false
+var _adaptive_timer_lures: int = 0
+var _adaptive_mess_lures: int = 0
+var _adaptive_last_timer_ref: Node3D = null
+var _adaptive_timer_cooldown: float = 0.0
+var _adaptive_last_mess_pos: Vector3 = Vector3.ZERO
 
 
 func _check_mouse_spotted_broom() -> void:
@@ -1325,6 +1335,8 @@ func _update_mess_cleanup(delta: float) -> bool:
 				if d <= 5.5:
 					p.set("chef_noticed", true)
 					add_annoyance_delta(1.2, "Thấy chậu cây vỡ")
+					_adaptive_mess_lures += 1
+					_adaptive_last_mess_pos = (p as Node3D).global_position
 					_cleanup_type = "plant_broom"
 					_cleanup_stage = 0
 					_cleanup_timer = 0.0
@@ -1339,12 +1351,31 @@ func _update_mess_cleanup(delta: float) -> bool:
 				if d <= 5.5:
 					b.set("chef_noticed", true)
 					add_annoyance_delta(0.8, "Thấy thùng rác đổ")
+					_adaptive_mess_lures += 1
+					_adaptive_last_mess_pos = (b as Node3D).global_position
 					_cleanup_type = "trash_bend"
 					_cleanup_stage = 0
 					_cleanup_timer = 0.0
 					_cleanup_stage_elapsed = 0.0
 					_cleanup_stuck_timer = 0.0
 					_cleanup_target_node = b as Node3D
+					return true
+		# 2b. Spot overflowing Sink Faucet within 6.5m -> fetch mop/broom from Storage, mop up water & shut off faucet!
+		for f in get_tree().get_nodes_in_group("sink_faucets"):
+			if is_instance_valid(f) and f is Node3D and bool(f.get("is_overflowing")) and not bool(f.get("chef_noticed")):
+				var fpos: Vector3 = f.call("get_puddle_world_pos") if f.has_method("get_puddle_world_pos") else (f as Node3D).global_position
+				var d := Vector2(global_position.x - fpos.x, global_position.z - fpos.z).length()
+				if d <= 6.5:
+					f.set("chef_noticed", true)
+					add_annoyance_delta(1.0, "Thấy bồn rửa tràn nước")
+					_adaptive_mess_lures += 1
+					_adaptive_last_mess_pos = fpos
+					_cleanup_type = "faucet_mop"
+					_cleanup_stage = 0
+					_cleanup_timer = 0.0
+					_cleanup_stage_elapsed = 0.0
+					_cleanup_stuck_timer = 0.0
+					_cleanup_target_node = f as Node3D
 					return true
 		# 3. Spot displaced Gas Canister when lights are ON -> put it back beside the Stove!
 		for g in get_tree().get_nodes_in_group("gas_canisters"):
@@ -1370,8 +1401,8 @@ func _update_mess_cleanup(delta: float) -> bool:
 				return true
 		return false
 
-	# Active cleanup chore execution (Stage 3/4 of plant_broom & Stage 3 of trash_bend don't require a target node!)
-	var target_optional := (_cleanup_type == "plant_broom" and _cleanup_stage >= 3) or (_cleanup_type == "trash_bend" and _cleanup_stage >= 3)
+	# Active cleanup chore execution (Stage 3/4 of plant_broom & Stage 3 of trash_bend/faucet_mop don't require a target node!)
+	var target_optional := (_cleanup_type == "plant_broom" and _cleanup_stage >= 3) or (_cleanup_type in ["trash_bend", "faucet_mop"] and _cleanup_stage >= 3)
 	if not target_optional:
 		if _cleanup_target_node == null or not is_instance_valid(_cleanup_target_node):
 			_abort_cleanup_chore()
@@ -1386,7 +1417,7 @@ func _update_mess_cleanup(delta: float) -> bool:
 		_cleanup_total_timer = 0.0
 		_abort_cleanup_chore()
 		return false
-	var is_walking_cleanup := not (_cleanup_type in ["plant_broom", "trash_bend"] and _cleanup_stage == 2)
+	var is_walking_cleanup := not (_cleanup_type in ["plant_broom", "trash_bend", "faucet_mop"] and _cleanup_stage == 2)
 	if is_walking_cleanup:
 		var moved_xz := Vector2(global_position.x - _cleanup_last_pos.x, global_position.z - _cleanup_last_pos.z).length()
 		if moved_xz < 0.16 * delta:
@@ -1445,6 +1476,7 @@ func _update_mess_cleanup(delta: float) -> bool:
 			if _cleanup_timer >= 2.4:
 				if _cleanup_target_node and is_instance_valid(_cleanup_target_node) and _cleanup_target_node.has_method("clean_up_by_chef"):
 					_cleanup_target_node.call("clean_up_by_chef")
+				var cleaned_plant_pos := _adaptive_last_mess_pos
 				var next_broken := _find_next_broken_plant()
 				if next_broken != null:
 					_cleanup_target_node = next_broken
@@ -1454,6 +1486,8 @@ func _update_mess_cleanup(delta: float) -> bool:
 					_cleanup_stuck_timer = 0.0
 				else:
 					_cleanup_target_node = null
+					if _adaptive_mess_lures >= 3 and _trigger_adaptive_nearby_hidespot_check(cleaned_plant_pos):
+						return true
 					_cleanup_stage = 3
 					_cleanup_timer = 0.0
 					_cleanup_stage_elapsed = 0.0
@@ -1516,13 +1550,63 @@ func _update_mess_cleanup(delta: float) -> bool:
 			if _cleanup_timer >= 1.8:
 				if _cleanup_target_node.has_method("clean_up_by_chef"):
 					_cleanup_target_node.call("clean_up_by_chef")
+				var cleaned_pos := _adaptive_last_mess_pos
 				_cleanup_target_node = null
+				if _adaptive_mess_lures >= 3 and _trigger_adaptive_nearby_hidespot_check(cleaned_pos):
+					return true
 				_cleanup_stage = 3
 				_cleanup_timer = 0.0
 				_cleanup_stage_elapsed = 0.0
 				_cleanup_stuck_timer = 0.0
 		elif _cleanup_stage == 3:
 			# Walk back to Storage to put cleaning tools away (timeout-guarded!)
+			move_toward_target(storage_tool_pt, walk_speed * 1.0, delta, ChefBillboard.AnimState.WALK, false)
+			_update_broom_8dir_anim(delta)
+			if Vector2(global_position.x - storage_tool_pt.x, global_position.z - storage_tool_pt.z).length() <= 1.75 or _cleanup_stage_elapsed >= 11.0 or _cleanup_stuck_timer >= 2.5:
+				_abort_cleanup_chore()
+		return true
+
+	if _cleanup_type == "faucet_mop":
+		if _cleanup_stage == 0:
+			# Walk into Storage to grab mop/broom for overflowing sink!
+			move_toward_target(storage_tool_pt, walk_speed * 1.1, delta, ChefBillboard.AnimState.WALK, false)
+			if Vector2(global_position.x - storage_tool_pt.x, global_position.z - storage_tool_pt.z).length() <= 1.65 or _cleanup_stage_elapsed >= 11.0 or _cleanup_stuck_timer >= 2.5:
+				_cleanup_stage = 1
+				_cleanup_timer = 0.0
+				_cleanup_stage_elapsed = 0.0
+				_cleanup_stuck_timer = 0.0
+		elif _cleanup_stage == 1:
+			var tpos: Vector3 = _cleanup_target_node.call("get_puddle_world_pos") if _cleanup_target_node.has_method("get_puddle_world_pos") else _cleanup_target_node.global_position
+			move_toward_target(tpos, walk_speed * 1.05, delta, ChefBillboard.AnimState.WALK, false)
+			_update_broom_8dir_anim(delta)
+			var dist_f := Vector2(global_position.x - tpos.x, global_position.z - tpos.z).length()
+			if dist_f <= 1.75 or (_cleanup_stage_elapsed >= 10.0 and dist_f <= 3.5) or _cleanup_stuck_timer >= 2.5:
+				_cleanup_stage = 2
+				_cleanup_timer = 0.0
+				_cleanup_stage_elapsed = 0.0
+				_cleanup_stuck_timer = 0.0
+			elif _cleanup_stage_elapsed >= 13.0:
+				if _cleanup_target_node.has_method("clean_up_by_chef"):
+					_cleanup_target_node.call("clean_up_by_chef")
+				_abort_cleanup_chore()
+				return false
+		elif _cleanup_stage == 2:
+			velocity = Vector3.ZERO
+			actual_horizontal_speed = 0.0
+			_update_broom_8dir_anim(delta)
+			_cleanup_timer += delta
+			if _cleanup_timer >= 2.2:
+				if _cleanup_target_node and is_instance_valid(_cleanup_target_node) and _cleanup_target_node.has_method("clean_up_by_chef"):
+					_cleanup_target_node.call("clean_up_by_chef")
+				var cleaned_pos := _adaptive_last_mess_pos
+				_cleanup_target_node = null
+				if _adaptive_mess_lures >= 3 and _trigger_adaptive_nearby_hidespot_check(cleaned_pos):
+					return true
+				_cleanup_stage = 3
+				_cleanup_timer = 0.0
+				_cleanup_stage_elapsed = 0.0
+				_cleanup_stuck_timer = 0.0
+		elif _cleanup_stage == 3:
 			move_toward_target(storage_tool_pt, walk_speed * 1.0, delta, ChefBillboard.AnimState.WALK, false)
 			_update_broom_8dir_anim(delta)
 			if Vector2(global_position.x - storage_tool_pt.x, global_position.z - storage_tool_pt.z).length() <= 1.75 or _cleanup_stage_elapsed >= 11.0 or _cleanup_stuck_timer >= 2.5:
@@ -1588,7 +1672,57 @@ func _abort_cleanup_chore() -> void:
 		billboard.set_posture_pose("NORMAL")
 
 
+func _trigger_adaptive_nearby_hidespot_check(around_pos: Vector3) -> bool:
+	## Adaptive AI: after being lured by > 2 messes/spills, Chef grows suspicious and sweeps the closest nearby HideZone!
+	if not is_inside_tree() or get_tree() == null:
+		return false
+	var best_hide: Node3D = null
+	var best_dist := 6.5
+	for hz in get_tree().get_nodes_in_group("hide_zones"):
+		if is_instance_valid(hz) and hz is Node3D:
+			var d := Vector2((hz as Node3D).global_position.x - around_pos.x, (hz as Node3D).global_position.z - around_pos.z).length()
+			if d < best_dist:
+				best_dist = d
+				best_hide = hz as Node3D
+	if best_hide == null:
+		return false
+	_abort_cleanup_chore()
+	_hide_target_pos = best_hide.global_position
+	var svs := get_tree().get_first_node_in_group("subconscious_voice")
+	if svs and svs.has_method("play_cue"):
+		svs.call("play_cue", "chef_adapt_hidecheck", false)
+	transition_to(AIState.CHECK_HIDESPOT)
+	return true
+
+
+func _check_adaptive_timer_unplug(delta: float) -> void:
+	if _adaptive_timer_cooldown > 0.0:
+		_adaptive_timer_cooldown = maxf(_adaptive_timer_cooldown - delta, 0.0)
+	if _adaptive_timer_lures < 3 or _adaptive_last_timer_ref == null or not is_instance_valid(_adaptive_last_timer_ref):
+		return
+	if _adaptive_last_timer_ref.has_method("is_disabled_by_chef") and bool(_adaptive_last_timer_ref.call("is_disabled_by_chef")):
+		_adaptive_last_timer_ref = null
+		return
+	var d := Vector2(global_position.x - _adaptive_last_timer_ref.global_position.x, global_position.z - _adaptive_last_timer_ref.global_position.z).length()
+	if d <= 2.4:
+		if _adaptive_last_timer_ref.has_method("disable_by_chef"):
+			_adaptive_last_timer_ref.call("disable_by_chef")
+		_adaptive_last_timer_ref = null
+		var svs := get_tree().get_first_node_in_group("subconscious_voice") if (is_inside_tree() and get_tree() != null) else null
+		if svs and svs.has_method("play_cue"):
+			svs.call("play_cue", "chef_adapt_timer", false)
+		var hud := get_tree().get_first_node_in_group("hud") if (is_inside_tree() and get_tree() != null) else null
+		var am := get_node_or_null("/root/AudioManager")
+		if hud and hud.has_method("show_notification"):
+			var msg: String = str(am.call("tr_pair",
+				"⚡ Đầu bếp đã rút điện đồng hồ hẹn giờ vì bị lừa quá nhiều lần!",
+				"⚡ The Chef unplugged the kitchen timer after being tricked too many times!"
+			)) if (am and am.has_method("tr_pair")) else "⚡ Đầu bếp đã rút điện đồng hồ hẹn giờ!"
+			hud.call("show_notification", msg, 4.0)
+
+
 func _step_annoyance_tracking(delta: float) -> void:
+	_check_adaptive_timer_unplug(delta)
 	if _annoyance_system == null:
 		return
 	_annoyance_system.step_cooldown(delta)
@@ -3059,7 +3193,22 @@ func _on_sound_heard(origin: Vector3, loudness: float, source_tag: String) -> vo
 		return
 
 	var is_breaker := source_tag == "breaker_clack"
-	var is_distraction := source_tag in ["prop_crash", "breaker_clack", "kitchen_timer", "mouse_trap_snap", "mouse_trap_disarm", "mouse_high_fall"]
+	var is_distraction := source_tag in ["prop_crash", "breaker_clack", "kitchen_timer", "mouse_trap_snap", "mouse_trap_disarm", "mouse_trap_lure_snap", "faucet_overflow", "mouse_high_fall"]
+
+	# Adaptive AI tracking: remember repeated KitchenTimer lures (> 2 times -> Chef unplugs the timer on arrival!)
+	if source_tag == "kitchen_timer" and _adaptive_timer_cooldown <= 0.0:
+		_adaptive_timer_cooldown = 8.0
+		_adaptive_timer_lures += 1
+		if is_inside_tree() and get_tree() != null:
+			var best_t: Node3D = null
+			var best_td := 4.5
+			for kt in get_tree().get_nodes_in_group("kitchen_timers"):
+				if is_instance_valid(kt) and kt is Node3D:
+					var td := (kt as Node3D).global_position.distance_to(origin)
+					if td < best_td:
+						best_td = td
+						best_t = kt as Node3D
+			_adaptive_last_timer_ref = best_t
 
 	# ChefSuspicion._on_sound_emitted() already applies XZ jitter once; route directly to the heard position
 	var heard_target := Vector3(origin.x, 0.0, origin.z + 0.95) if is_breaker else Vector3(origin.x, 0.0, origin.z)
@@ -3506,7 +3655,11 @@ func clear_all_traps() -> void:
 	if is_inside_tree() and get_tree() != null:
 		for node in get_tree().get_nodes_in_group("mouse_traps"):
 			if is_instance_valid(node):
-				node.queue_free()
+				if bool(node.get("persist_across_runs")):
+					if node.has_method("reset_trap"):
+						node.call("reset_trap")
+				else:
+					node.queue_free()
 		for node in get_tree().get_nodes_in_group("bait_food_props"):
 			if is_instance_valid(node):
 				node.queue_free()

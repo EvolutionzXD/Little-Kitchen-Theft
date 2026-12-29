@@ -21,6 +21,9 @@ const OFFICE_PC_SCRIPT := preload("res://scripts/interactables/OfficeComputerPro
 const ROGUE_VACUUM_SCRIPT := preload("res://scripts/interactables/RogueVacuumProp.gd")
 const KEY_CARRYABLE_SCRIPT := preload("res://scripts/interactables/KeyCarryableItem.gd")
 const LIGHTER_SCRIPT := preload("res://scripts/interactables/LighterItem.gd")
+const MEMORY_ECHO_SCRIPT := preload("res://scripts/interactables/MemoryEchoProp.gd")
+const SINK_FAUCET_SCRIPT := preload("res://scripts/interactables/SinkFaucetProp.gd")
+const MOUSE_TRAP_SCRIPT := preload("res://scripts/interactables/MouseTrapProp.gd")
 
 var _mouse: MouseController = null
 var _chef: ChefController = null
@@ -1033,6 +1036,67 @@ func _spawn_kitchen_puzzle_props() -> void:
 		lighter.connect("item_picked_up", func(ic: String, lb: String): inventory_item_picked.emit(ic, lb))
 	if lighter.has_signal("item_dropped"):
 		lighter.connect("item_dropped", func(lb: String): inventory_item_consumed.emit(lb))
+
+	# 9) 4 Prologue-to-Act-1 Memory Echoes (0.22s Surreal Monochrome Glitch + Secret Lore Ending on 4/4!)
+	var echo_specs := [
+		{
+			"id": "memory_newspaper", "kind": "newspaper", "cue": "memory_echo_1",
+			"vi": "Tờ báo vụ tai nạn", "en": "Crash Newspaper",
+			"pos": Vector3(14.85, 1.07, 8.85), # Boss Office coffee counter (clear of Blue Key & Boss PC)
+		},
+		{
+			"id": "memory_crayon_drawing", "kind": "crayon", "cue": "memory_echo_2",
+			"vi": "Mẩu tranh sáp màu", "en": "Crayon Drawing",
+			"pos": Vector3(-12.20, 0.04, -7.80), # Tucked under Dining North-West table/cabinet
+		},
+		{
+			"id": "memory_scarf", "kind": "scarf", "cue": "memory_echo_3",
+			"vi": "Chiếc khăn quàng nhỏ", "en": "Small Coral Scarf",
+			"pos": Vector3(5.20, 0.04, -10.80), # Inside Storage lower corner
+		},
+		{
+			"id": "memory_headlight_shard", "kind": "shard", "cue": "memory_echo_4",
+			"vi": "Mảnh đèn pha vỡ", "en": "Headlight Shard",
+			"pos": Vector3(3.45, 0.04, 7.60), # Restroom / Service Corridor edge
+		},
+	]
+	for es in echo_specs:
+		var me := MEMORY_ECHO_SCRIPT.new() as Node3D
+		me.name = "MemoryEcho_" + str(es["id"])
+		me.set("echo_id", str(es["id"]))
+		me.set("echo_kind", str(es["kind"]))
+		me.set("dialogue_cue", str(es["cue"]))
+		me.set("label_vi", str(es["vi"]))
+		me.set("label_en", str(es["en"]))
+		me.position = es["pos"] as Vector3
+		props_root.add_child(me)
+		if _mouse != null and me.has_method("bind_mouse"):
+			me.call("bind_mouse", _mouse)
+
+	# 10) 2 Emergent Stealth Overflowing Sink Faucets (Kitchen Sink + Restroom Sink!)
+	var faucet_specs := [
+		{ "id": "kitchen_sink", "pos": Vector3(7.35, 1.05, -6.05), "puddle": Vector3(0.0, -1.03, 1.35) },
+		{ "id": "restroom_sink", "pos": Vector3(8.15, 1.05, 8.85), "puddle": Vector3(-1.15, -1.03, 0.0) },
+	]
+	for fs in faucet_specs:
+		var sf := SINK_FAUCET_SCRIPT.new() as Node3D
+		sf.name = "SinkFaucet_" + str(fs["id"])
+		sf.set("sink_id", str(fs["id"]))
+		sf.set("puddle_offset", fs["puddle"] as Vector3)
+		sf.position = fs["pos"] as Vector3
+		props_root.add_child(sf)
+		if _mouse != null and sf.has_method("bind_mouse"):
+			sf.call("bind_mouse", _mouse)
+		if _chef != null and sf.has_method("bind_chef"):
+			sf.call("bind_chef", _chef)
+
+	# 11) 2 Ambient Armed MouseTraps (can be sprung with dropped Pebbles/Trash as loud "TÁCH!" lures!)
+	for mt_pos in [Vector3(-3.8, 0.0, 4.4), Vector3(11.6, 0.0, -7.8)]:
+		var mt := MOUSE_TRAP_SCRIPT.new() as Node3D
+		mt.name = "AmbientMouseTrap_%d_%d" % [int(mt_pos.x), int(mt_pos.z)]
+		mt.set("persist_across_runs", true)
+		mt.position = mt_pos
+		props_root.add_child(mt)
 	_lighter_node = lighter
 
 

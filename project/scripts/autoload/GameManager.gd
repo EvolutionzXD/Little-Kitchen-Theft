@@ -22,6 +22,7 @@ signal food_grams_changed(total_grams: float)
 signal royal_cheese_stashed
 signal game_escaped(ending_id: String, stats: Dictionary)
 signal note_read(note_id: String)
+signal memory_echo_collected(echo_id: String, total_count: int)
 signal struggle_started(grab_count: int)
 signal struggle_updated(progress: float, time_ratio: float)
 signal struggle_escaped
@@ -42,6 +43,9 @@ var royal_cheese_secured: bool = false
 var blackout_count: int = 0
 var notes_read_count: int = 0
 var read_note_ids: Array[String] = []
+var memory_echoes_collected: int = 0
+var collected_memory_ids: Array[String] = []
+const REQUIRED_MEMORY_ECHOES: int = 4
 var active_ending_id: String = ""
 var first_death_hint_shown: bool = false
 var death_count: int = 0
@@ -111,6 +115,16 @@ func mark_note_read(note_id: String) -> void:
 	note_read.emit(note_id)
 
 
+func collect_memory_echo(echo_id: String) -> int:
+	if echo_id.is_empty():
+		return memory_echoes_collected
+	if not collected_memory_ids.has(echo_id):
+		collected_memory_ids.append(echo_id)
+		memory_echoes_collected = collected_memory_ids.size()
+		memory_echo_collected.emit(echo_id, memory_echoes_collected)
+	return memory_echoes_collected
+
+
 func start_struggle() -> bool:
 	if current_state != GameState.PLAYING:
 		return false
@@ -158,9 +172,14 @@ func trigger_caught() -> void:
 
 func trigger_escape(is_secret_exit: bool = false, incident_count: int = 0) -> String:
 	var quota := maxi(good_ending_food_quota, required_food_for_good_ending)
+	# Collecting all 4/4 Prologue Memory Echoes unlocks Ending 9: Secret Lore Ending!
+	var is_secret_lore := memory_echoes_collected >= REQUIRED_MEMORY_ECHOES
 	# East Back Door is the sole restaurant exit; Good Ending requires Royal Cheese + food quota (>= 5).
 	var is_good := royal_cheese_secured and food_count >= quota
-	active_ending_id = "GOOD_ENDING" if is_good else "BAD_ENDING"
+	if is_secret_lore:
+		active_ending_id = "SECRET_LORE_ENDING"
+	else:
+		active_ending_id = "GOOD_ENDING" if is_good else "BAD_ENDING"
 	set_state(GameState.ESCAPED)
 	var stats := {
 		"ending_id": active_ending_id,
@@ -168,6 +187,7 @@ func trigger_escape(is_secret_exit: bool = false, incident_count: int = 0) -> St
 		"food_count": food_count,
 		"good_ending_food_quota": quota,
 		"royal_cheese_secured": royal_cheese_secured,
+		"memory_echoes_collected": memory_echoes_collected,
 		"blackout_count": blackout_count,
 		"grab_count": grab_count_in_run,
 		"incident_count": incident_count,
@@ -198,6 +218,8 @@ func reset_run(reload_scene: bool = true) -> void:
 	blackout_count = 0
 	notes_read_count = 0
 	read_note_ids.clear()
+	memory_echoes_collected = 0
+	collected_memory_ids.clear()
 	active_ending_id = ""
 	grab_count_in_run = 0
 	last_death_reason = ""

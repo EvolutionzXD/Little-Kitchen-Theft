@@ -8,6 +8,7 @@ enum TimerState {
 	COUNTDOWN,
 	RINGING,
 	COOLDOWN,
+	DISABLED_BY_CHEF,
 }
 
 signal prompt_requested(text: String, duration: float)
@@ -60,6 +61,20 @@ func reset_timer() -> void:
 	if _dial_hand:
 		_dial_hand.rotation.z = 0.0
 	_sync_led()
+
+
+func disable_by_chef() -> void:
+	current_state = TimerState.DISABLED_BY_CHEF
+	time_remaining = 0.0
+	_ring_pulse_timer = 0.0
+	_tick_accum = 0.0
+	if _visual_body:
+		_visual_body.position = Vector3.ZERO
+	_sync_led()
+
+
+func is_disabled_by_chef() -> bool:
+	return current_state == TimerState.DISABLED_BY_CHEF
 
 
 func _build_visuals() -> void:
@@ -161,6 +176,9 @@ func _process(delta: float) -> void:
 		elif current_state == TimerState.RINGING:
 			_showing_prompt = true
 			prompt_requested.emit(str(am_kt.call("tr_pair", "🔔 %s ĐANG REO LỚN!" % timer_name, "🔔 %s IS RINGING LOUDLY!" % timer_name)) if (am_kt and am_kt.has_method("tr_pair")) else ("🔔 %s ĐANG REO LỚN!" % timer_name), 0.0)
+		elif current_state == TimerState.DISABLED_BY_CHEF:
+			_showing_prompt = true
+			prompt_requested.emit(str(am_kt.call("tr_pair", "⚡ %s đã bị Đầu bếp rút điện!" % timer_name, "⚡ %s was unplugged by the Chef!" % timer_name)) if (am_kt and am_kt.has_method("tr_pair")) else ("⚡ %s đã bị Đầu bếp rút điện!" % timer_name), 0.0)
 		else:
 			_showing_prompt = true
 			prompt_requested.emit(str(am_kt.call("tr_pair", "⏱ %s đang hồi lại (%.1fs)" % [timer_name, time_remaining], "⏱ %s cooling down (%.1fs)" % [timer_name, time_remaining])) if (am_kt and am_kt.has_method("tr_pair")) else ("⏱ %s đang hồi lại (%.1fs)" % [timer_name, time_remaining]), 0.0)
