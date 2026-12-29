@@ -6,13 +6,14 @@ class_name ChefGridPathfinder
 @export var bounds_min: Vector2 = Vector2(-16.5, -13.0)
 @export var bounds_max: Vector2 = Vector2(16.5, 13.0)
 @export var cell_size: float = 0.5
-@export var chef_clearance_radius: float = 0.36
-@export var sample_height_y: float = 1.15
+@export var chef_clearance_radius: float = 0.44
+@export var sample_height_y: float = 1.48
 
 var _astar: AStarGrid2D = AStarGrid2D.new()
 var _grid_size: Vector2i = Vector2i.ZERO
 var _is_built: bool = false
 var _blocked_count: int = 0
+var _last_world_3d: World3D = null
 
 
 func is_built() -> bool:
@@ -45,6 +46,7 @@ func build_grid_when_ready(world_3d: World3D) -> void:
 func build_grid(world_3d: World3D) -> void:
 	if world_3d == null:
 		return
+	_last_world_3d = world_3d
 	var space_state := world_3d.direct_space_state
 	if space_state == null:
 		return
@@ -61,9 +63,10 @@ func build_grid(world_3d: World3D) -> void:
 	_astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
 	_astar.update()
 
+	# Probe covers Chef's full 3.0m capsule height (Y=0.07..2.89) while staying clear of the floor (Y=0)
 	var probe_shape := CylinderShape3D.new()
 	probe_shape.radius = chef_clearance_radius
-	probe_shape.height = 1.85
+	probe_shape.height = 2.82
 
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = probe_shape
@@ -89,14 +92,38 @@ func build_grid(world_3d: World3D) -> void:
 				_blocked_count += 1
 
 	# Explicitly carve clean walkable corridors through every RoomDoor and BreakerStandPoint
-	_carve_unlocked_doors()
-	_carve_breaker_stand_points()
+	_carve_unlocked_doors(space_state)
+	_carve_breaker_stand_points(space_state)
 	_is_built = true
 
 
-func _carve_unlocked_doors() -> void:
+func _is_cell_free_of_solid_walls(space_state: PhysicsDirectSpaceState3D, cell: Vector2i, radius: float = 0.36) -> bool:
+	if space_state == null:
+		return true
+	var wp := grid_to_world(cell)
+	var probe := CylinderShape3D.new()
+	probe.radius = radius
+	probe.height = 2.80
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = probe
+	q.collision_mask = 1
+	q.collide_with_areas = false
+	q.collide_with_bodies = true
+	q.transform = Transform3D(Basis.IDENTITY, Vector3(wp.x, sample_height_y, wp.z))
+	for h in space_state.intersect_shape(q, 8):
+		var col: Object = h.get("collider")
+		if col == null or _is_unlocked_door_collider(col) or col is PushableProp:
+			continue
+		if col is Node and (col as Node).name.to_lower().contains("floor"):
+			continue
+		return false
+	return true
+
+
+func _carve_unlocked_doors(space_state: PhysicsDirectSpaceState3D = null) -> void:
 	if get_tree() == null:
 		return
+	var ss := space_state if space_state != null else (_last_world_3d.direct_space_state if _last_world_3d != null else null)
 	# Use "room_doors" group (Godot 4 find_children() does NOT match GDScript class_name!)
 	for node in get_tree().get_nodes_in_group("room_doors"):
 		var door := node as RoomDoor
@@ -104,12 +131,13 @@ func _carve_unlocked_doors() -> void:
 			continue
 		if door.is_jammed:
 			continue
-		carve_door(door)
+		carve_door(door, ss)
 
 
-func carve_door(door: RoomDoor) -> void:
+func carve_door(door: RoomDoor, space_state: PhysicsDirectSpaceState3D = null) -> void:
 	if door == null or not is_instance_valid(door):
 		return
+	var ss := space_state if space_state != null else (_last_world_3d.direct_space_state if _last_world_3d != null else null)
 	var pos := door.global_position
 	# basis.z points through the doorway; basis.x runs along the doorway width
 	var through_dir := Vector3(door.global_transform.basis.z.x, 0.0, door.global_transform.basis.z.z).normalized()
@@ -118,18 +146,21 @@ func carve_door(door: RoomDoor) -> void:
 		through_dir = Vector3(0.0, 0.0, 1.0)
 	if width_dir.length_squared() < 0.01:
 		width_dir = Vector3(1.0, 0.0, 0.0)
-	var half_w := clampf(door.door_width * 0.34, 0.32, 0.55)
-	for t_off: float in [-1.25, -0.95, -0.65, -0.35, 0.0, 0.35, 0.65, 0.95, 1.25]:
-		for w_off: float in [-half_w, -half_w * 0.5, 0.0, half_w * 0.5, half_w]:
+	# Only carve inside the genuine doorway opening — NEVER overwrite solid wall jambs!
+	var half_w := clampf(door.door_width * 0.22, 0.18, 0.34)
+	for t_off: float in [-1.10, -0.80, -0.50, -0.25, 0.0, 0.25, 0.50, 0.80, 1.10]:
+		for w_off: float in [-half_w, 0.0, half_w]:
 			var sample_p: Vector3 = pos + through_dir * t_off + width_dir * w_off
 			var c := world_to_grid(sample_p)
 			if c.x >= 0 and c.y >= 0 and c.x < _grid_size.x and c.y < _grid_size.y:
-				_astar.set_point_solid(c, false)
+				if _is_cell_free_of_solid_walls(ss, c, 0.35):
+					_astar.set_point_solid(c, false)
 
 
-func _carve_breaker_stand_points() -> void:
+func _carve_breaker_stand_points(space_state: PhysicsDirectSpaceState3D = null) -> void:
 	if get_tree() == null:
 		return
+	var ss := space_state if space_state != null else (_last_world_3d.direct_space_state if _last_world_3d != null else null)
 	for node in get_tree().get_nodes_in_group("breaker_stand_points"):
 		if node is Node3D and is_instance_valid(node):
 			var center_cell := world_to_grid((node as Node3D).global_position)
@@ -137,7 +168,24 @@ func _carve_breaker_stand_points() -> void:
 				for dz in range(-1, 2):
 					var c := Vector2i(center_cell.x + dx, center_cell.y + dz)
 					if c.x >= 0 and c.y >= 0 and c.x < _grid_size.x and c.y < _grid_size.y:
-						_astar.set_point_solid(c, false)
+						if _is_cell_free_of_solid_walls(ss, c, 0.36):
+							_astar.set_point_solid(c, false)
+
+
+func is_segment_walkable(from_world: Vector3, to_world: Vector3) -> bool:
+	if not _is_built:
+		return true
+	var delta := Vector2(to_world.x - from_world.x, to_world.z - from_world.z)
+	var dist := delta.length()
+	if dist < 0.05:
+		return not is_cell_solid(world_to_grid(to_world))
+	var steps := maxi(2, int(ceil(dist / 0.18)))
+	for i in range(steps + 1):
+		var t := float(i) / float(steps)
+		var p := Vector3(lerpf(from_world.x, to_world.x, t), 0.0, lerpf(from_world.z, to_world.z, t))
+		if is_cell_solid(world_to_grid(p)):
+			return false
+	return true
 
 
 func get_nearest_walkable_world_pos(world_pos: Vector3, world_3d: World3D = null) -> Vector3:

@@ -142,7 +142,7 @@ signal annoyance_level_changed(new_level: int, raw_value: float)
 @export_group("Grid Pathfinding")
 @export var use_grid_pathfinder: bool = true
 @export var grid_path_recalc_interval: float = 0.25
-@export var grid_waypoint_reach_dist: float = 0.38
+@export var grid_waypoint_reach_dist: float = 0.24
 
 @export_group("Chase Anti-Loop Safeguard")
 @export var max_chase_loop_count: int = 3
@@ -230,6 +230,8 @@ var _stuck_timer: float = 0.0
 var _stuck_recovery_attempts: int = 0
 var _nudge_timer: float = 0.0
 var _nudge_sign: float = 1.0
+var _wall_slide_normal: Vector2 = Vector2.ZERO
+var _wall_slide_timer: float = 0.0
 
 var _repath_timer: float = 0.0
 var _last_nav_target: Vector3 = Vector3(INF, INF, INF)
@@ -409,6 +411,8 @@ func _on_game_run_reset() -> void:
 	_nausea_stage_elapsed = 0.0
 	_nausea_bang_count = 0
 	_nausea_hotpot_ref = null
+	_wall_slide_normal = Vector2.ZERO
+	_wall_slide_timer = 0.0
 	_wifi_knockout_active = false
 	_is_banana_slip_stun = false
 	_set_dizzy_stars_visible(false)
@@ -2085,7 +2089,20 @@ func force_repath_and_nudge(target_pos: Vector3 = Vector3.INF) -> void:
 	if use_grid_pathfinder and _grid_pathfinder != null and _grid_pathfinder.is_built() and target_pos != Vector3.INF:
 		var safe_start := _grid_pathfinder.get_nearest_walkable_world_pos(global_position, get_world_3d())
 		_cached_2d_path = _grid_pathfinder.find_shortest_path(safe_start, target_pos, get_world_3d())
-		_cached_2d_path_idx = 1 if _cached_2d_path.size() > 1 else 0
+		_cached_2d_path_idx = _pick_safe_path_start_index(_cached_2d_path)
+
+
+func _pick_safe_path_start_index(path: PackedVector3Array) -> int:
+	if path.size() <= 1:
+		return 0
+	var d0 := Vector2(path[0].x - global_position.x, path[0].z - global_position.z).length()
+	if d0 <= 0.20:
+		return 1
+	if _grid_pathfinder != null and _grid_pathfinder.is_built():
+		# Never skip path[0] when Chef is pressed against a table/wall corner!
+		if _grid_pathfinder.is_segment_walkable(global_position, path[1]):
+			return 1
+	return 0
 
 
 func _shove_blocking_props() -> void:
@@ -2173,15 +2190,28 @@ func move_toward_target(target_pos: Vector3, speed: float, delta: float, anim_wh
 	elif use_grid_pathfinder and _grid_pathfinder != null and _grid_pathfinder.is_built():
 		_path_recalc_timer -= delta
 		var goal_moved := Vector2(effective_target.x - _last_path_goal.x, effective_target.z - _last_path_goal.z).length() > 0.35
-		if _path_recalc_timer <= 0.0 or goal_moved or _cached_2d_path.is_empty():
-			_path_recalc_timer = grid_path_recalc_interval
+		var off_current_wp := false
+		if not _cached_2d_path.is_empty() and _cached_2d_path_idx < _cached_2d_path.size():
+			var cur_wp_pt := _cached_2d_path[_cached_2d_path_idx]
+			off_current_wp = Vector2(cur_wp_pt.x - global_position.x, cur_wp_pt.z - global_position.z).length() > 1.35
+		var recalc_period := grid_path_recalc_interval if current_state == AIState.CHASE else 1.15
+		if _cached_2d_path.is_empty() or goal_moved or off_current_wp or (_path_recalc_timer <= 0.0 and _nudge_timer <= 0.0):
+			_path_recalc_timer = recalc_period
 			_last_path_goal = effective_target
 			_cached_2d_path = _grid_pathfinder.find_shortest_path(global_position, effective_target, get_world_3d())
-			_cached_2d_path_idx = 1 if _cached_2d_path.size() > 1 else 0
+			_cached_2d_path_idx = _pick_safe_path_start_index(_cached_2d_path)
 
 		while _cached_2d_path_idx < _cached_2d_path.size() - 1:
 			var wp := _cached_2d_path[_cached_2d_path_idx]
-			if Vector2(wp.x - global_position.x, wp.z - global_position.z).length() <= grid_waypoint_reach_dist:
+			var next_wp := _cached_2d_path[_cached_2d_path_idx + 1]
+			var reach_r := grid_waypoint_reach_dist
+			# Require tighter arrival on corners/turns so Chef never cuts across table edges!
+			var to_wp := Vector2(wp.x - global_position.x, wp.z - global_position.z)
+			var seg_next := Vector2(next_wp.x - wp.x, next_wp.z - wp.z)
+			if to_wp.length_squared() > 0.002 and seg_next.length_squared() > 0.002:
+				if to_wp.normalized().dot(seg_next.normalized()) < 0.85:
+					reach_r = 0.16
+			if to_wp.length() <= reach_r:
 				_cached_2d_path_idx += 1
 			else:
 				break
@@ -2197,8 +2227,18 @@ func move_toward_target(target_pos: Vector3, speed: float, delta: float, anim_wh
 				steer_target = next_pt
 
 	var to_steer := Vector2(steer_target.x - global_position.x, steer_target.z - global_position.z)
+	if _wall_slide_timer > 0.0:
+		_wall_slide_timer = maxf(_wall_slide_timer - delta, 0.0)
 	if to_steer.length() > 0.02:
 		var dir_xz := to_steer.normalized()
+		# Static table/wall edge glide assist: if pushing into a recent wall normal, peel off cleanly along tangent!
+		if _wall_slide_timer > 0.0 and _wall_slide_normal.length_squared() > 0.5:
+			var into_wall := dir_xz.dot(_wall_slide_normal)
+			if into_wall < -0.10:
+				var tangent := dir_xz - _wall_slide_normal * into_wall
+				var glide := tangent + _wall_slide_normal * 0.42
+				if glide.length_squared() > 0.01:
+					dir_xz = glide.normalized()
 		var effective_speed := speed * (0.55 if is_blackout_mode else 1.0)
 		var move_vec := Vector3(dir_xz.x, 0.0, dir_xz.y) * effective_speed
 		if _nudge_timer > 0.0:
@@ -2219,6 +2259,20 @@ func move_toward_target(target_pos: Vector3, speed: float, delta: float, anim_wh
 	var pos_before := global_position
 	move_and_slide()
 	_shove_blocking_props()
+	# Detect static table/wall side contact so next frame glides off the edge instead of snagging
+	for sc_i in range(get_slide_collision_count()):
+		var sc_info := get_slide_collision(sc_i)
+		if sc_info == null:
+			continue
+		var sc_n := sc_info.get_normal()
+		if absf(sc_n.y) < 0.65:
+			var sc_col := sc_info.get_collider()
+			if not (sc_col is PushableProp) and not (_grid_pathfinder != null and _grid_pathfinder._is_unlocked_door_collider(sc_col)):
+				var n_xz := Vector2(sc_n.x, sc_n.z)
+				if n_xz.length_squared() > 0.05:
+					_wall_slide_normal = n_xz.normalized()
+					_wall_slide_timer = 0.22
+					break
 	var moved_xz := Vector2(global_position.x - pos_before.x, global_position.z - pos_before.z).length()
 	actual_horizontal_speed = moved_xz / maxf(delta, 0.0001)
 	if moved_xz < 0.0005:
