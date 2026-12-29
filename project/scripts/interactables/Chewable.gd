@@ -124,11 +124,12 @@ func _process(delta: float) -> void:
 				chew_progress = maxf(chew_progress - delta * 0.35, 0.0)
 				chew_progress_changed.emit(chew_progress / maxf(chew_duration, 0.01))
 			_showing_prompt = true
+			var am_ch := get_node_or_null("/root/AudioManager")
 			var pct := int(roundf((chew_progress / maxf(chew_duration, 0.01)) * 100.0))
 			if pct > 0:
-				prompt_requested.emit("[Giữ Q] Tiếp tục gặm %s (%d%%)" % [obstacle_name, pct], 0.0)
+				prompt_requested.emit(str(am_ch.call("tr_pair", "[Giữ Q] Tiếp tục gặm %s (%d%%)" % [obstacle_name, pct], "[Hold Q] Continue chewing %s (%d%%)" % [obstacle_name, pct])) if (am_ch and am_ch.has_method("tr_pair")) else ("[Giữ Q] Tiếp tục gặm %s (%d%%)" % [obstacle_name, pct]), 0.0)
 			else:
-				prompt_requested.emit("[Giữ Q] Gặm %s (%.1fs)" % [obstacle_name, chew_duration], 0.0)
+				prompt_requested.emit(str(am_ch.call("tr_pair", "[Giữ Q] Gặm %s (%.1fs)" % [obstacle_name, chew_duration], "[Hold Q] Chew %s (%.1fs)" % [obstacle_name, chew_duration])) if (am_ch and am_ch.has_method("tr_pair")) else ("[Giữ Q] Gặm %s (%.1fs)" % [obstacle_name, chew_duration]), 0.0)
 	else:
 		if chew_progress > 0.0:
 			chew_progress = maxf(chew_progress - delta * 0.35, 0.0)
@@ -143,7 +144,9 @@ func advance_chew(delta: float) -> bool:
 	var ratio := clampf(chew_progress / maxf(chew_duration, 0.01), 0.0, 1.0)
 	chew_progress_changed.emit(ratio)
 	_showing_prompt = true
-	prompt_requested.emit("[Giữ Q] Đang gặm %s... %d%%" % [obstacle_name, int(roundf(ratio * 100.0))], 0.0)
+	var am_ch2 := get_node_or_null("/root/AudioManager")
+	var pct_now := int(roundf(ratio * 100.0))
+	prompt_requested.emit(str(am_ch2.call("tr_pair", "[Giữ Q] Đang gặm %s... %d%%" % [obstacle_name, pct_now], "[Hold Q] Chewing %s... %d%%" % [obstacle_name, pct_now])) if (am_ch2 and am_ch2.has_method("tr_pair")) else ("[Giữ Q] Đang gặm %s... %d%%" % [obstacle_name, pct_now]), 0.0)
 
 	_noise_tick += delta
 	if _noise_tick >= chew_noise_interval:

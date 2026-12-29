@@ -403,7 +403,8 @@ func _hide_all_3d_prompts() -> void:
 
 func _show_3d_prompt(lbl: Label3D, txt: String) -> void:
 	if lbl and is_instance_valid(lbl):
-		lbl.text = txt
+		var am := get_node_or_null("/root/AudioManager")
+		lbl.text = str(am.call("format_prompt_text", txt)) if (am and am.has_method("format_prompt_text") and not txt.is_empty()) else txt
 		lbl.visible = not txt.is_empty()
 
 
@@ -413,25 +414,26 @@ func _evaluate_interactions() -> void:
 	_hide_all_3d_prompts()
 
 	# 1. Wall Power Breaker (2-State Lockable Box — MUST be INSIDE Storage!)
+	var am_loc := get_node_or_null("/root/AudioManager")
 	var inside_storage := mpos.z > -12.45
 	var dist_breaker := mpos.distance_to(_breaker_pos)
 	if not power_cut and inside_storage and dist_breaker <= 1.15 and _has_clear_los_to_breaker(mpos):
 		if InteractableBase.report_prompt_candidate(self, dist_breaker):
 			if mpos.y < 0.30:
-				new_prompt = "[Quá cao — Kê thùng gỗ]"
+				new_prompt = str(am_loc.call("tr_pair", "[Quá cao — Kê thùng gỗ]", "[Too high — Stack a crate]")) if (am_loc and am_loc.has_method("tr_pair")) else "[Quá cao — Kê thùng gỗ]"
 				_show_3d_prompt(_breaker_prompt_lbl, new_prompt)
 			elif breaker_locked:
 				if _is_carrying_key("breaker_key"):
-					new_prompt = "[E] Mở khóa Cầu Dao"
+					new_prompt = str(am_loc.call("tr_pair", "[E] Mở khóa Cầu Dao", "[E] Unlock Breaker")) if (am_loc and am_loc.has_method("tr_pair")) else "[E] Mở khóa Cầu Dao"
 					_show_3d_prompt(_breaker_prompt_lbl, new_prompt)
 					if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
 						_trigger_unlock_breaker()
 						return
 				else:
-					new_prompt = "[Khóa: Cần Chìa Xanh]"
+					new_prompt = str(am_loc.call("tr_pair", "[Khóa: Cần Chìa Xanh]", "[Locked: Need Blue Key]")) if (am_loc and am_loc.has_method("tr_pair")) else "[Khóa: Cần Chìa Xanh]"
 					_show_3d_prompt(_breaker_prompt_lbl, new_prompt)
 			else:
-				new_prompt = "[E] Gạt Cầu Dao"
+				new_prompt = str(am_loc.call("tr_pair", "[E] Gạt Cầu Dao", "[E] Flip Breaker")) if (am_loc and am_loc.has_method("tr_pair")) else "[E] Gạt Cầu Dao"
 				_show_3d_prompt(_breaker_prompt_lbl, new_prompt)
 				if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
 					_trigger_cut_power()
@@ -442,14 +444,14 @@ func _evaluate_interactions() -> void:
 		var dist_v := mpos.distance_to(_vault_pos)
 		if InteractableBase.report_prompt_candidate(self, dist_v):
 			if not power_cut:
-				new_prompt = "[Két Sắt: Chế độ Online — Yêu cầu Mật Khẩu]"
+				new_prompt = str(am_loc.call("tr_pair", "[Két Sắt: Chế độ Online — Yêu cầu Mật Khẩu]", "[Safe: Online Mode — PIN Required]")) if (am_loc and am_loc.has_method("tr_pair")) else "[Két Sắt: Chế độ Online — Yêu cầu Mật Khẩu]"
 				if not _safe_pin_joke_played:
 					_safe_pin_joke_played = true
 					_play_narrator_joke("safe_online_pin_joke")
 			elif not _is_carrying_key("safe_key"):
-				new_prompt = "[Két Sắt Offline — Cần Chìa Vàng]"
+				new_prompt = str(am_loc.call("tr_pair", "[Két Sắt Offline — Cần Chìa Vàng]", "[Safe Offline — Need Gold Key]")) if (am_loc and am_loc.has_method("tr_pair")) else "[Két Sắt Offline — Cần Chìa Vàng]"
 			else:
-				new_prompt = "[E] Mở Két Sắt!"
+				new_prompt = str(am_loc.call("tr_pair", "[E] Mở Két Sắt!", "[E] Open Safe!")) if (am_loc and am_loc.has_method("tr_pair")) else "[E] Mở Két Sắt!"
 				_show_3d_prompt(_vault_prompt_lbl, new_prompt)
 				if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
 					_trigger_open_vault()
@@ -1053,11 +1055,12 @@ func _on_back_door_busted(method: String) -> void:
 				back_exit.set("is_unlocked", true)
 		var hud := get_tree().get_first_node_in_group("hud")
 		if hud and hud.has_method("show_notification"):
-			var msg := "🚪 CỬA SAU ĐÃ BỊ PHÁ MỞ! Chạy ra Hành Lang Đông để thoát!"
+			var am_bd := get_node_or_null("/root/AudioManager")
+			var msg: String = str(am_bd.call("tr_pair", "🚪 CỬA SAU ĐÃ BỊ PHÁ MỞ! Chạy ra Hành Lang Đông để thoát!", "🚪 BACK DOOR BLASTED OPEN! Run to the East Corridor to escape!")) if (am_bd and am_bd.has_method("tr_pair")) else "🚪 CỬA SAU ĐÃ BỊ PHÁ MỞ! Chạy ra Hành Lang Đông để thoát!"
 			if method == "boss_scold":
-				msg = "🚪 Sếp đang mắng Đầu bếp ngoài Cửa Sau — Lẻn qua Cửa Sau thoát ngay!"
+				msg = str(am_bd.call("tr_pair", "🚪 Sếp đang mắng Đầu bếp ngoài Cửa Sau — Lẻn qua Cửa Sau thoát ngay!", "🚪 The Boss is scolding the Chef outside — Slip out the Back Door now!")) if (am_bd and am_bd.has_method("tr_pair")) else "🚪 Sếp đang mắng Đầu bếp ngoài Cửa Sau — Lẻn qua Cửa Sau thoát ngay!"
 			elif method == "robot_ram":
-				msg = "🤖 Robot đã đâm tung chốt Cửa Sau! Mau thoát ra ngoài!"
+				msg = str(am_bd.call("tr_pair", "🤖 Robot đã đâm tung chốt Cửa Sau! Mau thoát ra ngoài!", "🤖 The Vacuum Robot rammed open the Back Door! Escape now!")) if (am_bd and am_bd.has_method("tr_pair")) else "🤖 Robot đã đâm tung chốt Cửa Sau! Mau thoát ra ngoài!"
 			hud.call("show_notification", msg, 5.0)
 
 

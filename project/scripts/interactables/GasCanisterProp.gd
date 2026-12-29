@@ -137,7 +137,7 @@ func restock_by_chef() -> void:
 		am.play_sfx_3d("prop_push", global_position, 10.0, -6.0, 0.05, 0.92)
 	var hud := get_tree().get_first_node_in_group("hud") if is_inside_tree() and get_tree() != null else null
 	if hud and hud.has_method("show_notification"):
-		hud.call("show_notification", "🛢️ Đầu bếp vừa đem bình gas mới đặt lại cạnh bếp!", 3.5)
+		hud.call("show_notification", str(am.call("tr_pair", "🛢️ Đầu bếp vừa đem bình gas mới đặt lại cạnh bếp!", "🛢️ The Chef just restocked a fresh gas canister beside the stove!")) if (am and am.has_method("tr_pair")) else "🛢️ Đầu bếp vừa đem bình gas mới đặt lại cạnh bếp!", 3.5)
 
 
 func _get_storage_door() -> Node:
@@ -231,15 +231,14 @@ func _process(delta: float) -> void:
 	var now_near := in_rng and InteractableBase.report_prompt_candidate(self, dist_xz)
 	_is_mouse_near = now_near
 	var am_k := get_node_or_null("/root/AudioManager")
-	var key_s: String = str(am_k.get_action_key_label("interact")) if (am_k and am_k.has_method("get_action_key_label")) else "E"
 	var target := _get_detonate_target()
 	var has_lighter := _mouse_has_lighter()
-	var prompt_str := "[%s] Push" % key_s
+	var prompt_str: String = str(am_k.call("tr_pair", "[E] Đẩy", "[E] Push")) if (am_k and am_k.has_method("tr_pair")) else "[E] Đẩy"
 	if not target.is_empty():
 		if has_lighter:
-			prompt_str = "[%s] Châm bật lửa!" % key_s
+			prompt_str = str(am_k.call("tr_pair", "[E] Châm bật lửa!", "[E] Ignite gas!")) if (am_k and am_k.has_method("tr_pair")) else "[E] Châm bật lửa!"
 		else:
-			prompt_str = "[%s] Push (Cần bật lửa để châm)" % key_s
+			prompt_str = str(am_k.call("tr_pair", "[E] Đẩy (Cần bật lửa để châm)", "[E] Push (Need lighter to ignite)")) if (am_k and am_k.has_method("tr_pair")) else "[E] Đẩy (Cần bật lửa để châm)"
 	set_tiny_prompt_visible(now_near, prompt_str)
 
 
@@ -273,8 +272,14 @@ func _start_fuse(target: String = "back_door") -> void:
 	_fuse_timer = 3.0
 	var hud := get_tree().get_first_node_in_group("hud") if is_inside_tree() else null
 	if hud and hud.has_method("show_notification"):
-		var tgt_name := "Cửa Kho" if target == "storage_door" else "Cửa Hậu"
-		hud.call("show_notification", "🔥 Bình gas đang xì tia lửa ngay %s... CHẠY LÙI NGAY (3s)!" % tgt_name, 3.0)
+		var am_f := get_node_or_null("/root/AudioManager")
+		var tgt_vi := "Cửa Kho" if target == "storage_door" else "Cửa Hậu"
+		var tgt_en := "Storage Door" if target == "storage_door" else "Back Door"
+		var fmsg: String = str(am_f.call("tr_pair",
+			"🔥 Bình gas đang xì tia lửa ngay %s... CHẠY LÙI NGAY (3s)!" % tgt_vi,
+			"🔥 Gas canister hissing at the %s... RUN BACK NOW (3s)!" % tgt_en
+		)) if (am_f and am_f.has_method("tr_pair")) else ("🔥 Bình gas đang xì tia lửa ngay %s... CHẠY LÙI NGAY (3s)!" % tgt_vi)
+		hud.call("show_notification", fmsg, 3.0)
 
 
 func _detonate() -> void:
@@ -302,7 +307,8 @@ func _detonate() -> void:
 		if door != null and door.has_method("smash_door_open"):
 			door.call("smash_door_open")
 		if hud and hud.has_method("show_notification"):
-			hud.call("show_notification", "💥 BÙM!! Nổ nhầm Cửa Kho Nguyên Liệu rồi...", 3.5)
+			var am_b1 := get_node_or_null("/root/AudioManager")
+			hud.call("show_notification", str(am_b1.call("tr_pair", "💥 BÙM!! Nổ nhầm Cửa Kho Nguyên Liệu rồi...", "💥 BOOM!! Blew up the wrong door (Storage)...")) if (am_b1 and am_b1.has_method("tr_pair")) else "💥 BÙM!! Nổ nhầm Cửa Kho Nguyên Liệu rồi...", 3.5)
 		storage_door_busted.emit()
 		# Blew up the WRONG door (Storage instead of Back Door) -> Ending 8: Stuck!
 		if is_inside_tree() and get_tree() != null:
@@ -316,7 +322,8 @@ func _detonate() -> void:
 		return
 	else:
 		if hud and hud.has_method("show_notification"):
-			hud.call("show_notification", "💥 BÙM!! Bình gas thổi bay Cửa Hậu Phía Đông!", 4.5)
+			var am_b2 := get_node_or_null("/root/AudioManager")
+			hud.call("show_notification", str(am_b2.call("tr_pair", "💥 BÙM!! Bình gas thổi bay Cửa Hậu Phía Đông!", "💥 BOOM!! The gas canister blasted open the East Back Door!")) if (am_b2 and am_b2.has_method("tr_pair")) else "💥 BÙM!! Bình gas thổi bay Cửa Hậu Phía Đông!", 4.5)
 		back_door_busted.emit("gas_boom")
 
 	# 4th-wall "God muted me!" blast resistance joke right after explosion settles!

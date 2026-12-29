@@ -63,8 +63,8 @@ func _process(delta: float) -> void:
 			var in_rng := can_grab and is_mouse_in_range()
 			var now_near := in_rng and InteractableBase.report_prompt_candidate(self, get_mouse_dist_xz())
 			var am_g := get_node_or_null("/root/AudioManager")
-			var grab_k: String = am_g.get_action_key_label("interact") if (am_g and am_g.has_method("get_action_key_label")) else "E"
-			set_tiny_prompt_visible(now_near, "[%s] Grab" % grab_k)
+			var grab_lbl: String = str(am_g.call("tr_pair", "[E] Nhặt", "[E] Grab")) if (am_g and am_g.has_method("tr_pair")) else "[E] Nhặt"
+			set_tiny_prompt_visible(now_near, grab_lbl)
 			_is_mouse_near = now_near
 			_on_ground_tick(delta)
 		CarryState.CARRIED:
@@ -72,8 +72,8 @@ func _process(delta: float) -> void:
 				var fwd := _get_mouse_forward_xz()
 				global_position = _mouse.global_position + fwd * 0.24 + Vector3(0.0, 0.14, 0.0)
 				var am_d := get_node_or_null("/root/AudioManager")
-				var drop_k: String = am_d.get_action_key_label("env_interact") if (am_d and am_d.has_method("get_action_key_label")) else "Q"
-				set_tiny_prompt_visible(true, "[%s] Drop" % drop_k)
+				var drop_lbl: String = str(am_d.call("tr_pair", "[Q] Thả", "[Q] Drop")) if (am_d and am_d.has_method("tr_pair")) else "[Q] Thả"
+				set_tiny_prompt_visible(true, drop_lbl)
 			else:
 				drop_from_mouse()
 		CarryState.FALLING:

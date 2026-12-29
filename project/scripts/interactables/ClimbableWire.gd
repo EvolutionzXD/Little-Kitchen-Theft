@@ -101,6 +101,9 @@ func _build_outlet_and_junction_visuals() -> void:
 
 
 func get_climb_prompt() -> String:
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("tr_pair") and prompt_label == "[F] Leo dây điện lên kệ cao":
+		return str(am.call("tr_pair", "[F] Leo dây điện lên kệ cao", "[F] Climb wire to high shelf"))
 	return prompt_label
 
 

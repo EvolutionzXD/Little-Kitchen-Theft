@@ -902,15 +902,18 @@ func _update_hotpot_nausea(delta: float) -> bool:
 			if _nausea_hotpot_ref and is_instance_valid(_nausea_hotpot_ref) and _nausea_hotpot_ref.has_method("consume_sabotage_after_taste"):
 				_nausea_hotpot_ref.call("consume_sabotage_after_taste")
 			add_annoyance_delta(2.0, "Nồi lẩu bị bỏ rác")
-			var nausea_line := _get_json_dialogue_str("chef_hotpot_nausea", "ỌE!! Cái nồi lẩu có vị gì thế này?! Nhà vệ sinh đâu?!")
-			nausea_line = nausea_line.replace("Đầu bếp: ", "")
+			var am_n := get_node_or_null("/root/AudioManager")
+			var fallback_n: String = str(am_n.call("tr_pair", "ỌE!! Cái nồi lẩu có vị gì thế này?! Nhà vệ sinh đâu?!", "UGH!! What is in this hotpot?! Where's the restroom?!")) if (am_n and am_n.has_method("tr_pair")) else "ỌE!! Cái nồi lẩu có vị gì thế này?! Nhà vệ sinh đâu?!"
+			var nausea_line := _get_json_dialogue_str("chef_hotpot_nausea", fallback_n)
+			nausea_line = nausea_line.replace("Đầu bếp: ", "").replace("Chef: ", "")
 			var voice := get_tree().get_first_node_in_group("subconscious_voice")
 			if voice and voice.has_method("show_transient_line"):
 				voice.call("show_transient_line", "ĐẦU BẾP", nausea_line, 3.8, 3)
 			else:
 				var hud := get_tree().get_first_node_in_group("hud")
 				if hud and hud.has_method("show_notification"):
-					hud.call("show_notification", "Đầu bếp: " + nausea_line, 3.5)
+					var pref: String = str(am_n.call("tr_pair", "Đầu bếp: ", "Chef: ")) if (am_n and am_n.has_method("tr_pair")) else "Đầu bếp: "
+					hud.call("show_notification", pref + nausea_line, 3.5)
 			_nausea_stage = 0
 			_nausea_timer = 0.0
 			_nausea_stage_elapsed = 0.0

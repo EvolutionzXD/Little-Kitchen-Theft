@@ -734,7 +734,10 @@ func _enter_phase(next_phase: ChasePhase) -> void:
 				_center_shout_lbl.visible = true
 			if _hint_lbl:
 				var am_h1 := get_node_or_null("/root/AudioManager")
-				var raw_h1 := "🏃 CHẠY NGAY!!  [W] + [Ctrl] Nước rút  •  [Space] Nhảy qua vật cản  •  TRÁNH LÀN XE!"
+				var raw_h1: String = str(am_h1.call("tr_pair",
+					"🏃 CHẠY NGAY!!  [W] + [Ctrl] Nước rút  •  [Space] Nhảy qua vật cản  •  TRÁNH LÀN XE!",
+					"🏃 RUN NOW!!  [W] + [Ctrl] Sprint  •  [Space] Jump obstacles  •  AVOID CARS!"
+				)) if (am_h1 and am_h1.has_method("tr_pair")) else "🏃 CHẠY NGAY!!  [W] + [Ctrl] Nước rút  •  [Space] Nhảy qua vật cản  •  TRÁNH LÀN XE!"
 				_hint_lbl.text = str(am_h1.call("format_prompt_text", raw_h1)) if (am_h1 and am_h1.has_method("format_prompt_text")) else raw_h1
 			if _mouse.camera_rig and _mouse.camera_rig.has_method("add_trauma"):
 				_mouse.camera_rig.add_trauma(0.55)
@@ -760,7 +763,10 @@ func _enter_phase(next_phase: ChasePhase) -> void:
 		ChasePhase.ACTIVE_CHASE:
 			if _hint_lbl:
 				var am_h2 := get_node_or_null("/root/AudioManager")
-				var raw_h2 := "🏃 ĐẦU BẾP ĐANG ĐUỔI SÁT LƯNG!!  [W/A/S/D] Chạy  •  [Ctrl] Nước rút  •  [Space] Nhảy  •  NÉ NGÔI SAO ĐỎ!"
+				var raw_h2: String = str(am_h2.call("tr_pair",
+					"🏃 ĐẦU BẾP ĐANG ĐUỔI SÁT LƯNG!!  [W/A/S/D] Chạy  •  [Ctrl] Nước rút  •  [Space] Nhảy  •  NÉ NGÔI SAO ĐỎ!",
+					"🏃 THE CHEF IS RIGHT BEHIND YOU!!  [W/A/S/D] Run  •  [Ctrl] Sprint  •  [Space] Jump  •  DODGE RED STARS!"
+				)) if (am_h2 and am_h2.has_method("tr_pair")) else "🏃 ĐẦU BẾP ĐANG ĐUỔI SÁT LƯNG!!  [W/A/S/D] Chạy  •  [Ctrl] Nước rút  •  [Space] Nhảy  •  NÉ NGÔI SAO ĐỎ!"
 				_hint_lbl.text = str(am_h2.call("format_prompt_text", raw_h2)) if (am_h2 and am_h2.has_method("format_prompt_text")) else raw_h2
 		ChasePhase.VICTORY_OUTRO:
 			_outro_voice_fired = false
@@ -922,7 +928,10 @@ func _physics_process(delta: float) -> void:
 		if _hint_lbl:
 			var left_s := maxi(ceili(GRACE_RUN_DURATION - _phase_t), 1)
 			var am_h3 := get_node_or_null("/root/AudioManager")
-			var raw_h3 := "🏃 CHẠY ĐI!! (%ds chuẩn bị)  [W] + [Ctrl] Nước rút  •  [Space] Nhảy  •  TRÁNH LÀN XE!" % left_s
+			var raw_h3: String = str(am_h3.call("tr_pair",
+				"🏃 CHẠY ĐI!! (%ds chuẩn bị)  [W] + [Ctrl] Nước rút  •  [Space] Nhảy  •  TRÁNH LÀN XE!" % left_s,
+				"🏃 RUN!! (%ds head start)  [W] + [Ctrl] Sprint  •  [Space] Jump  •  AVOID CARS!" % left_s
+			)) if (am_h3 and am_h3.has_method("tr_pair")) else ("🏃 CHẠY ĐI!! (%ds chuẩn bị)  [W] + [Ctrl] Nước rút  •  [Space] Nhảy  •  TRÁNH LÀN XE!" % left_s)
 			_hint_lbl.text = str(am_h3.call("format_prompt_text", raw_h3)) if (am_h3 and am_h3.has_method("format_prompt_text")) else raw_h3
 		if _phase_t >= GRACE_RUN_DURATION:
 			_enter_phase(ChasePhase.ACTIVE_CHASE)

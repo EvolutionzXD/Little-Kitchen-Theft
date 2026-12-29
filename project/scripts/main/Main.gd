@@ -688,7 +688,9 @@ func _on_game_state_changed(new_state: int) -> void:
 	if gm == null or prototype_hud == null:
 		return
 	if new_state == gm.GameState.STRUGGLING:
-		prototype_hud.set_prompt_text("BỊ TÓM! Nhấn W/A/S/D liên tục để thoát!")
+		var am_s := get_node_or_null("/root/AudioManager")
+		var msg_s: String = str(am_s.call("tr_pair", "BỊ TÓM! Nhấn [W/A/S/D] liên tục để thoát!", "GRABBED! Mash [W/A/S/D] to break free!")) if (am_s and am_s.has_method("tr_pair")) else "BỊ TÓM! Nhấn [W/A/S/D] liên tục để thoát!"
+		prototype_hud.set_prompt_text(msg_s)
 	elif new_state in [gm.GameState.PLAYING, gm.GameState.DEAD, gm.GameState.ESCAPED]:
 		prototype_hud.set_prompt_text("", 0.0)
 

@@ -129,7 +129,8 @@ func _process(delta: float) -> void:
 
 	if is_being_dragged and drag_carrier != null and is_instance_valid(drag_carrier):
 		_showing_prompt = true
-		prompt_requested.emit("[Q] Thả %s" % item_name, 0.0)
+		var am_hf1 := get_node_or_null("/root/AudioManager")
+		prompt_requested.emit(str(am_hf1.call("tr_pair", "[Q] Thả %s" % item_name, "[Q] Drop %s" % item_name)) if (am_hf1 and am_hf1.has_method("tr_pair")) else ("[Q] Thả %s" % item_name), 0.0)
 		if _toggle_lock_timer <= 0.0 and Input.is_action_just_pressed("env_interact"):
 			end_drag()
 		return
@@ -144,7 +145,8 @@ func _process(delta: float) -> void:
 
 	if _mouse.global_position.distance_to(global_position) <= interact_radius:
 		_showing_prompt = true
-		prompt_requested.emit("[Q] Kéo %s (+%d Thức ăn, Nặng)" % [item_name, food_value], 0.0)
+		var am_hf2 := get_node_or_null("/root/AudioManager")
+		prompt_requested.emit(str(am_hf2.call("tr_pair", "[Q] Kéo %s (+%d Thức ăn, Nặng)" % [item_name, food_value], "[Q] Drag %s (+%d Food, Heavy)" % [item_name, food_value])) if (am_hf2 and am_hf2.has_method("tr_pair")) else ("[Q] Kéo %s (+%d Thức ăn, Nặng)" % [item_name, food_value]), 0.0)
 		if _toggle_lock_timer <= 0.0 and Input.is_action_just_pressed("env_interact"):
 			begin_drag(_mouse)
 			return

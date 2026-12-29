@@ -342,6 +342,13 @@ func _get_key_lbl(action_name: String, fallback_lbl: String) -> String:
 	return fallback_lbl
 
 
+func _tr_pair(vi_text: String, en_text: String) -> String:
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("tr_pair"):
+		return str(am.call("tr_pair", vi_text, en_text))
+	return vi_text
+
+
 func _smootherstep(u: float) -> float:
 	var c := clampf(u, 0.0, 1.0)
 	return c * c * c * (c * (c * 6.0 - 15.0) + 10.0)
@@ -1562,9 +1569,9 @@ func _build_minimalist_ui() -> void:
 	_static_rect.material = _void_static_mat
 	_ui_layer.add_child(_static_rect)
 
-	# 2. Bold uppercase surreal typography: "FOLLOW THE LIGHT"
+	# 2. Bold uppercase surreal typography: "ĐI THEO ÁNH SÁNG" / "FOLLOW THE LIGHT"
 	_follow_light_lbl = Label.new()
-	_follow_light_lbl.text = "FOLLOW THE LIGHT"
+	_follow_light_lbl.text = _tr_pair("ĐI THEO ÁNH SÁNG", "FOLLOW THE LIGHT")
 	_follow_light_lbl.set_anchors_preset(Control.PRESET_CENTER)
 	_follow_light_lbl.offset_left = -360.0
 	_follow_light_lbl.offset_right = 360.0
@@ -1619,7 +1626,7 @@ func _build_minimalist_ui() -> void:
 
 	# Subtle Skip Hint top-right — pixel-matched to Act0IntroSequence!
 	_skip_lbl = Label.new()
-	_skip_lbl.text = "[Enter] Bỏ qua"
+	_skip_lbl.text = _tr_pair("[Enter] Bỏ qua", "[Enter] Skip")
 	_skip_lbl.anchor_left = 1.0
 	_skip_lbl.anchor_right = 1.0
 	_skip_lbl.anchor_top = 0.0
@@ -1922,30 +1929,35 @@ func _update_void_static_and_prompts(delta: float) -> void:
 			_black_curtain.visible = _respawn_fade > 0.01
 			_black_curtain.color = Color(0.0, 0.0, 0.0, _respawn_fade)
 
-	# 2. Minimalist softly pulsing key prompt (dynamically reflects Settings keybindings!)
+	# 2. Minimalist softly pulsing key prompt (dynamically reflects Settings language & keybindings!)
+	if _follow_light_lbl:
+		_follow_light_lbl.text = _tr_pair("ĐI THEO ÁNH SÁNG", "FOLLOW THE LIGHT")
+	if _skip_lbl:
+		_skip_lbl.text = _tr_pair("[Enter] Bỏ qua", "[Enter] Skip")
 	if _prompt_lbl:
 		var txt := ""
 		if _phase == Phase.PLAYING_TUTORIAL and _void_static < 0.25:
 			match _stage:
 				0:
-					txt = "[ %s %s %s %s ]   Move" % [
+					txt = "[ %s %s %s %s ]   %s" % [
 						_get_key_lbl("move_forward", "W"),
 						_get_key_lbl("move_left", "A"),
 						_get_key_lbl("move_back", "S"),
 						_get_key_lbl("move_right", "D"),
+						_tr_pair("Di chuyển", "Move"),
 					]
 				1:
-					txt = "[ %s ]   Jump" % _get_key_lbl("jump", "Space")
+					txt = "[ %s ]   %s" % [_get_key_lbl("jump", "Space"), _tr_pair("Nhảy", "Jump")]
 				2:
-					txt = "[ %s ]   Crouch" % _get_key_lbl("crouch", "Shift")
+					txt = "[ %s ]   %s" % [_get_key_lbl("crouch", "Shift"), _tr_pair("Cúi thấp", "Crouch")]
 				3:
-					txt = "[ %s ]   Sprint" % _get_key_lbl("sprint", "Ctrl")
+					txt = "[ %s ]   %s" % [_get_key_lbl("sprint", "Ctrl"), _tr_pair("Chạy nhanh", "Sprint")]
 				4:
 					if _push_box and _player and _push_box.position.z > -73.30:
 						var dx := absf(_player.position.x - _push_box.position.x)
 						var dz := _player.position.z - _push_box.position.z
 						if dx <= 1.30 and dz >= 0.40 and dz <= 2.15 and _player.position.y < 0.75:
-							txt = "[ %s ]   Push" % _get_key_lbl("interact", "E")
+							txt = "[ %s ]   %s" % [_get_key_lbl("interact", "E"), _tr_pair("Đẩy", "Push")]
 				_:
 					txt = ""
 		_prompt_lbl.text = txt

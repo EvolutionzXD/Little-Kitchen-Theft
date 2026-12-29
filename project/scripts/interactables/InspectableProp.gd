@@ -30,7 +30,9 @@ func _process(_delta: float) -> void:
 		return
 	var in_rng := is_mouse_in_range()
 	var now_near := in_rng and InteractableBase.report_prompt_candidate(self, get_mouse_dist_xz())
-	set_tiny_prompt_visible(now_near, tiny_prompt_text)
+	var am_i := get_node_or_null("/root/AudioManager")
+	var disp_lbl: String = str(am_i.call("tr_pair", "[E] Tương tác", "[E] Interact")) if (am_i and am_i.has_method("tr_pair") and tiny_prompt_text == "[E] Interact") else tiny_prompt_text
+	set_tiny_prompt_visible(now_near, disp_lbl)
 	_is_mouse_near = now_near
 
 
