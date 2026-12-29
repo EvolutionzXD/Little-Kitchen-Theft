@@ -59,6 +59,15 @@ func _ready() -> void:
 		)
 	_setup_atmosphere_particles()
 	_setup_darkness_controller()
+	if OS.has_feature("web") and kitchen_level:
+		# WebGL2 (Compatibility) renders sky & fog in sRGB -> darken to match Windows Forward+ midnight look!
+		for we in kitchen_level.find_children("*", "WorldEnvironment", true, false):
+			if we is WorldEnvironment and (we as WorldEnvironment).environment != null:
+				var we_env := (we as WorldEnvironment).environment
+				we_env.background_energy_multiplier = 0.22
+				we_env.ambient_light_energy = minf(we_env.ambient_light_energy, 0.18)
+				we_env.fog_light_color = Color(0.012, 0.015, 0.024, 1.0)
+				we_env.tonemap_exposure = 0.85
 	_setup_puzzle_system()
 	_setup_alley_intro()
 	_setup_alley_pebbles()

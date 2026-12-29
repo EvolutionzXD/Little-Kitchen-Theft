@@ -591,6 +591,12 @@ func _build_limbo_water_world() -> void:
 	_env_starry.fog_sky_affect = 0.06
 	_env_starry.fog_depth_begin = 8.0
 	_env_starry.fog_depth_end = 30.0
+	if OS.has_feature("web"):
+		# WebGL2 (Compatibility) renders sRGB directly -> pull sky, ambient & fog back to deep Parisian midnight!
+		_env_starry.background_energy_multiplier = 0.22
+		_env_starry.ambient_light_energy = 0.16
+		_env_starry.fog_light_color = Color(0.012, 0.015, 0.024, 1.0)
+		_env_starry.tonemap_exposure = 0.85
 
 	# Alternate Subliminal Glitch Environment: Stark Cold Surreal Monochrome Limbo Void!
 	_env_void_limbo = Environment.new()

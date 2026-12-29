@@ -231,6 +231,11 @@ func _build_chase_environment() -> void:
 		e.fog_sky_affect = 0.06
 		e.fog_depth_begin = 14.0
 		e.fog_depth_end = 52.0
+		if OS.has_feature("web"):
+			e.background_energy_multiplier = 0.22
+			e.ambient_light_energy = 0.16
+			e.fog_light_color = Color(0.012, 0.015, 0.024, 1.0)
+			e.tonemap_exposure = 0.85
 
 		var env := WorldEnvironment.new()
 		env.name = "ChaseWorldEnvironment"
