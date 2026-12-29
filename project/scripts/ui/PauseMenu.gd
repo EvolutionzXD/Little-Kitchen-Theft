@@ -190,13 +190,16 @@ func _on_window_focus_lost() -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm == null or int(gm.get("current_state")) != gm.GameState.PLAYING:
 		return
-	# Skip if MainMenu, DeathMenu, EndingScreen, or NoteViewerUI is currently open
+	# Skip if MainMenu, DeathMenu, EndingScreen, NoteViewerUI, or Act0IntroSequence is currently active
 	var root_sc := get_tree().current_scene if get_tree() else null
 	if root_sc:
 		for n_name in ["MainMenu", "DeathMenu", "EndingScreen", "NoteViewerUI"]:
 			var ui_n := root_sc.find_child(n_name, true, false)
 			if ui_n and "visible" in ui_n and bool(ui_n.get("visible")):
 				return
+		var act0_n := root_sc.get_node_or_null("Act0IntroSequence")
+		if act0_n and bool(act0_n.get("_playing")):
+			return
 	open_pause()
 
 

@@ -68,6 +68,29 @@ func _ready() -> void:
 	if legacy_center:
 		legacy_center.visible = false
 	_build_clean_right_menu()
+	_refresh_menu_language("")
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_signal("language_changed") and not am.language_changed.is_connected(_refresh_menu_language):
+		am.language_changed.connect(_refresh_menu_language)
+
+
+func _refresh_menu_language(_lang: String = "") -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	var is_en: bool = bool(am.call("is_english")) if (am and am.has_method("is_english")) else false
+	if _continue_btn:
+		_continue_btn.text = "CONTINUE  ▸" if is_en else "TIẾP TỤC  ▸"
+	if _act_buttons.has(0) and is_instance_valid(_act_buttons[0]):
+		(_act_buttons[0] as Button).text = "    ACT 0 — The Alley" if is_en else "    ACT 0 — Con Hẻm"
+	if _act_buttons.has(1) and is_instance_valid(_act_buttons[1]):
+		(_act_buttons[1] as Button).text = "    ACT 1 — The Kitchen" if is_en else "    ACT 1 — Nhà Bếp"
+	if _act_buttons.has(2) and is_instance_valid(_act_buttons[2]):
+		(_act_buttons[2] as Button).text = "    ACT 2 — The Chase" if is_en else "    ACT 2 — Rượt Đuổi"
+	if _new_game_btn:
+		_new_game_btn.text = "NEW GAME" if is_en else "CHƠI MỚI"
+	if _settings_btn:
+		_settings_btn.text = "SETTINGS" if is_en else "CÀI ĐẶT"
+	if _quit_btn:
+		_quit_btn.text = "QUIT" if is_en else "THOÁT"
 
 
 func _build_clean_right_menu() -> void:

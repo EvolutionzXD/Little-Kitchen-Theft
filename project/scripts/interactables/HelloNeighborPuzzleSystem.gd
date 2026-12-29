@@ -463,8 +463,8 @@ func _evaluate_interactions() -> void:
 		if mpos.x >= 2.2 and mpos.x <= 15.8 and mpos.z >= -6.3 and mpos.z <= 3.3:
 			_dark_kitchen_joke_played = true
 			_play_narrator_joke("kitchen_dark_first_time")
-	if vault_opened and not has_royal_cheese_in_bag and not _royal_cheese_joke_played:
-		if is_instance_valid(spawned_royal_cheese) and mpos.distance_to(spawned_royal_cheese.global_position) <= 1.45:
+	if not vault_opened and power_cut and not _royal_cheese_joke_played:
+		if mpos.distance_to(_vault_pos) <= 2.20:
 			_royal_cheese_joke_played = true
 			_play_narrator_joke("royal_cheese_close_joke")
 

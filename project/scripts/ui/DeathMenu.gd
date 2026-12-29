@@ -79,6 +79,13 @@ var _final_banner_text: String = ""
 var _final_art_path: String = ""
 
 
+func _tr_pair(vi_text: String, en_text: String) -> String:
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("tr_pair"):
+		return str(am.call("tr_pair", vi_text, en_text))
+	return vi_text
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
@@ -233,7 +240,7 @@ func _build_cinematic_overlay() -> void:
 	# Bottom-Right minimalist text notification (NO buttons! Shows skip during transition, then Retry/Main Menu)
 	_skip_lbl = Label.new()
 	_skip_lbl.name = "SkipHintLabel"
-	_skip_lbl.text = "Press any key to skip"
+	_skip_lbl.text = _tr_pair("Nhấn phím bất kỳ để bỏ qua", "Press any key to skip")
 	_skip_lbl.anchor_left = 1.0
 	_skip_lbl.anchor_right = 1.0
 	_skip_lbl.anchor_top = 1.0
@@ -395,7 +402,7 @@ func _reveal_final_ending_now() -> void:
 		_banner_fired = true
 		_play_ending_banner_swipe(_final_banner_text)
 	if _skip_lbl:
-		_skip_lbl.text = "[R] Retry Act   •   Press any key for Main Menu"
+		_skip_lbl.text = _tr_pair("[R] Chơi lại Act   •   Nhấn phím bất kỳ về Menu", "[R] Retry Act   •   Press any key for Main Menu")
 		_skip_lbl.visible = true
 		_skip_lbl.move_to_front()
 
@@ -408,7 +415,7 @@ func _process(delta: float) -> void:
 		return
 	_cutscene_time += delta
 	if _skip_lbl and _cutscene_time >= 0.65:
-		_skip_lbl.text = "Press any key to skip"
+		_skip_lbl.text = _tr_pair("Nhấn phím bất kỳ để bỏ qua", "Press any key to skip")
 		_skip_lbl.visible = true
 
 	if _in_dialogue_stage:
@@ -656,7 +663,7 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 		_flash_rect.visible = false
 		_ending_banner.visible = false
 		_skip_lbl.visible = false
-		_skip_lbl.text = "Press any key to skip"
+		_skip_lbl.text = _tr_pair("Nhấn phím bất kỳ để bỏ qua", "Press any key to skip")
 
 	_pending_dialogue_cue = _pick_post_death_cue(_ending_mode)
 	_in_dialogue_stage = false

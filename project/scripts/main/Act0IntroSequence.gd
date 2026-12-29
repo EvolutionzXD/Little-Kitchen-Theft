@@ -79,6 +79,7 @@ func _refresh_skip_label(_lang: String = "") -> void:
 
 
 func reset_act0() -> void:
+	var was_playing := _playing
 	_playing = false
 	_t = 0.0
 	_step = 0
@@ -93,6 +94,10 @@ func reset_act0() -> void:
 		_scent_mesh_inst.visible = false
 	if _fp_cam:
 		_fp_cam.current = false
+	if was_playing and _mouse and is_instance_valid(_mouse):
+		_mouse.process_mode = Node.PROCESS_MODE_INHERIT
+		_mouse.visible = true
+		_mouse.set_physics_process(true)
 
 
 func _build_fp_camera() -> void:

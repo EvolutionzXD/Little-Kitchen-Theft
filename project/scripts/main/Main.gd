@@ -58,9 +58,8 @@ func _ready() -> void:
 			mouse_player.global_position.z
 		)
 	_setup_atmosphere_particles()
-	_setup_darkness_controller()
 	if OS.has_feature("web") and kitchen_level:
-		# WebGL2 (Compatibility) renders sky & fog in sRGB -> darken to match Windows Forward+ midnight look!
+		# WebGL2 (Compatibility) renders sky & fog in sRGB -> darken BEFORE AtmosphereDarknessController caches base values!
 		for we in kitchen_level.find_children("*", "WorldEnvironment", true, false):
 			if we is WorldEnvironment and (we as WorldEnvironment).environment != null:
 				var we_env := (we as WorldEnvironment).environment
@@ -68,6 +67,7 @@ func _ready() -> void:
 				we_env.ambient_light_energy = minf(we_env.ambient_light_energy, 0.18)
 				we_env.fog_light_color = Color(0.012, 0.015, 0.024, 1.0)
 				we_env.tonemap_exposure = 0.85
+	_setup_darkness_controller()
 	_setup_puzzle_system()
 	_setup_alley_intro()
 	_setup_alley_pebbles()
@@ -1159,13 +1159,15 @@ func _setup_debug_tools() -> void:
 
 
 func _cleanup_active_prologue() -> void:
-	## Safely aborts any running PrologueLightSequence (e.g. ESC -> Main Menu / Restart) and unfreezes Act 0/1 world.
+	## Safely aborts any running PrologueLightSequence or Act0IntroSequence (e.g. ESC -> Main Menu / Restart) and unfreezes world.
 	if _active_prologue != null and is_instance_valid(_active_prologue):
 		if _active_prologue.has_method("abort_prologue_silent"):
 			_active_prologue.call("abort_prologue_silent")
 		else:
 			_active_prologue.queue_free()
 	_active_prologue = null
+	if _act0_intro != null and is_instance_valid(_act0_intro) and _act0_intro.has_method("reset_act0"):
+		_act0_intro.call("reset_act0")
 	_set_main_world_frozen_for_prologue(false)
 	if mouse_player and is_instance_valid(mouse_player) and mouse_player.camera_rig and mouse_player.camera_rig.camera:
 		mouse_player.camera_rig.camera.current = true

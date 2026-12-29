@@ -55,6 +55,13 @@ func _load_ui_tex_safe(res_path: String, fallback: Texture2D = null) -> Texture2
 	return fallback
 
 
+func _tr_pair(vi_text: String, en_text: String) -> String:
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("tr_pair"):
+		return str(am.call("tr_pair", vi_text, en_text))
+	return vi_text
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
@@ -126,7 +133,7 @@ func _ensure_cinematic_layers() -> void:
 
 	_skip_lbl = Label.new()
 	_skip_lbl.name = "SkipHintLabel"
-	_skip_lbl.text = "Press any key to skip"
+	_skip_lbl.text = _tr_pair("Nhấn phím bất kỳ để bỏ qua", "Press any key to skip")
 	_skip_lbl.anchor_left = 1.0
 	_skip_lbl.anchor_right = 1.0
 	_skip_lbl.anchor_top = 1.0
@@ -323,7 +330,7 @@ func _finish_transition_reveal() -> void:
 		center_container.visible = false
 	_play_banner_swipe(_pending_banner_text)
 	if _skip_lbl:
-		_skip_lbl.text = "[R] Retry Act   •   Press any key for Main Menu"
+		_skip_lbl.text = _tr_pair("[R] Chơi lại Act   •   Nhấn phím bất kỳ về Menu", "[R] Retry Act   •   Press any key for Main Menu")
 		_skip_lbl.visible = true
 		_skip_lbl.move_to_front()
 
@@ -334,7 +341,7 @@ func _process(delta: float) -> void:
 	if _in_transition:
 		_trans_elapsed += delta
 		if _skip_lbl and _trans_elapsed >= 0.45:
-			_skip_lbl.text = "Press any key to skip"
+			_skip_lbl.text = _tr_pair("Nhấn phím bất kỳ để bỏ qua", "Press any key to skip")
 			_skip_lbl.visible = true
 	else:
 		_reveal_elapsed += delta
