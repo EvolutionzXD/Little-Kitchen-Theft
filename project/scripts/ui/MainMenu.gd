@@ -149,18 +149,20 @@ func _build_clean_right_menu() -> void:
 	if logo_tex != null:
 		_logo_holder = Control.new()
 		_logo_holder.name = "GameTitleLogoHolder"
-		_logo_holder.custom_minimum_size = Vector2(510, 224)
+		_logo_holder.custom_minimum_size = Vector2(468, 224)
 		_logo_holder.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_logo_holder.clip_contents = false
 		_logo_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		title_block.add_child(_logo_holder)
 
+		# Optical left-alignment: K left edge in 500px SVG is at 49.2px; menu button text starts at +16px -> shift X by -33px so K aligns cleanly while the pink mouse tail hangs naturally left!
 		_logo_shadow = TextureRect.new()
 		_logo_shadow.name = "GameTitleLogoShadow"
 		_logo_shadow.texture = logo_tex
 		_logo_shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_logo_shadow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 		_logo_shadow.size = Vector2(500, 216)
-		_logo_shadow.position = Vector2(8.0, 10.0)
+		_logo_shadow.position = Vector2(-25.0, 10.0)
 		_logo_shadow.modulate = Color(0.02, 0.015, 0.01, 0.72)
 		_logo_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_logo_holder.add_child(_logo_shadow)
@@ -171,7 +173,7 @@ func _build_clean_right_menu() -> void:
 		_logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 		_logo_rect.size = Vector2(500, 216)
-		_logo_rect.position = Vector2.ZERO
+		_logo_rect.position = Vector2(-33.0, 0.0)
 		_logo_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_logo_holder.add_child(_logo_rect)
 	else:
@@ -186,14 +188,20 @@ func _build_clean_right_menu() -> void:
 		title.add_theme_constant_override("outline_size", 8)
 		title_block.add_child(title)
 
-	# Tight brass-accented "MAD KITCHEN" subtitle row right underneath the logo!
+	# Tight brass-accented "MAD KITCHEN" subtitle row aligned exactly from K left (+16px) to F right (428px span)!
+	var sub_margin := MarginContainer.new()
+	sub_margin.name = "SubtitleMargin"
+	sub_margin.add_theme_constant_override("margin_left", 16)
+	sub_margin.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	title_block.add_child(sub_margin)
+
 	var sub_row := HBoxContainer.new()
 	sub_row.name = "SubtitleRow"
-	sub_row.custom_minimum_size = Vector2(500, 26)
+	sub_row.custom_minimum_size = Vector2(428, 26)
 	sub_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	sub_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	sub_row.add_theme_constant_override("separation", 14)
-	title_block.add_child(sub_row)
+	sub_margin.add_child(sub_row)
 
 	for side_i in 2:
 		if side_i == 1:
