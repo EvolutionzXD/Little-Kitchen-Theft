@@ -582,12 +582,13 @@ func _update_paint_can_prompt() -> void:
 
 	# 1. Carrying a Pebble/Item near the Paint Can (either on the upper exhaust shelf above OR beside the can on the crate ledge)
 	var in_drop_rng := can_accept and ((dist_xz <= 1.25 and dy > 0.24 and dy <= 1.35) or (dist_xz <= 0.95 and dy >= -0.35 and dy <= 0.24))
+	var am_p := get_node_or_null("/root/AudioManager")
 	if in_drop_rng:
 		var now_drop := InteractableBase.report_prompt_candidate(self, dist_xz)
 		_can_drop_in_range = now_drop
 		_can_in_range = false
 		if _paint_can_prompt_lbl:
-			_paint_can_prompt_lbl.text = "[E] Drop in"
+			_paint_can_prompt_lbl.text = str(am_p.call("format_prompt_text", "[E] Drop in")) if (am_p and am_p.has_method("format_prompt_text")) else "[E] Drop in"
 			_paint_can_prompt_lbl.visible = now_drop
 		return
 
@@ -596,7 +597,7 @@ func _update_paint_can_prompt() -> void:
 	var in_rng := dist_xz <= 0.78 and dy >= -0.35 and dy <= 0.24
 	var now_in_range := in_rng and InteractableBase.report_prompt_candidate(self, dist_xz)
 	if _paint_can_prompt_lbl:
-		_paint_can_prompt_lbl.text = "[E] Push"
+		_paint_can_prompt_lbl.text = str(am_p.call("format_prompt_text", "[E] Push")) if (am_p and am_p.has_method("format_prompt_text")) else "[E] Push"
 		_paint_can_prompt_lbl.visible = now_in_range
 	_can_in_range = now_in_range
 

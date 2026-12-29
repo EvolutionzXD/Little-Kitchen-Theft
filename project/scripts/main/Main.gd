@@ -713,6 +713,12 @@ func _setup_menus_and_settings() -> void:
 		pause_menu.sensitivity_changed.connect(func(val: float):
 			if rig:
 				rig.mouse_sensitivity = val
+			if is_instance_valid(_active_prologue) and _active_prologue.has_method("_sync_settings_from_audio_manager"):
+				_active_prologue.call("_sync_settings_from_audio_manager")
+		)
+		pause_menu.resumed.connect(func():
+			if is_instance_valid(_active_prologue) and _active_prologue.has_method("restore_mouse_capture"):
+				_active_prologue.call("restore_mouse_capture")
 		)
 		pause_menu.debug_panel_toggled.connect(func(on: bool):
 			if prototype_hud:
@@ -725,16 +731,19 @@ func _setup_menus_and_settings() -> void:
 				prototype_hud.debug_minimap.visible = on
 		)
 		pause_menu.restart_requested.connect(func():
+			_cleanup_active_prologue()
 			var gm_r := get_node_or_null("/root/GameManager")
 			if gm_r and gm_r.has_method("reset_run"):
 				gm_r.reset_run(DisplayServer.get_name() != "headless")
 		)
 		pause_menu.main_menu_requested.connect(func():
+			_cleanup_active_prologue()
 			_cleanup_temple_run_chase()
 			if prototype_hud:
 				prototype_hud.visible = false
 			if main_menu:
 				main_menu.open_menu()
+			_sync_act_audio()
 		)
 		pause_menu.settings_closed_only.connect(func():
 			if main_menu:
@@ -742,6 +751,7 @@ func _setup_menus_and_settings() -> void:
 		)
 	if death_menu and death_menu.has_signal("main_menu_requested"):
 		death_menu.main_menu_requested.connect(func():
+			_cleanup_active_prologue()
 			_cleanup_temple_run_chase()
 			if struggle_overlay:
 				struggle_overlay.hide_overlay()
@@ -761,6 +771,7 @@ func _setup_menus_and_settings() -> void:
 		)
 	if ending_screen and ending_screen.has_signal("main_menu_requested"):
 		ending_screen.connect("main_menu_requested", func():
+			_cleanup_active_prologue()
 			_cleanup_temple_run_chase()
 			if prototype_hud:
 				prototype_hud.visible = false
@@ -785,6 +796,7 @@ func _setup_menus_and_settings() -> void:
 		main_menu.bind_orbit_backdrop(player_cam, chef_ai)
 		if main_menu.has_signal("act_selected"):
 			main_menu.connect("act_selected", func(act_idx: int):
+				_cleanup_active_prologue()
 				_cleanup_temple_run_chase()
 				var gm_sel := get_node_or_null("/root/GameManager")
 				if gm_sel and gm_sel.has_method("reset_run"):
@@ -827,6 +839,7 @@ func _setup_menus_and_settings() -> void:
 			)
 		if main_menu.has_signal("continue_requested"):
 			main_menu.continue_requested.connect(func():
+				_cleanup_active_prologue()
 				_cleanup_temple_run_chase()
 				var gm_cont := get_node_or_null("/root/GameManager")
 				if gm_cont and gm_cont.has_method("reset_run"):
@@ -890,8 +903,7 @@ func _setup_menus_and_settings() -> void:
 			if DisplayServer.get_name() != "headless":
 				if prototype_hud:
 					prototype_hud.visible = false
-				if is_instance_valid(_active_prologue):
-					_active_prologue.queue_free()
+				_cleanup_active_prologue()
 				var pro := PROLOGUE_LIGHT_SCRIPT.new()
 				pro.name = "PrologueLightSequence"
 				add_child(pro)
@@ -1133,6 +1145,19 @@ func _setup_debug_tools() -> void:
 	_debug_vision_drawer = DebugVisionDrawer.new()
 	_debug_vision_drawer.name = "DebugVisionDrawer"
 	add_child(_debug_vision_drawer)
+
+
+func _cleanup_active_prologue() -> void:
+	## Safely aborts any running PrologueLightSequence (e.g. ESC -> Main Menu / Restart) and unfreezes Act 0/1 world.
+	if _active_prologue != null and is_instance_valid(_active_prologue):
+		if _active_prologue.has_method("abort_prologue_silent"):
+			_active_prologue.call("abort_prologue_silent")
+		else:
+			_active_prologue.queue_free()
+	_active_prologue = null
+	_set_main_world_frozen_for_prologue(false)
+	if mouse_player and is_instance_valid(mouse_player) and mouse_player.camera_rig and mouse_player.camera_rig.camera:
+		mouse_player.camera_rig.camera.current = true
 
 
 func _set_main_world_frozen_for_prologue(frozen: bool) -> void:
