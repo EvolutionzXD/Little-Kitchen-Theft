@@ -1568,11 +1568,15 @@ func _build_minimalist_ui() -> void:
 	_follow_light_lbl.set_anchors_preset(Control.PRESET_CENTER)
 	_follow_light_lbl.offset_left = -360.0
 	_follow_light_lbl.offset_right = 360.0
-	_follow_light_lbl.offset_top = -34.0
-	_follow_light_lbl.offset_bottom = 34.0
+	_follow_light_lbl.offset_top = -38.0
+	_follow_light_lbl.offset_bottom = 38.0
 	_follow_light_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_follow_light_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_follow_light_lbl.add_theme_font_size_override("font_size", 36)
+	if ResourceLoader.exists("res://assets/fonts/Anton-Regular.ttf"):
+		var anton := load("res://assets/fonts/Anton-Regular.ttf") as Font
+		if anton:
+			_follow_light_lbl.add_theme_font_override("font", anton)
+	_follow_light_lbl.add_theme_font_size_override("font_size", 42)
 	_follow_light_lbl.add_theme_color_override("font_color", Color(0.98, 0.97, 0.94, 0.98))
 	_follow_light_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
 	_follow_light_lbl.add_theme_constant_override("shadow_offset_x", 0)

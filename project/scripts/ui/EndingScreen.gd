@@ -178,7 +178,11 @@ func _build_ending_swipe_banner() -> void:
 
 	_ending_banner_lbl = Label.new()
 	_ending_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_ending_banner_lbl.add_theme_font_size_override("font_size", 34)
+	if ResourceLoader.exists("res://assets/fonts/Anton-Regular.ttf"):
+		var anton := load("res://assets/fonts/Anton-Regular.ttf") as Font
+		if anton:
+			_ending_banner_lbl.add_theme_font_override("font", anton)
+	_ending_banner_lbl.add_theme_font_size_override("font_size", 36)
 	_ending_banner_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90, 1.0))
 	_ending_banner.add_child(_ending_banner_lbl)
 

@@ -27,6 +27,10 @@ var _player_cam: Camera3D = null
 var _chef_node: Node3D = null
 
 var _clean_root: Control = null
+var _logo_holder: Control = null
+var _logo_rect: TextureRect = null
+var _logo_shadow: TextureRect = null
+var _display_font: Font = null
 var _continue_btn: Button = null
 var _act_select_box: VBoxContainer = null
 var _act_buttons: Dictionary = {}
@@ -75,6 +79,29 @@ func _build_clean_right_menu() -> void:
 	_clean_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_clean_root)
 
+	if ResourceLoader.exists("res://assets/fonts/Anton-Regular.ttf"):
+		_display_font = load("res://assets/fonts/Anton-Regular.ttf") as Font
+
+	# Subtle cinematic edge vignette so the warm 3D Kitchen frames like an indie poster!
+	var vignette := TextureRect.new()
+	vignette.name = "CinematicVignette"
+	vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vgrad := Gradient.new()
+	vgrad.offsets = PackedFloat32Array([0.0, 0.58, 1.0])
+	vgrad.colors = PackedColorArray([
+		Color(0.01, 0.008, 0.006, 0.0),
+		Color(0.01, 0.008, 0.006, 0.08),
+		Color(0.01, 0.008, 0.006, 0.55),
+	])
+	var vtex := GradientTexture2D.new()
+	vtex.gradient = vgrad
+	vtex.fill = GradientTexture2D.FILL_RADIAL
+	vtex.fill_from = Vector2(0.42, 0.48)
+	vtex.fill_to = Vector2(1.0, 1.0)
+	vignette.texture = vtex
+	_clean_root.add_child(vignette)
+
 	# Subtle dark gradient veil ONLY on the right side so white menu text pops cleanly over the warm Kitchen!
 	var right_veil := TextureRect.new()
 	right_veil.name = "RightContrastVeil"
@@ -109,40 +136,87 @@ func _build_clean_right_menu() -> void:
 	vbox.add_theme_constant_override("separation", 10)
 	_clean_root.add_child(vbox)
 
-	# Crisp Vector SVG Logo ("LITTLE KITCHEN THIEF")
+	# Unified Title Block: Crisp Vector SVG Logo + Soft Drop Shadow + Tightly Paired "MAD KITCHEN" Accent!
+	var title_block := VBoxContainer.new()
+	title_block.name = "TitleBlock"
+	title_block.add_theme_constant_override("separation", 4)
+	vbox.add_child(title_block)
+
 	var logo_tex: Texture2D = null
 	var logo_path := "res://assets/ui/logo_little_kitchen_thief.svg"
 	if ResourceLoader.exists(logo_path):
 		logo_tex = load(logo_path) as Texture2D
 	if logo_tex != null:
-		var logo_rect := TextureRect.new()
-		logo_rect.name = "GameTitleLogo"
-		logo_rect.texture = logo_tex
-		logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-		logo_rect.custom_minimum_size = Vector2(390, 168)
-		logo_rect.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		logo_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vbox.add_child(logo_rect)
+		_logo_holder = Control.new()
+		_logo_holder.name = "GameTitleLogoHolder"
+		_logo_holder.custom_minimum_size = Vector2(400, 174)
+		_logo_holder.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_logo_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		title_block.add_child(_logo_holder)
+
+		_logo_shadow = TextureRect.new()
+		_logo_shadow.name = "GameTitleLogoShadow"
+		_logo_shadow.texture = logo_tex
+		_logo_shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_logo_shadow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		_logo_shadow.size = Vector2(394, 170)
+		_logo_shadow.position = Vector2(7.0, 9.0)
+		_logo_shadow.modulate = Color(0.02, 0.015, 0.01, 0.72)
+		_logo_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_logo_holder.add_child(_logo_shadow)
+
+		_logo_rect = TextureRect.new()
+		_logo_rect.name = "GameTitleLogo"
+		_logo_rect.texture = logo_tex
+		_logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		_logo_rect.size = Vector2(394, 170)
+		_logo_rect.position = Vector2.ZERO
+		_logo_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_logo_holder.add_child(_logo_rect)
 	else:
 		var title := Label.new()
 		title.text = "LITTLE KITCHEN THIEF"
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		title.add_theme_font_size_override("font_size", 34)
+		if _display_font:
+			title.add_theme_font_override("font", _display_font)
+		title.add_theme_font_size_override("font_size", 40)
 		title.add_theme_color_override("font_color", Color(0.98, 0.94, 0.84, 1.0))
 		title.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.01, 0.95))
 		title.add_theme_constant_override("outline_size", 8)
-		vbox.add_child(title)
+		title_block.add_child(title)
 
-	var subtitle := Label.new()
-	subtitle.text = "  MAD KITCHEN"
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	subtitle.add_theme_font_size_override("font_size", 15)
-	subtitle.add_theme_color_override("font_color", Color(0.92, 0.74, 0.36, 0.92))
-	vbox.add_child(subtitle)
+	# Tight brass-accented "MAD KITCHEN" subtitle row right underneath the logo!
+	var sub_row := HBoxContainer.new()
+	sub_row.name = "SubtitleRow"
+	sub_row.custom_minimum_size = Vector2(394, 24)
+	sub_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	sub_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	sub_row.add_theme_constant_override("separation", 12)
+	title_block.add_child(sub_row)
+
+	for side_i in 2:
+		if side_i == 1:
+			var subtitle := Label.new()
+			subtitle.text = "M A D   K I T C H E N"
+			subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			if _display_font:
+				subtitle.add_theme_font_override("font", _display_font)
+			subtitle.add_theme_font_size_override("font_size", 16)
+			subtitle.add_theme_color_override("font_color", Color(0.94, 0.74, 0.34, 0.95))
+			subtitle.add_theme_color_override("font_shadow_color", Color(0.02, 0.01, 0.0, 0.85))
+			subtitle.add_theme_constant_override("shadow_offset_y", 2)
+			sub_row.add_child(subtitle)
+		var rule := ColorRect.new()
+		rule.color = Color(0.92, 0.72, 0.34, 0.65)
+		rule.custom_minimum_size = Vector2(54, 2)
+		rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sub_row.add_child(rule)
 
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 26)
+	spacer.custom_minimum_size = Vector2(0, 22)
 	vbox.add_child(spacer)
 
 	_continue_btn = _make_clean_menu_button("CONTINUE  ▸")
@@ -208,33 +282,39 @@ func _make_clean_menu_button(label_text: String) -> Button:
 	var btn := Button.new()
 	btn.text = label_text
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	btn.custom_minimum_size = Vector2(320, 44)
+	btn.custom_minimum_size = Vector2(340, 48)
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	btn.add_theme_font_size_override("font_size", 22)
-	btn.add_theme_color_override("font_color", Color(0.86, 0.85, 0.82, 0.90))
-	btn.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0, 1.0))
-	btn.add_theme_color_override("font_pressed_color", Color(1.0, 0.88, 0.45, 1.0))
+	if _display_font:
+		btn.add_theme_font_override("font", _display_font)
+	btn.add_theme_font_size_override("font_size", 28)
+	btn.add_theme_color_override("font_color", Color(0.92, 0.89, 0.83, 0.92))
+	btn.add_theme_color_override("font_hover_color", Color(1.0, 0.92, 0.68, 1.0))
+	btn.add_theme_color_override("font_pressed_color", Color(1.0, 0.82, 0.32, 1.0))
 	btn.add_theme_color_override("font_disabled_color", Color(0.45, 0.44, 0.42, 0.45))
 
 	var normal_sb := StyleBoxEmpty.new()
-	normal_sb.content_margin_left = 18.0
+	normal_sb.content_margin_left = 16.0
 	normal_sb.content_margin_right = 18.0
-	normal_sb.content_margin_top = 6.0
-	normal_sb.content_margin_bottom = 6.0
+	normal_sb.content_margin_top = 4.0
+	normal_sb.content_margin_bottom = 4.0
 
 	var hover_sb := StyleBoxFlat.new()
-	hover_sb.bg_color = Color(0.03, 0.025, 0.02, 0.92)
-	hover_sb.content_margin_left = 22.0
+	hover_sb.bg_color = Color(0.04, 0.03, 0.02, 0.86)
+	hover_sb.border_color = Color(0.95, 0.74, 0.32, 1.0)
+	hover_sb.border_width_left = 4
+	hover_sb.content_margin_left = 24.0
 	hover_sb.content_margin_right = 18.0
-	hover_sb.content_margin_top = 6.0
-	hover_sb.content_margin_bottom = 6.0
+	hover_sb.content_margin_top = 4.0
+	hover_sb.content_margin_bottom = 4.0
 
 	var pressed_sb := StyleBoxFlat.new()
-	pressed_sb.bg_color = Color(0.08, 0.05, 0.02, 0.96)
-	pressed_sb.content_margin_left = 24.0
+	pressed_sb.bg_color = Color(0.09, 0.06, 0.025, 0.95)
+	pressed_sb.border_color = Color(1.0, 0.85, 0.42, 1.0)
+	pressed_sb.border_width_left = 6
+	pressed_sb.content_margin_left = 26.0
 	pressed_sb.content_margin_right = 18.0
-	pressed_sb.content_margin_top = 6.0
-	pressed_sb.content_margin_bottom = 6.0
+	pressed_sb.content_margin_top = 4.0
+	pressed_sb.content_margin_bottom = 4.0
 
 	btn.add_theme_stylebox_override("normal", normal_sb)
 	btn.add_theme_stylebox_override("disabled", normal_sb)
@@ -306,6 +386,12 @@ func _process(delta: float) -> void:
 	if not visible or _orbit_cam == null:
 		return
 	_sway_time += delta
+	# Subtle alive floating breath on the Vector Logo + shadow depth offset
+	if _logo_rect and is_instance_valid(_logo_rect):
+		var float_y := sin(_sway_time * 1.45) * 3.0
+		_logo_rect.position.y = float_y
+		if _logo_shadow and is_instance_valid(_logo_shadow):
+			_logo_shadow.position.y = 9.0 + float_y * 0.65
 	# Frame the warm glowing Kitchen stove & copper cookware on the LEFT half of the screen!
 	# (No Chef posed cooking — just the atmospheric live 3D Kitchen hearth!)
 	var base_pos := Vector3(11.4, 2.05, 0.25)
