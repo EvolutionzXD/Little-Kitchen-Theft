@@ -36,7 +36,7 @@ float fbm(vec2 p) {
 	return v * 1.28;
 }
 
-float star_layer(vec2 uv, float density, float size_scale, float time_speed) {
+float star_layer(vec2 uv, float density, float size_scale, float time_speed, float t_now) {
 	vec2 gv = fract(uv * density) - 0.5;
 	vec2 id = floor(uv * density);
 	vec2 rnd = hash22(id);
@@ -45,7 +45,7 @@ float star_layer(vec2 uv, float density, float size_scale, float time_speed) {
 	}
 	vec2 offset = (rnd - 0.5) * 0.65;
 	float dist = length(gv - offset);
-	float twinkle = 0.55 + 0.45 * sin(TIME * (time_speed + rnd.y * 3.2) + rnd.x * 62.83);
+	float twinkle = 0.55 + 0.45 * sin(t_now * (time_speed + rnd.y * 3.2) + rnd.x * 62.83);
 	float core = smoothstep(size_scale, size_scale * 0.12, dist);
 	float glow = exp(-dist * (7.5 / max(size_scale, 0.05))) * 0.45;
 	return (core + glow) * twinkle;
@@ -76,9 +76,9 @@ void sky() {
 		// 3 layers of crisp circular glowing twinkling stars (like fireflies in the night sky!)
 		vec2 sky_uv = d.xz / (y + 0.32);
 		float fade = smoothstep(0.05, 0.28, y) * (1.0 - cloud_mask * 0.65);
-		float s1 = star_layer(sky_uv + vec2(1.3, 2.7), 22.0, 0.11, 1.8);
-		float s2 = star_layer(sky_uv + vec2(7.1, 4.9), 42.0, 0.08, 2.6);
-		float s3 = star_layer(sky_uv + vec2(13.4, 9.2), 75.0, 0.06, 3.4);
+		float s1 = star_layer(sky_uv + vec2(1.3, 2.7), 22.0, 0.11, 1.8, TIME);
+		float s2 = star_layer(sky_uv + vec2(7.1, 4.9), 42.0, 0.08, 2.6, TIME);
+		float s3 = star_layer(sky_uv + vec2(13.4, 9.2), 75.0, 0.06, 3.4, TIME);
 		col += vec3(1.0, 0.96, 0.84) * s1 * 1.25 * fade;
 		col += vec3(0.82, 0.90, 1.0) * s2 * 0.90 * fade;
 		col += vec3(0.95, 0.88, 0.72) * s3 * 0.55 * fade;
