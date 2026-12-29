@@ -668,6 +668,7 @@ func _build_lowpoly_mop_bucket(parent: Node3D, base_pos: Vector3, height: float 
 	root.add_child(handle)
 	# Solid cylinder hitbox (ZERO noclip + clean parkour top at base_pos.y + height!)
 	var sb := StaticBody3D.new()
+	sb.add_to_group("no_occlusion_fade")
 	sb.collision_layer = 1
 	sb.collision_mask = 0
 	var col := CollisionShape3D.new()
@@ -693,6 +694,7 @@ func _build_lowpoly_broom(parent: Node3D, base_pos: Vector3, rot_deg: Vector3) -
 	_add_visual_cyl(root, Vector3(0.0, 0.92, 0.0), 0.022, 0.025, 1.32, _mat_wood_honey)
 	# Solid collider so Mouse NEVER clips through the broom!
 	var sb := StaticBody3D.new()
+	sb.add_to_group("no_occlusion_fade")
 	sb.collision_layer = 1
 	sb.collision_mask = 0
 	var col_head := CollisionShape3D.new()
@@ -723,6 +725,7 @@ func _build_lowpoly_mop(parent: Node3D, base_pos: Vector3, rot_deg: Vector3) -> 
 	_add_visual_cyl(root, Vector3(0.0, 0.23, 0.0), 0.055, 0.065, 0.08, mat_clip)
 	_add_visual_cyl(root, Vector3(0.0, 0.88, 0.0), 0.022, 0.024, 1.30, _mat_wood_warm)
 	var sb := StaticBody3D.new()
+	sb.add_to_group("no_occlusion_fade")
 	sb.collision_layer = 1
 	sb.collision_mask = 0
 	var col := CollisionShape3D.new()
@@ -754,6 +757,7 @@ func _build_lowpoly_chemical_drum(parent: Node3D, base_pos: Vector3, radius: flo
 	_add_visual_cyl(root, Vector3(0.0, height - 0.02, 0.0), radius + 0.015, radius + 0.015, 0.04, _mat_cast_iron)
 	_add_visual_cyl(root, Vector3(radius * 0.45, height + 0.03, 0.0), 0.045, 0.045, 0.06, mat_cap)
 	var sb := StaticBody3D.new()
+	sb.add_to_group("no_occlusion_fade")
 	sb.collision_layer = 1
 	sb.collision_mask = 0
 	var col := CollisionShape3D.new()
@@ -776,6 +780,7 @@ func _build_lowpoly_detergent_bottle(parent: Node3D, base_pos: Vector3, tint: Co
 	_add_visual_cyl(root, Vector3(0.03, 0.28, 0.0), 0.032, 0.038, 0.06, mat_cap)
 	_add_visual_box(root, Vector3(-0.085, 0.17, 0.0), Vector3(0.035, 0.12, 0.04), mat_jug) # Jug handle
 	var sb := StaticBody3D.new()
+	sb.add_to_group("no_occlusion_fade")
 	sb.collision_layer = 1
 	sb.collision_mask = 0
 	var col := CollisionShape3D.new()
@@ -796,6 +801,7 @@ func _build_lowpoly_towel_stack(parent: Node3D, base_pos: Vector3) -> void:
 		var tmat := _make_mat(cols[i], 0.90, 0.0, true)
 		_add_visual_box(root, Vector3(0.0, 0.035 + float(i) * 0.068, 0.0), Vector3(0.26, 0.062, 0.20), tmat, Vector3(0.0, float(i - 1) * 5.0, 0.0))
 	var sb := StaticBody3D.new()
+	sb.add_to_group("no_occlusion_fade")
 	sb.collision_layer = 1
 	sb.collision_mask = 0
 	var col := CollisionShape3D.new()
@@ -817,6 +823,7 @@ func _build_lowpoly_cardboard_box(parent: Node3D, center_pos: Vector3, sz: Vecto
 	_add_visual_box(root, Vector3.ZERO, sz, mat_card)
 	_add_visual_box(root, Vector3(0.0, sz.y * 0.5 + 0.004, 0.0), Vector3(sz.x * 0.96, 0.008, 0.08), mat_tape)
 	var sb := StaticBody3D.new()
+	sb.add_to_group("no_occlusion_fade")
 	sb.collision_layer = 1
 	sb.collision_mask = 0
 	var col := CollisionShape3D.new()
@@ -870,19 +877,24 @@ func _build_kitchen_room() -> void:
 	_add_solid_box(root, Vector3(15.35, 0.15, 1.3), Vector3(1.0, 0.30, 0.2), _mat_cast_iron)
 	_add_hide_zone(root, Vector3(15.35, 0.14, -0.6), "Gầm quầy chuẩn bị Đông")
 	# Widened East Kitchen Spice Shelf (Top Y = 1.78m) + Diegetic Stepping Boxes to Parkour onto Fridge Top (Y = 2.80m) & High Vent!
-	_add_solid_box(root, Vector3(15.70, 1.75, -0.6), Vector3(0.48, 0.06, 3.0), _mat_wood_warm)
-	for j in range(1, 7):
+	var spice_shelf := _add_solid_box(root, Vector3(15.70, 1.75, -0.6), Vector3(0.48, 0.06, 3.0), _mat_wood_warm)
+	if spice_shelf:
+		spice_shelf.add_to_group("no_occlusion_fade")
+	# Place spice jars strictly on the South half (Z: -1.06..+0.62) so they NEVER clip into the North cardboard box (Z: -2.03..-1.53)!
+	for j in range(2, 7):
 		_add_visual_cyl(root, Vector3(15.84, 1.90, -1.9 + float(j) * 0.42), 0.065, 0.075, 0.22, _mat_glass_amber)
 	# Floor -> East Counter stepping crates (Y=0.0 -> 0.38 -> 0.74 -> Counter 1.00)
-	_add_solid_box(root, Vector3(14.48, 0.19, 1.32), Vector3(0.56, 0.38, 0.56), _mat_wood_dark, Vector3.ZERO, true)
+	var floor_step := _add_solid_box(root, Vector3(14.48, 0.19, 1.32), Vector3(0.56, 0.38, 0.56), _mat_wood_dark, Vector3.ZERO, true)
+	if floor_step:
+		floor_step.add_to_group("no_occlusion_fade")
 	_build_lowpoly_cardboard_box(root, Vector3(14.48, 0.37, 0.72), Vector3(0.58, 0.74, 0.58), 3.0)
 	# Counter (Y=1.00) -> Cardboard Supply Box on Counter (Top Y=1.40) -> Spice Shelf (Top Y=1.78)
 	_build_lowpoly_cardboard_box(root, Vector3(15.24, 1.20, 0.32), Vector3(0.58, 0.40, 0.60), -4.0)
-	# Spice Shelf (Y=1.78) -> Cardboard Box on North End (Top Y=2.14) -> High Wall Shelf beside Fridge (Top Y=2.48) -> Fridge Top (Y=2.80)
+	# Spice Shelf (Y=1.78) -> Cardboard Box on North End (Top Y=2.14) -> High Wall Shelf beside Fridge (Top Y=2.475, tucked flush to East Wall!) -> Fridge Top (Y=2.80)
 	_build_lowpoly_cardboard_box(root, Vector3(15.62, 1.96, -1.78), Vector3(0.48, 0.36, 0.50), 5.0)
-	_add_parkour_platform(root, Vector3(15.52, 2.44, -2.46), Vector3(0.66, 0.08, 0.72), _mat_wood_warm)
-	for bz in [-2.24, -2.68]:
-		_add_visual_box(root, Vector3(15.84, 2.30, bz), Vector3(0.14, 0.22, 0.06), _mat_cast_iron)
+	_add_parkour_platform(root, Vector3(15.64, 2.44, -2.42), Vector3(0.56, 0.07, 0.64), _mat_wood_warm)
+	for bz in [-2.22, -2.62]:
+		_add_visual_box(root, Vector3(15.90, 2.30, bz), Vector3(0.12, 0.22, 0.06), _mat_cast_iron)
 	# Fridge Top (Y=2.80, Z=-5.27) -> Vent Bridge Ledge (Top Y=2.86, Z=-5.88) -> High Ceiling Vent Sill (Top Y=3.06, Z=-6.50)
 	_add_parkour_platform(root, Vector3(14.85, 2.82, -5.88), Vector3(0.84, 0.08, 0.74), _mat_wood_warm)
 	for bx in [14.55, 15.15]:
@@ -903,15 +915,16 @@ func _build_kitchen_room() -> void:
 	_spawn_kaykit_model(root, "dishrack_plates.gltf", Vector3(9.65, 1.00, -6.10), 0.0, 0.72, true)
 	_spawn_kaykit_model(root, "chair_stool.gltf", Vector3(6.0, 0.0, 0.25), 0.0, 0.80, true)
 
-	_add_visual_box(root, Vector3(8.5, 2.55, -0.8), Vector3(2.5, 0.06, 0.90), _mat_cast_iron)
+	# Raised Hanging Pot Rack (+0.37m) so hanging pans never cut across the Chef's face at Kitchen Island!
+	_add_visual_box(root, Vector3(8.5, 2.92, -0.8), Vector3(2.5, 0.06, 0.90), _mat_cast_iron)
 	for cx in [7.3, 9.7]:
 		for cz in [-1.2, -0.4]:
-			_add_visual_cyl(root, Vector3(cx, 3.28, cz), 0.015, 0.015, 1.45, _mat_brass)
+			_add_visual_cyl(root, Vector3(cx, 3.46, cz), 0.015, 0.015, 1.08, _mat_brass)
 	for idx in 4:
 		var px := 7.6 + float(idx) * 0.60
 		var pz := -1.12 if idx % 2 == 0 else -0.48
-		_add_visual_cyl(root, Vector3(px, 2.38, pz), 0.014, 0.014, 0.30, _mat_brass)
-		_add_visual_cyl(root, Vector3(px, 2.15, pz), 0.18, 0.18, 0.05, _mat_copper if idx % 2 == 0 else _mat_cast_iron, Vector3(90, 0, 0))
+		_add_visual_cyl(root, Vector3(px, 2.75, pz), 0.014, 0.014, 0.30, _mat_brass)
+		_add_visual_cyl(root, Vector3(px, 2.52, pz), 0.18, 0.18, 0.05, _mat_copper if idx % 2 == 0 else _mat_cast_iron, Vector3(90, 0, 0))
 
 	_add_solid_box(root, Vector3(6.2, 0.24, -0.8), Vector3(0.58, 0.48, 0.58), _mat_wood_dark)
 
@@ -1512,6 +1525,7 @@ func _build_lowpoly_alley_pot(parent: Node3D, base_pos: Vector3, mat_pot: Materi
 
 	# Single tight BoxShape3D matching ONLY the terracotta pot body (0.24m tall) for clean parkour jumps!
 	var sb := StaticBody3D.new()
+	sb.add_to_group("no_occlusion_fade")
 	sb.collision_layer = 1
 	sb.collision_mask = 0
 	var col := CollisionShape3D.new()
@@ -1562,6 +1576,7 @@ func _build_lowpoly_alley_pot(parent: Node3D, base_pos: Vector3, mat_pot: Materi
 
 func _add_parkour_platform(parent: Node3D, pos: Vector3, sz: Vector3, mat: Material) -> StaticBody3D:
 	var sb := StaticBody3D.new()
+	sb.add_to_group("no_occlusion_fade")
 	sb.position = pos
 	sb.collision_layer = 1
 	sb.collision_mask = 0

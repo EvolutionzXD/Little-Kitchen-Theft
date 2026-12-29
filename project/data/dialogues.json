@@ -523,17 +523,6 @@
         }
       ]
     },
-    "chef_banana_slip": {
-      "one_shot": false,
-      "priority": 1,
-      "lines": [
-        {
-          "speaker": "ĐẦU BẾP",
-          "text": "Aghhhhh?!",
-          "voice_en": "Aghhhhh?!"
-        }
-      ]
-    },
     "bucket_fail_first_empty": {
       "one_shot": true,
       "priority": 2,
@@ -2431,36 +2420,96 @@
   },
   "chef_mutters": {
     "banana_slip": [
-      "ỐI GIỜI ƠI!! Vỏ chuối ở đâu ra thế này?!"
+      {
+        "vi": "ỐI GIỜI ƠI!! Vỏ chuối ở đâu ra thế này?!",
+        "en": "WHOA!! Where on earth did this banana peel come from?!"
+      }
     ],
     "breaker": [
-      "Lại sập cầu dao nữa rồi... Lần sau ta sẽ đặt bẫy ngay quanh góc cầu dao!",
-      "Cầu dao tổng trong kho cứ nhảy mãi... may mà chìa khóa dự phòng vẫn cất trên bàn Sếp.",
-      "Chắc chắn có con chuột mò quanh góc tủ lạnh với cầu dao... để coi mi trốn đâu!"
+      {
+        "vi": "Lại sập cầu dao nữa rồi... Lần sau ta sẽ đặt bẫy ngay quanh góc cầu dao!",
+        "en": "The breaker tripped again... Next time I'm setting traps right around that corner!"
+      },
+      {
+        "vi": "Cầu dao tổng trong kho cứ nhảy mãi... lát phải kiểm tra lại ổ khóa mới được.",
+        "en": "The main breaker in Storage keeps tripping... better double-check the padlock."
+      },
+      {
+        "vi": "Chắc chắn có con chuột mò quanh góc tủ lạnh với cầu dao... để coi mi trốn đâu!",
+        "en": "I know there's a mouse sneaking around the fridge and breaker... let's see where you hide!"
+      }
     ],
     "search": [
-      "Chạy đâu mất tiêu rồi? Kiểu gì cũng luồn qua lỗ chuột hay trèo lên nóc tủ lạnh!",
-      "Két sắt phô mai có cả khóa điện lẫn chìa đồng, đố con chuột nào mở nổi!",
-      "Tức thật! Tí nữa phải kiểm tra lại cửa kho nguyên liệu với văn phòng Sếp mới được..."
+      {
+        "vi": "Chạy đâu mất tiêu rồi? Kiểu gì cũng luồn qua lỗ chuột hay trèo lên nóc tủ lạnh!",
+        "en": "Where did it vanish to? Bet it slipped through a mouse hole or climbed onto the fridge!"
+      },
+      {
+        "vi": "Két sắt có cả chế độ mạng lẫn khóa cơ dự phòng, đố con chuột nào mở nổi!",
+        "en": "That safe has both online mode and a mechanical backup lock—no mouse is cracking it!"
+      },
+      {
+        "vi": "Tức thật! Tí nữa phải kiểm tra lại cửa kho nguyên liệu với văn phòng Sếp mới được...",
+        "en": "Infuriating! I'd better check the storage door and the Boss's office again..."
+      }
     ],
     "angry": [
-      "Con chuột chết tiệt! Chết tiệt! Chết tiệt!!",
-      "Đứng lại ngay con chuột ranh kia!! Tao bóp nát mày bây giờ!!",
-      "Lại là mày à?! Chết tiệt! Chui đi đâu cho thoát!!",
-      "Khốn kiếp! Đừng hòng đụng vào phô mai của tao!!"
+      {
+        "vi": "Con chuột chết tiệt! Chết tiệt! Chết tiệt!!",
+        "en": "You blasted mouse! Damn it! Damn it!!"
+      },
+      {
+        "vi": "Đứng lại ngay con chuột ranh kia!! Tao bóp nát mày bây giờ!!",
+        "en": "Hold it right there, you little rat!! I'll squash you flat!!"
+      },
+      {
+        "vi": "Lại là mày à?! Chết tiệt! Chui đi đâu cho thoát!!",
+        "en": "You again?! Damn it! There's nowhere left to run!!"
+      },
+      {
+        "vi": "Khốn kiếp! Đừng hòng đụng vào phô mai của tao!!",
+        "en": "Confound it! Keep your paws off my cheese!!"
+      }
     ],
     "calm": [
-      "Sắp tới phải vào kho lấy thêm bơ với phô mai mới cho món tối nay...",
-      "Hôm nay Sếp đặt thực đơn đặc biệt, tuyệt đối không được để cháy nước sốt...",
-      "Ủa cái cầu dao tổng trong kho dạo này cứ kêu rè rè, lát phải ra xem lại mới được...",
-      "Mùi súp hành hôm nay thơm thật... mình đúng là thiên tài ẩm thực Paris!",
-      "Phòng ăn tắt đèn tối om thế này tiết kiệm được khối tiền điện cho Sếp...",
-      "Lát nữa dọn xong bếp phải qua văn phòng Sếp báo cáo doanh thu...",
-      "Lạ thật, sao hôm nay cứ thấy ớn lạnh sống lưng như có ai đang nhìn trộm..."
+      {
+        "vi": "Sắp tới phải vào kho lấy thêm bơ với phô mai mới cho món tối nay...",
+        "en": "Need to head into Storage soon for fresh butter and cheese for tonight's menu..."
+      },
+      {
+        "vi": "Hôm nay Sếp đặt thực đơn đặc biệt, tuyệt đối không được để cháy nước sốt...",
+        "en": "The Boss ordered the special menu tonight—cannot afford to burn the sauce..."
+      },
+      {
+        "vi": "Ủa cái cầu dao tổng trong kho dạo này cứ kêu rè rè, lát phải ra xem lại mới được...",
+        "en": "Weird, that main breaker in Storage has been buzzing lately—better inspect it soon..."
+      },
+      {
+        "vi": "Mùi súp hành hôm nay thơm thật... mình đúng là thiên tài ẩm thực Paris!",
+        "en": "The onion soup smells divine tonight... I truly am a Parisian culinary genius!"
+      },
+      {
+        "vi": "Phòng ăn tắt đèn tối om thế này tiết kiệm được khối tiền điện cho Sếp...",
+        "en": "Keeping the dining hall dark like this sure saves the Boss a fortune on electricity..."
+      },
+      {
+        "vi": "Lát nữa dọn xong bếp phải qua văn phòng Sếp báo cáo doanh thu...",
+        "en": "Once the kitchen's tidy I need to head to the Boss's office to report tonight's numbers..."
+      },
+      {
+        "vi": "Lạ thật, sao hôm nay cứ thấy ớn lạnh sống lưng như có ai đang nhìn trộm...",
+        "en": "Strange... I keep getting chills down my spine like someone is watching me..."
+      }
     ]
   },
-  "chef_hotpot_nausea": "Đầu bếp: ỌE!! Cái nồi lẩu có vị gì thế này?! Nhà vệ sinh đâu?!",
-  "boss_scold_back_door": "📢 SẾP (Ngoài Cửa Sau): ĐẦU BẾP!! RA MỞ CỬA SAU NGAY!! Bếp bốc mùi kinh khủng!",
+  "chef_hotpot_nausea": {
+    "vi": "ỌE!! Cái nồi lẩu có vị gì thế này?! Nhà vệ sinh đâu?!",
+    "en": "UGH!! What on earth is in this hotpot?! Where's the restroom?!"
+  },
+  "boss_scold_back_door": {
+    "vi": "📢 SẾP (Ngoài Cửa Sau): ĐẦU BẾP!! RA MỞ CỬA SAU NGAY!! Bếp bốc mùi kinh khủng!",
+    "en": "📢 BOSS (Outside Back Door): CHEF!! OPEN THE BACK DOOR NOW!! The kitchen smells awful!"
+  },
   "death_clue_dialogues": [
     [
       {
@@ -2470,20 +2519,20 @@
       },
       {
         "speaker": "SẾP / MANAGER",
-        "vi": "Cẩn thận cái Cầu Dao Tổng trong Kho phía Bắc đấy... cúp điện là khóa két sắt bung ngay.",
-        "en": "Watch that Main Breaker in the North Storage... if the power cuts, the safe lock drops."
+        "vi": "Cẩn thận cái Cầu Dao Tổng trong Kho phía Bắc đấy... mất điện là cái két thông minh chuyển sang khóa cơ đấy.",
+        "en": "Watch that Main Breaker in the North Storage... if the power drops, the smart safe switches to its backup key."
       }
     ],
     [
       {
         "speaker": "SẾP / MANAGER",
-        "vi": "Này, tôi để quên Chìa Khóa Cầu Dao trên bàn trong Văn Phòng Quản Lý (MNG Office) rồi.",
-        "en": "Hey, I left my Spare Breaker Key on the desk inside the Manager Office."
+        "vi": "Tờ hướng dẫn két sắt với chìa dự phòng cậu đã cất kỹ chưa đấy?",
+        "en": "Did you put the safe manual and backup key somewhere safe?"
       },
       {
         "speaker": "ĐẦU BẾP / CHEF",
-        "vi": "Yên tâm đi sếp, tôi khóa chặt cửa rồi — chỉ có cái lỗ chuột thông từ nhà vệ sinh nam là chưa kịp bịt...",
-        "en": "Don't worry Boss, the door is shut — only that tiny mouse hole from the men's restroom isn't sealed yet..."
+        "vi": "Chết... hình như lúc dọn sảnh tôi lỡ vứt nhầm vào thùng rác phòng ăn rồi thưa sếp...",
+        "en": "Uh-oh... I think I accidentally tossed them into a dining hall trash bin while cleaning, Boss..."
       }
     ],
     [

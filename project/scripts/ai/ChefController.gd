@@ -1061,7 +1061,13 @@ func _get_json_dialogue_str(key: String, fallback: String) -> String:
 		if f != null:
 			var parsed: Variant = JSON.parse_string(f.get_as_text())
 			if typeof(parsed) == TYPE_DICTIONARY and (parsed as Dictionary).has(key):
-				return str((parsed as Dictionary)[key])
+				var val: Variant = (parsed as Dictionary)[key]
+				if typeof(val) == TYPE_DICTIONARY:
+					var am := get_node_or_null("/root/AudioManager")
+					var is_en: bool = bool(am.call("is_english")) if (am and am.has_method("is_english")) else false
+					var d := val as Dictionary
+					return str(d.get("en", d.get("vi", fallback))) if is_en else str(d.get("vi", d.get("en", fallback)))
+				return str(val)
 	return fallback
 
 
@@ -3285,7 +3291,13 @@ func _pick_chef_mutter(category: String) -> String:
 	if typeof(pool) != TYPE_ARRAY or (pool as Array).is_empty():
 		return ""
 	var arr := pool as Array
-	return str(arr[randi() % arr.size()])
+	var entry: Variant = arr[randi() % arr.size()]
+	if typeof(entry) == TYPE_DICTIONARY:
+		var d := entry as Dictionary
+		var am := get_node_or_null("/root/AudioManager")
+		var is_en: bool = bool(am.call("is_english")) if (am and am.has_method("is_english")) else false
+		return str(d.get("en", d.get("vi", ""))) if is_en else str(d.get("vi", d.get("en", "")))
+	return str(entry)
 
 
 func _emit_contextual_mutter() -> void:
