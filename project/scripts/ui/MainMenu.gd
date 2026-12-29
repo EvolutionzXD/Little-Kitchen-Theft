@@ -109,18 +109,33 @@ func _build_clean_right_menu() -> void:
 	vbox.add_theme_constant_override("separation", 10)
 	_clean_root.add_child(vbox)
 
-	# Clean Title
-	var title := Label.new()
-	title.text = "LITTLE KITCHEN THIEF"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	title.add_theme_font_size_override("font_size", 34)
-	title.add_theme_color_override("font_color", Color(0.98, 0.94, 0.84, 1.0))
-	title.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.01, 0.95))
-	title.add_theme_constant_override("outline_size", 8)
-	vbox.add_child(title)
+	# Crisp Vector SVG Logo ("LITTLE KITCHEN THIEF")
+	var logo_tex: Texture2D = null
+	var logo_path := "res://assets/ui/logo_little_kitchen_thief.svg"
+	if ResourceLoader.exists(logo_path):
+		logo_tex = load(logo_path) as Texture2D
+	if logo_tex != null:
+		var logo_rect := TextureRect.new()
+		logo_rect.name = "GameTitleLogo"
+		logo_rect.texture = logo_tex
+		logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		logo_rect.custom_minimum_size = Vector2(390, 168)
+		logo_rect.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		logo_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vbox.add_child(logo_rect)
+	else:
+		var title := Label.new()
+		title.text = "LITTLE KITCHEN THIEF"
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		title.add_theme_font_size_override("font_size", 34)
+		title.add_theme_color_override("font_color", Color(0.98, 0.94, 0.84, 1.0))
+		title.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.01, 0.95))
+		title.add_theme_constant_override("outline_size", 8)
+		vbox.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "MAD KITCHEN"
+	subtitle.text = "  MAD KITCHEN"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	subtitle.add_theme_font_size_override("font_size", 15)
 	subtitle.add_theme_color_override("font_color", Color(0.92, 0.74, 0.36, 0.92))

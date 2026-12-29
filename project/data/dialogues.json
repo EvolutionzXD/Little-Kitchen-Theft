@@ -1616,7 +1616,7 @@
           "speaker": "ĐẦU BẾP / CHEF",
           "text": "Quay lại đây!!",
           "voice_en": "Come back here!!",
-          "audio": "res://assets/audio/voice/chef_chase_exhausted_1.mp3",
+          "audio": "",
           "rate": "-5%",
           "pitch": "-6Hz",
           "duration": 1.8
@@ -1625,7 +1625,7 @@
           "speaker": "ĐẦU BẾP / CHEF",
           "text": "Hộc... hộc... *thở dốc*...",
           "voice_en": "Huh... *panting*...",
-          "audio": "res://assets/audio/voice/chef_chase_exhausted_2.mp3",
+          "audio": "",
           "rate": "-22%",
           "pitch": "-10Hz",
           "duration": 2.4
@@ -1962,7 +1962,7 @@
       "lines": [
         {
           "speaker": "You",
-          "text": "Poor guy...",
+          "text": "Tội nghiệp ghê...",
           "voice_en": "Poor guy...",
           "audio": "res://assets/audio/voice/subconscious_robot_poor_guy.mp3",
           "rate": "-16%",
@@ -2016,7 +2016,7 @@
       "lines": [
         {
           "speaker": "You",
-          "text": "If you get stuck, try crouching [Shift], mate!",
+          "text": "Nếu bị kẹt, thử cúi người [Shift] xem, anh bạn!",
           "voice_en": "If you get stuck, try crouching with Shift, mate.",
           "audio": "res://assets/audio/voice/subconscious_stuck_crouch.mp3",
           "rate": "-4%",
@@ -2031,28 +2031,28 @@
       "lines": [
         {
           "speaker": "You",
-          "text": "Every time we mess something up, he goes to that room.",
+          "text": "Mỗi lần mình bày bừa hay làm vỡ đồ là ổng lại chui vào căn phòng đó.",
           "voice_en": "Every time we mess something up, he goes to that room.",
           "audio": "res://assets/audio/voice/subconscious_broom_seen_1a.mp3",
           "duration": 3.2
         },
         {
           "speaker": "You",
-          "text": "What's he hiding?",
+          "text": "Ổng đang giấu cái gì trong đó thế?",
           "voice_en": "What's he hiding?",
           "audio": "res://assets/audio/voice/subconscious_broom_seen_1b.mp3",
           "duration": 1.8
         },
         {
           "speaker": "You",
-          "text": "So he acts like an NPC whenever we break something...",
+          "text": "Ra là hễ mình làm vỡ đồ là ổng lại hành động y như NPC...",
           "voice_en": "So he acts like an NPC whenever we break something...",
           "audio": "res://assets/audio/voice/subconscious_broom_seen_1c.mp3",
           "duration": 3.1
         },
         {
           "speaker": "You",
-          "text": "Neat!",
+          "text": "Hay đấy!",
           "voice_en": "Neat!",
           "audio": "res://assets/audio/voice/subconscious_broom_seen_1d.mp3",
           "duration": 1.4
@@ -2065,14 +2065,14 @@
       "lines": [
         {
           "speaker": "You",
-          "text": "Same room?",
+          "text": "Lại đúng căn phòng đó à?",
           "voice_en": "Same room?",
           "audio": "res://assets/audio/voice/subconscious_broom_seen_2a.mp3",
           "duration": 1.6
         },
         {
           "speaker": "You",
-          "text": "Is this exploitable?",
+          "text": "Cái này có lợi dụng được không nhỉ?",
           "voice_en": "Is this exploitable?",
           "audio": "res://assets/audio/voice/subconscious_broom_seen_2b.mp3",
           "duration": 2.1
@@ -2295,13 +2295,13 @@
       "lines": [
         {
           "speaker": "You",
-          "text": "\"We're stuck...\"",
+          "text": "\"Kẹt cứng rồi...\"",
           "audio": "res://assets/audio/voice/subconscious_stuck_end_1.mp3",
           "duration": 2.0
         },
         {
           "speaker": "You",
-          "text": "\"Next time, push the gas to the back door.\"",
+          "text": "\"Lần sau nhớ đẩy bình ga tới cửa hậu nha.\"",
           "audio": "res://assets/audio/voice/subconscious_stuck_end_2.mp3",
           "duration": 3.0
         }
@@ -2314,13 +2314,13 @@
         {
           "speaker": "SẾP",
           "text": "\"Cậu nói gì cơ?!?! Một hồn ma đã tới ăn trộm đồ ư?\"",
-          "audio": "res://assets/audio/voice/boss_perfect_1.mp3",
+          "audio": "",
           "duration": 3.2
         },
         {
           "speaker": "ĐẦU BẾP",
           "text": "\"Dạ tôi không thấy gì hết ạ...\"",
-          "audio": "res://assets/audio/voice/chef_perfect_2.mp3",
+          "audio": "",
           "duration": 2.2
         },
         {
@@ -2332,7 +2332,7 @@
         {
           "speaker": "SẾP",
           "text": "\"Cậu bị sa thải!\"",
-          "audio": "res://assets/audio/voice/boss_perfect_3.mp3",
+          "audio": "",
           "duration": 1.9
         }
       ]
@@ -2344,25 +2344,25 @@
         {
           "speaker": "SẾP",
           "text": "\"Thiệt hại trong nhà bếp cậu giải thích sao đây?\"",
-          "audio": "res://assets/audio/voice/boss_act2_1.mp3",
+          "audio": "",
           "duration": 2.8
         },
         {
           "speaker": "ĐẦU BẾP",
           "text": "\"Dạ thưa...\"",
-          "audio": "res://assets/audio/voice/chef_act2_2.mp3",
+          "audio": "",
           "duration": 1.6
         },
         {
           "speaker": "SẾP",
           "text": "\"Cậu bị sa thải!\"",
-          "audio": "res://assets/audio/voice/boss_act2_3.mp3",
+          "audio": "",
           "duration": 1.8
         },
         {
           "speaker": "ĐẦU BẾP",
           "text": "\"Con chuột chết tiệt!!\"",
-          "audio": "res://assets/audio/voice/chef_act2_4.mp3",
+          "audio": "",
           "duration": 2.1
         }
       ]
