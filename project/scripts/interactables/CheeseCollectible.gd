@@ -162,7 +162,8 @@ func _process(delta: float) -> void:
 
 	if dist <= interact_radius:
 		_showing_prompt = true
-		prompt_requested.emit("[E] Eat", 0.0)
+		var am_c := get_node_or_null("/root/AudioManager")
+		prompt_requested.emit(str(am_c.call("tr_pair", "[E] Ăn", "[E] Eat")) if (am_c and am_c.has_method("tr_pair")) else "[E] Ăn", 0.0)
 		if Input.is_action_just_pressed("interact"):
 			collect()
 	else:

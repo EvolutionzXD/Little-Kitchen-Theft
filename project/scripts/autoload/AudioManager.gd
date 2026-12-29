@@ -6,6 +6,7 @@ extends Node
 ## - Loads real .ogg/.wav files from res://assets/audio/ when present, else generates clean procedural AudioStreamWAV fallbacks.
 
 signal keybindings_changed
+signal language_changed(lang: String)
 
 const SETTINGS_PATH := "user://settings.cfg"
 const SAMPLE_RATE := 22050
@@ -38,20 +39,36 @@ const DEFAULT_KEYBINDINGS: Dictionary = {
 	"climb_wire": KEY_F,
 }
 
-const KEYBIND_LABELS: Dictionary = {
-	"move_forward": "Tiến lên (Move Forward)",
-	"move_back": "Lùi lại (Move Back)",
-	"move_left": "Sang trái (Move Left)",
-	"move_right": "Sang phải (Move Right)",
-	"jump": "Nhảy (Jump)",
-	"crouch": "Cúi thấp (Crouch)",
-	"sprint": "Chạy nhanh (Sprint)",
-	"interact": "Tương tác / Nhặt (Interact)",
+const KEYBIND_LABELS_VI: Dictionary = {
+	"move_forward": "Tiến lên",
+	"move_back": "Lùi lại",
+	"move_left": "Sang trái",
+	"move_right": "Sang phải",
+	"jump": "Nhảy",
+	"crouch": "Cúi thấp",
+	"sprint": "Chạy nhanh",
+	"interact": "Tương tác / Nhặt",
 	"env_interact": "Thả đồ / Kéo / Đọc",
-	"climb_wire": "Leo dây (Climb Wire)",
+	"climb_wire": "Leo dây",
 }
 
+const KEYBIND_LABELS_EN: Dictionary = {
+	"move_forward": "Move Forward",
+	"move_back": "Move Back",
+	"move_left": "Move Left",
+	"move_right": "Move Right",
+	"jump": "Jump",
+	"crouch": "Crouch",
+	"sprint": "Sprint",
+	"interact": "Interact / Grab",
+	"env_interact": "Drop / Drag / Read",
+	"climb_wire": "Climb Wire",
+}
+
+const KEYBIND_LABELS: Dictionary = KEYBIND_LABELS_VI
+
 var _current_keybindings: Dictionary = {}
+var _language: String = "vi"
 
 var _stream_cache: Dictionary = {}
 var _pool_3d: Array[AudioStreamPlayer3D] = []
@@ -226,6 +243,10 @@ func save_settings(controls_dict: Dictionary = {}) -> void:
 		cfg.set_value("graphics", "glow", bool(controls_dict["glow"]))
 	if controls_dict.has("vsync"):
 		cfg.set_value("graphics", "vsync", bool(controls_dict["vsync"]))
+	if controls_dict.has("language"):
+		var lang_v := str(controls_dict["language"]).to_lower()
+		_language = "en" if lang_v == "en" else "vi"
+	cfg.set_value("general", "language", _language)
 	if not _current_keybindings.is_empty():
 		for act in KEYBIND_ACTIONS:
 			if _current_keybindings.has(act):
@@ -259,6 +280,9 @@ func load_settings() -> Dictionary:
 		if cfg.has_section_key("graphics", "vsync") and DisplayServer.get_name() != "headless":
 			var vs := bool(cfg.get_value("graphics", "vsync", true))
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vs else DisplayServer.VSYNC_DISABLED)
+		if cfg.has_section_key("general", "language"):
+			var lv := str(cfg.get_value("general", "language", "vi")).to_lower()
+			_language = "en" if lv == "en" else "vi"
 	var loaded_kb: Dictionary = DEFAULT_KEYBINDINGS.duplicate(true)
 	if err == OK and cfg.has_section("keybindings"):
 		for act in KEYBIND_ACTIONS:
@@ -344,6 +368,75 @@ func get_action_key_label(action_name: String) -> String:
 	return s if not s.is_empty() else str(kc)
 
 
+func get_language() -> String:
+	return _language
+
+
+func is_english() -> bool:
+	return _language == "en"
+
+
+func set_language(lang: String) -> void:
+	var norm := "en" if lang.to_lower() == "en" else "vi"
+	if norm == _language:
+		return
+	_language = norm
+	save_settings({"language": _language})
+	language_changed.emit(_language)
+
+
+func tr_pair(vi_text: String, en_text: String) -> String:
+	return en_text if _language == "en" else vi_text
+
+
+func get_keybind_label(action_name: String) -> String:
+	var table: Dictionary = KEYBIND_LABELS_EN if _language == "en" else KEYBIND_LABELS_VI
+	return str(table.get(action_name, action_name))
+
+
+func localize_speaker(raw_speaker: String) -> String:
+	var sp := raw_speaker.strip_edges()
+	var low := sp.to_lower()
+	if _language == "en":
+		match low:
+			"you", "bạn":
+				return "You"
+			"???":
+				return "???"
+			"đầu bếp", "đầu bếp / chef", "chef":
+				return "CHEF"
+			"đầu bếp (điện thoại)":
+				return "Chef (Phone)"
+			"đầu bếp (lẩm bẩm)":
+				return "Chef (Muttering)"
+			"sếp", "boss":
+				return "BOSS"
+			"sếp (loa ngoài)":
+				return "Boss (Speakerphone)"
+			"máy hút bụi wifi", "wifi vacuum":
+				return "WIFI VACUUM"
+		return sp
+	else:
+		match low:
+			"you", "bạn":
+				return "Bạn"
+			"???":
+				return "???"
+			"đầu bếp", "đầu bếp / chef", "chef":
+				return "ĐẦU BẾP"
+			"đầu bếp (điện thoại)", "chef (phone)":
+				return "Đầu bếp (Điện thoại)"
+			"đầu bếp (lẩm bẩm)", "chef (muttering)":
+				return "Đầu bếp (Lẩm bẩm)"
+			"sếp", "boss":
+				return "SẾP"
+			"sếp (loa ngoài)", "boss (speakerphone)":
+				return "Sếp (Loa ngoài)"
+			"máy hút bụi wifi", "wifi vacuum":
+				return "MÁY HÚT BỤI WIFI"
+		return sp
+
+
 func format_prompt_text(raw_text: String) -> String:
 	## Two-pass safe key-label substitution so any hardcoded prompt ([E], [Q], [F], [Shift], [Ctrl], [Space], [W/S], [W/A/S/D])
 	## dynamically reflects custom Settings keybindings without swap-collision!
@@ -366,6 +459,9 @@ func format_prompt_text(raw_text: String) -> String:
 	out = out.replace("[W/S]", "\u0002")
 	out = out.replace("[Space / F]", "\u0003")
 	out = out.replace("[Giữ Q]", "\u0004")
+	out = out.replace("[Hold Q]", "\u000F")
+	out = out.replace("[Giữ E]", "\u0010")
+	out = out.replace("[Hold E]", "\u0011")
 	out = out.replace("[E]", "\u0005")
 	out = out.replace("[Q]", "\u0006")
 	out = out.replace("[F]", "\u0007")
@@ -379,6 +475,9 @@ func format_prompt_text(raw_text: String) -> String:
 	out = out.replace("\u0002", "[%s/%s]" % [k_fwd, k_back])
 	out = out.replace("\u0003", "[%s / %s]" % [k_jump, k_climb])
 	out = out.replace("\u0004", "[Giữ %s]" % k_env)
+	out = out.replace("\u000F", "[Hold %s]" % k_env)
+	out = out.replace("\u0010", "[Giữ %s]" % k_interact)
+	out = out.replace("\u0011", "[Hold %s]" % k_interact)
 	out = out.replace("\u0005", "[%s]" % k_interact)
 	out = out.replace("\u0006", "[%s]" % k_env)
 	out = out.replace("\u0007", "[%s]" % k_climb)
@@ -408,6 +507,7 @@ func _read_cfg_dict(cfg: ConfigFile) -> Dictionary:
 		"detailed_meshes": bool(cfg.get_value("graphics", "detailed_meshes", true)),
 		"shadows": bool(cfg.get_value("graphics", "shadows", true)),
 		"glow": bool(cfg.get_value("graphics", "glow", true)),
+		"language": str(cfg.get_value("general", "language", _language)),
 		"vsync": bool(cfg.get_value("graphics", "vsync", true)),
 	}
 

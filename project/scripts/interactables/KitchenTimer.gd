@@ -149,20 +149,21 @@ func _process(delta: float) -> void:
 
 	var dist := _mouse.global_position.distance_to(global_position)
 	if dist <= interact_radius:
+		var am_kt := get_node_or_null("/root/AudioManager")
 		if current_state == TimerState.IDLE:
 			_showing_prompt = true
-			prompt_requested.emit("[Q] Hẹn giờ đánh lạc hướng (%.0fs)" % timer_countdown, 0.0)
+			prompt_requested.emit(str(am_kt.call("tr_pair", "[Q] Hẹn giờ đánh lạc hướng (%.0fs)" % timer_countdown, "[Q] Set distraction timer (%.0fs)" % timer_countdown)) if (am_kt and am_kt.has_method("tr_pair")) else ("[Q] Hẹn giờ đánh lạc hướng (%.0fs)" % timer_countdown), 0.0)
 			if Input.is_action_just_pressed("env_interact"):
 				start_timer()
 		elif current_state == TimerState.COUNTDOWN:
 			_showing_prompt = true
-			prompt_requested.emit("⏱ %s đang đếm ngược: %.1fs..." % [timer_name, time_remaining], 0.0)
+			prompt_requested.emit(str(am_kt.call("tr_pair", "⏱ %s đang đếm ngược: %.1fs..." % [timer_name, time_remaining], "⏱ %s counting down: %.1fs..." % [timer_name, time_remaining])) if (am_kt and am_kt.has_method("tr_pair")) else ("⏱ %s đang đếm ngược: %.1fs..." % [timer_name, time_remaining]), 0.0)
 		elif current_state == TimerState.RINGING:
 			_showing_prompt = true
-			prompt_requested.emit("🔔 %s ĐANG REO LỚN!" % timer_name, 0.0)
+			prompt_requested.emit(str(am_kt.call("tr_pair", "🔔 %s ĐANG REO LỚN!" % timer_name, "🔔 %s IS RINGING LOUDLY!" % timer_name)) if (am_kt and am_kt.has_method("tr_pair")) else ("🔔 %s ĐANG REO LỚN!" % timer_name), 0.0)
 		else:
 			_showing_prompt = true
-			prompt_requested.emit("⏱ %s đang hồi lại (%.1fs)" % [timer_name, time_remaining], 0.0)
+			prompt_requested.emit(str(am_kt.call("tr_pair", "⏱ %s đang hồi lại (%.1fs)" % [timer_name, time_remaining], "⏱ %s cooling down (%.1fs)" % [timer_name, time_remaining])) if (am_kt and am_kt.has_method("tr_pair")) else ("⏱ %s đang hồi lại (%.1fs)" % [timer_name, time_remaining]), 0.0)
 	else:
 		_clear_prompt()
 

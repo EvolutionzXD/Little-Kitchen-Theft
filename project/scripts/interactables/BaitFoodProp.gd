@@ -95,7 +95,8 @@ func _process(_delta: float) -> void:
 		return
 	if _mouse.global_position.distance_to(global_position) <= interact_radius:
 		_showing_prompt = true
-		prompt_requested.emit("[E] Nhặt %s (+%.0fg)" % [bait_name, food_grams], 0.0)
+		var am_bf := get_node_or_null("/root/AudioManager")
+		prompt_requested.emit(str(am_bf.call("tr_pair", "[E] Nhặt %s (+%.0fg)" % [bait_name, food_grams], "[E] Grab %s (+%.0fg)" % [bait_name, food_grams])) if (am_bf and am_bf.has_method("tr_pair")) else ("[E] Nhặt %s (+%.0fg)" % [bait_name, food_grams]), 0.0)
 		if Input.is_action_just_pressed("interact"):
 			collect()
 	else:

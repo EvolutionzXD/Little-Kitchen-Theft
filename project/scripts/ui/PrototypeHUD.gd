@@ -105,6 +105,8 @@ func _ready() -> void:
 	var am_kb := get_node_or_null("/root/AudioManager")
 	if am_kb and am_kb.has_signal("keybindings_changed") and not am_kb.keybindings_changed.is_connected(_refresh_bottom_controls_hint):
 		am_kb.keybindings_changed.connect(_refresh_bottom_controls_hint)
+	if am_kb and am_kb.has_signal("language_changed") and not am_kb.language_changed.is_connected(_on_language_changed):
+		am_kb.language_changed.connect(_on_language_changed)
 
 	if camera_option:
 		camera_option.clear()
@@ -517,12 +519,20 @@ func show_notification(msg: String, duration: float = 3.5) -> void:
 	set_prompt_text(msg, duration)
 
 
+func _on_language_changed(_lang: String) -> void:
+	_refresh_bottom_controls_hint()
+
+
 func _refresh_bottom_controls_hint() -> void:
-	if bottom_controls_hint == null:
-		return
 	var am := get_node_or_null("/root/AudioManager")
-	var base := "[E] Nhặt/Giải đố  •  [Q] Kéo/Đọc Note/Hẹn giờ/Gặm/Thoát  •  [Esc] Tạm dừng"
-	bottom_controls_hint.text = str(am.call("format_prompt_text", base)) if (am and am.has_method("format_prompt_text")) else base
+	var is_en: bool = bool(am.call("is_english")) if (am and am.has_method("is_english")) else false
+	if bottom_controls_hint != null:
+		var base := "[E] Grab / Interact  •  [Q] Drop / Drag / Read / Chew / Escape  •  [Esc] Pause" if is_en else "[E] Nhặt / Tương tác  •  [Q] Thả / Kéo / Đọc / Gặm / Thoát  •  [Esc] Tạm dừng"
+		bottom_controls_hint.text = str(am.call("format_prompt_text", base)) if (am and am.has_method("format_prompt_text")) else base
+	if fear_warning_label != null:
+		fear_warning_label.text = "⚠ RUN NOW! THE CHEF IS CHASING YOU!!" if is_en else "⚠ CHẠY NGAY! ĐẦU BẾP ĐANG ĐUỔI THEO!!"
+	if caught_banner != null:
+		caught_banner.text = "CAUGHT BY THE CHEF!!" if is_en else "BỊ ĐẦU BẾP TÓM RỒI!!"
 
 
 func set_prompt_text(text: String, auto_hide_after: float = 0.0) -> void:

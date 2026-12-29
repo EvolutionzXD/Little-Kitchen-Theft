@@ -88,10 +88,11 @@ func _process(_delta: float) -> void:
 
 	if _mouse.global_position.distance_to(global_position) <= interact_radius:
 		_showing_prompt = true
+		var am_ez := get_node_or_null("/root/AudioManager")
 		if exit_type == ExitType.HIGH_VENT_SECRET:
-			prompt_requested.emit("[Q] Thoát qua Ống Thông Gió trên cao (True Ending nếu đủ đồ)", 0.0)
+			prompt_requested.emit(str(am_ez.call("tr_pair", "[Q] Thoát qua Ống Thông Gió trên cao", "[Q] Escape via High Vent")) if (am_ez and am_ez.has_method("tr_pair")) else "[Q] Thoát qua Ống Thông Gió trên cao", 0.0)
 		else:
-			prompt_requested.emit("[Q] Thoát qua Khe cửa sau", 0.0)
+			prompt_requested.emit(str(am_ez.call("tr_pair", "[Q] Thoát qua Khe cửa sau", "[Q] Escape via Back Door")) if (am_ez and am_ez.has_method("tr_pair")) else "[Q] Thoát qua Khe cửa sau", 0.0)
 		if Input.is_action_just_pressed("env_interact"):
 			attempt_escape()
 	else:

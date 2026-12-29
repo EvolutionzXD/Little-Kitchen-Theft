@@ -353,7 +353,8 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "Hừ!! Tiếng gì loảng xoảng ngoài hẻm thế?!"
+          "text": "Hừ!! Tiếng gì loảng xoảng ngoài hẻm thế?!",
+          "voice_en": "Hmph!! What's that clattering noise out in the alley?!"
         }
       ]
     },
@@ -363,7 +364,8 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "Bọn ranh con thích đá thùng sơn ngoài hẻm thế này?!"
+          "text": "Bọn ranh con thích đá thùng sơn ngoài hẻm thế này?!",
+          "voice_en": "Darn kids kicking paint cans out in the alley again?!"
         }
       ]
     },
@@ -373,7 +375,8 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "Ngày nào cũng phá phách! Để tao tóm được đứa nào thì...!"
+          "text": "Ngày nào cũng phá phách! Để tao tóm được đứa nào thì...!",
+          "voice_en": "Always causing trouble! Wait till I get my hands on whoever did this...!"
         }
       ]
     },
@@ -383,7 +386,8 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "Bực cả mình... mất hết thời gian!"
+          "text": "Bực cả mình... mất hết thời gian!",
+          "voice_en": "So infuriating... what a waste of time!"
         }
       ]
     },
@@ -393,7 +397,8 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "Nữa hả!?!"
+          "text": "Nữa hả!?!",
+          "voice_en": "Again!?!"
         }
       ]
     },
@@ -403,7 +408,8 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "Mấy con quỷ nhỏ này, chỉ biết nghịch phá!!"
+          "text": "Mấy con quỷ nhỏ này, chỉ biết nghịch phá!!",
+          "voice_en": "You little rascals, nothing better to do than cause mischief!!"
         }
       ]
     },
@@ -413,7 +419,8 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "Nhanh mau vào bếp mới được..."
+          "text": "Nhanh mau vào bếp mới được...",
+          "voice_en": "Better hurry back to the kitchen..."
         }
       ]
     },
@@ -423,7 +430,8 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "Tụi bay dừng trò nghịch phá này được không!?!"
+          "text": "Tụi bay dừng trò nghịch phá này được không!?!",
+          "voice_en": "Can you brats knock it off already!?!"
         }
       ]
     },
@@ -433,7 +441,8 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "Ta còn có chuyện quan trọng!"
+          "text": "Ta còn có chuyện quan trọng!",
+          "voice_en": "I've got important work to do!"
         }
       ]
     },
@@ -443,7 +452,8 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "Mất hết thời gian..."
+          "text": "Mất hết thời gian...",
+          "voice_en": "Such a waste of time..."
         }
       ]
     },
@@ -453,7 +463,8 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "..."
+          "text": "...",
+          "voice_en": "..."
         }
       ]
     },
@@ -463,7 +474,8 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "Dựng lại cái xô sơn lên kệ đã... Hừ!"
+          "text": "Dựng lại cái xô sơn lên kệ đã... Hừ!",
+          "voice_en": "Let me put this paint can back on the shelf... Hmph!"
         }
       ]
     },
@@ -473,7 +485,8 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "...Hả? Tiếng gì vừa vang lên trong Kho Đồ Lau Nhà?!"
+          "text": "...Hả? Tiếng gì vừa vang lên trong Kho Đồ Lau Nhà?!",
+          "voice_en": "...Huh? What was that noise inside the Janitor Closet?!"
         }
       ]
     },
@@ -483,7 +496,8 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "Quái lạ... Cái lưới thông gió ngoài hẻm bung ra từ lúc nào thế này?!"
+          "text": "Quái lạ... Cái lưới thông gió ngoài hẻm bung ra từ lúc nào thế này?!",
+          "voice_en": "Strange... When did the alley vent grate pop loose like that?!"
         }
       ]
     },
@@ -493,7 +507,8 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "Xem ra có kẻ nào đột nhập vào đây... Không thể để Sếp biết chuyện này được!"
+          "text": "Xem ra có kẻ nào đột nhập vào đây... Không thể để Sếp biết chuyện này được!",
+          "voice_en": "Looks like someone broke in here... Can't let the Boss find out about this!"
         }
       ]
     },
@@ -503,7 +518,8 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "Đóng kín lỗ rồi... Tắt đèn khóa chặt cửa kho lau nhà lại, quay về bếp thôi!"
+          "text": "Đóng kín lỗ rồi... Tắt đèn khóa chặt cửa kho lau nhà lại, quay về bếp thôi!",
+          "voice_en": "Sealed it shut... Lights off, lock up the janitor closet, back to the kitchen!"
         }
       ]
     },
@@ -513,7 +529,8 @@
       "lines": [
         {
           "speaker": "ĐẦU BẾP",
-          "text": "Aghhhhh?!"
+          "text": "Aghhhhh?!",
+          "voice_en": "Aghhhhh?!"
         }
       ]
     },
@@ -551,7 +568,7 @@
         {
           "speaker": "auto",
           "text": "...",
-          "voice_en": "",
+          "voice_en": "...",
           "audio": "",
           "duration": 1.3
         },
@@ -1308,42 +1325,50 @@
         {
           "speaker": "Đầu bếp (Điện thoại)",
           "text": "Dạ, thưa sếp?",
-          "duration": 2.4
+          "duration": 2.4,
+          "voice_en": "Yes, Boss?"
         },
         {
           "speaker": "Sếp (Loa ngoài)",
           "text": "Cậu đã sửa cái lỗ trong nhà vệ sinh cạnh văn phòng tôi chưa?",
-          "duration": 3.6
+          "duration": 3.6,
+          "voice_en": "Have you patched that hole in the restroom next to my office yet?"
         },
         {
           "speaker": "Đầu bếp (Điện thoại)",
           "text": "Tôi đang lên kế hoạch cho việc đó rồi ạ.",
-          "duration": 2.8
+          "duration": 2.8,
+          "voice_en": "I'm already planning to take care of it, sir."
         },
         {
           "speaker": "Sếp (Loa ngoài)",
           "text": "Mùi hôi thối lắm, cái lỗ to bằng cả con chuột đó!",
-          "duration": 3.6
+          "duration": 3.6,
+          "voice_en": "It stinks to high heaven—that hole's big enough for a mouse!"
         },
         {
           "speaker": "Đầu bếp (Điện thoại)",
           "text": "...",
-          "duration": 1.8
+          "duration": 1.8,
+          "voice_en": "..."
         },
         {
           "speaker": "Sếp (Loa ngoài)",
           "text": "Cái nhà vệ sinh nam đó vẫn bị kẹt cửa hả? Mau khắc phục đi!",
-          "duration": 3.8
+          "duration": 3.8,
+          "voice_en": "Is the men's restroom door still jammed? Fix it right away!"
         },
         {
           "speaker": "Đầu bếp (Điện thoại)",
           "text": "Vâng thưa sếp...",
-          "duration": 2.2
+          "duration": 2.2,
+          "voice_en": "Yes, sir..."
         },
         {
           "speaker": "Đầu bếp (Lẩm bẩm)",
           "text": "Lão sếp chết tiệt!",
-          "duration": 2.6
+          "duration": 2.6,
+          "voice_en": "Damn boss!"
         }
       ]
     },
@@ -1977,7 +2002,7 @@
       "lines": [
         {
           "speaker": "MÁY HÚT BỤI WIFI",
-          "text": "System cooldown! Shutting down.",
+          "text": "Quá nhiệt hệ thống! Đang tắt máy.",
           "voice_en": "System cooldown! Shutting down.",
           "audio": "res://assets/audio/voice/robot_cooldown_shutdown.mp3",
           "rate": "-10%",
@@ -1992,7 +2017,7 @@
       "lines": [
         {
           "speaker": "MÁY HÚT BỤI WIFI",
-          "text": "TARGET ACQUIRED! BRRRRRRR!!",
+          "text": "ĐÃ KHÓA MỤC TIÊU! BRRRRRRR!!",
           "voice_en": "Target acquired! Exterminate!",
           "audio": "res://assets/audio/voice/robot_target_acquired.mp3",
           "rate": "-4%",
@@ -2017,7 +2042,7 @@
         {
           "speaker": "You",
           "text": "Nếu bị kẹt, thử cúi người [Shift] xem, anh bạn!",
-          "voice_en": "If you get stuck, try crouching with Shift, mate.",
+          "voice_en": "If you get stuck, try crouching [Shift], mate!",
           "audio": "res://assets/audio/voice/subconscious_stuck_crouch.mp3",
           "rate": "-4%",
           "pitch": "+0Hz",
@@ -2087,7 +2112,8 @@
           "speaker": "ĐẦU BẾP",
           "text": "\"Một con chuột!?! May xử lý kịp.\"",
           "audio": "res://assets/audio/voice/chef_alley_caught_1.mp3",
-          "duration": 2.8
+          "duration": 2.8,
+          "voice_en": "\"A mouse!?! Good thing I caught it in time.\""
         }
       ]
     },
@@ -2099,7 +2125,8 @@
           "speaker": "ĐẦU BẾP",
           "text": "\"Thì ra là mày. Làm tốn thời gian của tao!\"",
           "audio": "res://assets/audio/voice/chef_alley_caught_2.mp3",
-          "duration": 2.8
+          "duration": 2.8,
+          "voice_en": "\"So it was you. Wasting my time!\""
         }
       ]
     },
@@ -2111,7 +2138,8 @@
           "speaker": "ĐẦU BẾP",
           "text": "\"Mày là đứa đẩy lon sơn hả?!\"",
           "audio": "res://assets/audio/voice/chef_alley_caught_3.mp3",
-          "duration": 2.8
+          "duration": 2.8,
+          "voice_en": "\"You're the one who knocked over the paint can?!\""
         }
       ]
     },
@@ -2123,55 +2151,64 @@
           "speaker": "SẾP",
           "text": "\"Bữa tối nấu xong chưa đó?\"",
           "audio": "res://assets/audio/voice/boss_hint_pot_1.mp3",
-          "duration": 1.9
+          "duration": 1.9,
+          "voice_en": "\"Is dinner ready yet?\""
         },
         {
           "speaker": "ĐẦU BẾP",
           "text": "\"Dạ thưa sếp, xong rồi ạ.\"",
           "audio": "res://assets/audio/voice/chef_hint_pot_2.mp3",
-          "duration": 1.9
+          "duration": 1.9,
+          "voice_en": "\"Yes sir, all done.\""
         },
         {
           "speaker": "SẾP",
           "text": "\"Ông có đóng nắp khi nấu không?\"",
           "audio": "res://assets/audio/voice/boss_hint_pot_3.mp3",
-          "duration": 2.2
+          "duration": 2.2,
+          "voice_en": "\"Did you keep the lid on while cooking?\""
         },
         {
           "speaker": "ĐẦU BẾP",
           "text": "\"...\"",
           "audio": "",
-          "duration": 1.1
+          "duration": 1.1,
+          "voice_en": "\"...\""
         },
         {
           "speaker": "SẾP",
           "text": "\"Lại nữa hả, ông có biết làm vậy thịt sẽ không ngon không?\"",
           "audio": "res://assets/audio/voice/boss_hint_pot_4.mp3",
-          "duration": 2.8
+          "duration": 2.8,
+          "voice_en": "\"Again?! Don't you know that ruins the meat?\""
         },
         {
           "speaker": "ĐẦU BẾP",
           "text": "\"Dạ sếp...\"",
           "audio": "res://assets/audio/voice/chef_hint_pot_5.mp3",
-          "duration": 1.4
+          "duration": 1.4,
+          "voice_en": "\"Yes, Boss...\""
         },
         {
           "speaker": "SẾP",
           "text": "\"Rồi nếu có rác rớt vào trong nồi lẩu thì sao?\"",
           "audio": "res://assets/audio/voice/boss_hint_pot_6.mp3",
-          "duration": 2.5
+          "duration": 2.5,
+          "voice_en": "\"And what if trash falls right into the hotpot?\""
         },
         {
           "speaker": "ĐẦU BẾP",
           "text": "\"Sếp làm như thể sẽ có một con chuột chui vào trong bếp và ném vào đó ấy.\"",
           "audio": "res://assets/audio/voice/chef_hint_pot_7.mp3",
-          "duration": 3.4
+          "duration": 3.4,
+          "voice_en": "\"You talk like a mouse is going to sneak into the kitchen and toss trash in there.\""
         },
         {
           "speaker": "SẾP",
           "text": "\"Mau khắc phục đi!\"",
           "audio": "res://assets/audio/voice/boss_hint_pot_8.mp3",
-          "duration": 1.8
+          "duration": 1.8,
+          "voice_en": "\"Fix it immediately!\""
         }
       ]
     },
@@ -2183,19 +2220,22 @@
           "speaker": "ĐẦU BẾP",
           "text": "\"Chết tiệt, chìa khóa sếp ở đâu?\"",
           "audio": "res://assets/audio/voice/chef_hint_key_1.mp3",
-          "duration": 2.3
+          "duration": 2.3,
+          "voice_en": "\"Damn it, where's the Boss's key?\""
         },
         {
           "speaker": "ĐẦU BẾP",
           "text": "\"Mình làm mất ở phòng khách rồi...\"",
           "audio": "res://assets/audio/voice/chef_hint_key_2.mp3",
-          "duration": 2.4
+          "duration": 2.4,
+          "voice_en": "\"I must've dropped it in the dining room...\""
         },
         {
           "speaker": "ĐẦU BẾP",
           "text": "\"Ráng lên mới được.\"",
           "audio": "res://assets/audio/voice/chef_hint_key_3.mp3",
-          "duration": 2.0
+          "duration": 2.0,
+          "voice_en": "\"Gotta pull myself together.\""
         }
       ]
     },
@@ -2207,25 +2247,29 @@
           "speaker": "SẾP",
           "text": "\"Cậu đã vứt máy hút bụi chưa? Nó đang gặp lỗi ấy.\"",
           "audio": "res://assets/audio/voice/boss_hint_vac_1.mp3",
-          "duration": 2.9
+          "duration": 2.9,
+          "voice_en": "\"Did you throw out that vacuum robot yet? It's malfunctioning.\""
         },
         {
           "speaker": "ĐẦU BẾP",
           "text": "\"Dạ thưa sếp...\"",
           "audio": "res://assets/audio/voice/chef_hint_vac_2.mp3",
-          "duration": 1.5
+          "duration": 1.5,
+          "voice_en": "\"Yes, Boss...\""
         },
         {
           "speaker": "SẾP",
           "text": "\"Một câu lệnh từ máy tính của tôi là nó mất ổn định hoàn toàn ấy.\"",
           "audio": "res://assets/audio/voice/boss_hint_vac_3.mp3",
-          "duration": 3.2
+          "duration": 3.2,
+          "voice_en": "\"One command from my computer and it goes completely haywire.\""
         },
         {
           "speaker": "SẾP",
           "text": "\"Mau khắc phục đi!\"",
           "audio": "res://assets/audio/voice/boss_hint_vac_4.mp3",
-          "duration": 1.8
+          "duration": 1.8,
+          "voice_en": "\"Take care of it!\""
         }
       ]
     },
@@ -2237,13 +2281,15 @@
           "speaker": "ĐẦU BẾP",
           "text": "\"Lũ khách hôm nay bày bừa kinh khủng... cứ đổ vỡ là lại phải chạy vào kho lấy chổi.\"",
           "audio": "res://assets/audio/voice/chef_hint_broom_1.mp3",
-          "duration": 3.8
+          "duration": 3.8,
+          "voice_en": "\"Customers made such a mess today... every spill means another trip to storage for the broom.\""
         },
         {
           "speaker": "ĐẦU BẾP",
           "text": "\"Để quên cửa kho mở hoài, mệt thật.\"",
           "audio": "res://assets/audio/voice/chef_hint_broom_2.mp3",
-          "duration": 2.6
+          "duration": 2.6,
+          "voice_en": "\"And I keep forgetting to close the storage door, so exhausting.\""
         }
       ]
     },
@@ -2255,19 +2301,22 @@
           "speaker": "SẾP",
           "text": "\"Cái cửa hậu rỉ sét kẹt cứng rồi, cậu sửa chưa?\"",
           "audio": "res://assets/audio/voice/boss_hint_gas_1.mp3",
-          "duration": 2.7
+          "duration": 2.7,
+          "voice_en": "\"That rusted back door is jammed shut—did you fix it yet?\""
         },
         {
           "speaker": "ĐẦU BẾP",
           "text": "\"Chắc chỉ có nổ tung mới bung nổi cái cửa đó thôi sếp ạ...\"",
           "audio": "res://assets/audio/voice/chef_hint_gas_2.mp3",
-          "duration": 2.9
+          "duration": 2.9,
+          "voice_en": "\"Honestly, only an explosion could blow that door open, sir...\""
         },
         {
           "speaker": "SẾP",
           "text": "\"Vậy thì nhớ để cái bình ga xa lửa ra đấy!\"",
           "audio": "res://assets/audio/voice/boss_hint_gas_3.mp3",
-          "duration": 2.6
+          "duration": 2.6,
+          "voice_en": "\"Then make sure you keep the gas canister away from open flames!\""
         }
       ]
     },
@@ -2279,13 +2328,15 @@
           "speaker": "ĐẦU BẾP",
           "text": "\"Trời ơi, một con chuột!!!\"",
           "audio": "res://assets/audio/voice/chef_yummy_1.mp3",
-          "duration": 2.1
+          "duration": 2.1,
+          "voice_en": "\"Good grief, a mouse!!!\""
         },
         {
           "speaker": "ĐẦU BẾP",
           "text": "\"Đi tong nồi lẩu rồi, sếp sẽ giết mình mất!\"",
           "audio": "res://assets/audio/voice/chef_yummy_2.mp3",
-          "duration": 2.8
+          "duration": 2.8,
+          "voice_en": "\"The hotpot is ruined—the Boss is going to kill me!\""
         }
       ]
     },
@@ -2297,13 +2348,15 @@
           "speaker": "You",
           "text": "\"Kẹt cứng rồi...\"",
           "audio": "res://assets/audio/voice/subconscious_stuck_end_1.mp3",
-          "duration": 2.0
+          "duration": 2.0,
+          "voice_en": "\"We're stuck...\""
         },
         {
           "speaker": "You",
           "text": "\"Lần sau nhớ đẩy bình ga tới cửa hậu nha.\"",
           "audio": "res://assets/audio/voice/subconscious_stuck_end_2.mp3",
-          "duration": 3.0
+          "duration": 3.0,
+          "voice_en": "\"Next time, push the gas canister to the back door.\""
         }
       ]
     },
@@ -2315,25 +2368,29 @@
           "speaker": "SẾP",
           "text": "\"Cậu nói gì cơ?!?! Một hồn ma đã tới ăn trộm đồ ư?\"",
           "audio": "",
-          "duration": 3.2
+          "duration": 3.2,
+          "voice_en": "\"What did you just say?!?! A ghost came in and stole everything?\""
         },
         {
           "speaker": "ĐẦU BẾP",
           "text": "\"Dạ tôi không thấy gì hết ạ...\"",
           "audio": "",
-          "duration": 2.2
+          "duration": 2.2,
+          "voice_en": "\"Sir, I didn't see a single thing...\""
         },
         {
           "speaker": "SẾP",
           "text": "\"...\"",
           "audio": "",
-          "duration": 1.0
+          "duration": 1.0,
+          "voice_en": "\"...\""
         },
         {
           "speaker": "SẾP",
           "text": "\"Cậu bị sa thải!\"",
           "audio": "",
-          "duration": 1.9
+          "duration": 1.9,
+          "voice_en": "\"You're fired!\""
         }
       ]
     },
@@ -2345,25 +2402,29 @@
           "speaker": "SẾP",
           "text": "\"Thiệt hại trong nhà bếp cậu giải thích sao đây?\"",
           "audio": "",
-          "duration": 2.8
+          "duration": 2.8,
+          "voice_en": "\"How do you explain the damage in the kitchen?\""
         },
         {
           "speaker": "ĐẦU BẾP",
           "text": "\"Dạ thưa...\"",
           "audio": "",
-          "duration": 1.6
+          "duration": 1.6,
+          "voice_en": "\"W-well, sir...\""
         },
         {
           "speaker": "SẾP",
           "text": "\"Cậu bị sa thải!\"",
           "audio": "",
-          "duration": 1.8
+          "duration": 1.8,
+          "voice_en": "\"You're fired!\""
         },
         {
           "speaker": "ĐẦU BẾP",
           "text": "\"Con chuột chết tiệt!!\"",
           "audio": "",
-          "duration": 2.1
+          "duration": 2.1,
+          "voice_en": "\"That blasted mouse!!\""
         }
       ]
     }

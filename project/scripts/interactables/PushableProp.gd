@@ -111,6 +111,10 @@ func _process(delta: float) -> void:
 	var now_near := in_rng and InteractableBase.report_prompt_candidate(self, dist_xz)
 	_is_mouse_near = now_near
 	if _prompt_lbl:
+		if now_near:
+			var am_p := get_node_or_null("/root/AudioManager")
+			var raw_p: String = str(am_p.call("tr_pair", "[E] Đẩy", "[E] Push")) if (am_p and am_p.has_method("tr_pair")) else "[E] Đẩy"
+			_prompt_lbl.text = str(am_p.call("format_prompt_text", raw_p)) if (am_p and am_p.has_method("format_prompt_text")) else raw_p
 		_prompt_lbl.visible = now_near
 
 

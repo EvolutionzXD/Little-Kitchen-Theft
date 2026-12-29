@@ -212,7 +212,9 @@ func advance_chew(delta: float) -> bool:
 	_chew_progress = minf(_chew_progress + delta, chew_duration)
 	_chew_noise_tick += delta
 	var pct := clampf((_chew_progress / maxf(chew_duration, 0.01)) * 100.0, 0.0, 100.0)
-	prompt_changed.emit("Đang gặm dây công tắc... %d%%" % int(roundf(pct)))
+	var am_ew1 := get_node_or_null("/root/AudioManager")
+	var pct_i := int(roundf(pct))
+	prompt_changed.emit(str(am_ew1.call("tr_pair", "Đang gặm dây công tắc... %d%%" % pct_i, "Chewing power wire... %d%%" % pct_i)) if (am_ew1 and am_ew1.has_method("tr_pair")) else ("Đang gặm dây công tắc... %d%%" % pct_i))
 
 	if _chew_noise_tick >= 0.45:
 		_chew_noise_tick = 0.0
@@ -245,7 +247,8 @@ func complete_chew() -> void:
 	if bus and bus.has_method("emit_sound"):
 		bus.emit_sound(global_position, distraction_noise_radius, distraction_noise_loudness, "wire_distraction")
 
-	prompt_changed.emit("Đã gặm đứt dây! Đèn tắt & Đầu bếp bị đánh lạc hướng!")
+	var am_ew2 := get_node_or_null("/root/AudioManager")
+	prompt_changed.emit(str(am_ew2.call("tr_pair", "Đã gặm đứt dây! Đèn tắt & Đầu bếp bị đánh lạc hướng!", "Wire chewed! Lights out & the Chef is distracted!")) if (am_ew2 and am_ew2.has_method("tr_pair")) else "Đã gặm đứt dây! Đèn tắt & Đầu bếp bị đánh lạc hướng!")
 	wire_chewed.emit(self)
 
 
@@ -273,7 +276,8 @@ func _shock_player(mouse: MouseController) -> void:
 	if bus and bus.has_method("emit_sound"):
 		bus.emit_sound(mouse.global_position, spark_noise_radius, spark_noise_loudness, "wire_spark")
 
-	prompt_changed.emit("Bị giật điện trên dây! Tạo tiếng ồn lớn!")
+	var am_ew3 := get_node_or_null("/root/AudioManager")
+	prompt_changed.emit(str(am_ew3.call("tr_pair", "Bị giật điện trên dây! Tạo tiếng ồn lớn!", "Shocked by the live wire! Made a loud noise!")) if (am_ew3 and am_ew3.has_method("tr_pair")) else "Bị giật điện trên dây! Tạo tiếng ồn lớn!")
 	wire_spark_triggered.emit(mouse.global_position)
 
 
@@ -291,7 +295,9 @@ func _on_hazard_body_entered(body: Node3D) -> void:
 		if wire_type == WireType.WALKABLE_BRIDGE:
 			var gm := get_node_or_null("/root/GameManager")
 			if gm and float(gm.get("carried_weight")) >= heavy_weight_limit:
-				prompt_changed.emit("Đang mang đồ nặng (%.1fkg) — cẩn thận dây võng!" % float(gm.get("carried_weight")))
+				var am_ew4 := get_node_or_null("/root/AudioManager")
+				var cw := float(gm.get("carried_weight"))
+				prompt_changed.emit(str(am_ew4.call("tr_pair", "Đang mang đồ nặng (%.1fkg) — cẩn thận dây võng!" % cw, "Carrying heavy load (%.1fkg) — watch the sagging wire!" % cw)) if (am_ew4 and am_ew4.has_method("tr_pair")) else ("Đang mang đồ nặng (%.1fkg) — cẩn thận dây võng!" % cw))
 		elif wire_type == WireType.SPARK_HAZARD and is_sparking:
 			_shock_player(_player_in_hazard)
 
@@ -306,7 +312,8 @@ func _on_hazard_body_exited(body: Node3D) -> void:
 func _on_interact_body_entered(body: Node3D) -> void:
 	if body is MouseController and wire_type == WireType.CHEWABLE_SWITCH and not is_chewed:
 		_player_in_interact = body as MouseController
-		prompt_changed.emit("[Giữ E] Gặm đứt dây điện đánh lạc hướng")
+		var am_ew5 := get_node_or_null("/root/AudioManager")
+		prompt_changed.emit(str(am_ew5.call("tr_pair", "[Giữ E] Gặm đứt dây điện đánh lạc hướng", "[Hold E] Chew wire to distract")) if (am_ew5 and am_ew5.has_method("tr_pair")) else "[Giữ E] Gặm đứt dây điện đánh lạc hướng")
 
 
 func _on_interact_body_exited(body: Node3D) -> void:

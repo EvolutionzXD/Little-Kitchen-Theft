@@ -65,6 +65,17 @@ func _ready() -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_act0):
 		gm.run_reset.connect(reset_act0)
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_signal("language_changed") and not am.language_changed.is_connected(_refresh_skip_label):
+		am.language_changed.connect(_refresh_skip_label)
+	_refresh_skip_label("")
+
+
+func _refresh_skip_label(_lang: String = "") -> void:
+	if _skip_lbl == null:
+		return
+	var am := get_node_or_null("/root/AudioManager")
+	_skip_lbl.text = str(am.call("tr_pair", "[Enter] Bỏ qua", "[Enter] Skip")) if (am and am.has_method("tr_pair")) else "[Enter] Bỏ qua"
 
 
 func reset_act0() -> void:
@@ -254,6 +265,7 @@ func start_act0() -> void:
 		act0_finished.emit()
 		return
 	_playing = true
+	_refresh_skip_label("")
 	_t = 0.0
 	_step = 0
 	_beat_wait = 0.0

@@ -681,7 +681,8 @@ func _handle_movement(delta: float) -> void:
 	var pressed_f := _consume_climb_wire_confirm()
 
 	if is_dragging_heavy and _nearby_wire != null:
-		climb_prompt_changed.emit("Thả đồ nặng trước khi leo dây")
+		var am_dr := get_node_or_null("/root/AudioManager")
+		climb_prompt_changed.emit(str(am_dr.call("tr_pair", "Thả đồ nặng trước khi leo dây", "Drop heavy item before climbing")) if (am_dr and am_dr.has_method("tr_pair")) else "Thả đồ nặng trước khi leo dây")
 
 	if not is_climbing and not is_dragging_heavy and _nearby_wire != null and _climb_cooldown_timer <= 0.0 and pressed_f:
 		if start_climbing(_nearby_wire):
@@ -850,7 +851,8 @@ func start_climbing(wire: ClimbableWire) -> bool:
 	_active_wire_anchor = wire.get_closest_shape_anchor_world(global_position)
 	var start_y := clampf(global_position.y, wire.get_bottom_y() + 0.08, wire.get_top_y() - 0.12)
 	global_position = wire.get_safe_climb_position(start_y, climb_wire_clearance, _active_wire_anchor)
-	climb_prompt_changed.emit("[W/S] Leo lên/xuống | [Space / F] Rời dây")
+	var am_cl := get_node_or_null("/root/AudioManager")
+	climb_prompt_changed.emit(str(am_cl.call("tr_pair", "[W/S] Leo lên/xuống | [Space / F] Rời dây", "[W/S] Climb up/down | [Space / F] Dismount")) if (am_cl and am_cl.has_method("tr_pair")) else "[W/S] Leo lên/xuống | [Space / F] Rời dây")
 	return true
 
 

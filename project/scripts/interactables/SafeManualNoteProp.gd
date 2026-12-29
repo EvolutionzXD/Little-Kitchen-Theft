@@ -108,8 +108,8 @@ func _process(_delta: float) -> void:
 	var now_near := in_rng and InteractableBase.report_prompt_candidate(self, dist_xz)
 	_is_mouse_near = now_near
 	var am_k := get_node_or_null("/root/AudioManager")
-	var key_s: String = str(am_k.get_action_key_label("interact")) if (am_k and am_k.has_method("get_action_key_label")) else "E"
-	set_tiny_prompt_visible(now_near, "[%s] Đọc giấy hướng dẫn" % key_s)
+	var raw_lbl: String = str(am_k.call("tr_pair", "[E] Đọc giấy hướng dẫn", "[E] Read manual")) if (am_k and am_k.has_method("tr_pair")) else "[E] Đọc giấy hướng dẫn"
+	set_tiny_prompt_visible(now_near, raw_lbl)
 
 
 func _unhandled_input(event: InputEvent) -> void:
