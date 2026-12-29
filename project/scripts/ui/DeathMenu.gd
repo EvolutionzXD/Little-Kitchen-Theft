@@ -237,10 +237,10 @@ func _build_cinematic_overlay() -> void:
 	_ending_banner_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90, 1.0))
 	_ending_banner.add_child(_ending_banner_lbl)
 
-	# Bottom-Right minimalist text notification (NO buttons! Shows skip during transition, then Retry/Main Menu)
+	# Bottom-Right minimalist text notification (shown ONLY during transition; replaced by explicit buttons once revealed)
 	_skip_lbl = Label.new()
 	_skip_lbl.name = "SkipHintLabel"
-	_skip_lbl.text = _tr_pair("Nhấn phím bất kỳ để bỏ qua", "Press any key to skip")
+	_skip_lbl.text = _tr_pair("[Space / Enter] Bỏ qua hiệu ứng", "[Space / Enter] Skip transition")
 	_skip_lbl.anchor_left = 1.0
 	_skip_lbl.anchor_right = 1.0
 	_skip_lbl.anchor_top = 1.0
@@ -256,6 +256,32 @@ func _build_cinematic_overlay() -> void:
 	_skip_lbl.add_theme_constant_override("outline_size", 5)
 	_skip_lbl.visible = false
 	_cinematic_root.add_child(_skip_lbl)
+
+	# Bottom-Right explicit action buttons (Ending stays visible until player clicks or presses [R] / [Enter] / [Esc])
+	_button_row = HBoxContainer.new()
+	_button_row.name = "DeathEndingActionRow"
+	_button_row.anchor_left = 1.0
+	_button_row.anchor_right = 1.0
+	_button_row.anchor_top = 1.0
+	_button_row.anchor_bottom = 1.0
+	_button_row.offset_left = -500.0
+	_button_row.offset_right = -28.0
+	_button_row.offset_top = -82.0
+	_button_row.offset_bottom = -26.0
+	_button_row.alignment = BoxContainer.ALIGNMENT_END
+	_button_row.add_theme_constant_override("separation", 14)
+	_button_row.visible = false
+	_cinematic_root.add_child(_button_row)
+
+	_retry_button = _make_clean_btn(_tr_pair("[R] Chơi lại Act", "[R] Retry Act"))
+	_retry_button.focus_mode = Control.FOCUS_NONE
+	_retry_button.pressed.connect(_trigger_retry_act)
+	_button_row.add_child(_retry_button)
+
+	_main_menu_button = _make_clean_btn(_tr_pair("[Enter / Esc] Về Menu", "[Enter / Esc] Main Menu"))
+	_main_menu_button.focus_mode = Control.FOCUS_NONE
+	_main_menu_button.pressed.connect(_return_to_main_menu)
+	_button_row.add_child(_main_menu_button)
 
 	_ending_sfx_player = AudioStreamPlayer.new()
 	_ending_sfx_player.name = "EndingSFXPlayer"
@@ -402,9 +428,16 @@ func _reveal_final_ending_now() -> void:
 		_banner_fired = true
 		_play_ending_banner_swipe(_final_banner_text)
 	if _skip_lbl:
-		_skip_lbl.text = _tr_pair("[R] Chơi lại Act   •   Nhấn phím bất kỳ về Menu", "[R] Retry Act   •   Press any key for Main Menu")
-		_skip_lbl.visible = true
-		_skip_lbl.move_to_front()
+		_skip_lbl.visible = false
+	if _retry_button:
+		_retry_button.text = _tr_pair("[R] Chơi lại Act", "[R] Retry Act")
+	if _main_menu_button:
+		_main_menu_button.text = _tr_pair("[Enter / Esc] Về Menu", "[Enter / Esc] Main Menu")
+	if _button_row:
+		_button_row.visible = true
+		_button_row.move_to_front()
+	if DisplayServer.get_name() != "headless":
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 
 func _process(delta: float) -> void:
@@ -415,7 +448,7 @@ func _process(delta: float) -> void:
 		return
 	_cutscene_time += delta
 	if _skip_lbl and _cutscene_time >= 0.65:
-		_skip_lbl.text = _tr_pair("Nhấn phím bất kỳ để bỏ qua", "Press any key to skip")
+		_skip_lbl.text = _tr_pair("[Space / Enter] Bỏ qua hiệu ứng", "[Space / Enter] Skip transition")
 		_skip_lbl.visible = true
 
 	if _in_dialogue_stage:
@@ -527,6 +560,19 @@ func _process(delta: float) -> void:
 				_reveal_final_ending_now()
 
 
+func _trigger_retry_act() -> void:
+	if not visible:
+		return
+	var tree := get_tree()
+	_cutscene_active = false
+	visible = false
+	if _button_row:
+		_button_row.visible = false
+	if tree:
+		tree.paused = false
+	retry_act_requested.emit()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not _cutscene_active:
 		return
@@ -534,18 +580,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		var vp := get_viewport()
 		if vp:
 			vp.set_input_as_handled()
+		var k := event as InputEventKey
+		var kc := k.physical_keycode
 		if not _transition_done:
-			if _cutscene_time >= 0.65:
+			# Only explicit skip keys skip the transition (stray WASD from struggle never skips!)
+			if _cutscene_time >= 0.65 and kc in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]:
 				_reveal_final_ending_now()
-		elif _reveal_time >= 0.55:
-			var k := event as InputEventKey
-			if k.physical_keycode == KEY_R:
-				_cutscene_active = false
-				visible = false
-				if get_tree():
-					get_tree().paused = false
-				retry_act_requested.emit()
-			else:
+		elif _reveal_time >= 0.65:
+			# Manual dismiss ONLY: [R] Retry Act or [Enter / Esc] Main Menu (or click the buttons!)
+			if kc == KEY_R:
+				_trigger_retry_act()
+			elif kc in [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]:
 				_return_to_main_menu()
 
 
@@ -570,6 +615,8 @@ func force_reset_state() -> void:
 	_reveal_time = 0.0
 	pending_action = PendingAction.NONE
 	visible = false
+	if _button_row:
+		_button_row.visible = false
 	if was_in_dialogue:
 		var svs := _get_narrator()
 		if svs and svs.has_method("stop_current"):
@@ -663,7 +710,9 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 		_flash_rect.visible = false
 		_ending_banner.visible = false
 		_skip_lbl.visible = false
-		_skip_lbl.text = _tr_pair("Nhấn phím bất kỳ để bỏ qua", "Press any key to skip")
+		_skip_lbl.text = _tr_pair("[Space / Enter] Bỏ qua hiệu ứng", "[Space / Enter] Skip transition")
+		if _button_row:
+			_button_row.visible = false
 
 	_pending_dialogue_cue = _pick_post_death_cue(_ending_mode)
 	_in_dialogue_stage = false
