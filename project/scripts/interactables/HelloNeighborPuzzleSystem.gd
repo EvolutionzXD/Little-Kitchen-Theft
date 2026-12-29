@@ -1037,27 +1037,32 @@ func _spawn_kitchen_puzzle_props() -> void:
 	if lighter.has_signal("item_dropped"):
 		lighter.connect("item_dropped", func(lb: String): inventory_item_consumed.emit(lb))
 
-	# 9) 4 Prologue-to-Act-1 Memory Echoes (0.22s Surreal Monochrome Glitch + Secret Lore Ending on 4/4!)
+	# 9) 4 Prologue-to-Act-1 Memory Echoes — placed strictly on verified furniture in all 4 main rooms
+	#    (Boss Office, Dining Hall, Storage Room, Kitchen) + physics-snapped flush onto each surface!
 	var echo_specs := [
 		{
 			"id": "memory_newspaper", "kind": "newspaper", "cue": "memory_echo_1",
 			"vi": "Tờ báo vụ tai nạn", "en": "Crash Newspaper",
-			"pos": Vector3(14.85, 1.07, 8.85), # Boss Office coffee counter (clear of Blue Key & Boss PC)
+			"pos": Vector3(13.06, 1.07, 10.96), # Boss Office: Executive Manager Desk (Top Y = 1.07m, clear of Key/PC/Lamp)
+			"yaw": -14.0,
 		},
 		{
 			"id": "memory_crayon_drawing", "kind": "crayon", "cue": "memory_echo_2",
 			"vi": "Mẩu tranh sáp màu", "en": "Crayon Drawing",
-			"pos": Vector3(-12.20, 0.04, -7.80), # Tucked under Dining North-West table/cabinet
+			"pos": Vector3(-12.58, 0.84, -5.52), # Dining Hall: Mid-NW Dining Table (Top Y = 0.84m, clear of runner/cheese)
+			"yaw": 18.0,
 		},
 		{
 			"id": "memory_scarf", "kind": "scarf", "cue": "memory_echo_3",
 			"vi": "Chiếc khăn quàng nhỏ", "en": "Small Coral Scarf",
-			"pos": Vector3(5.20, 0.04, -10.80), # Inside Storage lower corner
+			"pos": Vector3(5.55, 0.56, -7.25), # Storage Room: Supply Cardboard Crate top (Top Y = 0.56m, 1-hop reachable)
+			"yaw": -22.0,
 		},
 		{
 			"id": "memory_headlight_shard", "kind": "shard", "cue": "memory_echo_4",
 			"vi": "Mảnh đèn pha vỡ", "en": "Headlight Shard",
-			"pos": Vector3(3.45, 0.04, 7.60), # Restroom / Service Corridor edge
+			"pos": Vector3(9.92, 1.00, -1.20), # Kitchen: Central Prep Island East end (Top Y = 1.00m, clear of cheese/note)
+			"yaw": 26.0,
 		},
 	]
 	for es in echo_specs:
@@ -1069,6 +1074,7 @@ func _spawn_kitchen_puzzle_props() -> void:
 		me.set("label_vi", str(es["vi"]))
 		me.set("label_en", str(es["en"]))
 		me.position = es["pos"] as Vector3
+		me.rotation_degrees.y = float(es.get("yaw", 0.0))
 		props_root.add_child(me)
 		if _mouse != null and me.has_method("bind_mouse"):
 			me.call("bind_mouse", _mouse)

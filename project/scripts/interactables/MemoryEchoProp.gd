@@ -3,11 +3,11 @@ class_name MemoryEchoProp
 ## ============================================================================
 ## MemoryEchoProp — Prologue-to-Act-1 Lore Collectible (4 Memory Echoes)
 ## ============================================================================
-## Scattered across the restaurant to connect Prologue ("Follow the Light") to Act 1:
-##   1) memory_newspaper       — Parisian night crosswalk crash newspaper (Boss Office)
-##   2) memory_crayon_drawing  — Child's crayon drawing from the Prologue tunnel (Dining)
-##   3) memory_scarf           — Small coral-pink scarf matching Mouse's own (Storage)
-##   4) memory_headlight_shard — Broken sedan headlight shard (Service Corridor/WC)
+## Scattered across the 4 main restaurant rooms on real furniture/appliances:
+##   1) memory_newspaper       — Parisian night crosswalk crash newspaper (Boss Office — Executive Desk)
+##   2) memory_crayon_drawing  — Child's crayon drawing from the Prologue tunnel (Dining Hall — Dining Table)
+##   3) memory_scarf           — Small coral-pink scarf matching Mouse's own (Storage — Supply Crate)
+##   4) memory_headlight_shard — Broken sedan headlight shard (Kitchen — Central Prep Island)
 ## Interacting triggers a 0.22s Surreal Monochrome Glitch flash + subconscious cue.
 ## Collecting all 4/4 unlocks Ending 9: Secret Lore Ending ("The Voice Within")!
 ## ============================================================================
@@ -41,9 +41,27 @@ func _ready() -> void:
 	super._ready()
 	add_to_group("memory_echoes")
 	_build_visual()
+	call_deferred("snap_to_supporting_surface")
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_echo):
 		gm.run_reset.connect(reset_echo)
+
+
+func snap_to_supporting_surface() -> void:
+	## Downward physics raycast snaps this Memory Echo flush onto its supporting furniture/appliance (0.00m hover!).
+	if not is_inside_tree() or get_world_3d() == null:
+		return
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return
+	var from_p := global_position + Vector3(0.0, 0.35, 0.0)
+	var to_p := global_position + Vector3(0.0, -2.50, 0.0)
+	var q := PhysicsRayQueryParameters3D.create(from_p, to_p, 1)
+	q.collide_with_areas = false
+	var hit := space.intersect_ray(q)
+	if not hit.is_empty():
+		var hit_y: float = (hit["position"] as Vector3).y
+		global_position.y = hit_y
 
 
 func reset_echo() -> void:
@@ -54,6 +72,7 @@ func reset_echo() -> void:
 	if _glint_light:
 		_glint_light.visible = true
 	set_tiny_prompt_visible(false)
+	call_deferred("snap_to_supporting_surface")
 
 
 func _build_visual() -> void:
@@ -68,22 +87,22 @@ func _build_visual() -> void:
 			bm.size = Vector3(0.36, 0.012, 0.26)
 			paper.mesh = bm
 			paper.material_override = make_ink_material(Color(0.88, 0.84, 0.74), 0.85, 0.0)
-			paper.position = Vector3(0.0, 0.01, 0.0)
+			paper.position = Vector3(0.0, 0.006, 0.0)
 			_visual_root.add_child(paper)
 			# Dark headline bar + monochrome accident photo box
 			var head := MeshInstance3D.new()
 			var hm := BoxMesh.new()
-			hm.size = Vector3(0.30, 0.015, 0.04)
+			hm.size = Vector3(0.30, 0.012, 0.04)
 			head.mesh = hm
 			head.material_override = make_ink_material(Color(0.12, 0.12, 0.14), 0.9, 0.0)
-			head.position = Vector3(0.0, 0.013, -0.07)
+			head.position = Vector3(0.0, 0.009, -0.07)
 			_visual_root.add_child(head)
 			var photo := MeshInstance3D.new()
 			var pm := BoxMesh.new()
-			pm.size = Vector3(0.14, 0.014, 0.11)
+			pm.size = Vector3(0.14, 0.012, 0.11)
 			photo.mesh = pm
 			photo.material_override = make_ink_material(Color(0.24, 0.25, 0.28), 0.85, 0.0)
-			photo.position = Vector3(-0.07, 0.013, 0.03)
+			photo.position = Vector3(-0.07, 0.009, 0.03)
 			_visual_root.add_child(photo)
 
 		"crayon":
@@ -99,7 +118,7 @@ func _build_visual() -> void:
 			if _shared_outline_mat:
 				mat.next_pass = _shared_outline_mat
 			sheet.material_override = mat
-			sheet.position = Vector3(0.0, 0.01, 0.0)
+			sheet.position = Vector3(0.0, 0.004, 0.0)
 			_visual_root.add_child(sheet)
 
 		"scarf":
@@ -108,21 +127,21 @@ func _build_visual() -> void:
 			cm.size = Vector3(0.28, 0.045, 0.16)
 			cloth.mesh = cm
 			cloth.material_override = make_ink_material(Color(0.90, 0.50, 0.48), 0.86, 0.0)
-			cloth.position = Vector3(0.0, 0.025, 0.0)
+			cloth.position = Vector3(0.0, 0.0225, 0.0)
 			_visual_root.add_child(cloth)
 			var tail := MeshInstance3D.new()
 			var tm := BoxMesh.new()
 			tm.size = Vector3(0.18, 0.025, 0.09)
 			tail.mesh = tm
 			tail.material_override = make_ink_material(Color(0.84, 0.44, 0.42), 0.86, 0.0)
-			tail.position = Vector3(0.12, 0.018, 0.08)
+			tail.position = Vector3(0.12, 0.0125, 0.08)
 			tail.rotation_degrees.y = 28.0
 			_visual_root.add_child(tail)
 
 		_: # "shard" — broken Parisian sedan headlight shard
 			var shard := MeshInstance3D.new()
 			var sm := PrismMesh.new()
-			sm.size = Vector3(0.22, 0.09, 0.16)
+			sm.size = Vector3(0.22, 0.075, 0.16)
 			shard.mesh = sm
 			var gmat := StandardMaterial3D.new()
 			gmat.albedo_color = Color(0.96, 0.94, 0.84, 0.88)
@@ -135,8 +154,8 @@ func _build_visual() -> void:
 			if _shared_outline_mat:
 				gmat.next_pass = _shared_outline_mat
 			shard.material_override = gmat
-			shard.position = Vector3(0.0, 0.04, 0.0)
-			shard.rotation_degrees = Vector3(14.0, 32.0, -8.0)
+			shard.position = Vector3(0.0, 0.0375, 0.0)
+			shard.rotation_degrees = Vector3(0.0, 32.0, 0.0)
 			_visual_root.add_child(shard)
 
 	_base_vis_y = _visual_root.position.y
