@@ -345,9 +345,9 @@ func try_receive_item(item: Node3D, force_insert: bool = false) -> bool:
 func on_pebble_dropped_on_ground(pos: Vector3) -> void:
 	if phase != IntroPhase.OUTSIDE_LOCKED:
 		return
-	# Strictly right next to the Loose Alley Vent (<= 0.85m)!
+	# Generous radius right next to the Loose Alley Vent (<= 1.35m)!
 	var dist_xz := Vector2(pos.x - _vent_pos.x, pos.z - _vent_pos.z).length()
-	if dist_xz <= 0.85 and pos.z < -12.55:
+	if dist_xz <= 1.35 and pos.z < -12.55:
 		_play_voice("pebble_near_vent", true)
 
 
@@ -588,7 +588,8 @@ func _update_paint_can_prompt() -> void:
 		_can_drop_in_range = now_drop
 		_can_in_range = false
 		if _paint_can_prompt_lbl:
-			_paint_can_prompt_lbl.text = str(am_p.call("format_prompt_text", "[E] Drop in")) if (am_p and am_p.has_method("format_prompt_text")) else "[E] Drop in"
+			var raw_drop: String = str(am_p.call("tr_pair", "[E] Bỏ vào", "[E] Drop in")) if (am_p and am_p.has_method("tr_pair")) else "[E] Bỏ vào"
+			_paint_can_prompt_lbl.text = str(am_p.call("format_prompt_text", raw_drop)) if (am_p and am_p.has_method("format_prompt_text")) else raw_drop
 			_paint_can_prompt_lbl.visible = now_drop
 		return
 
@@ -597,7 +598,8 @@ func _update_paint_can_prompt() -> void:
 	var in_rng := dist_xz <= 0.78 and dy >= -0.35 and dy <= 0.24
 	var now_in_range := in_rng and InteractableBase.report_prompt_candidate(self, dist_xz)
 	if _paint_can_prompt_lbl:
-		_paint_can_prompt_lbl.text = str(am_p.call("format_prompt_text", "[E] Push")) if (am_p and am_p.has_method("format_prompt_text")) else "[E] Push"
+		var raw_push: String = str(am_p.call("tr_pair", "[E] Đẩy", "[E] Push")) if (am_p and am_p.has_method("tr_pair")) else "[E] Đẩy"
+		_paint_can_prompt_lbl.text = str(am_p.call("format_prompt_text", raw_push)) if (am_p and am_p.has_method("format_prompt_text")) else raw_push
 		_paint_can_prompt_lbl.visible = now_in_range
 	_can_in_range = now_in_range
 

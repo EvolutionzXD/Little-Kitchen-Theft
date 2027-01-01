@@ -25,6 +25,37 @@ var _surge_flash_timer: float = 0.0
 var _is_death_fading: bool = false
 
 
+func _tr_pair(vi_text: String, en_text: String) -> String:
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("tr_pair"):
+		return str(am.call("tr_pair", vi_text, en_text))
+	return vi_text
+
+
+func _fmt_keys(raw: String) -> String:
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("format_prompt_text"):
+		return str(am.call("format_prompt_text", raw))
+	return raw
+
+
+func _refresh_key_tiles() -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	var pairs := [
+		[key_w, "move_forward", "W"],
+		[key_a, "move_left", "A"],
+		[key_s, "move_back", "S"],
+		[key_d, "move_right", "D"],
+	]
+	for p in pairs:
+		var tile := p[0] as PanelContainer
+		if tile == null:
+			continue
+		var lbl := tile.find_child("*", true, false) as Label
+		if lbl:
+			lbl.text = str(am.call("get_action_key_label", p[1])) if (am and am.has_method("get_action_key_label")) else str(p[2])
+
+
 func _ready() -> void:
 	visible = false
 
@@ -65,14 +96,17 @@ func show_struggle(grab_count: int, carried_weight: float, low_stamina: bool) ->
 
 	if center_panel:
 		center_panel.visible = true
+	if title_label:
+		title_label.text = _tr_pair("BỊ TÓM! GIÃY THOÁT NGAY!", "GRABBED! BREAK FREE!")
+	_refresh_key_tiles()
 
 	var warnings: PackedStringArray = []
 	if grab_count >= 2:
-		warnings.append("Bị tóm lần %d — Đầu bếp siết chặt hơn!" % grab_count)
+		warnings.append(_tr_pair("Bị tóm lần %d — Đầu bếp siết chặt hơn!" % grab_count, "Grab #%d — The Chef grips tighter!" % grab_count))
 	if carried_weight > 0.1:
-		warnings.append("Mang nặng (%.1f) làm tụt nhanh!" % carried_weight)
+		warnings.append(_tr_pair("Mang nặng (%.1f) làm tụt nhanh!" % carried_weight, "Heavy load (%.1f) drains faster!" % carried_weight))
 	if low_stamina:
-		warnings.append("Thể lực thấp!")
+		warnings.append(_tr_pair("Thể lực thấp!", "Low stamina!"))
 
 	if penalty_label:
 		penalty_label.visible = not warnings.is_empty()
@@ -80,7 +114,7 @@ func show_struggle(grab_count: int, carried_weight: float, low_stamina: bool) ->
 		penalty_label.modulate = Color(1.0, 0.45, 0.25, 1.0)
 
 	if status_label:
-		status_label.text = "Nhấn luân phiên W/A/S/D để có 100% lực thoát!"
+		status_label.text = _fmt_keys(_tr_pair("Nhấn luân phiên [W/A/S/D] để có 100% lực thoát!", "Alternate [W/A/S/D] for 100% escape power!"))
 		status_label.modulate = Color(1.0, 1.0, 1.0, 1.0)
 
 	update_struggle(18.0, 1.0)
@@ -107,24 +141,24 @@ func on_key_pressed(action_name: String, is_alternating: bool) -> void:
 		_apply_key_visual(action_name, is_alternating)
 	if status_label:
 		if is_alternating:
-			status_label.text = "Tốt! Tiếp tục nhấn luân phiên W/A/S/D!"
+			status_label.text = _fmt_keys(_tr_pair("Tốt! Tiếp tục nhấn luân phiên [W/A/S/D]!", "Good! Keep alternating [W/A/S/D]!"))
 			status_label.modulate = Color(0.55, 1.0, 0.65, 1.0)
 		else:
-			status_label.text = "Đổi phím khác! Nhấn trùng chỉ được 45% lực!"
+			status_label.text = _tr_pair("Đổi phím khác! Nhấn trùng chỉ được 45% lực!", "Switch keys! Repeating only gives 45% power!")
 			status_label.modulate = Color(1.0, 0.70, 0.25, 1.0)
 
 
 func on_grip_surge() -> void:
 	_surge_flash_timer = 0.35
 	if status_label:
-		status_label.text = "ĐẦU BẾP SIẾT MẠNH! NHẤN NHANH HƠN!"
+		status_label.text = _tr_pair("ĐẦU BẾP SIẾT MẠNH! NHẤN NHANH HƠN!", "CHEF GRIP SURGE! MASH FASTER!")
 		status_label.modulate = Color(1.0, 0.30, 0.30, 1.0)
 
 
 func on_death_sequence(_duration: float) -> void:
 	_is_death_fading = true
 	if status_label:
-		status_label.text = "KHÔNG THỂ THOÁT..."
+		status_label.text = _tr_pair("KHÔNG THỂ THOÁT...", "CANNOT ESCAPE...")
 		status_label.modulate = Color(1.0, 0.15, 0.15, 1.0)
 
 

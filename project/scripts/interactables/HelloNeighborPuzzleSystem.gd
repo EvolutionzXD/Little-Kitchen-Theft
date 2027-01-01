@@ -21,6 +21,8 @@ const OFFICE_PC_SCRIPT := preload("res://scripts/interactables/OfficeComputerPro
 const ROGUE_VACUUM_SCRIPT := preload("res://scripts/interactables/RogueVacuumProp.gd")
 const KEY_CARRYABLE_SCRIPT := preload("res://scripts/interactables/KeyCarryableItem.gd")
 const LIGHTER_SCRIPT := preload("res://scripts/interactables/LighterItem.gd")
+const SINK_FAUCET_SCRIPT := preload("res://scripts/interactables/SinkFaucetProp.gd")
+const MOUSE_TRAP_SCRIPT := preload("res://scripts/interactables/MouseTrapProp.gd")
 
 var _mouse: MouseController = null
 var _chef: ChefController = null
@@ -403,7 +405,8 @@ func _hide_all_3d_prompts() -> void:
 
 func _show_3d_prompt(lbl: Label3D, txt: String) -> void:
 	if lbl and is_instance_valid(lbl):
-		lbl.text = txt
+		var am := get_node_or_null("/root/AudioManager")
+		lbl.text = str(am.call("format_prompt_text", txt)) if (am and am.has_method("format_prompt_text") and not txt.is_empty()) else txt
 		lbl.visible = not txt.is_empty()
 
 
@@ -413,25 +416,26 @@ func _evaluate_interactions() -> void:
 	_hide_all_3d_prompts()
 
 	# 1. Wall Power Breaker (2-State Lockable Box — MUST be INSIDE Storage!)
+	var am_loc := get_node_or_null("/root/AudioManager")
 	var inside_storage := mpos.z > -12.45
 	var dist_breaker := mpos.distance_to(_breaker_pos)
 	if not power_cut and inside_storage and dist_breaker <= 1.15 and _has_clear_los_to_breaker(mpos):
 		if InteractableBase.report_prompt_candidate(self, dist_breaker):
 			if mpos.y < 0.30:
-				new_prompt = "[Quá cao — Kê thùng gỗ]"
+				new_prompt = str(am_loc.call("tr_pair", "[Quá cao — Kê thùng gỗ]", "[Too high — Stack a crate]")) if (am_loc and am_loc.has_method("tr_pair")) else "[Quá cao — Kê thùng gỗ]"
 				_show_3d_prompt(_breaker_prompt_lbl, new_prompt)
 			elif breaker_locked:
 				if _is_carrying_key("breaker_key"):
-					new_prompt = "[E] Mở khóa Cầu Dao"
+					new_prompt = str(am_loc.call("tr_pair", "[E] Mở khóa Cầu Dao", "[E] Unlock Breaker")) if (am_loc and am_loc.has_method("tr_pair")) else "[E] Mở khóa Cầu Dao"
 					_show_3d_prompt(_breaker_prompt_lbl, new_prompt)
 					if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
 						_trigger_unlock_breaker()
 						return
 				else:
-					new_prompt = "[Khóa: Cần Chìa Xanh]"
+					new_prompt = str(am_loc.call("tr_pair", "[Khóa: Cần Chìa Xanh]", "[Locked: Need Blue Key]")) if (am_loc and am_loc.has_method("tr_pair")) else "[Khóa: Cần Chìa Xanh]"
 					_show_3d_prompt(_breaker_prompt_lbl, new_prompt)
 			else:
-				new_prompt = "[E] Gạt Cầu Dao"
+				new_prompt = str(am_loc.call("tr_pair", "[E] Gạt Cầu Dao", "[E] Flip Breaker")) if (am_loc and am_loc.has_method("tr_pair")) else "[E] Gạt Cầu Dao"
 				_show_3d_prompt(_breaker_prompt_lbl, new_prompt)
 				if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
 					_trigger_cut_power()
@@ -442,14 +446,14 @@ func _evaluate_interactions() -> void:
 		var dist_v := mpos.distance_to(_vault_pos)
 		if InteractableBase.report_prompt_candidate(self, dist_v):
 			if not power_cut:
-				new_prompt = "[Két Sắt: Chế độ Online — Yêu cầu Mật Khẩu]"
+				new_prompt = str(am_loc.call("tr_pair", "[Két Sắt: Chế độ Online — Yêu cầu Mật Khẩu]", "[Safe: Online Mode — PIN Required]")) if (am_loc and am_loc.has_method("tr_pair")) else "[Két Sắt: Chế độ Online — Yêu cầu Mật Khẩu]"
 				if not _safe_pin_joke_played:
 					_safe_pin_joke_played = true
 					_play_narrator_joke("safe_online_pin_joke")
 			elif not _is_carrying_key("safe_key"):
-				new_prompt = "[Két Sắt Offline — Cần Chìa Vàng]"
+				new_prompt = str(am_loc.call("tr_pair", "[Két Sắt Offline — Cần Chìa Vàng]", "[Safe Offline — Need Gold Key]")) if (am_loc and am_loc.has_method("tr_pair")) else "[Két Sắt Offline — Cần Chìa Vàng]"
 			else:
-				new_prompt = "[E] Mở Két Sắt!"
+				new_prompt = str(am_loc.call("tr_pair", "[E] Mở Két Sắt!", "[E] Open Safe!")) if (am_loc and am_loc.has_method("tr_pair")) else "[E] Mở Két Sắt!"
 				_show_3d_prompt(_vault_prompt_lbl, new_prompt)
 				if Input.is_action_just_pressed("interact") and InteractableBase.is_best_prompt_candidate(self):
 					_trigger_open_vault()
@@ -461,8 +465,8 @@ func _evaluate_interactions() -> void:
 		if mpos.x >= 2.2 and mpos.x <= 15.8 and mpos.z >= -6.3 and mpos.z <= 3.3:
 			_dark_kitchen_joke_played = true
 			_play_narrator_joke("kitchen_dark_first_time")
-	if vault_opened and not has_royal_cheese_in_bag and not _royal_cheese_joke_played:
-		if is_instance_valid(spawned_royal_cheese) and mpos.distance_to(spawned_royal_cheese.global_position) <= 1.45:
+	if not vault_opened and power_cut and not _royal_cheese_joke_played:
+		if mpos.distance_to(_vault_pos) <= 2.20:
 			_royal_cheese_joke_played = true
 			_play_narrator_joke("royal_cheese_close_joke")
 
@@ -768,15 +772,19 @@ func _create_box_prop(parent: Node3D, label: String, pos: Vector3, sz: Vector3, 
 	return prop
 
 
+var _shared_outline_mat: ShaderMaterial = null
+
+
 func _attach_ink_outline(mat: StandardMaterial3D) -> void:
-	var sh := load("res://shaders/ink_outline.gdshader") as Shader
-	if sh == null:
-		return
-	var sm := ShaderMaterial.new()
-	sm.shader = sh
-	sm.set_shader_parameter("outline_color", Color(0.06, 0.04, 0.03, 1.0))
-	sm.set_shader_parameter("outline_width", 0.012)
-	mat.next_pass = sm
+	if _shared_outline_mat == null:
+		var sh := load("res://shaders/ink_outline.gdshader") as Shader
+		if sh == null:
+			return
+		_shared_outline_mat = ShaderMaterial.new()
+		_shared_outline_mat.shader = sh
+		_shared_outline_mat.set_shader_parameter("outline_color", Color(0.06, 0.04, 0.03, 1.0))
+		_shared_outline_mat.set_shader_parameter("outline_width", 0.012)
+	mat.next_pass = _shared_outline_mat
 
 
 func _create_cyl_prop(parent: Node3D, label: String, pos: Vector3, radius: float, height: float, col: Color, m: float) -> PushableProp:
@@ -1031,6 +1039,31 @@ func _spawn_kitchen_puzzle_props() -> void:
 		lighter.connect("item_picked_up", func(ic: String, lb: String): inventory_item_picked.emit(ic, lb))
 	if lighter.has_signal("item_dropped"):
 		lighter.connect("item_dropped", func(lb: String): inventory_item_consumed.emit(lb))
+
+	# 9) 2 Emergent Stealth Overflowing Sink Faucets (Kitchen Sink + Restroom Sink!)
+	var faucet_specs := [
+		{ "id": "kitchen_sink", "pos": Vector3(7.35, 1.05, -6.05), "puddle": Vector3(0.0, -1.03, 1.35) },
+		{ "id": "restroom_sink", "pos": Vector3(8.15, 1.05, 8.85), "puddle": Vector3(-1.15, -1.03, 0.0) },
+	]
+	for fs in faucet_specs:
+		var sf := SINK_FAUCET_SCRIPT.new() as Node3D
+		sf.name = "SinkFaucet_" + str(fs["id"])
+		sf.set("sink_id", str(fs["id"]))
+		sf.set("puddle_offset", fs["puddle"] as Vector3)
+		sf.position = fs["pos"] as Vector3
+		props_root.add_child(sf)
+		if _mouse != null and sf.has_method("bind_mouse"):
+			sf.call("bind_mouse", _mouse)
+		if _chef != null and sf.has_method("bind_chef"):
+			sf.call("bind_chef", _chef)
+
+	# 11) 2 Ambient Armed MouseTraps (can be sprung with dropped Pebbles/Trash as loud "TÁCH!" lures!)
+	for mt_pos in [Vector3(-3.8, 0.0, 4.4), Vector3(11.6, 0.0, -7.8)]:
+		var mt := MOUSE_TRAP_SCRIPT.new() as Node3D
+		mt.name = "AmbientMouseTrap_%d_%d" % [int(mt_pos.x), int(mt_pos.z)]
+		mt.set("persist_across_runs", true)
+		mt.position = mt_pos
+		props_root.add_child(mt)
 	_lighter_node = lighter
 
 
@@ -1053,11 +1086,12 @@ func _on_back_door_busted(method: String) -> void:
 				back_exit.set("is_unlocked", true)
 		var hud := get_tree().get_first_node_in_group("hud")
 		if hud and hud.has_method("show_notification"):
-			var msg := "🚪 CỬA SAU ĐÃ BỊ PHÁ MỞ! Chạy ra Hành Lang Đông để thoát!"
+			var am_bd := get_node_or_null("/root/AudioManager")
+			var msg: String = str(am_bd.call("tr_pair", "🚪 CỬA SAU ĐÃ BỊ PHÁ MỞ! Chạy ra Hành Lang Đông để thoát!", "🚪 BACK DOOR BLASTED OPEN! Run to the East Corridor to escape!")) if (am_bd and am_bd.has_method("tr_pair")) else "🚪 CỬA SAU ĐÃ BỊ PHÁ MỞ! Chạy ra Hành Lang Đông để thoát!"
 			if method == "boss_scold":
-				msg = "🚪 Sếp đang mắng Đầu bếp ngoài Cửa Sau — Lẻn qua Cửa Sau thoát ngay!"
+				msg = str(am_bd.call("tr_pair", "🚪 Sếp đang mắng Đầu bếp ngoài Cửa Sau — Lẻn qua Cửa Sau thoát ngay!", "🚪 The Boss is scolding the Chef outside — Slip out the Back Door now!")) if (am_bd and am_bd.has_method("tr_pair")) else "🚪 Sếp đang mắng Đầu bếp ngoài Cửa Sau — Lẻn qua Cửa Sau thoát ngay!"
 			elif method == "robot_ram":
-				msg = "🤖 Robot đã đâm tung chốt Cửa Sau! Mau thoát ra ngoài!"
+				msg = str(am_bd.call("tr_pair", "🤖 Robot đã đâm tung chốt Cửa Sau! Mau thoát ra ngoài!", "🤖 The Vacuum Robot rammed open the Back Door! Escape now!")) if (am_bd and am_bd.has_method("tr_pair")) else "🤖 Robot đã đâm tung chốt Cửa Sau! Mau thoát ra ngoài!"
 			hud.call("show_notification", msg, 5.0)
 
 
@@ -1372,42 +1406,58 @@ func _build_royal_cheese_vault() -> void:
 		spoke.material_override = trim_mat
 		_vault_cage_bars.add_child(spoke)
 
-	# Glowing Royal Cheese Wedge inside the Safe!
+	# Glowing Low-Poly Royal Cheese Wedge inside the Safe (~100 verts vs 35,628-vert ZBrush sculpt!)
 	_vault_cheese = Node3D.new()
 	_vault_cheese.position = Vector3(0.0, 0.34, 0.0)
 	vault.add_child(_vault_cheese)
 
-	var cheese_gltf_path := "res://assets/models/cheese_wedge/scene.gltf"
-	var model_scene := load(cheese_gltf_path) as PackedScene if ResourceLoader.exists(cheese_gltf_path) else null
-	if model_scene != null:
-		var cheese_model := model_scene.instantiate() as Node3D
-		if cheese_model:
-			cheese_model.name = "CheeseWedgeModel"
-			cheese_model.scale = Vector3.ONE * 0.14
-			_vault_cheese.add_child(cheese_model)
-	else:
-		var cmat := StandardMaterial3D.new()
-		cmat.albedo_color = Color(1.0, 0.84, 0.22)
-		cmat.roughness = 0.35
-		cmat.emission_enabled = true
-		cmat.emission = Color(1.0, 0.72, 0.14)
-		cmat.emission_energy_multiplier = 1.1
+	var cmat := StandardMaterial3D.new()
+	cmat.albedo_color = Color(1.0, 0.85, 0.22)
+	cmat.roughness = 0.30
+	cmat.metallic = 0.14
+	cmat.emission_enabled = true
+	cmat.emission = Color(1.0, 0.72, 0.14)
+	cmat.emission_energy_multiplier = 1.25
 
-		var cheese_mi := MeshInstance3D.new()
-		var chm := CylinderMesh.new()
-		chm.top_radius = 0.18
-		chm.bottom_radius = 0.18
-		chm.height = 0.16
-		chm.radial_segments = 3
-		cheese_mi.mesh = chm
-		cheese_mi.material_override = cmat
-		_vault_cheese.add_child(cheese_mi)
+	var cheese_mi := MeshInstance3D.new()
+	cheese_mi.name = "CheeseWedgeModel"
+	var chm := CylinderMesh.new()
+	chm.top_radius = 0.18
+	chm.bottom_radius = 0.19
+	chm.height = 0.16
+	chm.radial_segments = 3
+	chm.rings = 1
+	cheese_mi.mesh = chm
+	cheese_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cheese_mi.material_override = cmat
+	_vault_cheese.add_child(cheese_mi)
+
+	var vhole_mat := StandardMaterial3D.new()
+	vhole_mat.albedo_color = Color(0.76, 0.48, 0.08)
+	vhole_mat.roughness = 0.62
+	for vho in [Vector3(0.04, 0.082, 0.025), Vector3(-0.048, 0.082, 0.032), Vector3(0.0, 0.082, -0.06)]:
+		var hmi := MeshInstance3D.new()
+		var hm := CylinderMesh.new()
+		hm.top_radius = 0.028
+		hm.bottom_radius = 0.028
+		hm.height = 0.01
+		hm.radial_segments = 6
+		hm.rings = 1
+		hmi.mesh = hm
+		hmi.position = vho
+		hmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		hmi.material_override = vhole_mat
+		_vault_cheese.add_child(hmi)
 
 	var vlight := OmniLight3D.new()
 	vlight.position = Vector3(0.0, 0.30, 0.0)
 	vlight.light_color = Color(1.0, 0.78, 0.24)
-	vlight.light_energy = 1.0
-	vlight.omni_range = 2.6
+	vlight.light_energy = 0.95
+	vlight.omni_range = 2.4
+	vlight.shadow_enabled = false
+	vlight.distance_fade_enabled = true
+	vlight.distance_fade_begin = 5.5
+	vlight.distance_fade_length = 2.5
 	vault.add_child(vlight)
 
 	_vault_mode_lbl = Label3D.new()

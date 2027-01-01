@@ -88,35 +88,53 @@ func _build_visuals_and_collider() -> void:
 		vis.name = "CheeseVisual"
 		add_child(vis)
 
-		var model_scene := load(CHEESE_MODEL_PATH) as PackedScene if ResourceLoader.exists(CHEESE_MODEL_PATH) else null
-		if model_scene != null:
-			var model_inst := model_scene.instantiate() as Node3D
-			if model_inst:
-				model_inst.name = "CheeseWedgeModel"
-				model_inst.scale = Vector3.ONE * 0.12
-				vis.add_child(model_inst)
-		else:
-			var mi := MeshInstance3D.new()
-			var chm := CylinderMesh.new()
-			chm.top_radius = 0.14
-			chm.bottom_radius = 0.14
-			chm.height = 0.15
-			chm.radial_segments = 3
-			mi.mesh = chm
-			var cmat := StandardMaterial3D.new()
-			cmat.albedo_color = Color(1.0, 0.84, 0.22)
-			cmat.roughness = 0.32
-			cmat.emission_enabled = true
-			cmat.emission = Color(1.0, 0.72, 0.14)
-			cmat.emission_energy_multiplier = 1.25
-			mi.material_override = cmat
-			vis.add_child(mi)
+		# Stylized low-poly Royal Cheese wedge (~100 vertices instead of 35,628-vert ZBrush sculpt!)
+		var mi := MeshInstance3D.new()
+		mi.name = "CheeseWedgeModel"
+		var chm := CylinderMesh.new()
+		chm.top_radius = 0.16
+		chm.bottom_radius = 0.175
+		chm.height = 0.15
+		chm.radial_segments = 3
+		chm.rings = 1
+		mi.mesh = chm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var cmat := StandardMaterial3D.new()
+		cmat.albedo_color = Color(1.0, 0.84, 0.20)
+		cmat.roughness = 0.30
+		cmat.metallic = 0.12
+		cmat.emission_enabled = true
+		cmat.emission = Color(1.0, 0.72, 0.14)
+		cmat.emission_energy_multiplier = 1.15
+		mi.material_override = cmat
+		vis.add_child(mi)
+
+		var hole_mat := StandardMaterial3D.new()
+		hole_mat.albedo_color = Color(0.78, 0.50, 0.08)
+		hole_mat.roughness = 0.6
+		for ho in [Vector3(0.035, 0.078, 0.02), Vector3(-0.045, 0.078, 0.03), Vector3(0.0, 0.078, -0.055)]:
+			var hmi := MeshInstance3D.new()
+			var hm := CylinderMesh.new()
+			hm.top_radius = 0.026
+			hm.bottom_radius = 0.026
+			hm.height = 0.01
+			hm.radial_segments = 6
+			hm.rings = 1
+			hmi.mesh = hm
+			hmi.position = ho
+			hmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			hmi.material_override = hole_mat
+			vis.add_child(hmi)
 
 		var light := OmniLight3D.new()
 		light.position = Vector3(0.0, 0.22, 0.0)
 		light.light_color = Color(1.0, 0.82, 0.25)
-		light.light_energy = 0.65
-		light.omni_range = 2.0
+		light.light_energy = 0.60
+		light.omni_range = 1.9
+		light.shadow_enabled = false
+		light.distance_fade_enabled = true
+		light.distance_fade_begin = 5.0
+		light.distance_fade_length = 2.5
 		light.set_meta("keep_on_in_blackout", true)
 		vis.add_child(light)
 
@@ -129,7 +147,8 @@ func _process(delta: float) -> void:
 
 	if is_being_dragged and drag_carrier != null and is_instance_valid(drag_carrier):
 		_showing_prompt = true
-		prompt_requested.emit("[Q] Thả %s" % item_name, 0.0)
+		var am_hf1 := get_node_or_null("/root/AudioManager")
+		prompt_requested.emit(str(am_hf1.call("tr_pair", "[Q] Thả %s" % item_name, "[Q] Drop %s" % item_name)) if (am_hf1 and am_hf1.has_method("tr_pair")) else ("[Q] Thả %s" % item_name), 0.0)
 		if _toggle_lock_timer <= 0.0 and Input.is_action_just_pressed("env_interact"):
 			end_drag()
 		return
@@ -144,7 +163,8 @@ func _process(delta: float) -> void:
 
 	if _mouse.global_position.distance_to(global_position) <= interact_radius:
 		_showing_prompt = true
-		prompt_requested.emit("[Q] Kéo %s (+%d Thức ăn, Nặng)" % [item_name, food_value], 0.0)
+		var am_hf2 := get_node_or_null("/root/AudioManager")
+		prompt_requested.emit(str(am_hf2.call("tr_pair", "[Q] Kéo %s (+%d Thức ăn, Nặng)" % [item_name, food_value], "[Q] Drag %s (+%d Food, Heavy)" % [item_name, food_value])) if (am_hf2 and am_hf2.has_method("tr_pair")) else ("[Q] Kéo %s (+%d Thức ăn, Nặng)" % [item_name, food_value]), 0.0)
 		if _toggle_lock_timer <= 0.0 and Input.is_action_just_pressed("env_interact"):
 			begin_drag(_mouse)
 			return

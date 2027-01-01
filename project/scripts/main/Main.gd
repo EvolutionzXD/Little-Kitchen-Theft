@@ -56,6 +56,24 @@ func _ready() -> void:
 			mouse_player.global_position.z
 		)
 	_setup_atmosphere_particles()
+	if OS.has_feature("web") and kitchen_level:
+		# WebGL2 renders sky & fog brighter in sRGB -> darken BEFORE AtmosphereDarknessController caches base values!
+		for we in kitchen_level.find_children("*", "WorldEnvironment", true, false):
+			if we is WorldEnvironment and (we as WorldEnvironment).environment != null:
+				var we_env := (we as WorldEnvironment).environment
+				we_env.background_energy_multiplier = 0.22
+				we_env.ambient_light_energy = minf(we_env.ambient_light_energy, 0.18)
+				we_env.fog_light_color = Color(0.012, 0.015, 0.024, 1.0)
+				we_env.tonemap_exposure = 0.85
+	elif RenderingServer.get_current_rendering_method() == "gl_compatibility" and kitchen_level:
+		# Desktop GL Compatibility: preserve rich night sky & balanced ambient fill so alley walls aren't pitch black!
+		for we in kitchen_level.find_children("*", "WorldEnvironment", true, false):
+			if we is WorldEnvironment and (we as WorldEnvironment).environment != null:
+				var we_env := (we as WorldEnvironment).environment
+				we_env.background_energy_multiplier = 0.90
+				we_env.ambient_light_energy = maxf(we_env.ambient_light_energy, 0.36)
+				we_env.fog_light_color = Color(0.04, 0.048, 0.075, 1.0)
+				we_env.tonemap_exposure = 1.0
 	_setup_darkness_controller()
 	_setup_puzzle_system()
 	_setup_alley_intro()
@@ -450,7 +468,7 @@ func _sync_act_audio() -> void:
 	## Ensures ONLY the active Act's soundtrack plays (prevents old Act BGM/crickets leaking on Continue/Switch!).
 	var am := get_node_or_null("/root/AudioManager")
 	var menu_open := main_menu != null and is_instance_valid(main_menu) and main_menu.visible
-	var act0_cutscene: bool = _act0_intro != null and is_instance_valid(_act0_intro) and (_act0_intro.get("_playing") == true)
+	var act0_cutscene: bool = (_act0_intro != null and is_instance_valid(_act0_intro) and (_act0_intro.get("_playing") == true))
 	var in_act2 := is_instance_valid(_active_chase_node)
 	var in_act1_indoor := (not menu_open) and (not act0_cutscene) and (not in_act2) and (_current_act == 1 or (_alley_intro != null and int(_alley_intro.get("phase")) == AlleyIntroSequence.IntroPhase.SEALED_DONE))
 	var in_act0_alley := (not menu_open) and (not act0_cutscene) and (not in_act2) and (not in_act1_indoor)
@@ -633,9 +651,14 @@ func _on_run_reset() -> void:
 			if is_instance_valid(item) and not item.is_in_group("carryable_keys") and not item.is_in_group("lighter_items") and item.has_method("respawn_at_origin"):
 				item.call("respawn_at_origin")
 		# Clean up dynamically spawned traps & bait foods left over from previous run!
+		# Keep persistent ambient sandbox traps (re-arm them cleanly instead of freeing).
 		for trap in get_tree().get_nodes_in_group("mouse_traps"):
 			if is_instance_valid(trap):
-				trap.queue_free()
+				if bool(trap.get("persist_across_runs")):
+					if trap.has_method("reset_trap"):
+						trap.call("reset_trap")
+				else:
+					trap.queue_free()
 		for bait in get_tree().get_nodes_in_group("bait_foods"):
 			if is_instance_valid(bait):
 				bait.queue_free()
@@ -686,7 +709,9 @@ func _on_game_state_changed(new_state: int) -> void:
 	if gm == null or prototype_hud == null:
 		return
 	if new_state == gm.GameState.STRUGGLING:
-		prototype_hud.set_prompt_text("BỊ TÓM! Nhấn W/A/S/D liên tục để thoát!")
+		var am_s := get_node_or_null("/root/AudioManager")
+		var msg_s: String = str(am_s.call("tr_pair", "BỊ TÓM! Nhấn [W/A/S/D] liên tục để thoát!", "GRABBED! Mash [W/A/S/D] to break free!")) if (am_s and am_s.has_method("tr_pair")) else "BỊ TÓM! Nhấn [W/A/S/D] liên tục để thoát!"
+		prototype_hud.set_prompt_text(msg_s)
 	elif new_state in [gm.GameState.PLAYING, gm.GameState.DEAD, gm.GameState.ESCAPED]:
 		prototype_hud.set_prompt_text("", 0.0)
 
@@ -723,16 +748,19 @@ func _setup_menus_and_settings() -> void:
 				prototype_hud.debug_minimap.visible = on
 		)
 		pause_menu.restart_requested.connect(func():
+			_reset_act0_intro_if_needed()
 			var gm_r := get_node_or_null("/root/GameManager")
 			if gm_r and gm_r.has_method("reset_run"):
 				gm_r.reset_run(DisplayServer.get_name() != "headless")
 		)
 		pause_menu.main_menu_requested.connect(func():
+			_reset_act0_intro_if_needed()
 			_cleanup_temple_run_chase()
 			if prototype_hud:
 				prototype_hud.visible = false
 			if main_menu:
 				main_menu.open_menu()
+			_sync_act_audio()
 		)
 		pause_menu.settings_closed_only.connect(func():
 			if main_menu:
@@ -740,6 +768,7 @@ func _setup_menus_and_settings() -> void:
 		)
 	if death_menu and death_menu.has_signal("main_menu_requested"):
 		death_menu.main_menu_requested.connect(func():
+			_reset_act0_intro_if_needed()
 			_cleanup_temple_run_chase()
 			if struggle_overlay:
 				struggle_overlay.hide_overlay()
@@ -759,6 +788,7 @@ func _setup_menus_and_settings() -> void:
 		)
 	if ending_screen and ending_screen.has_signal("main_menu_requested"):
 		ending_screen.connect("main_menu_requested", func():
+			_reset_act0_intro_if_needed()
 			_cleanup_temple_run_chase()
 			if prototype_hud:
 				prototype_hud.visible = false
@@ -783,6 +813,7 @@ func _setup_menus_and_settings() -> void:
 		main_menu.bind_orbit_backdrop(player_cam, chef_ai)
 		if main_menu.has_signal("act_selected"):
 			main_menu.connect("act_selected", func(act_idx: int):
+				_reset_act0_intro_if_needed()
 				_cleanup_temple_run_chase()
 				var gm_sel := get_node_or_null("/root/GameManager")
 				if gm_sel and gm_sel.has_method("reset_run"):
@@ -825,6 +856,7 @@ func _setup_menus_and_settings() -> void:
 			)
 		if main_menu.has_signal("continue_requested"):
 			main_menu.continue_requested.connect(func():
+				_reset_act0_intro_if_needed()
 				_cleanup_temple_run_chase()
 				var gm_cont := get_node_or_null("/root/GameManager")
 				if gm_cont and gm_cont.has_method("reset_run"):
@@ -885,10 +917,19 @@ func _setup_menus_and_settings() -> void:
 					mouse_player.teleport_safely(_initial_mouse_spawn, -PI * 0.5)
 				else:
 					mouse_player.global_position = _initial_mouse_spawn
-			if _act0_intro and _act0_intro.has_method("start_act0") and DisplayServer.get_name() != "headless":
+			if DisplayServer.get_name() != "headless":
 				if prototype_hud:
 					prototype_hud.visible = false
-				_act0_intro.call("start_act0")
+				if chef_ai:
+					# Keep Chef AI strictly OFF during Act 0 (AlleyIntroSequence enables it when Mouse enters Act 1!)
+					chef_ai.set_ai_active(false)
+				if _act0_intro and _act0_intro.has_method("start_act0"):
+					_act0_intro.call("start_act0")
+				else:
+					if prototype_hud:
+						prototype_hud.visible = true
+					if mouse_player and mouse_player.camera_rig and mouse_player.camera_rig.has_method("sync_mouse_capture_state"):
+						mouse_player.camera_rig.call_deferred("sync_mouse_capture_state")
 			else:
 				if prototype_hud:
 					prototype_hud.visible = true
@@ -985,7 +1026,64 @@ func _on_chef_footstep(world_pos: Vector3, intensity: float) -> void:
 		mouse_player.camera_rig.add_trauma(trauma_add)
 
 
+var _cull_timer: float = 0.0
+var _cull_nodes_cached: bool = false
+var _cull_alley: Node3D = null
+var _cull_dining: Node3D = null
+var _cull_storage: Node3D = null
+var _cull_office_wc: Node3D = null
+var _cull_janitor: Node3D = null
+var _cull_expansion: Node3D = null
+
+
+func _update_zone_visibility_culling(delta: float) -> void:
+	if DisplayServer.get_name() == "headless" or kitchen_level == null or not kitchen_level.visible:
+		return
+	_cull_timer -= delta
+	if _cull_timer > 0.0:
+		return
+	_cull_timer = 0.25
+	if not _cull_nodes_cached:
+		_cull_nodes_cached = true
+		var map_b := kitchen_level.get_node_or_null("RestaurantMapBuilder")
+		if map_b:
+			_cull_alley = map_b.get_node_or_null("Outdoor_TrashAlley") as Node3D
+			_cull_dining = map_b.get_node_or_null("Room_FastFoodDining") as Node3D
+			_cull_storage = map_b.get_node_or_null("Room_Storage") as Node3D
+			_cull_office_wc = map_b.get_node_or_null("Room_StaffAndRestrooms") as Node3D
+			_cull_janitor = map_b.get_node_or_null("Room_JanitorCloset") as Node3D
+		_cull_expansion = kitchen_level.get_node_or_null("LevelExpansionBuilder") as Node3D
+
+	var menu_open := main_menu != null and is_instance_valid(main_menu) and main_menu.visible
+	if menu_open:
+		# MainMenu backdrop ONLY frames the Kitchen stove — hide all unseen wings & 213 alley meshes!
+		if _cull_alley: _cull_alley.visible = false
+		if _cull_dining: _cull_dining.visible = false
+		if _cull_storage: _cull_storage.visible = false
+		if _cull_office_wc: _cull_office_wc.visible = false
+		if _cull_janitor: _cull_janitor.visible = false
+		if _cull_expansion: _cull_expansion.visible = false
+		if _puzzle_system and is_instance_valid(_puzzle_system):
+			_puzzle_system.visible = false
+		return
+
+	if _cull_storage: _cull_storage.visible = true
+	if _cull_janitor: _cull_janitor.visible = true
+	if _cull_expansion: _cull_expansion.visible = true
+	if _puzzle_system and is_instance_valid(_puzzle_system):
+		_puzzle_system.visible = true
+
+	var in_alley := mouse_player != null and is_instance_valid(mouse_player) and mouse_player.global_position.z <= -12.0
+	if _cull_alley:
+		_cull_alley.visible = in_alley
+	if _cull_dining:
+		_cull_dining.visible = true
+	if _cull_office_wc:
+		_cull_office_wc.visible = not in_alley
+
+
 func _process(delta: float) -> void:
+	_update_zone_visibility_culling(delta)
 	_sync_act_audio()
 	var am := get_node_or_null("/root/AudioManager")
 	if am:
@@ -1099,6 +1197,13 @@ func _setup_debug_tools() -> void:
 	_debug_vision_drawer = DebugVisionDrawer.new()
 	_debug_vision_drawer.name = "DebugVisionDrawer"
 	add_child(_debug_vision_drawer)
+
+
+func _reset_act0_intro_if_needed() -> void:
+	if _act0_intro != null and is_instance_valid(_act0_intro) and _act0_intro.has_method("reset_act0"):
+		_act0_intro.call("reset_act0")
+	if mouse_player and is_instance_valid(mouse_player) and mouse_player.camera_rig and mouse_player.camera_rig.camera:
+		mouse_player.camera_rig.camera.current = true
 
 
 func _unhandled_input(event: InputEvent) -> void:

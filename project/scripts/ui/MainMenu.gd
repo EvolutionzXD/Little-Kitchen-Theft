@@ -27,6 +27,7 @@ var _player_cam: Camera3D = null
 var _chef_node: Node3D = null
 
 var _clean_root: Control = null
+var _display_font: Font = null
 var _continue_btn: Button = null
 var _act_select_box: VBoxContainer = null
 var _act_buttons: Dictionary = {}
@@ -67,6 +68,29 @@ func _ready() -> void:
 	if legacy_center:
 		legacy_center.visible = false
 	_build_clean_right_menu()
+	_refresh_menu_language("")
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_signal("language_changed") and not am.language_changed.is_connected(_refresh_menu_language):
+		am.language_changed.connect(_refresh_menu_language)
+
+
+func _refresh_menu_language(_lang: String = "") -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	var is_en: bool = bool(am.call("is_english")) if (am and am.has_method("is_english")) else false
+	if _continue_btn:
+		_continue_btn.text = "CONTINUE  ▸" if is_en else "TIẾP TỤC  ▸"
+	if _act_buttons.has(0) and is_instance_valid(_act_buttons[0]):
+		(_act_buttons[0] as Button).text = "    ACT 0 — The Alley" if is_en else "    ACT 0 — Con Hẻm"
+	if _act_buttons.has(1) and is_instance_valid(_act_buttons[1]):
+		(_act_buttons[1] as Button).text = "    ACT 1 — The Kitchen" if is_en else "    ACT 1 — Nhà Bếp"
+	if _act_buttons.has(2) and is_instance_valid(_act_buttons[2]):
+		(_act_buttons[2] as Button).text = "    ACT 2 — The Chase" if is_en else "    ACT 2 — Rượt Đuổi"
+	if _new_game_btn:
+		_new_game_btn.text = "NEW GAME" if is_en else "CHƠI MỚI"
+	if _settings_btn:
+		_settings_btn.text = "SETTINGS" if is_en else "CÀI ĐẶT"
+	if _quit_btn:
+		_quit_btn.text = "QUIT" if is_en else "THOÁT"
 
 
 func _build_clean_right_menu() -> void:
@@ -74,6 +98,29 @@ func _build_clean_right_menu() -> void:
 	_clean_root.name = "CleanMainMenuRoot"
 	_clean_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_clean_root)
+
+	if ResourceLoader.exists("res://assets/fonts/Anton-Regular.ttf"):
+		_display_font = load("res://assets/fonts/Anton-Regular.ttf") as Font
+
+	# Subtle cinematic edge vignette so the warm 3D Kitchen frames like an indie poster!
+	var vignette := TextureRect.new()
+	vignette.name = "CinematicVignette"
+	vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vgrad := Gradient.new()
+	vgrad.offsets = PackedFloat32Array([0.0, 0.58, 1.0])
+	vgrad.colors = PackedColorArray([
+		Color(0.01, 0.008, 0.006, 0.0),
+		Color(0.01, 0.008, 0.006, 0.08),
+		Color(0.01, 0.008, 0.006, 0.55),
+	])
+	var vtex := GradientTexture2D.new()
+	vtex.gradient = vgrad
+	vtex.fill = GradientTexture2D.FILL_RADIAL
+	vtex.fill_from = Vector2(0.42, 0.48)
+	vtex.fill_to = Vector2(1.0, 1.0)
+	vignette.texture = vtex
+	_clean_root.add_child(vignette)
 
 	# Subtle dark gradient veil ONLY on the right side so white menu text pops cleanly over the warm Kitchen!
 	var right_veil := TextureRect.new()
@@ -109,25 +156,39 @@ func _build_clean_right_menu() -> void:
 	vbox.add_theme_constant_override("separation", 10)
 	_clean_root.add_child(vbox)
 
-	# Clean Title
+	# Clean Minimalist Text Title (aligned cleanly at +16px with menu buttons!)
+	var title_margin := MarginContainer.new()
+	title_margin.name = "TitleMargin"
+	title_margin.add_theme_constant_override("margin_left", 16)
+	vbox.add_child(title_margin)
+
+	var title_block := VBoxContainer.new()
+	title_block.name = "TitleBlock"
+	title_block.add_theme_constant_override("separation", 4)
+	title_margin.add_child(title_block)
+
 	var title := Label.new()
 	title.text = "LITTLE KITCHEN THIEF"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	title.add_theme_font_size_override("font_size", 34)
-	title.add_theme_color_override("font_color", Color(0.98, 0.94, 0.84, 1.0))
-	title.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.01, 0.95))
-	title.add_theme_constant_override("outline_size", 8)
-	vbox.add_child(title)
+	if _display_font:
+		title.add_theme_font_override("font", _display_font)
+	title.add_theme_font_size_override("font_size", 46)
+	title.add_theme_color_override("font_color", Color(0.98, 0.95, 0.88, 1.0))
+	title.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.01, 0.92))
+	title.add_theme_constant_override("outline_size", 6)
+	title_block.add_child(title)
 
 	var subtitle := Label.new()
 	subtitle.text = "MAD KITCHEN"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	subtitle.add_theme_font_size_override("font_size", 15)
-	subtitle.add_theme_color_override("font_color", Color(0.92, 0.74, 0.36, 0.92))
-	vbox.add_child(subtitle)
+	subtitle.add_theme_font_size_override("font_size", 18)
+	subtitle.add_theme_color_override("font_color", Color(0.94, 0.74, 0.34, 0.94))
+	subtitle.add_theme_color_override("font_shadow_color", Color(0.02, 0.01, 0.0, 0.85))
+	subtitle.add_theme_constant_override("shadow_offset_y", 2)
+	title_block.add_child(subtitle)
 
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 26)
+	spacer.custom_minimum_size = Vector2(0, 22)
 	vbox.add_child(spacer)
 
 	_continue_btn = _make_clean_menu_button("CONTINUE  ▸")
@@ -193,33 +254,39 @@ func _make_clean_menu_button(label_text: String) -> Button:
 	var btn := Button.new()
 	btn.text = label_text
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	btn.custom_minimum_size = Vector2(320, 44)
+	btn.custom_minimum_size = Vector2(340, 48)
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	btn.add_theme_font_size_override("font_size", 22)
-	btn.add_theme_color_override("font_color", Color(0.86, 0.85, 0.82, 0.90))
-	btn.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0, 1.0))
-	btn.add_theme_color_override("font_pressed_color", Color(1.0, 0.88, 0.45, 1.0))
+	if _display_font:
+		btn.add_theme_font_override("font", _display_font)
+	btn.add_theme_font_size_override("font_size", 28)
+	btn.add_theme_color_override("font_color", Color(0.92, 0.89, 0.83, 0.92))
+	btn.add_theme_color_override("font_hover_color", Color(1.0, 0.92, 0.68, 1.0))
+	btn.add_theme_color_override("font_pressed_color", Color(1.0, 0.82, 0.32, 1.0))
 	btn.add_theme_color_override("font_disabled_color", Color(0.45, 0.44, 0.42, 0.45))
 
 	var normal_sb := StyleBoxEmpty.new()
-	normal_sb.content_margin_left = 18.0
+	normal_sb.content_margin_left = 16.0
 	normal_sb.content_margin_right = 18.0
-	normal_sb.content_margin_top = 6.0
-	normal_sb.content_margin_bottom = 6.0
+	normal_sb.content_margin_top = 4.0
+	normal_sb.content_margin_bottom = 4.0
 
 	var hover_sb := StyleBoxFlat.new()
-	hover_sb.bg_color = Color(0.03, 0.025, 0.02, 0.92)
-	hover_sb.content_margin_left = 22.0
+	hover_sb.bg_color = Color(0.04, 0.03, 0.02, 0.86)
+	hover_sb.border_color = Color(0.95, 0.74, 0.32, 1.0)
+	hover_sb.border_width_left = 4
+	hover_sb.content_margin_left = 24.0
 	hover_sb.content_margin_right = 18.0
-	hover_sb.content_margin_top = 6.0
-	hover_sb.content_margin_bottom = 6.0
+	hover_sb.content_margin_top = 4.0
+	hover_sb.content_margin_bottom = 4.0
 
 	var pressed_sb := StyleBoxFlat.new()
-	pressed_sb.bg_color = Color(0.08, 0.05, 0.02, 0.96)
-	pressed_sb.content_margin_left = 24.0
+	pressed_sb.bg_color = Color(0.09, 0.06, 0.025, 0.95)
+	pressed_sb.border_color = Color(1.0, 0.85, 0.42, 1.0)
+	pressed_sb.border_width_left = 6
+	pressed_sb.content_margin_left = 26.0
 	pressed_sb.content_margin_right = 18.0
-	pressed_sb.content_margin_top = 6.0
-	pressed_sb.content_margin_bottom = 6.0
+	pressed_sb.content_margin_top = 4.0
+	pressed_sb.content_margin_bottom = 4.0
 
 	btn.add_theme_stylebox_override("normal", normal_sb)
 	btn.add_theme_stylebox_override("disabled", normal_sb)
@@ -238,8 +305,21 @@ func bind_orbit_backdrop(player_cam: Camera3D, chef_node: Node3D = null) -> void
 		_orbit_cam.name = "MainMenuKitchenCam"
 		_orbit_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		_orbit_cam.fov = 54.0
+		_orbit_cam.far = 16.0
 		_orbit_cam.current = false
 		add_child(_orbit_cam)
+
+
+func _apply_menu_fps_throttle(menu_open: bool) -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	var target_fps := 60
+	if am and am.has_method("get_cached_settings"):
+		var raw_f := int((am.get_cached_settings() as Dictionary).get("max_fps", 60))
+		target_fps = clampi(raw_f if raw_f > 0 else 60, 24, 60)
+	if menu_open:
+		Engine.max_fps = mini(target_fps, 24)
+	else:
+		Engine.max_fps = target_fps
 
 
 func open_menu() -> void:
@@ -265,12 +345,14 @@ func open_menu() -> void:
 		_orbit_cam.current = true
 	if _player_cam:
 		_player_cam.current = false
+	_apply_menu_fps_throttle(true)
 	if DisplayServer.get_name() != "headless":
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 
 func close_menu(resume_playing: bool = true) -> void:
 	visible = false
+	_apply_menu_fps_throttle(false)
 	if _chef_node and is_instance_valid(_chef_node):
 		_chef_node.visible = true
 	if _orbit_cam:

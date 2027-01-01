@@ -65,9 +65,21 @@ func _ready() -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_act0):
 		gm.run_reset.connect(reset_act0)
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_signal("language_changed") and not am.language_changed.is_connected(_refresh_skip_label):
+		am.language_changed.connect(_refresh_skip_label)
+	_refresh_skip_label("")
+
+
+func _refresh_skip_label(_lang: String = "") -> void:
+	if _skip_lbl == null:
+		return
+	var am := get_node_or_null("/root/AudioManager")
+	_skip_lbl.text = str(am.call("tr_pair", "[Enter] Bỏ qua", "[Enter] Skip")) if (am and am.has_method("tr_pair")) else "[Enter] Bỏ qua"
 
 
 func reset_act0() -> void:
+	var was_playing := _playing
 	_playing = false
 	_t = 0.0
 	_step = 0
@@ -82,6 +94,10 @@ func reset_act0() -> void:
 		_scent_mesh_inst.visible = false
 	if _fp_cam:
 		_fp_cam.current = false
+	if was_playing and _mouse and is_instance_valid(_mouse):
+		_mouse.process_mode = Node.PROCESS_MODE_INHERIT
+		_mouse.visible = true
+		_mouse.set_physics_process(true)
 
 
 func _build_fp_camera() -> void:
@@ -254,6 +270,7 @@ func start_act0() -> void:
 		act0_finished.emit()
 		return
 	_playing = true
+	_refresh_skip_label("")
 	_t = 0.0
 	_step = 0
 	_beat_wait = 0.0
@@ -269,6 +286,7 @@ func start_act0() -> void:
 		_paws_rect.offset_bottom = 520.0
 
 	if _mouse and is_instance_valid(_mouse):
+		_mouse.process_mode = Node.PROCESS_MODE_DISABLED
 		_mouse.set_physics_process(false)
 		_mouse.visible = false
 		_fp_cam.global_position = _mouse.global_position + Vector3(0.0, 0.25, 0.0)
@@ -570,6 +588,7 @@ func _finish_act0(skipped: bool) -> void:
 	_enable_scent_trail()
 
 	if _mouse and is_instance_valid(_mouse):
+		_mouse.process_mode = Node.PROCESS_MODE_INHERIT
 		_mouse.visible = true
 		_mouse.set_physics_process(true)
 		if _mouse.camera_rig and _mouse.camera_rig.camera:

@@ -482,7 +482,17 @@ func _update_occlusion_fade(target_pos: Vector3) -> void:
 	if hit.is_empty():
 		return
 
+	# Never fade floors, counters, or parkour stepping boxes right underneath the player's feet!
+	var parent_node := get_parent() as Node3D
+	var hit_pos: Vector3 = hit.get("position", target_pos)
+	if parent_node != null and hit_pos.y <= parent_node.global_position.y + 0.10:
+		return
+
 	var collider: Object = hit.get("collider")
+	if collider is Node:
+		var cn := collider as Node
+		if cn.is_in_group("no_occlusion_fade") or (cn.get_parent() != null and cn.get_parent().is_in_group("no_occlusion_fade")):
+			return
 	if collider is GeometryInstance3D:
 		var geo := collider as GeometryInstance3D
 		geo.transparency = occlusion_transparency

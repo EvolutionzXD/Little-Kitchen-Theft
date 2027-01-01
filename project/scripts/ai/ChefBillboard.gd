@@ -31,9 +31,9 @@ const DEFAULT_SLIP_SHEET := preload("res://assets/sprites/chef_slip_5dir.png")
 
 @export_group("Rendering & Environment Tint")
 @export var frame_uv_inset_px: float = 2.0
-@export var normal_tint: Color = Color(0.95, 0.90, 0.84, 1.0)
-@export var blackout_tint: Color = Color(0.56, 0.53, 0.50, 1.0)
-@export var min_tint_brightness: float = 0.50
+@export var normal_tint: Color = Color(0.76, 0.70, 0.63, 1.0)
+@export var blackout_tint: Color = Color(0.38, 0.36, 0.35, 1.0)
+@export var min_tint_brightness: float = 0.34
 
 @export var reaching_hand_path: NodePath = NodePath("../ReachingHandSprite")
 
@@ -46,7 +46,7 @@ var _hold_shake_impulse: float = 0.0
 var _is_crushing: bool = false
 var _reach_progress: float = 0.0
 var _slip_anim_time: float = 0.0
-var _env_tint: Color = Color(0.95, 0.90, 0.84, 1.0)
+var _env_tint: Color = Color(0.76, 0.70, 0.63, 1.0)
 
 @onready var _reaching_hand: Sprite3D = get_node_or_null(reaching_hand_path) as Sprite3D
 
@@ -95,6 +95,8 @@ func _clamp_min_brightness(c: Color) -> Color:
 func set_blackout_tint(blackout_factor: float) -> void:
 	_env_tint = _clamp_min_brightness(normal_tint.lerp(blackout_tint, clampf(blackout_factor, 0.0, 1.0)))
 	modulate = _env_tint
+	if _inward_outline_mat != null:
+		_inward_outline_mat.set_shader_parameter("modulate_color", modulate)
 	if _reaching_hand:
 		_reaching_hand.modulate = _env_tint
 

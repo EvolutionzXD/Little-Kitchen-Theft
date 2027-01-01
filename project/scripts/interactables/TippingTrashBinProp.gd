@@ -132,7 +132,8 @@ func _process(delta: float) -> void:
 	var in_rng := dist_xz <= interact_radius and dy <= max_height_diff
 	var now_near := in_rng and InteractableBase.report_prompt_candidate(self, dist_xz)
 	_is_mouse_near = now_near
-	set_tiny_prompt_visible(now_near, "[E] Push")
+	var am_tb := get_node_or_null("/root/AudioManager")
+	set_tiny_prompt_visible(now_near, str(am_tb.call("tr_pair", "[E] Đẩy", "[E] Push")) if (am_tb and am_tb.has_method("tr_pair")) else "[E] Đẩy")
 
 
 func _unhandled_input(event: InputEvent) -> void:

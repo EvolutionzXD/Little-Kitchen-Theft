@@ -72,9 +72,9 @@ func _run_tests() -> void:
 	suspicion.enable_sound_position_jitter = false
 	_heard_count = 0
 	_detected_count = 0
-	# Place both in Dining Room open east aisle (x=8.2, 6m apart, no furniture)
-	chef.global_position = Vector3(8.2, 0.05, -7.0)
-	mouse.global_position = Vector3(8.2, 0.05, -1.0) # 6m away
+	# Place both in Dining Room open center aisle (x=-4.0, 6m apart, clear of Storage/Kitchen Z=-6.5 wall!)
+	chef.global_position = Vector3(-4.0, 0.05, -3.0)
+	mouse.global_position = Vector3(-4.0, 0.05, 3.0) # 6m away
 	suspicion.set_player_in_sight(false, Vector3.ZERO)
 	for _i in range(25):
 		suspicion._footstep_update_cooldown_timer = 0.0
@@ -90,7 +90,7 @@ func _run_tests() -> void:
 	var wall_box := BoxShape3D.new()
 	wall_box.size = Vector3(4.0, 3.0, 0.4)
 	wall_col.shape = wall_box
-	wall_col.position = Vector3(8.2, 1.5, -4.0) # Between Chef (z=-7) and Mouse (z=-1)
+	wall_col.position = Vector3(-4.0, 1.5, 0.0) # Between Chef (z=-3) and Mouse (z=+3)
 	wall_body.add_child(wall_col)
 	main.add_child(wall_body)
 	await physics_frame
@@ -104,7 +104,7 @@ func _run_tests() -> void:
 	_assert(_heard_count == 0, "Layer-1 wall shrinks 8m sound range to 4.4m so 6m sound is blocked")
 
 	# Closer occluded sound (3.5m apart across wall, radius 8m -> eff 4.4m) gives much lower suspicion than unoccluded
-	mouse.global_position = Vector3(8.2, 0.05, -3.5) # 3.5m from Chef at z=-7 across wall at z=-4
+	mouse.global_position = Vector3(-4.0, 0.05, 0.5) # 3.5m from Chef at z=-3 across wall at z=0
 	suspicion.reset_all()
 	suspicion.enable_sound_position_jitter = false
 	bus.emit_sound(mouse.global_position, 8.0, 3.0, "mouse_sprint")

@@ -48,6 +48,14 @@ func _ready() -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(reset_cues):
 		gm.run_reset.connect(reset_cues)
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_signal("language_changed") and not am.language_changed.is_connected(_on_language_changed):
+		am.language_changed.connect(_on_language_changed)
+
+
+func _on_language_changed(_lang: String) -> void:
+	if _active_line_idx >= 0 and _active_line_idx < _active_lines.size():
+		_apply_line_labels(_active_lines[_active_line_idx] as Dictionary)
 
 
 func is_subtitle_visible() -> bool:
@@ -85,12 +93,43 @@ func _ensure_voice_bus() -> void:
 	AudioServer.add_bus_effect(idx, comp)
 
 
+func _resolve_line_text(line: Dictionary) -> String:
+	var am := get_node_or_null("/root/AudioManager")
+	var is_en: bool = bool(am.call("is_english")) if (am and am.has_method("is_english")) else false
+	var raw_txt := ""
+	if is_en:
+		raw_txt = str(line.get("voice_en", ""))
+		if raw_txt.is_empty():
+			raw_txt = str(line.get("text", ""))
+	else:
+		raw_txt = str(line.get("text", ""))
+		if raw_txt.is_empty():
+			raw_txt = str(line.get("voice_en", ""))
+	if am and am.has_method("format_prompt_text"):
+		return str(am.call("format_prompt_text", raw_txt))
+	return raw_txt
+
+
+func _apply_line_labels(line: Dictionary) -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	var raw_speaker: String = str(line.get("speaker", "auto"))
+	var display_speaker: String = raw_speaker
+	if raw_speaker == "auto":
+		display_speaker = "You" if _identity_unlocked else "???"
+	if am and am.has_method("localize_speaker"):
+		display_speaker = str(am.call("localize_speaker", display_speaker))
+	if _speaker_lbl:
+		_speaker_lbl.text = display_speaker
+	if _sub_lbl:
+		_sub_lbl.text = _resolve_line_text(line)
+
+
 func get_line_text(cue_id: String, fallback: String = "") -> String:
 	if _cues.has(cue_id):
 		var cue: Dictionary = _cues[cue_id] as Dictionary
 		var lines: Array = cue.get("lines", []) as Array
 		if not lines.is_empty():
-			var txt := str((lines[0] as Dictionary).get("text", ""))
+			var txt := _resolve_line_text(lines[0] as Dictionary)
 			if not txt.is_empty():
 				return txt
 	return fallback
@@ -133,10 +172,10 @@ func play_event(cue_id: String, force_one_shot: bool = false) -> void:
 	play_cue(cue_id, force_one_shot)
 
 
-func show_transient_line(speaker: String, text: String, duration: float = 3.8, priority: int = 1) -> void:
+func show_transient_line(speaker: String, text: String, duration: float = 3.8, priority: int = 1, text_en: String = "") -> void:
 	## Displays a single non-voiced subtitle line using the unified minimalist transparent UI.
 	## Never interrupts an active higher-or-equal-priority voice/story cue!
-	if text.is_empty():
+	if text.is_empty() and text_en.is_empty():
 		return
 	var is_busy := (_active_line_idx >= 0) or (_player != null and _player.playing)
 	if is_busy and priority <= _active_priority:
@@ -147,6 +186,7 @@ func show_transient_line(speaker: String, text: String, duration: float = 3.8, p
 	_active_lines = [{
 		"speaker": speaker,
 		"text": text,
+		"voice_en": text_en if not text_en.is_empty() else text,
 		"audio": "",
 		"duration": maxf(duration, 1.5),
 	}]
@@ -187,15 +227,7 @@ func _play_current_line() -> void:
 	if bool(line.get("unlocks_identity", false)):
 		_identity_unlocked = true
 
-	var raw_speaker: String = str(line.get("speaker", "auto"))
-	var display_speaker: String = raw_speaker
-	if raw_speaker == "auto":
-		display_speaker = "You" if _identity_unlocked else "???"
-
-	if _speaker_lbl:
-		_speaker_lbl.text = display_speaker
-	if _sub_lbl:
-		_sub_lbl.text = str(line.get("text", ""))
+	_apply_line_labels(line)
 	if _ui_layer:
 		_ui_layer.visible = true
 

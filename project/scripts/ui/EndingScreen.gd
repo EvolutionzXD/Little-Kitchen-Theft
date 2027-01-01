@@ -29,6 +29,9 @@ var _tape_bot: TextureRect = null
 var _skip_lbl: Label = null
 var _ending_banner: PanelContainer = null
 var _ending_banner_lbl: Label = null
+var _action_row: HBoxContainer = null
+var _retry_btn: Button = null
+var _menu_btn: Button = null
 var _banner_tween: Tween = null
 var _trans_tween: Tween = null
 var _sfx_player: AudioStreamPlayer = null
@@ -53,6 +56,13 @@ func _load_ui_tex_safe(res_path: String, fallback: Texture2D = null) -> Texture2
 		if img.load(ProjectSettings.globalize_path(res_path)) == OK:
 			return ImageTexture.create_from_image(img)
 	return fallback
+
+
+func _tr_pair(vi_text: String, en_text: String) -> String:
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("tr_pair"):
+		return str(am.call("tr_pair", vi_text, en_text))
+	return vi_text
 
 
 func _ready() -> void:
@@ -126,7 +136,7 @@ func _ensure_cinematic_layers() -> void:
 
 	_skip_lbl = Label.new()
 	_skip_lbl.name = "SkipHintLabel"
-	_skip_lbl.text = "Press any key to skip"
+	_skip_lbl.text = _tr_pair("[Space / Enter] Bỏ qua hiệu ứng", "[Space / Enter] Skip transition")
 	_skip_lbl.anchor_left = 1.0
 	_skip_lbl.anchor_right = 1.0
 	_skip_lbl.anchor_top = 1.0
@@ -142,6 +152,30 @@ func _ensure_cinematic_layers() -> void:
 	_skip_lbl.add_theme_constant_override("outline_size", 5)
 	_skip_lbl.visible = false
 	add_child(_skip_lbl)
+
+	# Bottom-Right explicit action buttons (Ending ONLY closes on explicit click or [R] / [Enter] / [Esc])
+	_action_row = HBoxContainer.new()
+	_action_row.name = "EndingActionRow"
+	_action_row.anchor_left = 1.0
+	_action_row.anchor_right = 1.0
+	_action_row.anchor_top = 1.0
+	_action_row.anchor_bottom = 1.0
+	_action_row.offset_left = -500.0
+	_action_row.offset_right = -28.0
+	_action_row.offset_top = -82.0
+	_action_row.offset_bottom = -26.0
+	_action_row.alignment = BoxContainer.ALIGNMENT_END
+	_action_row.add_theme_constant_override("separation", 14)
+	_action_row.visible = false
+	add_child(_action_row)
+
+	_retry_btn = _make_action_btn(_tr_pair("[R] Chơi lại Act", "[R] Retry Act"))
+	_retry_btn.pressed.connect(_trigger_retry_act)
+	_action_row.add_child(_retry_btn)
+
+	_menu_btn = _make_action_btn(_tr_pair("[Enter / Esc] Về Menu", "[Enter / Esc] Main Menu"))
+	_menu_btn.pressed.connect(_trigger_main_menu)
+	_action_row.add_child(_menu_btn)
 
 	_sfx_player = AudioStreamPlayer.new()
 	_sfx_player.name = "EndingScreenSFX"
@@ -178,7 +212,11 @@ func _build_ending_swipe_banner() -> void:
 
 	_ending_banner_lbl = Label.new()
 	_ending_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_ending_banner_lbl.add_theme_font_size_override("font_size", 34)
+	if ResourceLoader.exists("res://assets/fonts/Anton-Regular.ttf"):
+		var anton := load("res://assets/fonts/Anton-Regular.ttf") as Font
+		if anton:
+			_ending_banner_lbl.add_theme_font_override("font", anton)
+	_ending_banner_lbl.add_theme_font_size_override("font_size", 36)
 	_ending_banner_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90, 1.0))
 	_ending_banner.add_child(_ending_banner_lbl)
 
@@ -298,6 +336,54 @@ func _play_banner_swipe(text: String) -> void:
 	_banner_tween.tween_property(_ending_banner, "offset_right", 28.0 + target_w, 0.55)
 
 
+func _make_action_btn(label_text: String) -> Button:
+	var b := Button.new()
+	b.text = label_text
+	b.custom_minimum_size = Vector2(210, 46)
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size", 17)
+	b.add_theme_color_override("font_color", Color(0.96, 0.95, 0.90, 0.98))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.05, 0.06, 0.90)
+	sb.border_color = Color(0.95, 0.78, 0.35, 0.55)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 18.0
+	sb.content_margin_right = 18.0
+	var hsb := sb.duplicate() as StyleBoxFlat
+	hsb.bg_color = Color(0.15, 0.13, 0.09, 0.96)
+	hsb.border_color = Color(1.0, 0.88, 0.48, 0.95)
+	b.add_theme_stylebox_override("normal", sb)
+	b.add_theme_stylebox_override("hover", hsb)
+	b.add_theme_stylebox_override("pressed", hsb)
+	return b
+
+
+func _trigger_retry_act() -> void:
+	if not visible:
+		return
+	var tree := get_tree()
+	visible = false
+	if _action_row:
+		_action_row.visible = false
+	if tree:
+		tree.paused = false
+	retry_act_requested.emit()
+
+
+func _trigger_main_menu() -> void:
+	if not visible:
+		return
+	var tree := get_tree()
+	visible = false
+	if _action_row:
+		_action_row.visible = false
+	if tree:
+		tree.paused = false
+	main_menu_requested.emit()
+
+
 func _finish_transition_reveal() -> void:
 	var was_in_dialogue := _in_dialogue
 	_in_dialogue = false
@@ -319,9 +405,16 @@ func _finish_transition_reveal() -> void:
 		center_container.visible = false
 	_play_banner_swipe(_pending_banner_text)
 	if _skip_lbl:
-		_skip_lbl.text = "[R] Retry Act   •   Press any key for Main Menu"
-		_skip_lbl.visible = true
-		_skip_lbl.move_to_front()
+		_skip_lbl.visible = false
+	if _retry_btn:
+		_retry_btn.text = _tr_pair("[R] Chơi lại Act", "[R] Retry Act")
+	if _menu_btn:
+		_menu_btn.text = _tr_pair("[Enter / Esc] Về Menu", "[Enter / Esc] Main Menu")
+	if _action_row:
+		_action_row.visible = true
+		_action_row.move_to_front()
+	if DisplayServer.get_name() != "headless":
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 
 func _process(delta: float) -> void:
@@ -330,7 +423,7 @@ func _process(delta: float) -> void:
 	if _in_transition:
 		_trans_elapsed += delta
 		if _skip_lbl and _trans_elapsed >= 0.45:
-			_skip_lbl.text = "Press any key to skip"
+			_skip_lbl.text = _tr_pair("[Space / Enter] Bỏ qua hiệu ứng", "[Space / Enter] Skip transition")
 			_skip_lbl.visible = true
 	else:
 		_reveal_elapsed += delta
@@ -343,18 +436,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		var vp := get_viewport()
 		if vp:
 			vp.set_input_as_handled()
+		var k := event as InputEventKey
+		var kc := k.physical_keycode
 		if _in_transition:
-			if _trans_elapsed >= 0.45:
+			# Only explicit skip keys advance past the transition (stray WASD never skips!)
+			if _trans_elapsed >= 0.45 and kc in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]:
 				_finish_transition_reveal()
-		elif _reveal_elapsed >= 0.55:
-			var k := event as InputEventKey
-			visible = false
-			if get_tree():
-				get_tree().paused = false
-			if k.physical_keycode == KEY_R:
-				retry_act_requested.emit()
-			else:
-				main_menu_requested.emit()
+		elif _reveal_elapsed >= 0.65:
+			# Manual dismiss ONLY: [R] Retry Act or [Enter / Esc] Main Menu (or click the buttons!)
+			if kc == KEY_R:
+				_trigger_retry_act()
+			elif kc in [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]:
+				_trigger_main_menu()
 
 
 func show_ending(ending_id: String, stats: Dictionary) -> void:
@@ -376,8 +469,17 @@ func show_ending(ending_id: String, stats: Dictionary) -> void:
 		center_container.modulate.a = 0.0
 	if _ending_banner:
 		_ending_banner.visible = false
+	if _action_row:
+		_action_row.visible = false
+	if _skip_lbl:
+		_skip_lbl.visible = false
 
-	_pending_banner_text = "Ending 6: Perfect Crime" if is_perfect else ("Ending 3: Royal Thief" if is_good else "Ending 2: Empty Stomach")
+	if is_perfect:
+		_pending_banner_text = "Ending 6: Perfect Crime"
+	elif is_good:
+		_pending_banner_text = "Ending 3: Royal Thief"
+	else:
+		_pending_banner_text = "Ending 2: Empty Stomach"
 
 	var food := int(stats.get("food_count", 0))
 	var quota := int(stats.get("good_ending_food_quota", 5))

@@ -103,7 +103,8 @@ func _on_body_entered(body: Node3D) -> void:
 	if body is MouseController:
 		_player_in_range = true
 		if not is_consumed:
-			prompt_changed.emit("[E] Kiểm tra / Lấy đồ trên kệ cao (60% đồ ngon)")
+			var am_hs := get_node_or_null("/root/AudioManager")
+			prompt_changed.emit(str(am_hs.call("tr_pair", "[E] Kiểm tra / Lấy đồ trên kệ cao", "[E] Search / Grab high shelf loot")) if (am_hs and am_hs.has_method("tr_pair")) else "[E] Kiểm tra / Lấy đồ trên kệ cao")
 
 
 func _on_body_exited(body: Node3D) -> void:
