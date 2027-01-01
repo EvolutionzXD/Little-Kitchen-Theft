@@ -238,33 +238,65 @@ func _apply_sprite_frame(sector: int, delta: float) -> void:
 	var row5 := dir5.x
 	var should_flip := dir5.y == 1
 
-	# 1. Airborne: Jump Up (col 1) or Falling (col 2) — wait out micro-bumps via airborne_grace_seconds
+	# 1. Airborne: 8-dir 8-frame High Jump (cols 1..5) or legacy 5-dir 4-frame Jump
 	if not _is_on_floor and (_airborne_time >= airborne_grace_seconds or _vertical_speed > 1.2) and jump_texture != null:
-		var col := 1 if _vertical_speed > 0.2 else 2
-		_set_sheet_frame(jump_texture, 4, 5, row5 * 4 + col, should_flip)
+		if _is_8dir_sheet(jump_texture):
+			var jcol := 2
+			if _vertical_speed > 2.2:
+				jcol = 1
+			elif _vertical_speed > 0.4:
+				jcol = 2
+			elif _vertical_speed > -0.6:
+				jcol = 3
+			elif _vertical_speed > -2.2:
+				jcol = 4
+			else:
+				jcol = 5
+			_set_sheet_frame(jump_texture, 8, 8, sector * 8 + jcol, false)
+		else:
+			var col := 1 if _vertical_speed > 0.2 else 2
+			_set_sheet_frame(jump_texture, 4, 5, row5 * 4 + col, should_flip)
 		return
 
-	# 2. Just landed: Landing Splat (col 3)
+	# 2. Just landed: Landing Splat (col 6-7 on 8x8, col 3 on legacy 4x5)
 	if _land_timer > 0.0 and jump_texture != null:
-		_set_sheet_frame(jump_texture, 4, 5, row5 * 4 + 3, should_flip)
+		if _is_8dir_sheet(jump_texture):
+			var lcol := 6 if _land_timer > land_hold_seconds * 0.5 else 7
+			_set_sheet_frame(jump_texture, 8, 8, sector * 8 + lcol, false)
+		else:
+			_set_sheet_frame(jump_texture, 4, 5, row5 * 4 + 3, should_flip)
 		return
 
-	# 3. Moving on floor: auto-detected 4-frame or 8-frame Walk / Run / Crawl cycle!
+	# 3. Moving on floor: true 8-dir 8-frame (no satchel flip!) or legacy 5-dir Walk/Run cycle
 	if _is_walking_anim and walk_texture != null:
-		var cols := _detect_5dir_cols(walk_texture)
 		var fps := crouch_walk_fps if _is_crouching else (run_fps if _is_sprinting else walk_fps)
-		_walk_frame = fmod(_walk_frame + delta * fps, float(cols))
-		_set_sheet_frame(walk_texture, cols, 5, row5 * cols + int(floor(_walk_frame)), should_flip)
+		if _is_8dir_sheet(walk_texture):
+			_walk_frame = fmod(_walk_frame + delta * fps, 8.0)
+			_set_sheet_frame(walk_texture, 8, 8, sector * 8 + int(floor(_walk_frame)), false)
+		else:
+			var cols := _detect_5dir_cols(walk_texture)
+			_walk_frame = fmod(_walk_frame + delta * fps, float(cols))
+			_set_sheet_frame(walk_texture, cols, 5, row5 * cols + int(floor(_walk_frame)), should_flip)
 		return
 
 	# 4. Crouching Idle: Crouch pose (col 0 of jump sheet)
 	if _is_crouching and jump_texture != null:
-		_set_sheet_frame(jump_texture, 4, 5, row5 * 4 + 0, should_flip)
+		if _is_8dir_sheet(jump_texture):
+			_set_sheet_frame(jump_texture, 8, 8, sector * 8 + 0, false)
+		else:
+			_set_sheet_frame(jump_texture, 4, 5, row5 * 4 + 0, should_flip)
 		return
 
 	# 5. Standing Idle: 8-direction idle sheet (4x2)
 	if idle_texture != null:
 		_set_sheet_frame(idle_texture, 4, 2, sector, false)
+
+
+func _is_8dir_sheet(tex: Texture2D) -> bool:
+	if tex == null:
+		return false
+	var sz := tex.get_size()
+	return sz.x >= 512.0 and absf(sz.x - sz.y) <= 4.0
 
 
 func _detect_5dir_cols(tex: Texture2D) -> int:

@@ -5,8 +5,8 @@
 [ext_resource type="Script" uid="uid://d4gi6766cqpit" path="res://scripts/player/CameraRig.gd" id="3_cam"]
 [ext_resource type="Texture2D" uid="uid://ehv0tdfjhdll" path="res://assets/sprites/mouse_8dir.png" id="4_tex_idle"]
 [ext_resource type="Texture2D" uid="uid://hskdabd2mngd" path="res://assets/sprites/blob_shadow.png" id="5_shad"]
-[ext_resource type="Texture2D" uid="uid://baa0fgbvage8w" path="res://assets/sprites/mouse_walk_5dir.png" id="6_tex_walk"]
-[ext_resource type="Texture2D" uid="uid://beddbarynk8xv" path="res://assets/sprites/mouse_jump_5dir.png" id="7_tex_jump"]
+[ext_resource type="Texture2D" path="res://assets/sprites/mouse_walk_8dir.png" id="6_tex_walk"]
+[ext_resource type="Texture2D" path="res://assets/sprites/mouse_jump_8dir.png" id="7_tex_jump"]
 [ext_resource type="Texture2D" path="res://assets/sprites/mouse_caught_fist_8dir.png" id="8_tex_caught"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_stand"]

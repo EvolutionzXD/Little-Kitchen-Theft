@@ -10,6 +10,7 @@ enum AnimState {
 }
 
 const DEFAULT_SLIP_SHEET := preload("res://assets/sprites/chef_slip_5dir.png")
+const DEFAULT_BEND_REACH_SHEET := preload("res://assets/sprites/chef_bend_reach_5dir.png")
 
 @export var facing_angle_rad: float = 0.0
 
@@ -19,6 +20,7 @@ const DEFAULT_SLIP_SHEET := preload("res://assets/sprites/chef_slip_5dir.png")
 @export var run_texture: Texture2D
 @export var hold_up_texture: Texture2D
 @export var bend_texture: Texture2D
+@export var bend_reach_texture: Texture2D
 @export var armless_texture: Texture2D
 @export var prone_texture: Texture2D
 @export var reach_hand_texture: Texture2D
@@ -26,8 +28,9 @@ const DEFAULT_SLIP_SHEET := preload("res://assets/sprites/chef_slip_5dir.png")
 @export var slip_fallback_texture: Texture2D
 
 @export_group("Animation FPS")
-@export var walk_fps: float = 9.5
-@export var run_fps: float = 14.0
+@export var walk_fps: float = 11.0
+@export var run_fps: float = 15.0
+@export var bend_reach_fps: float = 10.0
 
 @export_group("Rendering & Environment Tint")
 @export var frame_uv_inset_px: float = 2.0
@@ -79,6 +82,8 @@ func _ready() -> void:
 		_reaching_hand.modulate = _env_tint
 	if slip_sheet_texture == null:
 		slip_sheet_texture = DEFAULT_SLIP_SHEET
+	if bend_reach_texture == null:
+		bend_reach_texture = DEFAULT_BEND_REACH_SHEET
 	if idle_texture != null:
 		_set_sheet_frame(idle_texture, 4, 2, 0, false)
 
@@ -144,6 +149,12 @@ func _process(delta: float) -> void:
 				_set_sheet_frame(slip_sheet_texture, 5, 1, frame_idx, sector in [5, 6, 7])
 		else:
 			_set_sheet_frame(slip_fallback_texture, 1, 1, 0, sector in [5, 6, 7])
+	elif _posture_pose in ["HIDE_PEEK", "HIDE_GRAB", "BEND_GRAB"] and bend_reach_texture != null:
+		# Unified full-body 8-frame kneeling Keep-Bend-and-Reach loop (no detached floating hand!)
+		var dir5 := _sector_to_5dir_row(sector)
+		var cols := _detect_5dir_cols(bend_reach_texture)
+		_cycle_frame = fmod(_cycle_frame + delta * bend_reach_fps, float(cols))
+		_set_sheet_frame(bend_reach_texture, cols, 5, dir5.x * cols + int(floor(_cycle_frame)), dir5.y == 1)
 	elif _posture_pose in ["HIDE_PEEK", "HIDE_GRAB"] and prone_texture != null:
 		var dir4 := _sector_to_4dir_col(sector)
 		_set_sheet_frame(prone_texture, 4, 1, dir4.x, dir4.y == 1)
@@ -212,12 +223,11 @@ func _apply_posture_transform(delta: float) -> void:
 				target_scale = Vector3(1.03, 0.94, 1.0)
 				target_pos = Vector3(sin(_anim_time * 18.0) * 0.02, -0.05, 0.0)
 			"HIDE_PEEK":
-				# Real prone sprite on floor peering under cabinet
-				target_scale = Vector3(0.82, 0.82, 1.0)
+				# Unified bend_reach_texture is already kneeling-scaled; keep 1.0 scale
+				target_scale = Vector3.ONE if bend_reach_texture != null else Vector3(0.82, 0.82, 1.0)
 				target_pos = Vector3(sin(_anim_time * 3.0) * 0.03, 0.0, 0.0)
 			"HIDE_GRAB":
-				# Real prone sprite on floor while detached hand thrusts under cabinet!
-				target_scale = Vector3(0.84, 0.80, 1.0)
+				target_scale = Vector3(1.03, 0.98, 1.0) if bend_reach_texture != null else Vector3(0.84, 0.80, 1.0)
 				target_pos = _lunge_world_offset * 0.14
 			"HOLD_SHAKE":
 				var j := sin(_anim_time * 32.0) * (0.012 + _hold_shake_impulse * 0.035)
@@ -242,6 +252,11 @@ func _apply_posture_transform(delta: float) -> void:
 
 func _update_detached_reaching_hand(delta: float, sector: int) -> void:
 	if _reaching_hand == null:
+		return
+
+	# Hide detached floating hand when unified full-body bend_reach_texture is active
+	if bend_reach_texture != null:
+		_reaching_hand.visible = false
 		return
 
 	var show_hand := _posture_pose in ["HIDE_GRAB", "BEND_GRAB"] and reach_hand_texture != null
