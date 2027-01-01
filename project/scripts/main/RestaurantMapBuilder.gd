@@ -1194,10 +1194,10 @@ func _build_outdoor_trash_alley() -> void:
 	mouth_block.visible = false
 	alley.add_child(mouth_block)
 
-	# Sidewalk (X: +16.1 .. +18.7) — extended Z: -85..+85 so cinematic camera NEVER sees void!
-	_add_solid_box(alley, Vector3(17.4, -0.04, 0.0), Vector3(2.6, 0.22, 170.0), mat_sidewalk)
+	# Sidewalk (X: +16.1 .. +18.7) — extended 280m (Z: -140..+140) so cinematic camera NEVER sees void!
+	_add_solid_box(alley, Vector3(17.4, -0.04, 0.0), Vector3(2.6, 0.22, 280.0), mat_sidewalk)
 	# Tall Vintage Streetlamps along the sidewalk (Alley mouth + Street foreground/background)
-	for lamp_z in [-44.0, -28.0, -13.0, 1.5, 16.0, 32.0]:
+	for lamp_z in [-92.0, -68.0, -44.0, -28.0, -13.0, 1.5, 16.0, 34.0, 56.0, 80.0]:
 		_add_visual_cyl(alley, Vector3(17.1, 2.2, lamp_z), 0.06, 0.10, 4.4, _mat_cast_iron)
 		_add_visual_box(alley, Vector3(16.75, 4.35, lamp_z), Vector3(0.75, 0.08, 0.08), _mat_cast_iron)
 		_add_visual_cyl(alley, Vector3(16.45, 4.22, lamp_z), 0.10, 0.28, 0.22, _mat_brass)
@@ -1212,16 +1212,27 @@ func _build_outdoor_trash_alley() -> void:
 			street_lamp.spot_angle = 72.0
 			alley.add_child(street_lamp)
 
-	# === PARISIAN KITCHEN / RESTAURANT EXTERIOR FACADE DECORATION (East Wall X ≈ +16.0, Z: -11.5 .. +11.5) ===
+	# Overhanging pitched roof eaves & slate roof material (shared by Restaurant facade, alley & city block!)
+	var mat_roof_tile := _make_tex_mat("res://assets/textures/roof_slate_dark.png", Color(0.94, 0.95, 0.98), 0.84, 0.05, 0.65, true)
+
+	# === PARISIAN KITCHEN / RESTAURANT EXTERIOR FACADE DECORATION (East Wall X ≈ +16.0, Z: -12.5 .. +12.5) ===
 	var mat_awning_red := _make_mat(Color(0.48, 0.11, 0.12), 0.82, 0.0, true)
 	var mat_awning_cream := _make_mat(Color(0.86, 0.80, 0.68), 0.85, 0.0, true)
 	var mat_sign_board := _make_mat(Color(0.11, 0.09, 0.08), 0.72, 0.08, true)
 	var mat_foliage_ext := _make_mat(Color(0.16, 0.32, 0.16), 0.88, 0.0, true)
 	var mat_terracotta_ext := _make_mat(Color(0.58, 0.30, 0.18), 0.86, 0.0, true)
 
+	# Restaurant Main Pitched Slate Roof + Dark Cornice Trim overhanging East Facade (so the Kitchen has a real Parisian roof!)
+	_add_visual_box(alley, Vector3(16.18, 4.34, 0.0), Vector3(0.46, 0.24, 25.4), _mat_wood_dark)
+	_add_visual_box(alley, Vector3(13.6, 5.25, 0.0), Vector3(6.4, 0.34, 25.8), mat_roof_tile, Vector3(0.0, 0.0, -22.0))
+	_add_visual_box(alley, Vector3(10.8, 5.55, 0.0), Vector3(0.45, 2.2, 25.4), _mat_wood_dark)
+	# Warm Kitchen Brick Chimney rising cleanly above the slate roof
+	_add_visual_box(alley, Vector3(14.2, 6.45, -5.2), Vector3(1.15, 2.1, 1.15), mat_neighbor)
+	_add_visual_box(alley, Vector3(14.2, 7.55, -5.2), Vector3(1.32, 0.18, 1.32), _mat_cast_iron)
+
 	# Warm Kitchen Facade Wainscoting / Brick Trim & Pilasters along X = 16.06
-	_add_visual_box(alley, Vector3(16.06, 0.52, -0.5), Vector3(0.16, 1.04, 21.5), _mat_wood_dark)
-	for pil_z in [-11.0, -7.8, -1.2, 5.8, 10.2]:
+	_add_visual_box(alley, Vector3(16.06, 0.52, -0.5), Vector3(0.16, 1.04, 23.5), _mat_wood_dark)
+	for pil_z in [-11.5, -7.8, -1.2, 5.8, 11.2]:
 		_add_visual_box(alley, Vector3(16.10, 2.25, pil_z), Vector3(0.22, 4.5, 0.34), _mat_wood_dark)
 
 	# Two large glowing Restaurant / Kitchen Windows with window-pane mullions + warm sidewalk spill
@@ -1280,14 +1291,18 @@ func _build_outdoor_trash_alley() -> void:
 	_add_visual_box(alley, Vector3(16.82, 0.48, -1.1), Vector3(0.06, 0.92, 0.62), _mat_wood_dark, Vector3(0.0, 12.0, 14.0))
 	_add_visual_box(alley, Vector3(16.62, 0.48, -1.1), Vector3(0.06, 0.92, 0.62), _mat_wood_dark, Vector3(0.0, 12.0, -14.0))
 
-	# Adjacent Neighboring City Buildings North (Z < -17.5) & South (Z > +12.5) on West side of street so NO void is ever seen!
+	# Seamless Neighboring City Buildings North (Z: -140..-17) & South (Z: +12.5..+140) on West side of street + Pitched Roofs (ZERO VOID!)
 	var west_ext_specs := [
-		{ "z": -66.0, "len": 18.0, "h": 7.6, "col": Color(0.14, 0.15, 0.18) },
-		{ "z": -48.0, "len": 18.0, "h": 8.4, "col": Color(0.18, 0.19, 0.22) },
-		{ "z": -29.0, "len": 20.0, "h": 7.2, "col": Color(0.16, 0.17, 0.20) },
-		{ "z": 21.5,  "len": 18.0, "h": 7.4, "col": Color(0.17, 0.18, 0.21) },
-		{ "z": 40.0,  "len": 19.0, "h": 8.2, "col": Color(0.15, 0.16, 0.19) },
-		{ "z": 59.0,  "len": 20.0, "h": 7.6, "col": Color(0.18, 0.19, 0.22) },
+		{ "z": -125.0, "len": 30.0, "h": 9.8,  "col": Color(0.13, 0.14, 0.17) },
+		{ "z": -95.0,  "len": 30.0, "h": 10.6, "col": Color(0.16, 0.17, 0.20) },
+		{ "z": -68.0,  "len": 24.0, "h": 8.8,  "col": Color(0.14, 0.15, 0.18) },
+		{ "z": -46.0,  "len": 20.0, "h": 9.4,  "col": Color(0.18, 0.19, 0.22) },
+		{ "z": -26.5,  "len": 19.5, "h": 7.6,  "col": Color(0.16, 0.17, 0.20) },
+		{ "z": 22.0,   "len": 19.5, "h": 7.8,  "col": Color(0.17, 0.18, 0.21) },
+		{ "z": 42.0,   "len": 21.0, "h": 9.2,  "col": Color(0.15, 0.16, 0.19) },
+		{ "z": 64.0,   "len": 24.0, "h": 8.6,  "col": Color(0.18, 0.19, 0.22) },
+		{ "z": 90.0,   "len": 28.0, "h": 10.2, "col": Color(0.14, 0.15, 0.18) },
+		{ "z": 120.0,  "len": 34.0, "h": 9.6,  "col": Color(0.16, 0.17, 0.20) },
 	]
 	for w_idx in west_ext_specs.size():
 		var ws: Dictionary = west_ext_specs[w_idx]
@@ -1295,38 +1310,46 @@ func _build_outdoor_trash_alley() -> void:
 		var wlen: float = float(ws["len"])
 		var wh: float = float(ws["h"])
 		var wmat := _make_mat(ws["col"] as Color, 0.88, 0.0, true)
-		_add_visual_box(alley, Vector3(13.1, wh * 0.5, wz), Vector3(5.8, wh, wlen - 0.3), wmat)
+		_add_visual_box(alley, Vector3(13.1, wh * 0.5, wz), Vector3(5.8, wh, wlen + 0.2), wmat)
+		_add_visual_box(alley, Vector3(13.4, wh + 0.35, wz), Vector3(6.6, 0.36, wlen + 0.3), mat_roof_tile, Vector3(0.0, 0.0, -14.0))
 		for wy in [2.4, 5.0]:
 			for wo in [-5.0, 0.0, 5.0]:
 				var w_lit := ((w_idx + int(wy) + int(absf(wo))) % 3 == 0)
 				_add_visual_box(alley, Vector3(16.04, wy, wz + wo), Vector3(0.08, 1.30, 1.10), mat_win_glow if w_lit else mat_win_dark)
 
-	# Night Street ("Đường xe cộ") extended North-South along X: +18.8 .. +26.8, Z: -85 .. +85 (ZERO VOID!)
-	_add_visual_box(alley, Vector3(22.8, -0.22, 0.0), Vector3(8.0, 0.20, 170.0), mat_road)
-	for sz in range(-82, 84, 4):
+	# Night Street ("Đường xe cộ") extended 280m North-South along X: +18.8 .. +26.8, Z: -140 .. +140 (ZERO VOID!)
+	_add_visual_box(alley, Vector3(22.8, -0.22, 0.0), Vector3(8.0, 0.20, 280.0), mat_road)
+	for sz in range(-136, 138, 4):
 		_add_visual_box(alley, Vector3(22.8, -0.11, float(sz)), Vector3(0.22, 0.02, 2.0), mat_stripe)
 
-	# Overhanging pitched roof eaves ("mái nhà") on BOTH sides of the alley (Noir slate roof texture!)
-	var mat_roof_tile := _make_tex_mat("res://assets/textures/roof_slate_dark.png", Color(0.94, 0.95, 0.98), 0.84, 0.05, 0.65, true)
+	# Distant City-Block Horizon Silhouettes closing off far North (Z = -138) & far South (Z = +138) street ends in fog
+	var mat_horizon := _make_mat(Color(0.09, 0.10, 0.13), 0.92, 0.0, true)
+	_add_visual_box(alley, Vector3(22.0, 9.0, -138.0), Vector3(38.0, 18.0, 6.0), mat_horizon)
+	_add_visual_box(alley, Vector3(22.0, 9.0, 138.0), Vector3(38.0, 18.0, 6.0), mat_horizon)
+
 	# Restaurant North overhanging roof eave (Z: -13.45 .. -12.40)
 	_add_visual_box(alley, Vector3(2.8, 4.35, -12.90), Vector3(27.2, 0.18, 1.45), mat_roof_tile, Vector3(-18.0, 0.0, 0.0))
 	# Opposite Neighbor Building overhanging roof eave (Z: -17.30 .. -16.15)
 	_add_visual_box(alley, Vector3(2.8, 5.75, -16.70), Vector3(27.2, 0.20, 1.55), mat_roof_tile, Vector3(18.0, 0.0, 0.0))
 
-	# Continuous Across-Street Sidewalk (Z: -85 .. +85) + Extended Row of Noir Buildings across the Night Street (X = +29.8)
-	_add_visual_box(alley, Vector3(27.0, -0.04, 0.0), Vector3(1.4, 0.22, 170.0), mat_sidewalk)
+	# Continuous Across-Street Sidewalk (Z: -140 .. +140) + Extended Seamless Row of Noir Buildings across the Night Street (X = +29.8)
+	_add_visual_box(alley, Vector3(27.0, -0.04, 0.0), Vector3(1.4, 0.22, 280.0), mat_sidewalk)
 	var across_specs := [
-		{ "z": -72.0, "len": 16.0, "h": 7.6, "col": Color(0.15, 0.16, 0.19) },
-		{ "z": -56.0, "len": 16.0, "h": 8.4, "col": Color(0.19, 0.20, 0.23) },
-		{ "z": -41.0, "len": 14.0, "h": 7.2, "col": Color(0.16, 0.17, 0.20) },
-		{ "z": -28.0, "len": 12.0, "h": 7.4, "col": Color(0.16, 0.17, 0.20) },
-		{ "z": -16.0, "len": 12.0, "h": 8.2, "col": Color(0.20, 0.21, 0.24) },
-		{ "z": -3.5,  "len": 11.5, "h": 7.0, "col": Color(0.15, 0.16, 0.19) },
-		{ "z": 9.0,   "len": 12.5, "h": 7.8, "col": Color(0.18, 0.19, 0.22) },
-		{ "z": 22.5,  "len": 14.5, "h": 8.2, "col": Color(0.16, 0.17, 0.20) },
-		{ "z": 38.0,  "len": 16.5, "h": 7.5, "col": Color(0.19, 0.20, 0.23) },
-		{ "z": 55.0,  "len": 18.0, "h": 8.0, "col": Color(0.15, 0.16, 0.19) },
-		{ "z": 73.0,  "len": 18.0, "h": 7.4, "col": Color(0.17, 0.18, 0.21) },
+		{ "z": -124.0, "len": 32.0, "h": 9.8,  "col": Color(0.14, 0.15, 0.18) },
+		{ "z": -94.0,  "len": 28.0, "h": 10.4, "col": Color(0.17, 0.18, 0.21) },
+		{ "z": -70.0,  "len": 20.0, "h": 8.4,  "col": Color(0.15, 0.16, 0.19) },
+		{ "z": -52.0,  "len": 17.0, "h": 8.8,  "col": Color(0.19, 0.20, 0.23) },
+		{ "z": -38.0,  "len": 13.0, "h": 7.6,  "col": Color(0.16, 0.17, 0.20) },
+		{ "z": -26.0,  "len": 12.0, "h": 7.8,  "col": Color(0.16, 0.17, 0.20) },
+		{ "z": -14.5,  "len": 12.0, "h": 8.4,  "col": Color(0.20, 0.21, 0.24) },
+		{ "z": -3.0,   "len": 12.0, "h": 7.4,  "col": Color(0.15, 0.16, 0.19) },
+		{ "z": 9.0,    "len": 13.0, "h": 8.0,  "col": Color(0.18, 0.19, 0.22) },
+		{ "z": 22.5,   "len": 15.0, "h": 8.4,  "col": Color(0.16, 0.17, 0.20) },
+		{ "z": 38.0,   "len": 17.0, "h": 7.8,  "col": Color(0.19, 0.20, 0.23) },
+		{ "z": 56.0,   "len": 20.0, "h": 8.6,  "col": Color(0.15, 0.16, 0.19) },
+		{ "z": 78.0,   "len": 24.0, "h": 9.4,  "col": Color(0.17, 0.18, 0.21) },
+		{ "z": 106.0,  "len": 32.0, "h": 10.2, "col": Color(0.14, 0.15, 0.18) },
+		{ "z": 130.0,  "len": 24.0, "h": 9.0,  "col": Color(0.16, 0.17, 0.20) },
 	]
 	for b_idx in across_specs.size():
 		var bs: Dictionary = across_specs[b_idx]
@@ -1334,9 +1357,9 @@ func _build_outdoor_trash_alley() -> void:
 		var blen: float = float(bs["len"])
 		var bh: float = float(bs["h"])
 		var bmat := _make_mat(bs["col"] as Color, 0.86, 0.0, true)
-		_add_visual_box(alley, Vector3(29.8, bh * 0.5, bz), Vector3(5.6, bh, blen - 0.3), bmat)
+		_add_visual_box(alley, Vector3(29.8, bh * 0.5, bz), Vector3(5.6, bh, blen + 0.2), bmat)
 		# Pitched roof cap
-		_add_visual_box(alley, Vector3(29.4, bh + 0.35, bz), Vector3(6.2, 0.35, blen), mat_roof_tile, Vector3(0.0, 0.0, 12.0))
+		_add_visual_box(alley, Vector3(29.4, bh + 0.35, bz), Vector3(6.2, 0.35, blen + 0.3), mat_roof_tile, Vector3(0.0, 0.0, 12.0))
 		# Multi-story windows facing the road
 		for wz_off in [-3.4, 0.0, 3.4]:
 			for wy in [2.4, 4.8]:

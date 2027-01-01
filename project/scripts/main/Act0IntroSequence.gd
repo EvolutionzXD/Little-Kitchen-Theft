@@ -21,9 +21,9 @@ const LOOSE_VENT_POS := Vector3(-2.0, 0.36, -12.75)
 const ALLEY_BEND_POS := Vector3(-2.0, 0.42, -14.50)
 const SPAWN_SCENT_END := Vector3(5.2, 0.36, -14.50)
 const THREAD_SEGMENTS: int = 56
-const PRELUDE_SHOT1_END: float = 4.8
-const PRELUDE_SHOT2_END: float = 7.8
-const PRELUDE_TOTAL_DURATION: float = 9.0
+const PRELUDE_SHOT1_END: float = 5.8
+const PRELUDE_SHOT2_END: float = 10.6
+const PRELUDE_TOTAL_DURATION: float = 12.0
 
 var _mouse: MouseController = null
 var _voice: Node = null
@@ -579,57 +579,59 @@ func _step_cinematic_prelude(delta: float) -> void:
 	if _mouse and is_instance_valid(_mouse) and _mouse.visible:
 		_mouse.visible = false
 
-	# Shot 1 (0.0 .. 4.8s): MAD KITCHEN exterior + Car driving Left->Right + Cinematic Right-Pan
+	# Shot 1 (0.0 .. 5.8s): Car drives Left->Right, camera lingers/glances at MAD KITCHEN storefront, then pans smoothly right to Alley Mouth!
 	if _prelude_t < PRELUDE_SHOT1_END:
-		var u := clampf(_prelude_t / PRELUDE_SHOT1_END, 0.0, 1.0)
-		var car_speed := 11.8
+		var car_speed := 10.6
 		if _car_root and is_instance_valid(_car_root):
-			_car_root.position.z = 21.0 - _prelude_t * car_speed
+			_car_root.position.z = 22.0 - _prelude_t * car_speed
 			var wheel_spin := -(_prelude_t * car_speed) / 0.34
 			for w in _car_wheels:
 				if is_instance_valid(w):
 					w.rotation.x = wheel_spin
 
-		# Smooth S-curve pan to the right following the car across MAD KITCHEN toward the Alley Mouth!
-		var pan_u := smoothstep(0.08, 0.94, u)
-		var cam_pos := Vector3(25.6, 2.05, lerpf(1.2, -5.2, pan_u))
-		var look_z := lerpf(2.2, -14.6, pan_u)
-		var look_y := lerpf(2.25, 1.60, pan_u)
-		_fp_cam.global_position = cam_pos
+		# 2-phase cinematic pan:
+		# 0.0..3.3s: gentle glance across MAD KITCHEN storefront (Z: +0.6 -> -2.6) as car sweeps past
+		# 3.3..5.8s: smooth right-pan from storefront (Z: -2.6) to the dark Alley Mouth (Z: -14.6)
+		var glance_u := smoothstep(0.0, 3.3, _prelude_t)
+		var alley_pan_u := smoothstep(3.15, 5.55, _prelude_t)
+		var cam_z := lerpf(1.4, -0.6, glance_u) + lerpf(0.0, -4.6, alley_pan_u)
+		var look_z := lerpf(0.6, -2.6, glance_u) + lerpf(0.0, -12.0, alley_pan_u)
+		var look_y := lerpf(2.35, 2.20, glance_u) + lerpf(0.0, -0.65, alley_pan_u)
+		_fp_cam.global_position = Vector3(25.6, 2.05, cam_z)
 		_fp_cam.look_at(Vector3(16.0, look_y, look_z), Vector3.UP)
 
-		# Fade-in at start (0..0.6s) and brief dark dip into Shot 2 (4.55..4.8s)
+		# Fade-in at start (0..0.65s) and gentle dark dip into Shot 2 (5.45..5.8s)
 		var fade_a := 0.0
-		if _prelude_t < 0.60:
-			fade_a = 1.0 - smoothstep(0.0, 0.60, _prelude_t)
-		elif _prelude_t > PRELUDE_SHOT1_END - 0.25:
-			fade_a = smoothstep(PRELUDE_SHOT1_END - 0.25, PRELUDE_SHOT1_END, _prelude_t)
+		if _prelude_t < 0.65:
+			fade_a = 1.0 - smoothstep(0.0, 0.65, _prelude_t)
+		elif _prelude_t > PRELUDE_SHOT1_END - 0.35:
+			fade_a = smoothstep(PRELUDE_SHOT1_END - 0.35, PRELUDE_SHOT1_END, _prelude_t)
 		if _prelude_fade:
 			_prelude_fade.color = Color(0.0, 0.0, 0.0, fade_a)
 		return
 
-	# Shot 2 (4.8 .. 7.8s): Dark Trash Alley Establishing Push-In (Mouse sprite HIDDEN!)
+	# Shot 2 (5.8 .. 10.6s — 4.8s slow atmospheric push-in into Dark Trash Alley, Mouse sprite HIDDEN!)
 	if _prelude_t < PRELUDE_SHOT2_END:
 		var t2 := _prelude_t - PRELUDE_SHOT1_END
 		var dur2 := PRELUDE_SHOT2_END - PRELUDE_SHOT1_END
 		var u2 := clampf(t2 / dur2, 0.0, 1.0)
 		var ease2 := smoothstep(0.0, 1.0, u2)
-		_fp_cam.fov = 60.0
-		var alley_pos := Vector3(lerpf(14.2, 8.8, ease2), lerpf(1.55, 1.02, ease2), -14.62)
-		var alley_look := Vector3(1.5, lerpf(0.85, 0.55, ease2), -14.48)
+		_fp_cam.fov = 58.0
+		var alley_pos := Vector3(lerpf(14.5, 10.4, ease2), lerpf(1.48, 1.05, ease2), -14.62)
+		var alley_look := Vector3(1.5, lerpf(0.88, 0.58, ease2), -14.48)
 		_fp_cam.global_position = alley_pos
 		_fp_cam.look_at(alley_look, Vector3.UP)
 
 		var fade_a := 0.0
-		if t2 < 0.35:
-			fade_a = 1.0 - smoothstep(0.0, 0.35, t2)
+		if t2 < 0.50:
+			fade_a = 1.0 - smoothstep(0.0, 0.50, t2)
 		if _prelude_fade:
 			_prelude_fade.color = Color(0.0, 0.0, 0.0, fade_a)
 		return
 
-	# Shot 3 (7.8 .. 9.0s): Fade to Pitch Black -> Transition cleanly to Mouse Wake-Up!
+	# Shot 3 (10.6 .. 12.0s): Slow Fade to Pitch Black -> Transition cleanly to Mouse Wake-Up!
 	var t3 := _prelude_t - PRELUDE_SHOT2_END
-	var fade_out := clampf(smoothstep(0.0, 0.72, t3), 0.0, 1.0)
+	var fade_out := clampf(smoothstep(0.0, 0.90, t3), 0.0, 1.0)
 	if _prelude_fade:
 		_prelude_fade.color = Color(0.0, 0.0, 0.0, fade_out)
 	if _prelude_t >= PRELUDE_TOTAL_DURATION:
