@@ -1073,13 +1073,14 @@ func _update_zone_visibility_culling(delta: float) -> void:
 	if _puzzle_system and is_instance_valid(_puzzle_system):
 		_puzzle_system.visible = true
 
-	var in_alley := mouse_player != null and is_instance_valid(mouse_player) and mouse_player.global_position.z <= -12.0
+	var act0_cutscene: bool = (_act0_intro != null and is_instance_valid(_act0_intro) and (_act0_intro.get("_playing") == true))
+	var in_alley := act0_cutscene or (mouse_player != null and is_instance_valid(mouse_player) and mouse_player.global_position.z <= -12.0)
 	if _cull_alley:
 		_cull_alley.visible = in_alley
 	if _cull_dining:
 		_cull_dining.visible = true
 	if _cull_office_wc:
-		_cull_office_wc.visible = not in_alley
+		_cull_office_wc.visible = act0_cutscene or (not in_alley)
 
 
 func _process(delta: float) -> void:

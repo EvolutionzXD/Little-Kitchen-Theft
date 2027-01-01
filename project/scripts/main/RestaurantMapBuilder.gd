@@ -1194,25 +1194,116 @@ func _build_outdoor_trash_alley() -> void:
 	mouth_block.visible = false
 	alley.add_child(mouth_block)
 
-	# Sidewalk (X: +16.1 .. +18.7)
-	_add_solid_box(alley, Vector3(17.4, -0.04, -10.0), Vector3(2.6, 0.22, 36.0), mat_sidewalk)
-	# Tall Vintage Streetlamp on the sidewalk at alley mouth
-	_add_visual_cyl(alley, Vector3(17.1, 2.2, -13.0), 0.06, 0.10, 4.4, _mat_cast_iron)
-	_add_visual_box(alley, Vector3(16.75, 4.35, -13.0), Vector3(0.75, 0.08, 0.08), _mat_cast_iron)
-	_add_visual_cyl(alley, Vector3(16.45, 4.22, -13.0), 0.10, 0.28, 0.22, _mat_brass)
-	_add_visual_cyl(alley, Vector3(16.45, 4.10, -13.0), 0.08, 0.08, 0.12, _mat_bulb_glow)
-	var street_lamp := SpotLight3D.new()
-	street_lamp.position = Vector3(16.45, 4.02, -13.0)
-	street_lamp.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	street_lamp.light_color = Color(1.0, 0.80, 0.36)
-	street_lamp.light_energy = 4.6
-	street_lamp.spot_range = 13.5
-	street_lamp.spot_angle = 72.0
-	alley.add_child(street_lamp)
+	# Sidewalk (X: +16.1 .. +18.7) — extended Z: -85..+85 so cinematic camera NEVER sees void!
+	_add_solid_box(alley, Vector3(17.4, -0.04, 0.0), Vector3(2.6, 0.22, 170.0), mat_sidewalk)
+	# Tall Vintage Streetlamps along the sidewalk (Alley mouth + Street foreground/background)
+	for lamp_z in [-44.0, -28.0, -13.0, 1.5, 16.0, 32.0]:
+		_add_visual_cyl(alley, Vector3(17.1, 2.2, lamp_z), 0.06, 0.10, 4.4, _mat_cast_iron)
+		_add_visual_box(alley, Vector3(16.75, 4.35, lamp_z), Vector3(0.75, 0.08, 0.08), _mat_cast_iron)
+		_add_visual_cyl(alley, Vector3(16.45, 4.22, lamp_z), 0.10, 0.28, 0.22, _mat_brass)
+		_add_visual_cyl(alley, Vector3(16.45, 4.10, lamp_z), 0.08, 0.08, 0.12, _mat_bulb_glow)
+		if absf(lamp_z + 13.0) < 0.5 or absf(lamp_z - 1.5) < 0.5 or absf(lamp_z + 28.0) < 0.5:
+			var street_lamp := SpotLight3D.new()
+			street_lamp.position = Vector3(16.45, 4.02, lamp_z)
+			street_lamp.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+			street_lamp.light_color = Color(1.0, 0.80, 0.36)
+			street_lamp.light_energy = 4.6 if absf(lamp_z + 13.0) < 0.5 else 3.8
+			street_lamp.spot_range = 13.5
+			street_lamp.spot_angle = 72.0
+			alley.add_child(street_lamp)
 
-	# Night Street ("Đường xe cộ") running North-South along X: +18.8 .. +26.8
-	_add_visual_box(alley, Vector3(22.8, -0.22, -10.0), Vector3(8.0, 0.20, 62.0), mat_road)
-	for sz in range(-36, 22, 4):
+	# === PARISIAN KITCHEN / RESTAURANT EXTERIOR FACADE DECORATION (East Wall X ≈ +16.0, Z: -11.5 .. +11.5) ===
+	var mat_awning_red := _make_mat(Color(0.48, 0.11, 0.12), 0.82, 0.0, true)
+	var mat_awning_cream := _make_mat(Color(0.86, 0.80, 0.68), 0.85, 0.0, true)
+	var mat_sign_board := _make_mat(Color(0.11, 0.09, 0.08), 0.72, 0.08, true)
+	var mat_foliage_ext := _make_mat(Color(0.16, 0.32, 0.16), 0.88, 0.0, true)
+	var mat_terracotta_ext := _make_mat(Color(0.58, 0.30, 0.18), 0.86, 0.0, true)
+
+	# Warm Kitchen Facade Wainscoting / Brick Trim & Pilasters along X = 16.06
+	_add_visual_box(alley, Vector3(16.06, 0.52, -0.5), Vector3(0.16, 1.04, 21.5), _mat_wood_dark)
+	for pil_z in [-11.0, -7.8, -1.2, 5.8, 10.2]:
+		_add_visual_box(alley, Vector3(16.10, 2.25, pil_z), Vector3(0.22, 4.5, 0.34), _mat_wood_dark)
+
+	# Two large glowing Restaurant / Kitchen Windows with window-pane mullions + warm sidewalk spill
+	for win_z in [-4.5, 2.3]:
+		_add_visual_box(alley, Vector3(16.08, 2.05, win_z), Vector3(0.16, 1.65, 3.65), _mat_wood_dark)
+		_add_visual_box(alley, Vector3(16.12, 2.05, win_z), Vector3(0.08, 1.42, 3.38), mat_win_glow)
+		# Mullion bars (cross frames)
+		_add_visual_box(alley, Vector3(16.16, 2.05, win_z), Vector3(0.06, 0.07, 3.45), _mat_wood_dark)
+		for mz in [-1.1, 0.0, 1.1]:
+			_add_visual_box(alley, Vector3(16.16, 2.05, win_z + mz), Vector3(0.06, 1.48, 0.07), _mat_wood_dark)
+		# Window sill ledge
+		_add_visual_box(alley, Vector3(16.22, 1.18, win_z), Vector3(0.32, 0.12, 3.85), _mat_wood_warm)
+		# Striped Bistro Awning above each window
+		for s_i in 7:
+			var sz_slat: float = win_z - 1.56 + float(s_i) * 0.52
+			var smat := mat_awning_red if s_i % 2 == 0 else mat_awning_cream
+			_add_visual_box(alley, Vector3(16.62, 3.04, sz_slat), Vector3(1.18, 0.08, 0.52), smat, Vector3(0.0, 0.0, -24.0))
+		# Warm window spill light onto the sidewalk
+		var facade_spot := SpotLight3D.new()
+		facade_spot.position = Vector3(16.45, 2.75, win_z)
+		facade_spot.rotation_degrees = Vector3(-48.0, -90.0, 0.0)
+		facade_spot.light_color = Color(1.0, 0.78, 0.40)
+		facade_spot.light_energy = 2.8
+		facade_spot.spot_range = 7.5
+		facade_spot.spot_angle = 68.0
+		facade_spot.shadow_enabled = false
+		alley.add_child(facade_spot)
+
+	# Illuminated Vintage "MAD KITCHEN" Facade Signboard + Brass Wall Sconces
+	_add_visual_box(alley, Vector3(16.14, 3.68, -1.1), Vector3(0.14, 0.86, 5.2), _mat_brass)
+	_add_visual_box(alley, Vector3(16.18, 3.68, -1.1), Vector3(0.10, 0.74, 5.02), mat_sign_board)
+	var sign_lbl := Label3D.new()
+	sign_lbl.text = "MAD KITCHEN"
+	sign_lbl.font_size = 96
+	sign_lbl.pixel_size = 0.0052
+	sign_lbl.modulate = Color(1.0, 0.88, 0.56, 1.0)
+	sign_lbl.outline_modulate = Color(0.12, 0.07, 0.03, 1.0)
+	sign_lbl.outline_size = 10
+	sign_lbl.shaded = false
+	sign_lbl.position = Vector3(16.26, 3.68, -1.1)
+	sign_lbl.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+	alley.add_child(sign_lbl)
+	for sconce_z in [-2.8, 0.6]:
+		_add_visual_box(alley, Vector3(16.38, 4.18, sconce_z), Vector3(0.45, 0.05, 0.05), _mat_brass)
+		_add_visual_cyl(alley, Vector3(16.58, 4.10, sconce_z), 0.06, 0.14, 0.12, _mat_brass)
+		_add_visual_cyl(alley, Vector3(16.58, 4.02, sconce_z), 0.05, 0.05, 0.07, _mat_bulb_glow)
+
+	# Stainless Kitchen Exhaust Vent Pipe + Sidewalk Potted Shrubs + Bistro Menu Board
+	var mat_duct_ext := _make_mat(Color(0.52, 0.54, 0.58), 0.38, 0.65, true)
+	_add_visual_cyl(alley, Vector3(16.26, 2.35, -10.4), 0.22, 0.22, 4.7, mat_duct_ext)
+	_add_visual_box(alley, Vector3(16.26, 4.72, -10.4), Vector3(0.56, 0.34, 0.56), mat_duct_ext)
+	for pot_z in [-8.3, 5.1]:
+		_add_visual_cyl(alley, Vector3(16.45, 0.26, pot_z), 0.26, 0.20, 0.52, mat_terracotta_ext)
+		_add_visual_cyl(alley, Vector3(16.45, 0.78, pot_z), 0.32, 0.36, 0.64, mat_foliage_ext)
+	# Sidewalk A-Frame Menu Chalkboard near front window
+	_add_visual_box(alley, Vector3(16.82, 0.48, -1.1), Vector3(0.06, 0.92, 0.62), _mat_wood_dark, Vector3(0.0, 12.0, 14.0))
+	_add_visual_box(alley, Vector3(16.62, 0.48, -1.1), Vector3(0.06, 0.92, 0.62), _mat_wood_dark, Vector3(0.0, 12.0, -14.0))
+
+	# Adjacent Neighboring City Buildings North (Z < -17.5) & South (Z > +12.5) on West side of street so NO void is ever seen!
+	var west_ext_specs := [
+		{ "z": -66.0, "len": 18.0, "h": 7.6, "col": Color(0.14, 0.15, 0.18) },
+		{ "z": -48.0, "len": 18.0, "h": 8.4, "col": Color(0.18, 0.19, 0.22) },
+		{ "z": -29.0, "len": 20.0, "h": 7.2, "col": Color(0.16, 0.17, 0.20) },
+		{ "z": 21.5,  "len": 18.0, "h": 7.4, "col": Color(0.17, 0.18, 0.21) },
+		{ "z": 40.0,  "len": 19.0, "h": 8.2, "col": Color(0.15, 0.16, 0.19) },
+		{ "z": 59.0,  "len": 20.0, "h": 7.6, "col": Color(0.18, 0.19, 0.22) },
+	]
+	for w_idx in west_ext_specs.size():
+		var ws: Dictionary = west_ext_specs[w_idx]
+		var wz: float = float(ws["z"])
+		var wlen: float = float(ws["len"])
+		var wh: float = float(ws["h"])
+		var wmat := _make_mat(ws["col"] as Color, 0.88, 0.0, true)
+		_add_visual_box(alley, Vector3(13.1, wh * 0.5, wz), Vector3(5.8, wh, wlen - 0.3), wmat)
+		for wy in [2.4, 5.0]:
+			for wo in [-5.0, 0.0, 5.0]:
+				var w_lit := ((w_idx + int(wy) + int(absf(wo))) % 3 == 0)
+				_add_visual_box(alley, Vector3(16.04, wy, wz + wo), Vector3(0.08, 1.30, 1.10), mat_win_glow if w_lit else mat_win_dark)
+
+	# Night Street ("Đường xe cộ") extended North-South along X: +18.8 .. +26.8, Z: -85 .. +85 (ZERO VOID!)
+	_add_visual_box(alley, Vector3(22.8, -0.22, 0.0), Vector3(8.0, 0.20, 170.0), mat_road)
+	for sz in range(-82, 84, 4):
 		_add_visual_box(alley, Vector3(22.8, -0.11, float(sz)), Vector3(0.22, 0.02, 2.0), mat_stripe)
 
 	# Overhanging pitched roof eaves ("mái nhà") on BOTH sides of the alley (Noir slate roof texture!)
@@ -1222,12 +1313,20 @@ func _build_outdoor_trash_alley() -> void:
 	# Opposite Neighbor Building overhanging roof eave (Z: -17.30 .. -16.15)
 	_add_visual_box(alley, Vector3(2.8, 5.75, -16.70), Vector3(27.2, 0.20, 1.55), mat_roof_tile, Vector3(18.0, 0.0, 0.0))
 
-	# Row of noir charcoal buildings across the Night Street ("dãy nhà phía sau khu xe cộ") at X = +28.5
+	# Continuous Across-Street Sidewalk (Z: -85 .. +85) + Extended Row of Noir Buildings across the Night Street (X = +29.8)
+	_add_visual_box(alley, Vector3(27.0, -0.04, 0.0), Vector3(1.4, 0.22, 170.0), mat_sidewalk)
 	var across_specs := [
-		{ "z": -28.0, "len": 11.0, "h": 7.4, "col": Color(0.16, 0.17, 0.20) },
+		{ "z": -72.0, "len": 16.0, "h": 7.6, "col": Color(0.15, 0.16, 0.19) },
+		{ "z": -56.0, "len": 16.0, "h": 8.4, "col": Color(0.19, 0.20, 0.23) },
+		{ "z": -41.0, "len": 14.0, "h": 7.2, "col": Color(0.16, 0.17, 0.20) },
+		{ "z": -28.0, "len": 12.0, "h": 7.4, "col": Color(0.16, 0.17, 0.20) },
 		{ "z": -16.0, "len": 12.0, "h": 8.2, "col": Color(0.20, 0.21, 0.24) },
 		{ "z": -3.5,  "len": 11.5, "h": 7.0, "col": Color(0.15, 0.16, 0.19) },
-		{ "z": 9.0,   "len": 12.0, "h": 7.8, "col": Color(0.18, 0.19, 0.22) },
+		{ "z": 9.0,   "len": 12.5, "h": 7.8, "col": Color(0.18, 0.19, 0.22) },
+		{ "z": 22.5,  "len": 14.5, "h": 8.2, "col": Color(0.16, 0.17, 0.20) },
+		{ "z": 38.0,  "len": 16.5, "h": 7.5, "col": Color(0.19, 0.20, 0.23) },
+		{ "z": 55.0,  "len": 18.0, "h": 8.0, "col": Color(0.15, 0.16, 0.19) },
+		{ "z": 73.0,  "len": 18.0, "h": 7.4, "col": Color(0.17, 0.18, 0.21) },
 	]
 	for b_idx in across_specs.size():
 		var bs: Dictionary = across_specs[b_idx]
@@ -1238,8 +1337,6 @@ func _build_outdoor_trash_alley() -> void:
 		_add_visual_box(alley, Vector3(29.8, bh * 0.5, bz), Vector3(5.6, bh, blen - 0.3), bmat)
 		# Pitched roof cap
 		_add_visual_box(alley, Vector3(29.4, bh + 0.35, bz), Vector3(6.2, 0.35, blen), mat_roof_tile, Vector3(0.0, 0.0, 12.0))
-		# Across-street sidewalk strip
-		_add_visual_box(alley, Vector3(27.0, -0.04, bz), Vector3(1.2, 0.22, blen), mat_sidewalk)
 		# Multi-story windows facing the road
 		for wz_off in [-3.4, 0.0, 3.4]:
 			for wy in [2.4, 4.8]:

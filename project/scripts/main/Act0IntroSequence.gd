@@ -16,15 +16,21 @@ extends Node3D
 signal act0_finished
 
 const EYELID_SHADER := preload("res://shaders/eyelid_wakeup.gdshader")
+const CAR_TIRES_SFX_PATH := "res://assets/audio/sfx/car_pass_tires.wav"
 const LOOSE_VENT_POS := Vector3(-2.0, 0.36, -12.75)
 const ALLEY_BEND_POS := Vector3(-2.0, 0.42, -14.50)
 const SPAWN_SCENT_END := Vector3(5.2, 0.36, -14.50)
 const THREAD_SEGMENTS: int = 56
+const PRELUDE_SHOT1_END: float = 4.8
+const PRELUDE_SHOT2_END: float = 7.8
+const PRELUDE_TOTAL_DURATION: float = 9.0
 
 var _mouse: MouseController = null
 var _voice: Node = null
 
 var _playing: bool = false
+var _prelude_active: bool = false
+var _prelude_t: float = 0.0
 var _t: float = 0.0
 var _step: int = 0
 var _beat_wait: float = 0.0
@@ -41,6 +47,12 @@ var _eyelid_mat: ShaderMaterial = null
 var _paws_rect: TextureRect = null
 var _act_banner: PanelContainer = null
 var _skip_lbl: Label = null
+var _letterbox_top: ColorRect = null
+var _letterbox_bot: ColorRect = null
+var _prelude_fade: ColorRect = null
+var _car_root: Node3D = null
+var _car_wheels: Array[Node3D] = []
+var _car_sfx_player: AudioStreamPlayer = null
 
 # Dynamic Vent -> Alley Bend -> Spawn thin thread-like golden cheese scent ribbon!
 var _scent_mesh_inst: MeshInstance3D = null
@@ -78,9 +90,15 @@ func _refresh_skip_label(_lang: String = "") -> void:
 	_skip_lbl.text = str(am.call("tr_pair", "[Enter] Bỏ qua", "[Enter] Skip")) if (am and am.has_method("tr_pair")) else "[Enter] Bỏ qua"
 
 
+func _exit_tree() -> void:
+	_cleanup_cinematic_prelude()
+
+
 func reset_act0() -> void:
 	var was_playing := _playing
 	_playing = false
+	_prelude_active = false
+	_prelude_t = 0.0
 	_t = 0.0
 	_step = 0
 	_beat_wait = 0.0
@@ -88,6 +106,7 @@ func reset_act0() -> void:
 	_smell_source_played = false
 	_scent_alpha = 0.0
 	_scent_target_alpha = 0.0
+	_cleanup_cinematic_prelude()
 	if _ui_layer:
 		_ui_layer.visible = false
 	if _scent_mesh_inst:
@@ -190,7 +209,38 @@ void fragment() {
 	act_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90, 1.0))
 	_act_banner.add_child(act_lbl)
 
-	# 4. Subtle Skip Hint top-right (unified with Prologue!)
+	# 4. Cinematic Prelude Letterbox Bars (2.39:1) + Fade-to-Black Curtain
+	_letterbox_top = ColorRect.new()
+	_letterbox_top.name = "LetterboxTop"
+	_letterbox_top.anchor_left = 0.0
+	_letterbox_top.anchor_right = 1.0
+	_letterbox_top.anchor_top = 0.0
+	_letterbox_top.anchor_bottom = 0.11
+	_letterbox_top.color = Color(0.0, 0.0, 0.0, 1.0)
+	_letterbox_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_letterbox_top.visible = false
+	_ui_layer.add_child(_letterbox_top)
+
+	_letterbox_bot = ColorRect.new()
+	_letterbox_bot.name = "LetterboxBottom"
+	_letterbox_bot.anchor_left = 0.0
+	_letterbox_bot.anchor_right = 1.0
+	_letterbox_bot.anchor_top = 0.89
+	_letterbox_bot.anchor_bottom = 1.0
+	_letterbox_bot.color = Color(0.0, 0.0, 0.0, 1.0)
+	_letterbox_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_letterbox_bot.visible = false
+	_ui_layer.add_child(_letterbox_bot)
+
+	_prelude_fade = ColorRect.new()
+	_prelude_fade.name = "PreludeFadeCurtain"
+	_prelude_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_prelude_fade.color = Color(0.0, 0.0, 0.0, 0.0)
+	_prelude_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prelude_fade.visible = false
+	_ui_layer.add_child(_prelude_fade)
+
+	# 5. Subtle Skip Hint top-right (unified with Prologue!)
 	_skip_lbl = Label.new()
 	_skip_lbl.text = "[Enter] Bỏ qua"
 	_skip_lbl.anchor_left = 1.0
@@ -270,6 +320,8 @@ func start_act0() -> void:
 		act0_finished.emit()
 		return
 	_playing = true
+	_prelude_active = true
+	_prelude_t = 0.0
 	_refresh_skip_label("")
 	_t = 0.0
 	_step = 0
@@ -282,29 +334,77 @@ func start_act0() -> void:
 	_paws_wiggle_active = false
 	_reload_paws_texture()
 	if _paws_rect:
-		_paws_rect.offset_top = 520.0
-		_paws_rect.offset_bottom = 520.0
+		_paws_rect.offset_top = 720.0
+		_paws_rect.offset_bottom = 720.0
 
+	# Keep Mouse sprite strictly HIDDEN throughout the entire cinematic opening & wake-up!
 	if _mouse and is_instance_valid(_mouse):
 		_mouse.process_mode = Node.PROCESS_MODE_DISABLED
 		_mouse.set_physics_process(false)
+		_mouse.visible = false
+
+	# Ensure Act 0 banner stays off-screen during the street/alley prelude
+	if _act_banner:
+		_act_banner.offset_left = -520.0
+		_act_banner.offset_right = -20.0
+
+	# Hide eyelid shader during exterior prelude; enable letterbox + fade curtain
+	if _eyelid_rect:
+		_eyelid_rect.visible = false
+	if _letterbox_top:
+		_letterbox_top.visible = true
+	if _letterbox_bot:
+		_letterbox_bot.visible = true
+	if _prelude_fade:
+		_prelude_fade.visible = true
+		_prelude_fade.color = Color(0.0, 0.0, 0.0, 1.0)
+	if _ui_layer:
+		_ui_layer.visible = true
+
+	# Spawn temporary passing sedan & start realistic tire-on-asphalt pass-by audio
+	_spawn_cinematic_car()
+	_play_car_tires_sfx()
+
+	# Place cinematic camera across the night street facing the MAD KITCHEN exterior facade
+	_fp_cam.fov = 56.0
+	_fp_cam.global_position = Vector3(25.6, 2.05, 1.2)
+	_fp_cam.look_at(Vector3(16.0, 2.15, 2.0), Vector3.UP)
+	_fp_cam.current = true
+
+
+func _begin_wakeup_phase() -> void:
+	_prelude_active = false
+	_cleanup_cinematic_prelude()
+	_t = 0.0
+	_step = 0
+	_beat_wait = 0.0
+
+	if _letterbox_top:
+		_letterbox_top.visible = false
+	if _letterbox_bot:
+		_letterbox_bot.visible = false
+	if _prelude_fade:
+		_prelude_fade.visible = false
+
+	if _mouse and is_instance_valid(_mouse):
 		_mouse.visible = false
 		_fp_cam.global_position = _mouse.global_position + Vector3(0.0, 0.25, 0.0)
 	else:
 		_fp_cam.global_position = Vector3(5.4, 0.35, -14.5)
 
+	_fp_cam.fov = 72.0
 	_cam_base_yaw = deg_to_rad(68.0)
 	_cam_target_yaw = _cam_base_yaw
 	_cam_target_pitch = deg_to_rad(-6.0)
 	_fp_cam.rotation = Vector3(_cam_target_pitch, _cam_base_yaw, 0.0)
 	_fp_cam.current = true
 
+	if _eyelid_rect:
+		_eyelid_rect.visible = true
 	if _eyelid_mat:
 		_eyelid_mat.set_shader_parameter("openness", 0.0)
 		_eyelid_mat.set_shader_parameter("blur_amount", 1.0)
 		_eyelid_mat.set_shader_parameter("darkness", 0.85)
-	if _ui_layer:
-		_ui_layer.visible = true
 
 	# Swipe 2x-Sized "Act 0" banner from Left -> Right!
 	if _act_banner:
@@ -319,6 +419,221 @@ func start_act0() -> void:
 		tw.set_ease(Tween.EASE_OUT)
 		tw.tween_property(_act_banner, "offset_left", 28.0, 0.65)
 		tw.tween_property(_act_banner, "offset_right", 390.0, 0.65)
+
+
+func _spawn_cinematic_car() -> void:
+	_cleanup_cinematic_prelude()
+	_car_root = Node3D.new()
+	_car_root.name = "CinematicPreludeCar"
+	_car_root.position = Vector3(21.6, 0.0, 21.0)
+	add_child(_car_root)
+
+	var mat_body := StandardMaterial3D.new()
+	mat_body.albedo_color = Color(0.08, 0.10, 0.14)
+	mat_body.roughness = 0.28
+	mat_body.metallic = 0.55
+
+	var mat_glass := StandardMaterial3D.new()
+	mat_glass.albedo_color = Color(0.04, 0.06, 0.09)
+	mat_glass.roughness = 0.12
+	mat_glass.metallic = 0.75
+
+	var mat_tire := StandardMaterial3D.new()
+	mat_tire.albedo_color = Color(0.05, 0.05, 0.06)
+	mat_tire.roughness = 0.92
+
+	var mat_rim := StandardMaterial3D.new()
+	mat_rim.albedo_color = Color(0.70, 0.72, 0.76)
+	mat_rim.metallic = 0.8
+	mat_rim.roughness = 0.3
+
+	var mat_headlight := StandardMaterial3D.new()
+	mat_headlight.albedo_color = Color(1.0, 0.96, 0.82)
+	mat_headlight.emission_enabled = true
+	mat_headlight.emission = Color(1.0, 0.92, 0.68)
+	mat_headlight.emission_energy_multiplier = 4.5
+
+	var mat_taillight := StandardMaterial3D.new()
+	mat_taillight.albedo_color = Color(1.0, 0.14, 0.10)
+	mat_taillight.emission_enabled = true
+	mat_taillight.emission = Color(1.0, 0.10, 0.08)
+	mat_taillight.emission_energy_multiplier = 4.0
+
+	# Lower chassis + upper cabin (car faces -Z so it drives Left -> Right across camera)
+	var body_mi := MeshInstance3D.new()
+	var body_box := BoxMesh.new()
+	body_box.size = Vector3(1.88, 0.76, 4.45)
+	body_mi.mesh = body_box
+	body_mi.material_override = mat_body
+	body_mi.position = Vector3(0.0, 0.68, 0.0)
+	_car_root.add_child(body_mi)
+
+	var cabin_mi := MeshInstance3D.new()
+	var cabin_box := BoxMesh.new()
+	cabin_box.size = Vector3(1.62, 0.64, 2.25)
+	cabin_mi.mesh = cabin_box
+	cabin_mi.material_override = mat_body
+	cabin_mi.position = Vector3(0.0, 1.32, 0.18)
+	_car_root.add_child(cabin_mi)
+
+	var glass_mi := MeshInstance3D.new()
+	var glass_box := BoxMesh.new()
+	glass_box.size = Vector3(1.66, 0.46, 1.95)
+	glass_mi.mesh = glass_box
+	glass_mi.material_override = mat_glass
+	glass_mi.position = Vector3(0.0, 1.30, 0.18)
+	_car_root.add_child(glass_mi)
+
+	# 4 Spinning Wheels
+	_car_wheels.clear()
+	for wx in [-0.92, 0.92]:
+		for wz in [-1.38, 1.38]:
+			var pivot := Node3D.new()
+			pivot.position = Vector3(wx, 0.34, wz)
+			var wmi := MeshInstance3D.new()
+			var wcyl := CylinderMesh.new()
+			wcyl.top_radius = 0.34
+			wcyl.bottom_radius = 0.34
+			wcyl.height = 0.24
+			wcyl.radial_segments = 16
+			wmi.mesh = wcyl
+			wmi.material_override = mat_tire
+			wmi.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+			pivot.add_child(wmi)
+			var rmi := MeshInstance3D.new()
+			var rcyl := CylinderMesh.new()
+			rcyl.top_radius = 0.18
+			rcyl.bottom_radius = 0.18
+			rcyl.height = 0.26
+			rcyl.radial_segments = 10
+			rmi.mesh = rcyl
+			rmi.material_override = mat_rim
+			rmi.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+			pivot.add_child(rmi)
+			_car_root.add_child(pivot)
+			_car_wheels.append(pivot)
+
+	# Front Headlights (at -Z) + Real SpotLight3D beams sweeping across wet asphalt
+	for hx in [-0.66, 0.66]:
+		var hl := MeshInstance3D.new()
+		var hbox := BoxMesh.new()
+		hbox.size = Vector3(0.32, 0.16, 0.08)
+		hl.mesh = hbox
+		hl.material_override = mat_headlight
+		hl.position = Vector3(hx, 0.72, -2.23)
+		_car_root.add_child(hl)
+
+		var beam := SpotLight3D.new()
+		beam.position = Vector3(hx, 0.72, -2.30)
+		beam.rotation_degrees = Vector3(-11.0, 0.0, 0.0)
+		beam.light_color = Color(1.0, 0.94, 0.76)
+		beam.light_energy = 7.5
+		beam.spot_range = 24.0
+		beam.spot_angle = 36.0
+		beam.shadow_enabled = false
+		_car_root.add_child(beam)
+
+		# Rear Red Taillights (at +Z)
+		var tl := MeshInstance3D.new()
+		var tbox := BoxMesh.new()
+		tbox.size = Vector3(0.36, 0.14, 0.08)
+		tl.mesh = tbox
+		tl.material_override = mat_taillight
+		tl.position = Vector3(hx, 0.76, 2.23)
+		_car_root.add_child(tl)
+
+
+func _play_car_tires_sfx() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if not ResourceLoader.exists(CAR_TIRES_SFX_PATH):
+		return
+	var stream := load(CAR_TIRES_SFX_PATH) as AudioStream
+	if stream == null:
+		return
+	_car_sfx_player = AudioStreamPlayer.new()
+	_car_sfx_player.name = "PreludeCarTiresAudio"
+	_car_sfx_player.bus = &"SFX"
+	_car_sfx_player.volume_db = -1.5
+	_car_sfx_player.stream = stream
+	add_child(_car_sfx_player)
+	_car_sfx_player.play()
+
+
+func _cleanup_cinematic_prelude() -> void:
+	_car_wheels.clear()
+	if _car_root != null and is_instance_valid(_car_root):
+		_car_root.queue_free()
+	_car_root = null
+	if _car_sfx_player != null and is_instance_valid(_car_sfx_player):
+		_car_sfx_player.stop()
+		_car_sfx_player.stream = null
+		_car_sfx_player.queue_free()
+	_car_sfx_player = null
+
+
+func _step_cinematic_prelude(delta: float) -> void:
+	_prelude_t += delta
+
+	# Keep Mouse strictly invisible during the entire prelude
+	if _mouse and is_instance_valid(_mouse) and _mouse.visible:
+		_mouse.visible = false
+
+	# Shot 1 (0.0 .. 4.8s): MAD KITCHEN exterior + Car driving Left->Right + Cinematic Right-Pan
+	if _prelude_t < PRELUDE_SHOT1_END:
+		var u := clampf(_prelude_t / PRELUDE_SHOT1_END, 0.0, 1.0)
+		var car_speed := 11.8
+		if _car_root and is_instance_valid(_car_root):
+			_car_root.position.z = 21.0 - _prelude_t * car_speed
+			var wheel_spin := -(_prelude_t * car_speed) / 0.34
+			for w in _car_wheels:
+				if is_instance_valid(w):
+					w.rotation.x = wheel_spin
+
+		# Smooth S-curve pan to the right following the car across MAD KITCHEN toward the Alley Mouth!
+		var pan_u := smoothstep(0.08, 0.94, u)
+		var cam_pos := Vector3(25.6, 2.05, lerpf(1.2, -5.2, pan_u))
+		var look_z := lerpf(2.2, -14.6, pan_u)
+		var look_y := lerpf(2.25, 1.60, pan_u)
+		_fp_cam.global_position = cam_pos
+		_fp_cam.look_at(Vector3(16.0, look_y, look_z), Vector3.UP)
+
+		# Fade-in at start (0..0.6s) and brief dark dip into Shot 2 (4.55..4.8s)
+		var fade_a := 0.0
+		if _prelude_t < 0.60:
+			fade_a = 1.0 - smoothstep(0.0, 0.60, _prelude_t)
+		elif _prelude_t > PRELUDE_SHOT1_END - 0.25:
+			fade_a = smoothstep(PRELUDE_SHOT1_END - 0.25, PRELUDE_SHOT1_END, _prelude_t)
+		if _prelude_fade:
+			_prelude_fade.color = Color(0.0, 0.0, 0.0, fade_a)
+		return
+
+	# Shot 2 (4.8 .. 7.8s): Dark Trash Alley Establishing Push-In (Mouse sprite HIDDEN!)
+	if _prelude_t < PRELUDE_SHOT2_END:
+		var t2 := _prelude_t - PRELUDE_SHOT1_END
+		var dur2 := PRELUDE_SHOT2_END - PRELUDE_SHOT1_END
+		var u2 := clampf(t2 / dur2, 0.0, 1.0)
+		var ease2 := smoothstep(0.0, 1.0, u2)
+		_fp_cam.fov = 60.0
+		var alley_pos := Vector3(lerpf(14.2, 8.8, ease2), lerpf(1.55, 1.02, ease2), -14.62)
+		var alley_look := Vector3(1.5, lerpf(0.85, 0.55, ease2), -14.48)
+		_fp_cam.global_position = alley_pos
+		_fp_cam.look_at(alley_look, Vector3.UP)
+
+		var fade_a := 0.0
+		if t2 < 0.35:
+			fade_a = 1.0 - smoothstep(0.0, 0.35, t2)
+		if _prelude_fade:
+			_prelude_fade.color = Color(0.0, 0.0, 0.0, fade_a)
+		return
+
+	# Shot 3 (7.8 .. 9.0s): Fade to Pitch Black -> Transition cleanly to Mouse Wake-Up!
+	var t3 := _prelude_t - PRELUDE_SHOT2_END
+	var fade_out := clampf(smoothstep(0.0, 0.72, t3), 0.0, 1.0)
+	if _prelude_fade:
+		_prelude_fade.color = Color(0.0, 0.0, 0.0, fade_out)
+	if _prelude_t >= PRELUDE_TOTAL_DURATION:
+		_begin_wakeup_phase()
 
 
 func show_standalone_act_banner(act_title: String) -> void:
@@ -393,6 +708,10 @@ func _process(delta: float) -> void:
 	_update_vent_to_mouse_scent_ribbon(delta)
 
 	if not _playing:
+		return
+
+	if _prelude_active:
+		_step_cinematic_prelude(delta)
 		return
 
 	_t += delta
@@ -576,6 +895,14 @@ func _finish_act0(skipped: bool) -> void:
 	if not _playing:
 		return
 	_playing = false
+	_prelude_active = false
+	_cleanup_cinematic_prelude()
+	if _letterbox_top:
+		_letterbox_top.visible = false
+	if _letterbox_bot:
+		_letterbox_bot.visible = false
+	if _prelude_fade:
+		_prelude_fade.visible = false
 	if _ui_layer:
 		_ui_layer.visible = false
 	if _fp_cam:
