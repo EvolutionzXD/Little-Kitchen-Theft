@@ -65,15 +65,22 @@ var _snatch_t: float = 0.0
 var _snatch_start_mouse_pos: Vector3 = Vector3.ZERO
 var _death_fired: bool = false
 
-# Ending 2 Cutscene state (Can throw -> Flowerpot fall -> Realistic Tentacles -> Ông Tí Già rescue!)
+# Ending 2 Cutscene state (Mirror Reflex Calculation -> Tentacle Grabs & Hurls Can -> Dust & Flowerpot Fall -> Vent Smash -> Ông Tí Già Comic Fight Cloud!)
 var _cutscene_active: bool = false
 var _cutscene_t: float = 0.0
+var _padlock_smashed_in_cut: bool = false
+var _shelf_hit_in_cut: bool = false
 var _vent_smashed_in_cut: bool = false
 var _rat_jumped_in_cut: bool = false
 var _throw_can_mesh: MeshInstance3D = null
 var _falling_pot_mesh: Node3D = null
 var _tentacle_meshes: Array[MeshInstance3D] = []
 var _tentacle_imms: Array[ImmediateMesh] = []
+var _calc_lines_imm: ImmediateMesh = null
+var _calc_lines_mesh: MeshInstance3D = null
+var _shelf_dust_puffs: Array[MeshInstance3D] = []
+var _mirror_viewport: SubViewport = null
+var _mirror_cam: Camera3D = null
 var _spawned_plan_paper: Node = null
 
 
@@ -99,6 +106,8 @@ func _on_run_reset() -> void:
 	_death_fired = false
 	_cutscene_active = false
 	_cutscene_t = 0.0
+	_padlock_smashed_in_cut = false
+	_shelf_hit_in_cut = false
 	_vent_smashed_in_cut = false
 	_rat_jumped_in_cut = false
 	_pen_given = false
@@ -245,33 +254,50 @@ func _build_compact_vent() -> void:
 		finger.rotation_degrees = Vector3(22.0, fx * 40.0, 0.0)
 		_arm_pivot.add_child(finger)
 
-	# Mounted Diamond Framed Standing Mirror prop — reflective glass angled cleanly toward vent & upper flowerpot!
+	# Mounted Diamond Framed Standing Mirror RIGHT BESIDE THE ALLEY STAIRS with LIVE SubViewport Reflection!
 	_placed_mirror_node = Node3D.new()
-	_placed_mirror_node.position = Vector3(0.45, 0.0, 0.68)
-	_placed_mirror_node.rotation_degrees = Vector3(0.0, 28.0, 0.0)
+	_placed_mirror_node.position = Vector3(1.35, 0.0, 2.24)
+	_placed_mirror_node.rotation_degrees = Vector3(0.0, 148.0, 0.0)
 	_placed_mirror_node.visible = false
 	add_child(_placed_mirror_node)
+
+	# Real live reflection viewport camera peering from the mirror glass back toward the Basement Vent & Monster's eyes!
+	_mirror_viewport = SubViewport.new()
+	_mirror_viewport.name = "MirrorReflectionVP"
+	_mirror_viewport.size = Vector2i(256, 256)
+	_mirror_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_mirror_cam = Camera3D.new()
+	_mirror_cam.name = "MirrorReflectionCam"
+	_mirror_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_mirror_cam.fov = 46.0
+	_mirror_cam.near = 0.1
+	_mirror_cam.far = 18.0
+	_mirror_viewport.add_child(_mirror_cam)
+	add_child(_mirror_viewport)
+
 	var mat_glass := StandardMaterial3D.new()
-	mat_glass.albedo_color = Color(0.84, 0.94, 1.0)
-	mat_glass.metallic = 0.92
+	mat_glass.albedo_color = Color(0.90, 0.96, 1.0)
+	mat_glass.albedo_texture = _mirror_viewport.get_texture()
+	mat_glass.metallic = 0.18
 	mat_glass.roughness = 0.08
 	mat_glass.emission_enabled = true
-	mat_glass.emission = Color(0.55, 0.75, 0.95)
+	mat_glass.emission = Color(0.85, 0.92, 1.0)
+	mat_glass.emission_texture = _mirror_viewport.get_texture()
 	mat_glass.emission_energy_multiplier = 0.55
 	var mat_twig := StandardMaterial3D.new()
 	mat_twig.albedo_color = Color(0.38, 0.25, 0.14)
 	mat_twig.roughness = 0.90
-	var mpane := _make_box(Vector3(0.24, 0.24, 0.022), mat_glass)
-	mpane.position = Vector3(0.0, 0.20, 0.0)
-	mpane.rotation_degrees = Vector3(-20.0, 0.0, 45.0)
+	var mpane := _make_box(Vector3(0.32, 0.32, 0.024), mat_glass)
+	mpane.position = Vector3(0.0, 0.25, 0.0)
+	mpane.rotation_degrees = Vector3(-18.0, 0.0, 45.0)
 	_placed_mirror_node.add_child(mpane)
-	for fx in [-0.12, 0.12]:
-		var mpost := _make_box(Vector3(0.024, 0.36, 0.024), mat_twig)
-		mpost.position = Vector3(fx, 0.17, 0.0)
-		mpost.rotation_degrees = Vector3(-20.0, 0.0, 0.0)
+	for fx in [-0.15, 0.15]:
+		var mpost := _make_box(Vector3(0.026, 0.44, 0.026), mat_twig)
+		mpost.position = Vector3(fx, 0.21, 0.0)
+		mpost.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
 		_placed_mirror_node.add_child(mpost)
-	var mprop := _make_box(Vector3(0.022, 0.34, 0.022), mat_twig)
-	mprop.position = Vector3(0.0, 0.14, -0.10)
+	var mprop := _make_box(Vector3(0.024, 0.40, 0.024), mat_twig)
+	mprop.position = Vector3(0.0, 0.17, -0.12)
 	mprop.rotation_degrees = Vector3(32.0, 0.0, 0.0)
 	_placed_mirror_node.add_child(mprop)
 
@@ -453,6 +479,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 
+	# Keep live mirror reflection camera aligned with the Basement Vent & Monster's eyes when placed!
+	if _placed_mirror_node and _placed_mirror_node.visible and _mirror_cam:
+		_mirror_cam.global_position = _placed_mirror_node.global_position + Vector3(0.0, 0.26, 0.0)
+		_mirror_cam.look_at(global_position + Vector3(0.0, 0.26, 0.12), Vector3.UP)
+
 	if _cutscene_active:
 		_step_ending2_cutscene(delta)
 		return
@@ -569,21 +600,23 @@ func _check_dropped_stone_pen(mouth_world: Vector3) -> void:
 func _check_pushed_mirror_near_vent(mouth_world: Vector3) -> void:
 	if not is_inside_tree() or get_tree() == null:
 		return
+	var stairs_spot := global_position + Vector3(1.35, 0.0, 2.24)
 	for node in get_tree().get_nodes_in_group("framed_mirror_pushable"):
 		if not is_instance_valid(node) or not (node is Node3D):
 			continue
 		var mn := node as Node3D
 		if not mn.visible:
 			continue
-		var d := Vector2(mn.global_position.x - mouth_world.x, mn.global_position.z - mouth_world.z).length()
-		if d <= 1.25:
+		var d_stairs := Vector2(mn.global_position.x - stairs_spot.x, mn.global_position.z - stairs_spot.z).length()
+		var d_vent := Vector2(mn.global_position.x - mouth_world.x, mn.global_position.z - mouth_world.z).length()
+		if d_stairs <= 1.65 or d_vent <= 1.35:
 			_mirror_placed = true
 			mn.queue_free()
 			if _placed_mirror_node:
 				_placed_mirror_node.visible = true
 			var am := get_node_or_null("/root/AudioManager")
 			if am and am.has_method("play_sfx_3d"):
-				am.play_sfx_3d("ui_click", mouth_world, -1.0, 1.05)
+				am.play_sfx_3d("ui_click", stairs_spot, -1.0, 1.05)
 			_play_svs_cue("you_mirror_stood_up", false)
 			return
 
@@ -679,7 +712,7 @@ func _handle_interact(held_kind: String, mouth_world: Vector3) -> void:
 			return
 
 	if _pen_given:
-		_set_plan_open(true)
+		# Plan is viewed strictly via the physical AlleyPaperProp sheet on the ground (no modal popup on vent!)
 		return
 
 	# Empty-handed [E] curiosity -> Snatch -> Ending: Monster Under The Bed!
@@ -746,6 +779,8 @@ func _start_ending2_cutscene() -> void:
 	_ending2_triggered = true
 	_cutscene_active = true
 	_cutscene_t = 0.0
+	_padlock_smashed_in_cut = false
+	_shelf_hit_in_cut = false
 	_vent_smashed_in_cut = false
 	_rat_jumped_in_cut = false
 	if _prompt_lbl:
@@ -759,17 +794,17 @@ func _start_ending2_cutscene() -> void:
 	if _letterbox_bot: _letterbox_bot.visible = true
 	if _cut_sub_panel: _cut_sub_panel.visible = false
 
-	# Spawn flying throw can & falling flowerpot props for the smash beat
+	# Spawn tin can resting in front of the vent (waiting for Monster's tentacle to grab & hurl!)
 	var mat_can := StandardMaterial3D.new()
-	mat_can.albedo_color = Color(0.76, 0.24, 0.18)
-	mat_can.metallic = 0.45
-	mat_can.roughness = 0.42
+	mat_can.albedo_color = Color(0.78, 0.56, 0.22)
+	mat_can.metallic = 0.50
+	mat_can.roughness = 0.38
 	_throw_can_mesh = MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	cm.top_radius = 0.07; cm.bottom_radius = 0.07; cm.height = 0.16
+	cm.top_radius = 0.085; cm.bottom_radius = 0.085; cm.height = 0.20
 	_throw_can_mesh.mesh = cm
 	_throw_can_mesh.material_override = mat_can
-	_throw_can_mesh.position = Vector3(0.4, 0.25, 1.35)
+	_throw_can_mesh.position = Vector3(0.32, 0.11, 0.95)
 	add_child(_throw_can_mesh)
 
 	_falling_pot_mesh = Node3D.new()
@@ -785,9 +820,23 @@ func _start_ending2_cutscene() -> void:
 	_falling_pot_mesh.position = Vector3(0.0, 1.85, 0.20)
 	add_child(_falling_pot_mesh)
 
+	# 3D dashed calculation trajectory overlay (sightline Vent -> Mirror -> Flowerpot + Throw Arc!)
+	_calc_lines_imm = ImmediateMesh.new()
+	var mat_calc := StandardMaterial3D.new()
+	mat_calc.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_calc.albedo_color = Color(0.95, 0.98, 1.0, 0.95)
+	mat_calc.emission_enabled = true
+	mat_calc.emission = Color(0.82, 0.94, 1.0)
+	mat_calc.emission_energy_multiplier = 1.8
+	_calc_lines_mesh = MeshInstance3D.new()
+	_calc_lines_mesh.mesh = _calc_lines_imm
+	_calc_lines_mesh.material_override = mat_calc
+	add_child(_calc_lines_mesh)
+
 	if _cutscene_cam:
-		_cutscene_cam.global_position = global_position + Vector3(1.9, 1.25, 2.85)
-		_cutscene_cam.look_at(global_position + Vector3(0.0, 0.95, 0.15), Vector3.UP)
+		# Frame the real reflective mirror beside the stairs + Basement Vent!
+		_cutscene_cam.global_position = global_position + Vector3(0.35, 0.58, 1.25)
+		_cutscene_cam.look_at(global_position + Vector3(1.35, 0.26, 2.24), Vector3.UP)
 		_cutscene_cam.current = true
 
 
@@ -859,7 +908,8 @@ func _update_tentacle_curve(t_idx: int, end_local: Vector3, reach: float, whip_a
 			side_v = Vector3.RIGHT
 		side_v = side_v.normalized()
 		var up_v := side_v.cross(tang).normalized()
-		var rad := lerpf(0.088, 0.014, pow(u, 0.78))
+		# Thick muscular base at vent mouth (0.21m) tapering organically to a dexterous tip (0.022m)!
+		var rad := lerpf(0.21, 0.022, pow(u, 0.65))
 		var rpts: Array[Vector3] = []
 		var rnrm: Array[Vector3] = []
 		for s in SIDES:
@@ -911,56 +961,168 @@ func _animate_tentacles_idle() -> void:
 	_update_tentacle_curve(2, fight_local + Vector3(0.0, 0.16, -0.1), 0.95, 0.28)
 
 
+func _redraw_calculation_dashed_lines(progress: float) -> void:
+	if _calc_lines_imm == null:
+		return
+	_calc_lines_imm.clear_surfaces()
+	var eye_pt := Vector3(0.0, 0.24, 0.14)
+	var mir_pt := Vector3(1.35, 0.28, 2.24)
+	var pot_pt := Vector3(0.0, 1.85, 0.20)
+	var can_pt := Vector3(0.32, 0.22, 0.95)
+	_calc_lines_imm.surface_begin(Mesh.PRIMITIVE_LINES)
+	# Segment 1: Monster eyes -> Mirror beside stairs (0.0..0.38)
+	var u1 := clampf(progress / 0.38, 0.0, 1.0)
+	for i in 12:
+		var a0 := float(i) / 12.0
+		var a1 := minf(a0 + 0.045, u1)
+		if a0 < u1:
+			_calc_lines_imm.surface_add_vertex(eye_pt.lerp(mir_pt, a0))
+			_calc_lines_imm.surface_add_vertex(eye_pt.lerp(mir_pt, a1))
+	# Segment 2: Mirror reflection -> Upper Flowerpot (0.35..0.72)
+	if progress > 0.35:
+		var u2 := clampf((progress - 0.35) / 0.37, 0.0, 1.0)
+		for i in 14:
+			var a0 := float(i) / 14.0
+			var a1 := minf(a0 + 0.04, u2)
+			if a0 < u2:
+				_calc_lines_imm.surface_add_vertex(mir_pt.lerp(pot_pt, a0))
+				_calc_lines_imm.surface_add_vertex(mir_pt.lerp(pot_pt, a1))
+	# Segment 3: Parabolic throw calculation arc Can -> Flowerpot (0.68..1.0)
+	if progress > 0.68:
+		var u3 := clampf((progress - 0.68) / 0.32, 0.0, 1.0)
+		var ctrl := Vector3(0.55, 2.35, 0.95)
+		for i in 14:
+			var a0 := float(i) / 14.0
+			var a1 := minf(a0 + 0.04, u3)
+			if a0 < u3:
+				var p0 := (1.0 - a0) * (1.0 - a0) * can_pt + 2.0 * (1.0 - a0) * a0 * ctrl + a0 * a0 * pot_pt
+				var p1 := (1.0 - a1) * (1.0 - a1) * can_pt + 2.0 * (1.0 - a1) * a1 * ctrl + a1 * a1 * pot_pt
+				_calc_lines_imm.surface_add_vertex(p0)
+				_calc_lines_imm.surface_add_vertex(p1)
+	_calc_lines_imm.surface_end()
+
+
+func _spawn_shelf_impact_dust() -> void:
+	var mat_d := StandardMaterial3D.new()
+	mat_d.albedo_color = Color(0.88, 0.85, 0.78, 0.95)
+	mat_d.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for i in 12:
+		var puff := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = randf_range(0.08, 0.17)
+		sp.height = sp.radius * 2.0
+		puff.mesh = sp
+		puff.material_override = mat_d
+		puff.position = Vector3(randf_range(-0.28, 0.28), 1.85 + randf_range(-0.12, 0.22), 0.22 + randf_range(-0.14, 0.18))
+		add_child(puff)
+		_shelf_dust_puffs.append(puff)
+
+
 func _step_ending2_cutscene(delta: float) -> void:
 	_cutscene_t += delta
 	var am := get_node_or_null("/root/AudioManager")
 
-	# Phase 1 (0.0..0.75s): Can flies up -> hits Flowerpot -> Pot falls onto Padlock!
-	if _cutscene_t < 0.75:
-		var u := clampf(_cutscene_t / 0.42, 0.0, 1.0)
-		if _throw_can_mesh and is_instance_valid(_throw_can_mesh):
-			_throw_can_mesh.position = Vector3(
-				lerpf(0.4, 0.0, u),
-				lerpf(0.25, 1.85, u) + sin(u * PI) * 0.55,
-				lerpf(1.35, 0.20, u)
-			)
-			_throw_can_mesh.rotation.x += delta * 14.0
-		if _cutscene_t >= 0.40:
-			if is_inside_tree() and get_tree():
-				for pot_n in get_tree().get_nodes_in_group("basement_vent_flowerpot"):
-					if pot_n is Node3D:
-						(pot_n as Node3D).visible = false
-			var fu := clampf((_cutscene_t - 0.40) / 0.34, 0.0, 1.0)
-			if _falling_pot_mesh and is_instance_valid(_falling_pot_mesh):
-				_falling_pot_mesh.position.y = lerpf(1.85, 0.36, fu * fu)
-				_falling_pot_mesh.rotation.z = fu * 1.4
+	# Animate shelf dust puffs if spawned
+	for i in _shelf_dust_puffs.size():
+		var dp := _shelf_dust_puffs[i]
+		if is_instance_valid(dp):
+			dp.position.y += delta * 0.25
+			dp.scale = dp.scale.lerp(Vector3.ONE * 0.01, minf(delta * 1.6, 1.0))
+
+	# Phase 1 (0.0..1.85s): MIRROR REFLEX CALCULATION — camera frames live mirror reflection + dashed math lines!
+	if _cutscene_t < 1.85:
+		var u := clampf(_cutscene_t / 1.65, 0.0, 1.0)
+		_redraw_calculation_dashed_lines(u)
+		if _cutscene_cam:
+			if _cutscene_t < 0.95:
+				# Close-up on the real reflective mirror beside the stairs!
+				_cutscene_cam.global_position = global_position + Vector3(0.42, 0.50, 1.32)
+				_cutscene_cam.look_at(global_position + Vector3(1.35, 0.26, 2.24), Vector3.UP)
+			else:
+				# Pull back wide to show the full dashed mirror-bounce + parabolic calculation!
+				var pu := clampf((_cutscene_t - 0.95) / 0.85, 0.0, 1.0)
+				var cp := (global_position + Vector3(0.42, 0.50, 1.32)).lerp(global_position + Vector3(2.45, 1.35, 3.15), pu)
+				_cutscene_cam.global_position = cp
+				_cutscene_cam.look_at(global_position + Vector3(0.45, 0.95, 0.85), Vector3.UP)
 		return
 
-	# Smash Padlock & spawn Realistic Tentacles at t = 0.75s!
+	# Spawn thick muscular tentacles at t = 1.85s to GRAB the Tin Can & HURL it!
 	if _tentacle_meshes.is_empty():
+		_spawn_realistic_tentacles()
+
+	# Phase 2 (1.85..3.25s): TENTACLE GRABS CAN -> HURLS UP -> DUST EXPLOSION -> FLOWERPOT SMASHES PADLOCK!
+	if _cutscene_t < 3.25:
+		if _cutscene_t < 2.35:
+			# Tentacle 0 snakes out, wraps around Tin Can & coils back!
+			var gu := clampf((_cutscene_t - 1.85) / 0.50, 0.0, 1.0)
+			var can_pos := Vector3(0.32, 0.14, 0.95)
+			if gu > 0.55:
+				var cu := (gu - 0.55) / 0.45
+				can_pos = can_pos.lerp(Vector3(0.45, 0.42, 0.72), cu)
+			_update_tentacle_curve(0, can_pos, minf(gu * 1.8, 1.0), 0.12)
+			_update_tentacle_curve(1, Vector3(-0.18, 0.14, 0.35), 0.35, 0.08)
+			_update_tentacle_curve(2, Vector3(0.18, 0.14, 0.30), 0.30, 0.08)
+			if _throw_can_mesh and is_instance_valid(_throw_can_mesh):
+				_throw_can_mesh.position = can_pos
+		elif _cutscene_t < 2.80:
+			# Tentacle whips upward and HURLS the Tin Can along the calculated arc into the Flowerpot shelf!
+			var hu := clampf((_cutscene_t - 2.35) / 0.45, 0.0, 1.0)
+			var start_p := Vector3(0.45, 0.42, 0.72)
+			var ctrl_p := Vector3(0.55, 2.35, 0.95)
+			var end_p := Vector3(0.0, 1.85, 0.20)
+			var cur_can := (1.0 - hu) * (1.0 - hu) * start_p + 2.0 * (1.0 - hu) * hu * ctrl_p + hu * hu * end_p
+			_update_tentacle_curve(0, Vector3(0.38, 0.75, 0.65), 0.75, 0.16)
+			if _throw_can_mesh and is_instance_valid(_throw_can_mesh):
+				_throw_can_mesh.position = cur_can
+				_throw_can_mesh.rotation.x += delta * 18.0
+		else:
+			# Shelf HIT! Dust cloud puffs explode + Flowerpot tumbles down onto Padlock!
+			if not _shelf_hit_in_cut:
+				_shelf_hit_in_cut = true
+				if _calc_lines_mesh and is_instance_valid(_calc_lines_mesh):
+					_calc_lines_mesh.visible = false
+				if _throw_can_mesh and is_instance_valid(_throw_can_mesh):
+					_throw_can_mesh.visible = false
+				_spawn_shelf_impact_dust()
+				if am and am.has_method("play_sfx_2d"):
+					am.play_sfx_2d("grab_impact", 1.5, 1.25)
+				if is_inside_tree() and get_tree():
+					for pot_n in get_tree().get_nodes_in_group("basement_vent_flowerpot"):
+						if pot_n is Node3D:
+							(pot_n as Node3D).visible = false
+			var fu := clampf((_cutscene_t - 2.80) / 0.42, 0.0, 1.0)
+			if _falling_pot_mesh and is_instance_valid(_falling_pot_mesh):
+				_falling_pot_mesh.position.y = lerpf(1.85, 0.36, fu * fu)
+				_falling_pot_mesh.rotation.z = fu * 1.6
+		if _cutscene_cam:
+			_cutscene_cam.global_position = global_position + Vector3(2.35, 1.25, 2.95)
+			_cutscene_cam.look_at(global_position + Vector3(0.15, 0.95, 0.35), Vector3.UP)
+		return
+
+	# Padlock SHATTERS at t = 3.25s!
+	if not _padlock_smashed_in_cut:
+		_padlock_smashed_in_cut = true
 		if _padlock_node: _padlock_node.visible = false
 		if _bars_root: _bars_root.visible = false
-		if _throw_can_mesh and is_instance_valid(_throw_can_mesh): _throw_can_mesh.visible = false
 		if _falling_pot_mesh and is_instance_valid(_falling_pot_mesh): _falling_pot_mesh.visible = false
-		_spawn_realistic_tentacles()
 		if am and am.has_method("play_sfx_2d"):
-			am.play_sfx_2d("grab_impact", 2.5, 0.85)
-		_play_svs_cue("you_tentacle_not_a_rat", true)
+			am.play_sfx_2d("grab_impact", 2.8, 0.85)
+		_play_svs_cue("you_tentacle_not_a_rat", false)
 
-	# Phase 2 (0.75..3.25s): Realistic Tentacles slither across alley & SMASH Kitchen Loose Vent!
+	# Phase 3 (3.25..5.25s): Muscular Tentacles surge across alley & SMASH Kitchen Loose Vent + Betrayal!
 	var vent_local := to_local(LOOSE_VENT_WORLD)
 	var mouse_local := to_local(_mouse.global_position if (_mouse and is_instance_valid(_mouse)) else Vector3(-4.2, 0.2, -14.6))
 
-	if _cutscene_t < 3.25:
-		var u2 := clampf((_cutscene_t - 0.75) / 1.75, 0.0, 1.0)
-		_update_tentacle_curve(0, vent_local + Vector3(-0.18, 0.0, 0.0), u2, 0.35)
-		_update_tentacle_curve(1, vent_local + Vector3(0.22, 0.12, 0.0), u2, 0.40)
-		_update_tentacle_curve(2, Vector3(0.2, 0.4, 1.2), u2 * 0.4, 0.18)
+	if _cutscene_t < 4.55:
+		var u2 := clampf((_cutscene_t - 3.25) / 1.15, 0.0, 1.0)
+		_update_tentacle_curve(0, vent_local + Vector3(-0.18, 0.0, 0.0), u2, 0.32)
+		_update_tentacle_curve(1, vent_local + Vector3(0.22, 0.12, 0.0), u2, 0.36)
+		_update_tentacle_curve(2, Vector3(0.2, 0.25, 1.2), u2 * 0.45, 0.16)
 		if _cutscene_cam:
 			var cp := Vector3(lerpf(-5.4, -3.5, u2), lerpf(1.45, 1.55, u2), lerpf(-13.8, -15.4, u2))
 			_cutscene_cam.global_position = cp
 			_cutscene_cam.look_at(Vector3(-2.6, 0.50, -13.2), Vector3.UP)
-		if _cutscene_t >= 2.45 and not _vent_smashed_in_cut:
+		if _cutscene_t >= 4.25 and not _vent_smashed_in_cut:
 			_vent_smashed_in_cut = true
 			if _alley_intro and is_instance_valid(_alley_intro) and _alley_intro.has_method("force_break_vent_from_monster"):
 				_alley_intro.call("force_break_vent_from_monster")
@@ -968,28 +1130,27 @@ func _step_ending2_cutscene(delta: float) -> void:
 				am.play_sfx_2d("grab_impact", 3.5, 0.65)
 		return
 
-	# Phase 3 (3.25..4.55s): BETRAYAL — 3rd Tentacle whips around & lunges at Mouse!
-	if _cutscene_t < 4.55:
-		var u3 := clampf((_cutscene_t - 3.25) / 1.15, 0.0, 1.0)
+	if _cutscene_t < 5.45:
+		var u3 := clampf((_cutscene_t - 4.55) / 0.85, 0.0, 1.0)
 		_update_tentacle_curve(0, vent_local, 1.0 - u3 * 0.35, 0.28)
-		_update_tentacle_curve(1, mouse_local + Vector3(0.2, 0.25, 0.0), u3 * 0.82, 0.32)
-		_update_tentacle_curve(2, mouse_local + Vector3(-0.1, 0.35, 0.0), u3 * 0.90, 0.38)
+		_update_tentacle_curve(1, mouse_local + Vector3(0.2, 0.20, 0.0), u3 * 0.82, 0.30)
+		_update_tentacle_curve(2, mouse_local + Vector3(-0.1, 0.28, 0.0), u3 * 0.90, 0.34)
 		if _cutscene_cam:
 			_cutscene_cam.global_position = Vector3(-2.2, 1.25, -13.9)
 			_cutscene_cam.look_at(Vector3(-4.5, 0.38, -14.8), Vector3.UP)
 		return
 
-	# Phase 4 (4.55..6.85s): HEROIC RESCUE — Ông Tí Già leaps in fighting the tentacles shouting "HURRY!!"
+	# Phase 4 (5.45..7.85s): HEROIC RESCUE — Ông Tí Già leaps in (tent stays home!) creating HUGE comic fight dust cloud!
 	if not _rat_jumped_in_cut:
 		_rat_jumped_in_cut = true
 		if _old_rat_npc and is_instance_valid(_old_rat_npc) and _old_rat_npc.has_method("enter_heroic_fight_mode"):
 			_old_rat_npc.call("enter_heroic_fight_mode", Vector3(-4.85, 0.0, -15.25))
-		_play_svs_cue("old_rat_hurry_rescue", true)
+		_play_svs_cue("old_rat_hurry_rescue", false)
 		if am and am.has_method("play_sfx_2d"):
 			am.play_sfx_2d("grab_impact", 2.0, 1.15)
 
 	_animate_tentacles_idle()
-	if _cutscene_t >= 6.85:
+	if _cutscene_t >= 7.85:
 		_finish_ending2_cutscene()
 
 
@@ -1029,3 +1190,11 @@ func _cleanup_ending2_props() -> void:
 	if _falling_pot_mesh and is_instance_valid(_falling_pot_mesh):
 		_falling_pot_mesh.queue_free()
 	_falling_pot_mesh = null
+	if _calc_lines_mesh and is_instance_valid(_calc_lines_mesh):
+		_calc_lines_mesh.queue_free()
+	_calc_lines_mesh = null
+	_calc_lines_imm = null
+	for dp in _shelf_dust_puffs:
+		if is_instance_valid(dp):
+			dp.queue_free()
+	_shelf_dust_puffs.clear()

@@ -77,9 +77,12 @@ var _saw_chef_in_alley: bool = false
 var _bragged_about_chef: bool = false
 var _in_range_best: bool = false
 
-# Heroic Ending 2 fight state
+# Heroic Ending 2 fight state (tent stays stationary at _home_pos!)
 var _heroic_fighting: bool = false
 var _home_pos: Vector3 = Vector3.ZERO
+var _fight_cloud_root: Node3D = null
+var _fight_puffs: Array[MeshInstance3D] = []
+var _fight_icons: Array[Label3D] = []
 
 
 func bind_context(mouse: MouseController, alley_intro: Node, chef: Node3D = null) -> void:
@@ -124,6 +127,7 @@ func _on_run_reset() -> void:
 	_close_dialogue(true)
 	_set_blueprint_open(false)
 	_clear_dust_puffs()
+	_clear_fight_cloud()
 	_dust_active = false
 	_pending_craft_kind = ""
 	_heroic_fighting = false
@@ -603,14 +607,6 @@ func _process(delta: float) -> void:
 			_check_dropped_items_in_tent()
 
 	if _heroic_fighting:
-		if _sprite:
-			var hop := absf(sin(_anim_time * 18.0)) * 0.24
-			_sprite.position.y = 0.018 + hop
-			_sprite.position.x = sin(_anim_time * 26.0) * 0.18
-			_sprite.rotation.z = sin(_anim_time * 24.0) * deg_to_rad(16.0)
-			_sprite.scale = Vector3(1.0 + sin(_anim_time * 22.0) * 0.20, 1.0 - sin(_anim_time * 22.0) * 0.18, 1.0)
-			if _is_8dir_sheet:
-				_sprite.frame = _compute_8dir_sector()
 		_step_fight_dust(delta)
 		return
 
@@ -847,19 +843,24 @@ func _get_soft_dust_texture() -> ImageTexture:
 
 func _spawn_cartoon_dust_storm() -> void:
 	_clear_dust_puffs()
-	var tex := _get_soft_dust_texture()
-	for i in 22:
-		var sp := Sprite3D.new()
-		sp.texture = tex
-		sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		sp.shaded = false
-		sp.transparent = true
-		sp.pixel_size = randf_range(0.0045, 0.0085)
-		var tint := randf_range(0.78, 0.96)
-		sp.modulate = Color(tint, tint * 0.94, tint * 0.84, randf_range(0.68, 0.90))
-		sp.position = Vector3(randf_range(-0.42, 0.42), randf_range(0.08, 0.52), randf_range(-0.34, 0.34))
-		add_child(sp)
-		_dust_puffs.append(sp)
+	# Chunky matte 3D cartoon cloud puffs hugging LOW over Ông Tí Già's mat (classic cloud cluster!)
+	var mat_cloud := StandardMaterial3D.new()
+	mat_cloud.albedo_color = Color(0.90, 0.87, 0.80, 0.96)
+	mat_cloud.roughness = 0.98
+	mat_cloud.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	for i in 18:
+		var puff := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = randf_range(0.11, 0.22)
+		sp.height = sp.radius * 1.65
+		sp.radial_segments = 12
+		sp.rings = 7
+		puff.mesh = sp
+		puff.material_override = mat_cloud
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		puff.position = Vector3(randf_range(-0.34, 0.34), randf_range(0.06, 0.26), randf_range(-0.26, 0.24))
+		add_child(puff)
+		_dust_puffs.append(puff)
 
 
 func _step_dust_storm(delta: float) -> void:
@@ -868,14 +869,14 @@ func _step_dust_storm(delta: float) -> void:
 		var p := _dust_puffs[i]
 		if not is_instance_valid(p):
 			continue
-		var ang := _anim_time * 8.5 + float(i) * 1.3
-		var sc := 0.85 + 0.42 * absf(sin(_anim_time * 12.0 + float(i)))
-		if _dust_timer < 0.42:
-			sc *= clampf(_dust_timer / 0.42, 0.0, 1.0)
+		var ang := _anim_time * 12.0 + float(i) * 1.5
+		var sc := 0.82 + 0.38 * absf(sin(_anim_time * 14.0 + float(i)))
+		if _dust_timer < 0.38:
+			sc *= clampf(_dust_timer / 0.38, 0.0, 1.0)
 		p.scale = Vector3.ONE * sc
-		p.position.x += cos(ang) * delta * 0.32
-		p.position.y += delta * randf_range(0.10, 0.28)
-		p.position.z += sin(ang) * delta * 0.22
+		p.position.x += cos(ang) * delta * 0.28
+		p.position.y = clampf(p.position.y + sin(ang * 1.3) * delta * 0.14, 0.05, 0.32)
+		p.position.z += sin(ang) * delta * 0.20
 
 	if _dust_timer <= 0.0:
 		_dust_active = false
@@ -966,22 +967,98 @@ func _set_blueprint_open(open_now: bool) -> void:
 		_mouse.set_physics_process(not open_now)
 
 
+func _clear_fight_cloud() -> void:
+	if _fight_cloud_root and is_instance_valid(_fight_cloud_root):
+		_fight_cloud_root.queue_free()
+	_fight_cloud_root = null
+	_fight_puffs.clear()
+	_fight_icons.clear()
+
+
 func enter_heroic_fight_mode(fight_world_pos: Vector3) -> void:
+	# Keep Ông Tí Già's tent 100% stationary at _home_pos! Only spawn the massive cartoon brawl cloud at fight_world_pos!
 	_close_dialogue(true)
 	_set_blueprint_open(false)
+	_clear_dust_puffs()
+	_clear_fight_cloud()
 	_heroic_fighting = true
-	global_position = fight_world_pos
-	_spawn_cartoon_dust_storm()
+	if _sprite:
+		_sprite.visible = false
+	if _prompt_lbl:
+		_prompt_lbl.visible = false
+
+	_fight_cloud_root = Node3D.new()
+	_fight_cloud_root.name = "CartoonBrawlCloudRoot"
+	_fight_cloud_root.top_level = true
+	add_child(_fight_cloud_root)
+	_fight_cloud_root.global_position = fight_world_pos
+
+	# 26 dense overlapping cartoon dust cloud spheres completely hiding both Ông Tí Già & the tentacles!
+	var mat_brawl := StandardMaterial3D.new()
+	mat_brawl.albedo_color = Color(0.89, 0.85, 0.77, 0.98)
+	mat_brawl.roughness = 0.96
+	for i in 26:
+		var puff := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = randf_range(0.20, 0.38)
+		sp.height = sp.radius * 1.8
+		sp.radial_segments = 12
+		sp.rings = 7
+		puff.mesh = sp
+		puff.material_override = mat_brawl
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var a := float(i) * (TAU / 26.0)
+		var rad := randf_range(0.10, 0.56)
+		puff.position = Vector3(cos(a) * rad, randf_range(0.18, 0.72), sin(a) * rad)
+		_fight_cloud_root.add_child(puff)
+		_fight_puffs.append(puff)
+
+	# 10 popping comic brawl icons (!, ?, 💀, #, $, @, ★, ⚡, 💢, 💥) flying & flashing around the cloud!
+	var symbols := ["!", "?", "💀", "#", "$", "@", "★", "⚡", "!", "#$!"]
+	var colors := [
+		Color(1.0, 0.88, 0.20),
+		Color(1.0, 0.32, 0.22),
+		Color(1.0, 0.96, 0.92),
+		Color(1.0, 0.62, 0.16),
+	]
+	for idx in symbols.size():
+		var lbl := Label3D.new()
+		lbl.text = symbols[idx]
+		lbl.font_size = 56
+		lbl.pixel_size = 0.0046
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.no_depth_test = true
+		lbl.modulate = colors[idx % colors.size()]
+		lbl.outline_modulate = Color(0.06, 0.04, 0.04, 1.0)
+		lbl.outline_size = 10
+		_fight_cloud_root.add_child(lbl)
+		_fight_icons.append(lbl)
 
 
 func _step_fight_dust(_delta: float) -> void:
-	for i in _dust_puffs.size():
-		var p := _dust_puffs[i]
+	if _fight_cloud_root == null or not is_instance_valid(_fight_cloud_root):
+		return
+	for i in _fight_puffs.size():
+		var p := _fight_puffs[i]
 		if not is_instance_valid(p):
 			continue
-		var ang := _anim_time * 5.0 + float(i) * 0.7
-		p.position = Vector3(cos(ang) * 0.42, 0.25 + absf(sin(ang * 1.4)) * 0.35, sin(ang) * 0.42)
-		p.scale = Vector3.ONE * (0.9 + 0.45 * absf(sin(_anim_time * 12.0 + float(i))))
+		var ang := _anim_time * 6.5 + float(i) * 0.85
+		var rad := 0.22 + 0.38 * absf(sin(_anim_time * 3.8 + float(i) * 0.6))
+		p.position = Vector3(cos(ang) * rad, 0.24 + absf(sin(ang * 1.3)) * 0.48, sin(ang) * rad)
+		p.scale = Vector3.ONE * (0.92 + 0.42 * absf(sin(_anim_time * 11.0 + float(i))))
+
+	for i in _fight_icons.size():
+		var ic := _fight_icons[i]
+		if not is_instance_valid(ic):
+			continue
+		var phase := fposmod(_anim_time * 2.1 + float(i) * 0.37, 1.0)
+		var ang := float(i) * (TAU / float(_fight_icons.size())) + _anim_time * 1.4
+		var pop_r := lerpf(0.42, 1.05, phase)
+		var pop_y := 0.35 + sin(phase * PI) * 0.72 + (float(i % 3) * 0.14)
+		ic.position = Vector3(cos(ang) * pop_r, pop_y, sin(ang) * pop_r)
+		var sc := sin(phase * PI) * 1.25
+		ic.scale = Vector3.ONE * maxf(sc, 0.01)
+		ic.visible = phase > 0.06 and phase < 0.94
 
 
 func _compute_8dir_sector() -> int:

@@ -87,25 +87,25 @@ var _resume_btn: Button = null
 var _main_btn: Button = null
 var _quit_btn: Button = null
 
-# Cached runtime values (strict hard-capped GPU defaults!)
+# Cached runtime values (crisp Peak Desktop defaults!)
 var _voice_volume: float = 1.0
-var _graphics_preset: int = 1
-var _render_distance: float = 26.0
+var _graphics_preset: int = 2
+var _render_distance: float = 32.0
 var _detailed_meshes: bool = true
 var _ink_outlines_enabled: bool = false
-var _shadows_enabled: bool = false
-var _glow_enabled: bool = false
+var _shadows_enabled: bool = true
+var _glow_enabled: bool = true
 var _vsync_enabled: bool = true
 var _max_fps: int = 60
-var _render_scale: float = 0.75
+var _render_scale: float = 1.0
 var _camera_fov: float = 82.0
 var _camera_shake: float = 1.0
 var _light_default_shadows: Dictionary = {}
 var _mat_default_next_pass: Dictionary = {}
 
-# Hard-capped render limits (NEVER uncapped FPS, NEVER > 85% 3D scale!)
+# Clean desktop render limits
 const FPS_CAP_CHOICES: Array[int] = [30, 45, 60]
-const RENDER_SCALE_CHOICES: Array[float] = [0.60, 0.75, 0.85]
+const RENDER_SCALE_CHOICES: Array[float] = [0.75, 0.85, 1.0]
 
 
 func _cam_mode_to_ui_idx(cam_mode: int) -> int:
@@ -143,16 +143,16 @@ func apply_saved_settings(camera_rig: CameraRig) -> void:
 	var sens := clampf(float(cfg.get("mouse_sensitivity", 0.0025)), 0.001, 0.006)
 	var cam_mode := clampi(int(cfg.get("camera_mode", 4)), 0, 4)
 	_voice_volume = clampf(float(cfg.get("voice_volume", 1.0)), 0.0, 1.0)
-	_graphics_preset = clampi(int(cfg.get("graphics_preset", 1)), 0, 2)
-	_render_distance = clampf(float(cfg.get("render_distance", 26.0)), 15.0, 32.0)
+	_graphics_preset = clampi(int(cfg.get("graphics_preset", 2)), 0, 2)
+	_render_distance = clampf(float(cfg.get("render_distance", 32.0)), 15.0, 40.0)
 	_detailed_meshes = bool(cfg.get("detailed_meshes", true))
 	_ink_outlines_enabled = bool(cfg.get("ink_outlines", false))
-	_shadows_enabled = false
-	_glow_enabled = bool(cfg.get("glow", false))
+	_shadows_enabled = bool(cfg.get("shadows", true))
+	_glow_enabled = bool(cfg.get("glow", true))
 	_vsync_enabled = bool(cfg.get("vsync", true))
 	var raw_fps := int(cfg.get("max_fps", 60))
 	_max_fps = clampi(raw_fps if raw_fps > 0 else 60, 24, 60)
-	_render_scale = clampf(float(cfg.get("render_scale", 0.75)), 0.55, 0.85)
+	_render_scale = clampf(float(cfg.get("render_scale", 1.0)), 0.60, 1.0)
 	_camera_fov = clampf(float(cfg.get("camera_fov", 82.0)), 70.0, 100.0)
 	_camera_shake = clampf(float(cfg.get("camera_shake", 1.0)), 0.0, 1.0)
 
@@ -854,28 +854,28 @@ func _apply_graphics_preset(preset_idx: int) -> void:
 	_graphics_preset = clampi(preset_idx, 0, 2)
 	match _graphics_preset:
 		0: # Low (Ultra-Low GPU Eco)
-			_render_distance = 18.0
+			_render_distance = 20.0
 			_detailed_meshes = false
 			_ink_outlines_enabled = false
 			_shadows_enabled = false
 			_glow_enabled = false
-			_render_scale = 0.60
-			_max_fps = 30
-		1: # Medium (Recommended — hard-capped ultra-light GPU!)
-			_render_distance = 26.0
-			_detailed_meshes = true
-			_ink_outlines_enabled = false
-			_shadows_enabled = false
-			_glow_enabled = false
 			_render_scale = 0.75
-			_max_fps = 60
-		_: # High (Capped at 60 FPS / 85% / 32m — no heavy shadows!)
-			_render_distance = 32.0
+			_max_fps = 30
+		1: # Medium (Balanced)
+			_render_distance = 28.0
 			_detailed_meshes = true
 			_ink_outlines_enabled = false
-			_shadows_enabled = false
+			_shadows_enabled = true
 			_glow_enabled = true
 			_render_scale = 0.85
+			_max_fps = 60
+		_: # High (Peak Desktop Lighting!)
+			_render_distance = 36.0
+			_detailed_meshes = true
+			_ink_outlines_enabled = false
+			_shadows_enabled = true
+			_glow_enabled = true
+			_render_scale = 1.0
 			_max_fps = 60
 	_syncing_ui = true
 	if _render_dist_slider: _render_dist_slider.set_value_no_signal(_render_distance)
@@ -928,7 +928,7 @@ func _apply_graphics_to_world() -> void:
 	else:
 		Engine.max_fps = clamped_fps
 	if DisplayServer.get_name() != "headless" and get_viewport() != null:
-		get_viewport().scaling_3d_scale = clampf(_render_scale, 0.55, 0.85)
+		get_viewport().scaling_3d_scale = clampf(_render_scale, 0.60, 1.0)
 
 	# 1. Detailed 3D Meshes toggle (hides heavy KayKit decorative meshes while keeping colliders!)
 	for n in tree.get_nodes_in_group("optional_detail_mesh"):

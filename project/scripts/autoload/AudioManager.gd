@@ -242,7 +242,7 @@ func save_settings(controls_dict: Dictionary = {}) -> void:
 	if controls_dict.has("detailed_meshes"):
 		cfg.set_value("graphics", "detailed_meshes", bool(controls_dict["detailed_meshes"]))
 	if controls_dict.has("shadows"):
-		cfg.set_value("graphics", "shadows", false)
+		cfg.set_value("graphics", "shadows", bool(controls_dict["shadows"]))
 	if controls_dict.has("glow"):
 		cfg.set_value("graphics", "glow", bool(controls_dict["glow"]))
 	if controls_dict.has("vsync"):
@@ -251,7 +251,7 @@ func save_settings(controls_dict: Dictionary = {}) -> void:
 		var raw_fps := int(controls_dict["max_fps"])
 		cfg.set_value("graphics", "max_fps", clampi(raw_fps if raw_fps > 0 else 60, 24, 60))
 	if controls_dict.has("render_scale"):
-		cfg.set_value("graphics", "render_scale", clampf(float(controls_dict["render_scale"]), 0.55, 0.85))
+		cfg.set_value("graphics", "render_scale", clampf(float(controls_dict["render_scale"]), 0.60, 1.0))
 	if controls_dict.has("ink_outlines"):
 		cfg.set_value("graphics", "ink_outlines", bool(controls_dict["ink_outlines"]))
 	if controls_dict.has("language"):
@@ -305,7 +305,7 @@ func load_settings() -> Dictionary:
 	var boot_fps := clampi(raw_boot_fps if raw_boot_fps > 0 else 60, 24, 60)
 	Engine.max_fps = boot_fps
 	if DisplayServer.get_name() != "headless" and get_viewport() != null:
-		var boot_scale := clampf(float(cfg.get_value("graphics", "render_scale", 0.75)) if err == OK else 0.75, 0.55, 0.85)
+		var boot_scale := clampf(float(cfg.get_value("graphics", "render_scale", 1.0)) if err == OK else 1.0, 0.60, 1.0)
 		get_viewport().scaling_3d_scale = boot_scale
 	var loaded_kb: Dictionary = DEFAULT_KEYBINDINGS.duplicate(true)
 	if err == OK and cfg.has_section("keybindings"):

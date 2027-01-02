@@ -35,15 +35,14 @@ AudioManager="*res://scripts/autoload/AudioManager.gd"
 window/size/mode=3
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/vsync/vsync_mode=1
-
-[gui]
-
-theme/custom_font="res://assets/fonts/BarlowCondensed-SemiBold.ttf"
 
 [dotnet]
 
 project/assembly_name="Mad Kitchen"
+
+[gui]
+
+theme/custom_font="res://assets/fonts/BarlowCondensed-SemiBold.ttf"
 
 [input]
 
