@@ -12,6 +12,7 @@ class_name SubconsciousVoiceSystem
 const DIALOGUES_JSON_PATH := "res://data/dialogues.json"
 
 signal cue_finished(cue_id: String)
+signal line_started(cue_id: String, line_idx: int)
 
 var _cues: Dictionary = {}
 var _stream_cache: Dictionary = {}
@@ -218,6 +219,15 @@ func play_cue(cue_id: String, force_one_shot: bool = false) -> void:
 	_play_current_line()
 
 
+func advance_current_line() -> void:
+	if _active_line_idx < 0:
+		return
+	if _player and _player.playing:
+		_player.stop()
+	_active_line_idx += 1
+	_play_current_line()
+
+
 func _play_current_line() -> void:
 	if _active_line_idx < 0 or _active_line_idx >= _active_lines.size():
 		_finish_sequence()
@@ -228,6 +238,7 @@ func _play_current_line() -> void:
 		_identity_unlocked = true
 
 	_apply_line_labels(line)
+	line_started.emit(_active_cue_id, _active_line_idx)
 	if _ui_layer:
 		_ui_layer.visible = true
 

@@ -381,9 +381,12 @@ func _tr(vi: String, en: String) -> String:
 	return vi
 
 
-func _emit_you_comment(vi: String, en: String) -> void:
-	if _alley_intro and is_instance_valid(_alley_intro) and _alley_intro.has_signal("prompt_requested"):
-		_alley_intro.emit_signal("prompt_requested", _tr(vi, en), 5.2)
+func _play_svs_cue(cue_id: String, force: bool = true) -> void:
+	if not is_inside_tree() or get_tree() == null:
+		return
+	var svs := get_tree().get_first_node_in_group("subconscious_voice")
+	if svs and svs.has_method("play_cue"):
+		svs.call("play_cue", cue_id, force)
 
 
 func _set_plan_open(open_now: bool) -> void:
@@ -475,10 +478,7 @@ func _process(delta: float) -> void:
 	# Funny 'You' line when approaching the vent with the Stone Pen!
 	if in_range and held_kind == "stone_pen" and not _pen_comment_played:
 		_pen_comment_played = true
-		_emit_you_comment(
-			"You: \"Mày định đưa bút cho nó thật hả?\"",
-			"You: \"You're really gonna give him a pen?\""
-		)
+		_play_svs_cue("you_give_pen_question", false)
 
 	if _prompt_lbl:
 		_prompt_lbl.visible = in_range
@@ -517,17 +517,11 @@ func _handle_interact(held_kind: String) -> void:
 		if am and am.has_method("play_sfx_2d"):
 			am.play_sfx_2d("ui_click", -2.0, 0.72)
 		_set_plan_open(true)
-		_emit_you_comment(
-			"You: \"Nhìn giống như nó cần một cái gương với cái lon... Khoan, cần gương làm gì?\"",
-			"You: \"Looks like he needs a mirror and a can... Wait, why a mirror?\""
-		)
+		_play_svs_cue("you_monster_plan_mirror_can", true)
 		return
 
 	if held_kind == "broken_mirror":
-		_emit_you_comment(
-			"You: \"Nó đổ kềnh ra rồi. Chắc ông chuột già có mấy cái que đóng khung hộ được.\"",
-			"You: \"It just flops over. Maybe the old rat has some sticks to frame it.\""
-		)
+		_play_svs_cue("you_mirror_flops", true)
 		return
 
 	if held_kind == "framed_mirror" and not _mirror_placed:
@@ -540,10 +534,7 @@ func _handle_interact(held_kind: String) -> void:
 		var am := get_node_or_null("/root/AudioManager")
 		if am and am.has_method("play_sfx_2d"):
 			am.play_sfx_2d("ui_click", -2.0, 1.05)
-		_emit_you_comment(
-			"You: \"Đứng vững rồi! Giờ kiếm cái lon ném lên kệ làm rớt chậu cây xuống xem sao.\"",
-			"You: \"Stands right up! Now toss a can at that upper shelf to knock the flowerpot down.\""
-		)
+		_play_svs_cue("you_mirror_stood_up", true)
 		return
 
 	if held_kind == "throw_can" and _pen_given and _mirror_placed:
@@ -774,9 +765,7 @@ func _step_ending2_cutscene(delta: float) -> void:
 		_spawn_realistic_tentacles()
 		if am and am.has_method("play_sfx_2d"):
 			am.play_sfx_2d("grab_impact", 2.5, 0.85)
-		_set_cutscene_sub("You", "You",
-			"Ối—cái đó CHẮC CHẮN không phải chuột. CHẠY MAU!",
-			"Oh—that's definitely NOT a rat. RUN!")
+		_play_svs_cue("you_tentacle_not_a_rat", true)
 
 	# Phase 2 (0.75..3.25s): Realistic Tentacles slither across alley & SMASH Kitchen Loose Vent!
 	var vent_local := to_local(LOOSE_VENT_WORLD)
@@ -815,9 +804,7 @@ func _step_ending2_cutscene(delta: float) -> void:
 		_rat_jumped_in_cut = true
 		if _old_rat_npc and is_instance_valid(_old_rat_npc) and _old_rat_npc.has_method("enter_heroic_fight_mode"):
 			_old_rat_npc.call("enter_heroic_fight_mode", Vector3(-4.85, 0.0, -15.25))
-		_set_cutscene_sub("Ông Tí Già", "Old Rat",
-			"CHẠY MAU VÀO BẾP ĐI NHÓC!! ĐỂ ĐÓ CHO TA!! HoHoHo—ÁI!!",
-			"HURRY!! GET INTO THE KITCHEN!! I'VE GOT THIS!! HoHo—OW!!")
+		_play_svs_cue("old_rat_hurry_rescue", true)
 		if am and am.has_method("play_sfx_2d"):
 			am.play_sfx_2d("grab_impact", 2.0, 1.15)
 

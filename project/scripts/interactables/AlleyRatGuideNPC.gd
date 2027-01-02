@@ -4,15 +4,15 @@ class_name AlleyRatGuideNPC
 ## AlleyRatGuideNPC — "Ông Tí Già" (Old Alley Rat Mentor in Act 0)
 ## ============================================================================
 ## - Small mouse-sized 8-dir static turnaround billboard (old_alley_rat_8dir.png).
-## - Raggedy camp: crooked straw mat + flimsy tilted cardboard roof propped on
-##   two thin wooden sticks + tiny glowing candle stub.
-## - Cinematic close-up Camera3D lock + official Subtitle Bar dialogue UI!
-## - Energetic "HoHoHo!" double-bounce squash-and-stretch on every spoken line!
-## - Generation-gap yapping ("Back in my day..."), "Follow your passion",
-##   sworn '98 feud with the Basement Monster, and 3 Cartoon Dust-Storm trades:
-##     1) Banana Peel -> "You received: Blueprint!" (Banana Blueprint viewer [B])
-##     2) Pebble -> Crafted "Stone Pen" ("My enemy used to write with a pen...")
-##     3) Broken Mirror -> Crafted "Framed Standing Mirror" (twig tripod stand!)
+## - Raggedy camp: crooked straw mat + flimsy tilted scrap roof propped on two
+##   thin wooden sticks + tiny glowing candle stub.
+## - Uses the game's unified SubconsciousVoiceSystem + res://data/dialogues.json
+##   (ZERO hardcoded subtitle boxes!), with close-up zoom-in Camera3D lock!
+## - Energetic "HoHoHo!" double-bounce triggered automatically on every new line!
+## - Full cartoon dust-cloud spam on EVERY item trade:
+##     1) Banana Peel -> "You received: Yellowprint!" (flat banana-peel schematic [B])
+##     2) Pebble -> Crafted "Stone Pen"
+##     3) Broken Mirror -> Crafted "Framed Standing Mirror"
 ## ============================================================================
 
 const OLD_RAT_8DIR_PATH := "res://assets/sprites/old_alley_rat_8dir.png"
@@ -32,12 +32,8 @@ var _warm_light: OmniLight3D = null
 var _prompt_lbl: Label3D = null
 var _dialogue_cam: Camera3D = null
 
-# Dialogue UI (Subtitle Bar matching game narrator style + Blueprint Viewer + Toast)
+# Minimal UI layer ONLY for Yellowprint viewer & receive toast (subtitles use SubconsciousVoiceSystem!)
 var _ui_layer: CanvasLayer = null
-var _sub_panel: PanelContainer = null
-var _speaker_lbl: Label = null
-var _sub_text_lbl: Label = null
-var _sub_hint_lbl: Label = null
 var _receive_banner: PanelContainer = null
 var _receive_lbl: Label = null
 var _blueprint_overlay: Control = null
@@ -45,15 +41,16 @@ var _blueprint_tex_rect: TextureRect = null
 var _blueprint_open: bool = false
 var _has_blueprint: bool = false
 
-# Dialogue & animation state
+# Dialogue, close-up zoom & bounce state
 var _anim_time: float = 0.0
 var _bounce_t: float = 0.0
 var _in_dialogue: bool = false
-var _dialogue_queue: Array[Dictionary] = []
-var _dialogue_idx: int = 0
+var _active_cue_id: String = ""
+var _cam_zoom_t: float = 0.0
 var _yap_cursor: int = 0
 var _is_8dir_sheet: bool = false
 var _greeted_by_you: bool = false
+var _svs_connected: bool = false
 
 # Cartoon Dust Storm crafting state
 var _dust_active: bool = false
@@ -62,10 +59,9 @@ var _dust_puffs: Array[MeshInstance3D] = []
 var _pending_craft_kind: String = ""
 var _spawned_crafted_items: Array[Node] = []
 
-# Heroic Ending 2 fight state (leaps in to fight tentacles!)
+# Heroic Ending 2 fight state
 var _heroic_fighting: bool = false
 var _home_pos: Vector3 = Vector3.ZERO
-var _fight_dust_timer: float = 0.0
 
 
 func bind_context(mouse: MouseController, alley_intro: Node) -> void:
@@ -81,6 +77,19 @@ func _ready() -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.has_signal("run_reset") and not gm.run_reset.is_connected(_on_run_reset):
 		gm.run_reset.connect(_on_run_reset)
+
+
+func _get_svs() -> Node:
+	if not is_inside_tree() or get_tree() == null:
+		return null
+	var svs := get_tree().get_first_node_in_group("subconscious_voice")
+	if svs != null and not _svs_connected:
+		_svs_connected = true
+		if svs.has_signal("line_started") and not svs.is_connected("line_started", _on_svs_line_started):
+			svs.connect("line_started", _on_svs_line_started)
+		if svs.has_signal("cue_finished") and not svs.is_connected("cue_finished", _on_svs_cue_finished):
+			svs.connect("cue_finished", _on_svs_cue_finished)
+	return svs
 
 
 func _on_run_reset() -> void:
@@ -134,7 +143,7 @@ func _build_ragged_camp_and_sprite() -> void:
 	mat_flame.emission = Color(1.0, 0.72, 0.20)
 	mat_flame.emission_energy_multiplier = 3.2
 
-	# 1. Ragged crooked woven straw mat ("cái chiếu rách") lying flat on alley floor
+	# 1. Ragged crooked woven straw mat ("cái chiếu rách")
 	var mat_mesh := MeshInstance3D.new()
 	var mb := BoxMesh.new()
 	mb.size = Vector3(0.84, 0.016, 0.62)
@@ -144,7 +153,6 @@ func _build_ragged_camp_and_sprite() -> void:
 	mat_mesh.material_override = mat_straw
 	add_child(mat_mesh)
 
-	# Torn frayed patches & edge strips on the mat
 	for fi in 3:
 		var fray := MeshInstance3D.new()
 		var fb := BoxMesh.new()
@@ -155,7 +163,7 @@ func _build_ragged_camp_and_sprite() -> void:
 		fray.material_override = mat_straw_fray
 		add_child(fray)
 
-	# 2. Flimsy crooked lean-to scrap roof ("cái mái dỏm") tilted awkwardly + patched scrap
+	# 2. Flimsy crooked scrap roof ("cái mái dỏm") propped on two thin wooden sticks
 	var roof := MeshInstance3D.new()
 	var rb := BoxMesh.new()
 	rb.size = Vector3(0.96, 0.026, 0.72)
@@ -174,7 +182,6 @@ func _build_ragged_camp_and_sprite() -> void:
 	patch.material_override = mat_patch
 	add_child(patch)
 
-	# 3. Two thin crooked wooden sticks ("chống gậy bằng cái que") propping up the flimsy roof!
 	var stick_specs := [
 		{ "pos": Vector3(-0.38, 0.31, -0.22), "rot": Vector3(8.0, 0.0, -9.0), "h": 0.66 },
 		{ "pos": Vector3(0.38, 0.27, -0.20), "rot": Vector3(6.0, 0.0, 11.0), "h": 0.58 },
@@ -192,7 +199,7 @@ func _build_ragged_camp_and_sprite() -> void:
 		stick.material_override = mat_stick
 		add_child(stick)
 
-	# 4. Tiny melted candle stub on the corner of the mat
+	# 3. Tiny melted candle stub
 	var candle := MeshInstance3D.new()
 	var cc := CylinderMesh.new()
 	cc.top_radius = 0.026
@@ -220,7 +227,7 @@ func _build_ragged_camp_and_sprite() -> void:
 	_warm_light.shadow_enabled = false
 	add_child(_warm_light)
 
-	# 5. Small Mouse-Sized 8-Direction Static Billboard Sprite!
+	# 4. Small Mouse-Sized 8-Direction Static Billboard Sprite!
 	_sprite = Sprite3D.new()
 	_sprite.name = "OldRatSprite"
 	_sprite.position = Vector3(0.0, 0.018, 0.0)
@@ -257,7 +264,6 @@ func _build_ragged_camp_and_sprite() -> void:
 	_sprite.material_override = mat
 	add_child(_sprite)
 
-	# Compact interaction prompt (NO "!" icon above head!)
 	_prompt_lbl = Label3D.new()
 	_prompt_lbl.font_size = 32
 	_prompt_lbl.pixel_size = 0.0032
@@ -275,60 +281,18 @@ func _build_dialogue_camera() -> void:
 	_dialogue_cam = Camera3D.new()
 	_dialogue_cam.name = "OldRatDialogueCam"
 	_dialogue_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_dialogue_cam.fov = 48.0
+	_dialogue_cam.fov = 34.0
 	_dialogue_cam.current = false
 	add_child(_dialogue_cam)
 
 
 func _build_ui() -> void:
 	_ui_layer = CanvasLayer.new()
-	_ui_layer.name = "OldRatDialogueLayer"
+	_ui_layer.name = "OldRatItemLayer"
 	_ui_layer.layer = 14
 	add_child(_ui_layer)
 
-	# 1. Official Bottom-Center Narrator Subtitle Bar
-	_sub_panel = PanelContainer.new()
-	_sub_panel.anchor_left = 0.14
-	_sub_panel.anchor_right = 0.86
-	_sub_panel.anchor_top = 1.0
-	_sub_panel.anchor_bottom = 1.0
-	_sub_panel.offset_top = -152.0
-	_sub_panel.offset_bottom = -26.0
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.04, 0.035, 0.035, 0.88)
-	sb.border_color = Color(0.86, 0.68, 0.30, 0.85)
-	sb.border_width_top = 2
-	sb.set_corner_radius_all(6)
-	sb.content_margin_left = 24.0
-	sb.content_margin_right = 24.0
-	sb.content_margin_top = 14.0
-	sb.content_margin_bottom = 12.0
-	_sub_panel.add_theme_stylebox_override("panel", sb)
-	_sub_panel.visible = false
-	_ui_layer.add_child(_sub_panel)
-
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 6)
-	_sub_panel.add_child(vb)
-
-	_speaker_lbl = Label.new()
-	_speaker_lbl.add_theme_font_size_override("font_size", 18)
-	_speaker_lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.36, 1.0))
-	vb.add_child(_speaker_lbl)
-
-	_sub_text_lbl = Label.new()
-	_sub_text_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_sub_text_lbl.add_theme_font_size_override("font_size", 21)
-	_sub_text_lbl.add_theme_color_override("font_color", Color(0.97, 0.95, 0.90, 1.0))
-	vb.add_child(_sub_text_lbl)
-
-	_sub_hint_lbl = Label.new()
-	_sub_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_sub_hint_lbl.add_theme_font_size_override("font_size", 14)
-	_sub_hint_lbl.add_theme_color_override("font_color", Color(0.78, 0.76, 0.70, 0.80))
-	vb.add_child(_sub_hint_lbl)
-
-	# 2. "You received: Blueprint!" Toast Banner
+	# 1. "You received: Yellowprint!" Toast Banner
 	_receive_banner = PanelContainer.new()
 	_receive_banner.anchor_left = 0.28
 	_receive_banner.anchor_right = 0.72
@@ -355,7 +319,7 @@ func _build_ui() -> void:
 	_receive_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56, 1.0))
 	_receive_banner.add_child(_receive_lbl)
 
-	# 3. Banana Blueprint Fullscreen Viewer Overlay (press [B] anytime after receiving!)
+	# 2. Full-Bleed Banana Yellowprint Viewer (press [B] anytime after receiving!)
 	_blueprint_overlay = Control.new()
 	_blueprint_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_blueprint_overlay.visible = false
@@ -386,7 +350,7 @@ func _build_ui() -> void:
 	bp_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bp_hint.add_theme_font_size_override("font_size", 18)
 	bp_hint.add_theme_color_override("font_color", Color(1.0, 0.94, 0.76, 0.92))
-	bp_hint.text = "[B / Esc / E] Đóng Bản Vẽ Vỏ Chuối"
+	bp_hint.text = "[B / Esc / E] Đóng Yellowprint Vỏ Chuối"
 	_blueprint_overlay.add_child(bp_hint)
 
 
@@ -395,6 +359,26 @@ func _tr(vi: String, en: String) -> String:
 	if am and am.has_method("tr_pair"):
 		return str(am.call("tr_pair", vi, en))
 	return vi
+
+
+func _on_svs_line_started(cue_id: String, _line_idx: int) -> void:
+	if not _in_dialogue or cue_id != _active_cue_id:
+		return
+	# Energetic "HoHoHo!" double-bounce on every spoken line!
+	_bounce_t = 0.55
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_2d"):
+		am.play_sfx_2d("ui_click", -2.5, randf_range(0.76, 0.94))
+
+
+func _on_svs_cue_finished(cue_id: String) -> void:
+	if not _in_dialogue or cue_id != _active_cue_id:
+		return
+	_active_cue_id = ""
+	if not _pending_craft_kind.is_empty():
+		_begin_cartoon_dust_craft(_pending_craft_kind)
+	else:
+		_close_dialogue(false)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -415,17 +399,24 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			var kc := (event as InputEventKey).physical_keycode
 			if kc == KEY_ESCAPE:
+				var svs := _get_svs()
+				if svs and svs.has_method("stop_current"):
+					svs.call("stop_current")
+				_pending_craft_kind = ""
 				_close_dialogue(false)
 			elif kc in [KEY_E, KEY_SPACE, KEY_ENTER]:
-				_advance_dialogue()
+				var svs := _get_svs()
+				if svs and svs.has_method("advance_current_line"):
+					svs.call("advance_current_line")
 		elif event is InputEventMouseButton and event.pressed:
 			var vp := get_viewport()
 			if vp: vp.set_input_as_handled()
 			if not _dust_active:
-				_advance_dialogue()
+				var svs := _get_svs()
+				if svs and svs.has_method("advance_current_line"):
+					svs.call("advance_current_line")
 		return
 
-	# Allow reopening Banana Blueprint anytime in Act 0 with [B]
 	if _has_blueprint and event is InputEventKey and event.pressed and not event.echo:
 		if (event as InputEventKey).physical_keycode == KEY_B:
 			if _mouse and is_instance_valid(_mouse) and _mouse.visible and _mouse.global_position.z <= -11.5:
@@ -439,17 +430,22 @@ func _process(delta: float) -> void:
 	if _bounce_t > 0.0:
 		_bounce_t = maxf(_bounce_t - delta, 0.0)
 
-	# Cozy candle flicker
 	if _warm_light:
 		_warm_light.light_energy = 1.18 + sin(_anim_time * 9.5) * 0.12 + cos(_anim_time * 16.0) * 0.06
 
-	# Cartoon Dust Storm crafting animation!
+	# Smooth close-up zoom-in on Ông Tí Già while talking!
+	if _in_dialogue and _dialogue_cam:
+		_cam_zoom_t = minf(_cam_zoom_t + delta * 3.2, 1.0)
+		var ez := 1.0 - pow(1.0 - _cam_zoom_t, 3.0)
+		_dialogue_cam.fov = lerpf(50.0, 33.0, ez)
+		var cam_offset := Vector3(lerpf(-0.55, -0.34, ez), lerpf(0.36, 0.25, ez), lerpf(-0.88, -0.58, ez))
+		_dialogue_cam.global_position = global_position + cam_offset
+		_dialogue_cam.look_at(global_position + Vector3(0.0, 0.21, 0.0), Vector3.UP)
+
 	if _dust_active:
 		_step_dust_storm(delta)
 
-	# Heroic Ending 2 fight loop!
 	if _heroic_fighting:
-		_fight_dust_timer += delta
 		if _sprite:
 			var hop := absf(sin(_anim_time * 18.0)) * 0.24
 			_sprite.position.y = 0.018 + hop
@@ -460,7 +456,6 @@ func _process(delta: float) -> void:
 		_step_fight_dust(delta)
 		return
 
-	# 8-dir static turnaround + energetic double-bounce when speaking!
 	if _sprite:
 		var sx := 1.0
 		var sy := 1.0
@@ -490,8 +485,7 @@ func _process(delta: float) -> void:
 	if _prompt_lbl:
 		_prompt_lbl.visible = in_range
 		if in_range:
-			var held := _get_held_trade_kind()
-			match held:
+			match _get_held_trade_kind():
 				"banana_peel":
 					_prompt_lbl.text = _tr("[E] Đưa Vỏ Chuối cho Ông Tí Già", "[E] Give Banana Peel to Old Rat")
 				"pebble":
@@ -501,13 +495,11 @@ func _process(delta: float) -> void:
 				_:
 					_prompt_lbl.text = _tr("[E] Nói chuyện — Ông Tí Già", "[E] Talk — Old Rat")
 
-	# Funny first-time 'You' reaction upon seeing Ông Tí Già's stick-roof camp
 	if in_range and not _greeted_by_you:
 		_greeted_by_you = true
-		_emit_you_comment(
-			"You: \"Một ông chuột già sống dưới cái mái chống que? Bất động sản hạng sang đây rồi.\"",
-			"You: \"An old rat living under a crooked stick? Peak real estate.\""
-		)
+		var svs := _get_svs()
+		if svs and svs.has_method("play_cue"):
+			svs.call("play_cue", "you_old_rat_camp", false)
 
 	if in_range and Input.is_action_just_pressed("interact"):
 		_start_interaction()
@@ -528,115 +520,55 @@ func _get_held_trade_kind() -> String:
 
 func _start_interaction() -> void:
 	var trade_kind := _get_held_trade_kind()
-	_dialogue_queue.clear()
-
+	var cue_id := ""
 	if trade_kind == "banana_peel":
 		_pending_craft_kind = "banana_peel"
-		_dialogue_queue.append({
-			"speaker_vi": "Ông Tí Già", "speaker_en": "Old Rat",
-			"vi": "HoHoHo!! Một chiếc vỏ chuối?! Cái này giúp ta chế ra thứ hay ho lắm đây! HoHoHo!",
-			"en": "HoHoHo!! A banana peel?! This could help me build something! HoHoHo!",
-			"trigger_dust": true
-		})
+		cue_id = "old_rat_banana_intro"
 	elif trade_kind == "pebble":
 		_pending_craft_kind = "pebble"
-		_dialogue_queue.append({
-			"speaker_vi": "Ông Tí Già", "speaker_en": "Old Rat",
-			"vi": "HoHoHo! Cục đá đẹp đấy nhóc! Đưa đây ta mài cho một món đồ nghề xịn...",
-			"en": "HoHoHo! Nice sturdy rock, kid! Hand it over — let me carve you something...",
-			"trigger_dust": true
-		})
+		cue_id = "old_rat_pebble_intro"
 	elif trade_kind == "broken_mirror":
 		_pending_craft_kind = "broken_mirror"
-		_dialogue_queue.append({
-			"speaker_vi": "Ông Tí Già", "speaker_en": "Old Rat",
-			"vi": "HoHoHo! Gương vỡ mà không đứng được à? Để ta lấy mấy cái que đóng khung cho! HoHoHo!",
-			"en": "HoHoHo! A cracked mirror that won't stand up? Give me a few sticks! HoHoHo!",
-			"trigger_dust": true
-		})
+		cue_id = "old_rat_mirror_intro"
 	else:
 		_pending_craft_kind = ""
-		_fill_yap_dialogue_queue()
+		var yaps := ["old_rat_yap_1", "old_rat_yap_2", "old_rat_yap_3"]
+		cue_id = yaps[_yap_cursor % yaps.size()]
+		_yap_cursor += 1
 
 	_open_dialogue_lock()
-	_dialogue_idx = 0
-	_show_current_line()
+	_play_rat_cue(cue_id)
 
 
-func _fill_yap_dialogue_queue() -> void:
-	var pool: Array[Array] = [
-		[
-			{
-				"speaker_vi": "Ông Tí Già", "speaker_en": "Old Rat",
-				"vi": "HoHoHo! Follow your passion đi nhóc! Kể cả đam mê của cháu là đi chôm phô mai lúc 2 giờ sáng!",
-				"en": "HoHoHo! Follow your passion, young one! Even if your passion is stealing cheese at 2 AM!"
-			},
-			{
-				"speaker_vi": "Ông Tí Già", "speaker_en": "Old Rat",
-				"vi": "Hồi xưa thời ta, tụi ta phải đi bộ leo dốc mười cây số giữa bão tuyết—CẢ ĐI LẪN VỀ—chỉ để ngửi ké mẩu vụn bánh mì khô! Chuột trẻ bây giờ có mỗi cái ống thông gió mà cũng kêu ca... HoHoHo!",
-				"en": "Back in my day, we used to walk ten miles uphill in a blizzard—BOTH WAYS—just to sniff a dry breadcrumb! Kids these days complain about one little vent... HoHoHo!"
-			},
-			{
-				"speaker_vi": "Ông Tí Già", "speaker_en": "Old Rat",
-				"vi": "Mang cho ta thứ gì hay ho để đổi lấy Trí Tuệ nhé! Vỏ chuối, cục đá, gì cũng được... HoHoHo!",
-				"en": "Bring me something useful for wisdom! A banana peel, a nice rock, anything shiny... HoHoHo!"
-			}
-		],
-		[
-			{
-				"speaker_vi": "Ông Tí Già", "speaker_en": "Old Rat",
-				"vi": "Thấy cái cống nhỏ cạnh thùng gỗ đằng kia không? Ta với cái thứ hai con mắt trắng dưới đó không đội trời chung từ năm 98!",
-				"en": "See that little basement grate by the barrel? Me and that two-eyed freak down there are sworn enemies since '98!"
-			},
-			{
-				"speaker_vi": "Ông Tí Già", "speaker_en": "Old Rat",
-				"vi": "Nó từng ngoạm mất cái nón đẹp nhất của ta! Đừng có dại mà thò mũi tương tác vào đó nhé... HoHoHo!",
-				"en": "It stole my finest hat! Don't you dare poke your nose in there... HoHoHo!"
-			}
-		],
-		[
-			{
-				"speaker_vi": "Ông Tí Già", "speaker_en": "Old Rat",
-				"vi": "Hồi xưa thời ta làm gì có 'bản vẽ' với 'lén lút'! Tụi ta lấy răng sữa gặm xuyên tường bê tông rồi còn quay lại cảm ơn ông đầu bếp cơ! HoHoHo!",
-				"en": "Back in my day, we didn't have fancy 'blueprints' or 'stealth'! We chewed straight through solid concrete with our baby teeth and thanked the chef afterward! HoHoHo!"
-			},
-			{
-				"speaker_vi": "Ông Tí Già", "speaker_en": "Old Rat",
-				"vi": "Hồi xưa thời ta, một cái que chống với mảnh chiếu rách đã là biệt thự hạng sang rồi! Mang cho ta thứ gì đi để ta truyền Trí Tuệ cho! HoHoHo!",
-				"en": "Back in my day, a crooked stick and a torn straw mat was a luxury penthouse! Bring me something for wisdom! HoHoHo!"
-			}
-		],
-	]
-	var chosen: Array = pool[_yap_cursor % pool.size()]
-	_yap_cursor += 1
-	for item in chosen:
-		_dialogue_queue.append(item)
+func _play_rat_cue(cue_id: String) -> void:
+	_active_cue_id = cue_id
+	var svs := _get_svs()
+	if svs and svs.has_method("play_cue"):
+		svs.call("play_cue", cue_id, true)
+	else:
+		_close_dialogue(false)
 
 
 func _open_dialogue_lock() -> void:
 	_in_dialogue = true
+	_cam_zoom_t = 0.0
 	if _prompt_lbl:
 		_prompt_lbl.visible = false
 	if _mouse and is_instance_valid(_mouse):
 		_mouse.set_physics_process(false)
 		_mouse.velocity = Vector3.ZERO
-	# Frame Ông Tí Già cleanly in 3/4 close-up!
 	if _dialogue_cam:
-		var cam_world := global_position + Vector3(-0.78, 0.42, -1.08)
-		var look_world := global_position + Vector3(0.0, 0.24, 0.0)
-		_dialogue_cam.global_position = cam_world
-		_dialogue_cam.look_at(look_world, Vector3.UP)
+		_dialogue_cam.fov = 50.0
+		_dialogue_cam.global_position = global_position + Vector3(-0.55, 0.36, -0.88)
+		_dialogue_cam.look_at(global_position + Vector3(0.0, 0.21, 0.0), Vector3.UP)
 		_dialogue_cam.current = true
-	if _sub_panel:
-		_sub_panel.visible = true
 
 
 func _close_dialogue(silent: bool) -> void:
 	if not _in_dialogue and not silent:
 		return
 	_in_dialogue = false
-	if _sub_panel:
-		_sub_panel.visible = false
+	_active_cue_id = ""
 	if _dialogue_cam:
 		_dialogue_cam.current = false
 	if _mouse and is_instance_valid(_mouse):
@@ -645,47 +577,13 @@ func _close_dialogue(silent: bool) -> void:
 			_mouse.camera_rig.camera.current = true
 
 
-func _show_current_line() -> void:
-	if _dialogue_idx >= _dialogue_queue.size():
-		_close_dialogue(false)
-		return
-	var line: Dictionary = _dialogue_queue[_dialogue_idx]
-	_bounce_t = 0.55
-	var am := get_node_or_null("/root/AudioManager")
-	if am and am.has_method("play_sfx_2d"):
-		am.play_sfx_2d("ui_click", -2.5, randf_range(0.76, 0.94))
-
-	if _speaker_lbl:
-		_speaker_lbl.text = _tr(str(line.get("speaker_vi", "Ông Tí Già")), str(line.get("speaker_en", "Old Rat")))
-	if _sub_text_lbl:
-		_sub_text_lbl.text = _tr(str(line.get("vi", "")), str(line.get("en", "")))
-	if _sub_hint_lbl:
-		_sub_hint_lbl.text = _tr("[E / Space] Tiếp tục  •  [Esc] Đóng", "[E / Space] Continue  •  [Esc] Close")
-
-
-func _advance_dialogue() -> void:
-	if _dialogue_idx < _dialogue_queue.size():
-		var cur: Dictionary = _dialogue_queue[_dialogue_idx]
-		if bool(cur.get("trigger_dust", false)) and not _pending_craft_kind.is_empty():
-			_begin_cartoon_dust_craft(_pending_craft_kind)
-			return
-	_dialogue_idx += 1
-	if _dialogue_idx >= _dialogue_queue.size():
-		_close_dialogue(false)
-	else:
-		_show_current_line()
-
-
 func _begin_cartoon_dust_craft(kind: String) -> void:
-	# Consume the held item and spam a HUGE cartoon dust cloud covering Ông Tí Già completely!
 	var held: Node = CarryableItem._currently_carried
 	if held != null and is_instance_valid(held) and held.has_method("consume_item"):
 		held.call("consume_item")
 
 	_dust_active = true
 	_dust_timer = 1.65
-	if _sub_panel:
-		_sub_panel.visible = false
 	_spawn_cartoon_dust_storm()
 
 	var am := get_node_or_null("/root/AudioManager")
@@ -700,7 +598,6 @@ func _spawn_cartoon_dust_storm() -> void:
 	mat_dust.roughness = 1.0
 	mat_dust.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
-	# 18 overlapping cartoon dust puffs completely engulfing Ông Tí Già!
 	for i in 18:
 		var puff := MeshInstance3D.new()
 		var sp := SphereMesh.new()
@@ -732,8 +629,9 @@ func _step_dust_storm(delta: float) -> void:
 	if _dust_timer <= 0.0:
 		_dust_active = false
 		_clear_dust_puffs()
-		_complete_craft(_pending_craft_kind)
+		var done_kind := _pending_craft_kind
 		_pending_craft_kind = ""
+		_complete_craft(done_kind)
 
 
 func _clear_dust_puffs() -> void:
@@ -744,44 +642,23 @@ func _clear_dust_puffs() -> void:
 
 
 func _complete_craft(kind: String) -> void:
+	var svs := _get_svs()
 	match kind:
 		"banana_peel":
 			_has_blueprint = true
 			_close_dialogue(false)
-			_show_receive_toast(_tr("Bạn nhận được: Bản Vẽ Vỏ Chuối! (Bấm [B] xem lại)", "You received: Blueprint! (Press [B] to view)"))
+			_show_receive_toast(_tr("Bạn nhận được: Yellowprint! (Bấm [B] xem lại)", "You received: Yellowprint! (Press [B] to view)"))
 			_set_blueprint_open(true)
-			_emit_you_comment(
-				"You: \"Ổng vừa... vẽ bản thiết kế kỹ thuật lên vỏ chuối thật luôn hả?\"",
-				"You: \"Did he just... draw an engineering blueprint on a banana peel?\""
-			)
+			if svs and svs.has_method("play_cue"):
+				svs.call("play_cue", "you_banana_yellowprint", true)
 		"pebble":
 			_spawn_crafted_item_in_front("stone_pen")
-			_dialogue_queue = [
-				{
-					"speaker_vi": "Ông Tí Già", "speaker_en": "Old Rat",
-					"vi": "HoHoHo! Xong rồi — một Cây Bút Đá sắc nét! Kẻ thù cũ của ta hồi xưa hay dùng bút viết lắm... đừng mang nó tới gần cái cống đó nhé! HoHoHo!",
-					"en": "HoHoHo! Done — a sharp Stone Pen! My enemy used to write with a pen... don't bring it anywhere near that basement grate! HoHoHo!"
-				}
-			]
-			_dialogue_idx = 0
-			if _sub_panel:
-				_sub_panel.visible = true
-			_show_current_line()
 			_show_receive_toast(_tr("Bạn nhận được: Cây Bút Đá!", "You received: Stone Pen!"))
+			_play_rat_cue("old_rat_pebble_done")
 		"broken_mirror":
 			_spawn_crafted_item_in_front("framed_mirror")
-			_dialogue_queue = [
-				{
-					"speaker_vi": "Ông Tí Già", "speaker_en": "Old Rat",
-					"vi": "HoHoHo! Vài cái que là xong ngay — giờ cái gương đứng vững rồi đó! Follow your passion đi nhóc! HoHoHo!",
-					"en": "HoHoHo! A few sticks and—voilà! Now the mirror stands up straight! Follow your passion, kid! HoHoHo!"
-				}
-			]
-			_dialogue_idx = 0
-			if _sub_panel:
-				_sub_panel.visible = true
-			_show_current_line()
 			_show_receive_toast(_tr("Bạn nhận được: Gương Khung Que!", "You received: Framed Standing Mirror!"))
+			_play_rat_cue("old_rat_mirror_done")
 
 
 func _spawn_crafted_item_in_front(item_kind: String) -> void:
@@ -817,18 +694,12 @@ func _set_blueprint_open(open_now: bool) -> void:
 		_blueprint_overlay.visible = open_now
 		var hint := _blueprint_overlay.get_node_or_null("BlueprintCloseHint") as Label
 		if hint:
-			hint.text = _tr("[B / Esc / E] Đóng Bản Vẽ Vỏ Chuối", "[B / Esc / E] Close Banana Blueprint")
+			hint.text = _tr("[B / Esc / E] Đóng Yellowprint Vỏ Chuối", "[B / Esc / E] Close Banana Yellowprint")
 	if _mouse and is_instance_valid(_mouse) and not _in_dialogue:
 		_mouse.set_physics_process(not open_now)
 
 
-func _emit_you_comment(vi: String, en: String) -> void:
-	if _alley_intro and is_instance_valid(_alley_intro) and _alley_intro.has_signal("prompt_requested"):
-		_alley_intro.emit_signal("prompt_requested", _tr(vi, en), 4.6)
-
-
 func enter_heroic_fight_mode(fight_world_pos: Vector3) -> void:
-	## Called by BasementCreatureVent during Ending 2 Cutscene!
 	_close_dialogue(true)
 	_set_blueprint_open(false)
 	_heroic_fighting = true
@@ -836,7 +707,7 @@ func enter_heroic_fight_mode(fight_world_pos: Vector3) -> void:
 	_spawn_cartoon_dust_storm()
 
 
-func _step_fight_dust(delta: float) -> void:
+func _step_fight_dust(_delta: float) -> void:
 	for i in _dust_puffs.size():
 		var p := _dust_puffs[i]
 		if not is_instance_valid(p):
