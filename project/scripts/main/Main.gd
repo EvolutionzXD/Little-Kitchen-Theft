@@ -19,6 +19,7 @@ const ACT_SAVE_PATH := "user://act_save.cfg"
 const ACT0_INTRO_SCRIPT := preload("res://scripts/main/Act0IntroSequence.gd")
 const OLD_RAT_NPC_SCRIPT := preload("res://scripts/interactables/AlleyRatGuideNPC.gd")
 const BASEMENT_VENT_SCRIPT := preload("res://scripts/interactables/BasementCreatureVent.gd")
+const ALLEY_QUEST_ITEM_SCRIPT := preload("res://scripts/interactables/AlleyQuestItem.gd")
 
 @onready var mouse_player: MouseController = $MousePlayer
 @onready var chef_ai: ChefController = $ChefAI
@@ -50,8 +51,6 @@ var _act2_saved_stats: Dictionary = {}
 var _act0_intro: Node = null
 var _old_rat_npc: Node3D = null
 var _basement_vent: Node3D = null
-var _act0_obj_layer: CanvasLayer = null
-var _act0_obj_label: Label = null
 
 
 func _ready() -> void:
@@ -483,7 +482,6 @@ func _sync_act_audio() -> void:
 		_alley_intro.call("_set_alley_crickets_active", in_act0_alley)
 	if am and am.has_method("set_adaptive_bgm_enabled"):
 		am.set_adaptive_bgm_enabled(in_act1_indoor)
-	_update_act0_objective_hud(in_act0_alley)
 
 
 func _launch_temple_run_chase(victory_ending_id: String, stats: Dictionary) -> void:
@@ -1145,85 +1143,28 @@ func _setup_alley_intro() -> void:
 	if _old_rat_npc.has_method("bind_context"):
 		_old_rat_npc.call("bind_context", mouse_player, _alley_intro)
 
+	# Compact Neighbor's Basement Creature Vent placed beside the Barrel (X = -7.35, Z = -16.82) right under the Flowerpot!
 	_basement_vent = BASEMENT_VENT_SCRIPT.new()
 	_basement_vent.name = "NeighborBasementCreatureVent"
-	_basement_vent.position = Vector3(2.85, 0.0, -16.82)
+	_basement_vent.position = Vector3(-7.35, 0.0, -16.82)
 	alley_parent.add_child(_basement_vent)
 	if _basement_vent.has_method("bind_context"):
-		_basement_vent.call("bind_context", mouse_player, _act0_intro)
+		_basement_vent.call("bind_context", mouse_player, _act0_intro, _alley_intro, _old_rat_npc)
 
-	_build_act0_objective_hud()
-
-
-func _build_act0_objective_hud() -> void:
-	if _act0_obj_layer != null:
-		return
-	_act0_obj_layer = CanvasLayer.new()
-	_act0_obj_layer.name = "Act0ObjectiveHUD"
-	_act0_obj_layer.layer = 6
-	_act0_obj_layer.visible = false
-	add_child(_act0_obj_layer)
-
-	var panel := PanelContainer.new()
-	panel.anchor_left = 0.0
-	panel.anchor_right = 0.0
-	panel.anchor_top = 0.0
-	panel.anchor_bottom = 0.0
-	panel.offset_left = 20.0
-	panel.offset_top = 18.0
-	panel.offset_right = 560.0
-	panel.offset_bottom = 60.0
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.05, 0.05, 0.78)
-	sb.border_color = Color(0.86, 0.68, 0.28, 0.85)
-	sb.border_width_left = 4
-	sb.corner_radius_top_left = 4
-	sb.corner_radius_bottom_left = 4
-	sb.corner_radius_top_right = 4
-	sb.corner_radius_bottom_right = 4
-	sb.content_margin_left = 14.0
-	sb.content_margin_right = 14.0
-	sb.content_margin_top = 8.0
-	sb.content_margin_bottom = 8.0
-	panel.add_theme_stylebox_override("panel", sb)
-	_act0_obj_layer.add_child(panel)
-
-	_act0_obj_label = Label.new()
-	_act0_obj_label.add_theme_font_size_override("font_size", 18)
-	_act0_obj_label.add_theme_color_override("font_color", Color(0.98, 0.93, 0.78, 1.0))
-	panel.add_child(_act0_obj_label)
-
-
-func _update_act0_objective_hud(show_alley: bool) -> void:
-	if _act0_obj_layer == null or _act0_obj_label == null:
-		return
-	var gm := get_node_or_null("/root/GameManager")
-	var is_dead := gm != null and gm.get("current_state") != null and int(gm.get("current_state")) == 3
-	var should_show := show_alley and not is_dead and DisplayServer.get_name() != "headless"
-	_act0_obj_layer.visible = should_show
-	if not should_show:
-		return
-	var am := get_node_or_null("/root/AudioManager")
-	var talked := _old_rat_npc != null and is_instance_valid(_old_rat_npc) and bool(_old_rat_npc.get("_has_talked"))
-	var cur_phase: int = int(_alley_intro.get("phase")) if (_alley_intro and is_instance_valid(_alley_intro)) else 0
-	var cur_weight: int = mini(5, int(roundf(float(_alley_intro.get("_stored_weight"))))) if (_alley_intro and is_instance_valid(_alley_intro)) else 0
-
-	var vi := ""
-	var en := ""
-	if cur_phase >= 3:
-		vi = "Mục tiêu: Chui qua cửa thông gió vào nhà bếp MAD KITCHEN!"
-		en = "Objective: Crawl through the broken vent into MAD KITCHEN!"
-	elif not talked and cur_weight == 0:
-		vi = "Mục tiêu: Nói chuyện với Ông Tí Già trong hẻm [E]"
-		en = "Objective: Talk to Old Rat Barnaby in the alley [E]"
-	elif cur_weight < 5:
-		vi = "Mục tiêu: Né ô thông gió tầng hầm & bỏ sỏi vào Lon Sơn (%d/5)" % cur_weight
-		en = "Objective: Avoid the basement vent & fill Paint Can with pebbles (%d/5)" % cur_weight
-	else:
-		vi = "Mục tiêu: Leo lên kệ & đẩy [E] Lon Sơn phá cửa thông gió!"
-		en = "Objective: Climb up & push [E] the Paint Can to smash the vent!"
-
-	_act0_obj_label.text = str(am.call("tr_pair", vi, en)) if (am and am.has_method("tr_pair")) else vi
+	# Spawn Act 0 Quest Props in Outdoor_TrashAlley (Banana Peel, Cracked Mirror by trash bags, Throw Can!)
+	var quest_props := [
+		{ "kind": "banana_peel",   "pos": Vector3(11.4, 0.045, -14.15) },
+		{ "kind": "broken_mirror", "pos": Vector3(10.1, 0.040, -15.85) },
+		{ "kind": "throw_can",     "pos": Vector3(-4.2, 0.080, -15.25) },
+	]
+	for qp in quest_props:
+		var qitem: Node3D = ALLEY_QUEST_ITEM_SCRIPT.new()
+		qitem.set("item_kind", str(qp["kind"]))
+		qitem.name = "AlleyQuest_%s" % str(qp["kind"])
+		qitem.position = qp["pos"] as Vector3
+		alley_parent.add_child(qitem)
+		if qitem.has_method("bind_mouse"):
+			qitem.call("bind_mouse", mouse_player)
 
 
 func _setup_alley_pebbles() -> void:

@@ -198,6 +198,10 @@ func _ready() -> void:
 
 
 func _on_game_run_reset() -> void:
+	# Always guarantee Mouse is visible, unfrozen, and physics-active on respawn!
+	process_mode = Node.PROCESS_MODE_INHERIT
+	visible = true
+	set_physics_process(true)
 	stop_dragging_heavy(true)
 	_snare_hold_timer = 0.0
 	_snare_slow_timer = 0.0
@@ -227,6 +231,8 @@ func _on_game_run_reset() -> void:
 	if crouching_collision:
 		crouching_collision.disabled = true
 	_apply_crouch_state(false)
+	if camera_rig and camera_rig.has_method("sync_mouse_capture_state"):
+		camera_rig.call_deferred("sync_mouse_capture_state")
 	if billboard_sprite:
 		billboard_sprite.set_caught(false)
 	if blob_shadow:

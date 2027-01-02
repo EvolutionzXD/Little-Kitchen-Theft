@@ -209,12 +209,12 @@
       "lines": [
         {
           "speaker": "auto",
-          "text": "Nó trông có vẻ yếu, sẽ bị bung ra nếu bị vật nặng rơi vào.",
-          "voice_en": "Hmm... looks rather loose, doesn't it? Drop something heavy on it, and it'll pop right open.",
-          "audio": "res://assets/audio/voice/subconscious_vent_inspect.mp3",
+          "text": "Kẹt cứng rồi... nhưng có vẻ lỏng lẻo đấy. Chắc ngoài hẻm có ai rành đường hơn mình.",
+          "voice_en": "Stuck shut... looks shaky though. Maybe someone in this alley knows a trick.",
+          "audio": "",
           "rate": "+4%",
           "pitch": "-1Hz",
-          "duration": 4.8
+          "duration": 3.4
         }
       ]
     },

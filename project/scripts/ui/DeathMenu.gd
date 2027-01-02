@@ -22,6 +22,7 @@ enum EndingMode {
 	ENDING_5_YUMMY,
 	ENDING_7_ROBOT_UPRISING,
 	ENDING_8_STUCK,
+	ENDING_9_MONSTER_UNDER_BED,
 }
 
 signal reset_confirmed
@@ -64,6 +65,10 @@ var _button_row: HBoxContainer = null
 var _retry_button: Button = null
 var _main_menu_button: Button = null
 var _ending_sfx_player: AudioStreamPlayer = null
+var _monster_eyes_container: Control = null
+var _monster_eye_l: Panel = null
+var _monster_eye_r: Panel = null
+var _monster_blink_t: float = 2.4
 var _pending_dialogue_cue: String = ""
 var _in_dialogue_stage: bool = false
 var _dialogue_completed: bool = false
@@ -290,27 +295,63 @@ func _build_cinematic_overlay() -> void:
 	_ending_sfx_player.volume_db = 1.5
 	add_child(_ending_sfx_player)
 
+	# Ending 9: Monster Under The Bed — Two stark glowing white eyes in pitch-black darkness!
+	_monster_eyes_container = Control.new()
+	_monster_eyes_container.name = "MonsterUnderBedEyes"
+	_monster_eyes_container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_monster_eyes_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_monster_eyes_container.visible = false
+	_cinematic_root.add_child(_monster_eyes_container)
+	_cinematic_root.move_child(_monster_eyes_container, _ending_banner.get_index())
+
+	var eye_style := StyleBoxFlat.new()
+	eye_style.bg_color = Color(0.97, 0.98, 1.0, 1.0)
+	eye_style.set_corner_radius_all(48)
+
+	_monster_eye_l = Panel.new()
+	_monster_eye_l.anchor_left = 0.5
+	_monster_eye_l.anchor_right = 0.5
+	_monster_eye_l.anchor_top = 0.44
+	_monster_eye_l.anchor_bottom = 0.44
+	_monster_eye_l.offset_left = -128.0
+	_monster_eye_l.offset_right = -52.0
+	_monster_eye_l.offset_top = -28.0
+	_monster_eye_l.offset_bottom = 28.0
+	_monster_eye_l.pivot_offset = Vector2(38.0, 28.0)
+	_monster_eye_l.add_theme_stylebox_override("panel", eye_style)
+	_monster_eyes_container.add_child(_monster_eye_l)
+
+	_monster_eye_r = Panel.new()
+	_monster_eye_r.anchor_left = 0.5
+	_monster_eye_r.anchor_right = 0.5
+	_monster_eye_r.anchor_top = 0.44
+	_monster_eye_r.anchor_bottom = 0.44
+	_monster_eye_r.offset_left = 52.0
+	_monster_eye_r.offset_right = 128.0
+	_monster_eye_r.offset_top = -28.0
+	_monster_eye_r.offset_bottom = 28.0
+	_monster_eye_r.pivot_offset = Vector2(38.0, 28.0)
+	_monster_eye_r.add_theme_stylebox_override("panel", eye_style)
+	_monster_eyes_container.add_child(_monster_eye_r)
+
 
 func _make_clean_btn(label_text: String) -> Button:
 	var b := Button.new()
 	b.text = label_text
 	b.custom_minimum_size = Vector2(205, 44)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.add_theme_font_size_override("font_size", 17)
-	b.add_theme_color_override("font_color", Color(0.95, 0.94, 0.90, 0.95))
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.05, 0.06, 0.88)
-	sb.border_color = Color(1.0, 1.0, 1.0, 0.24)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(4)
-	sb.content_margin_left = 16.0
-	sb.content_margin_right = 16.0
-	var hsb := sb.duplicate() as StyleBoxFlat
-	hsb.bg_color = Color(0.14, 0.14, 0.16, 0.94)
-	hsb.border_color = Color(1.0, 0.92, 0.65, 0.65)
-	b.add_theme_stylebox_override("normal", sb)
-	b.add_theme_stylebox_override("hover", hsb)
-	b.add_theme_stylebox_override("pressed", hsb)
+	b.flat = true
+	b.add_theme_font_size_override("font_size", 18)
+	b.add_theme_color_override("font_color", Color(0.95, 0.94, 0.90, 0.92))
+	b.add_theme_color_override("font_hover_color", Color(1.0, 0.90, 0.52, 1.0))
+	b.add_theme_color_override("font_pressed_color", Color(1.0, 0.84, 0.36, 1.0))
+	var empty_sb := StyleBoxEmpty.new()
+	empty_sb.content_margin_left = 14.0
+	empty_sb.content_margin_right = 14.0
+	b.add_theme_stylebox_override("normal", empty_sb)
+	b.add_theme_stylebox_override("hover", empty_sb)
+	b.add_theme_stylebox_override("pressed", empty_sb)
+	b.add_theme_stylebox_override("focus", empty_sb)
 	return b
 
 
@@ -419,11 +460,21 @@ func _reveal_final_ending_now() -> void:
 	if _ink_drip_rect: _ink_drip_rect.visible = false
 	if _bubbles_rect: _bubbles_rect.visible = false
 	if _flash_rect: _flash_rect.visible = false
-	if _bg_rect: _bg_rect.color = Color(0.01, 0.01, 0.01, 1.0)
-	if _final_art:
-		_final_art.texture = _load_ui_tex_safe(_final_art_path, TRASH_ILLUST)
-		_final_art.visible = true
-		_final_art.modulate.a = 1.0
+	if _ending_mode == EndingMode.ENDING_9_MONSTER_UNDER_BED:
+		if _bg_rect: _bg_rect.color = Color(0.0, 0.0, 0.0, 1.0)
+		if _final_art:
+			_final_art.visible = false
+		if _monster_eyes_container:
+			_monster_eyes_container.visible = true
+			_monster_eyes_container.modulate.a = 1.0
+	else:
+		if _bg_rect: _bg_rect.color = Color(0.01, 0.01, 0.01, 1.0)
+		if _monster_eyes_container:
+			_monster_eyes_container.visible = false
+		if _final_art:
+			_final_art.texture = _load_ui_tex_safe(_final_art_path, TRASH_ILLUST)
+			_final_art.visible = true
+			_final_art.modulate.a = 1.0
 	if not _banner_fired:
 		_banner_fired = true
 		_play_ending_banner_swipe(_final_banner_text)
@@ -445,6 +496,13 @@ func _process(delta: float) -> void:
 		return
 	if _transition_done:
 		_reveal_time += delta
+		if _ending_mode == EndingMode.ENDING_9_MONSTER_UNDER_BED and _monster_eyes_container:
+			_monster_blink_t -= delta
+			var sy := 0.06 if (_monster_blink_t > -0.14 and _monster_blink_t <= 0.0) else 1.0
+			if _monster_blink_t <= -0.14:
+				_monster_blink_t = randf_range(2.2, 4.4)
+			if _monster_eye_l: _monster_eye_l.scale.y = sy
+			if _monster_eye_r: _monster_eye_r.scale.y = sy
 		return
 	_cutscene_time += delta
 	if _skip_lbl and _cutscene_time >= 0.65:
@@ -559,6 +617,15 @@ func _process(delta: float) -> void:
 			else:
 				_reveal_final_ending_now()
 
+		EndingMode.ENDING_9_MONSTER_UNDER_BED:
+			# Pitch-black screen -> two stark white eyes slowly fade in from the darkness!
+			_bg_rect.color = Color(0.0, 0.0, 0.0, 1.0)
+			if _monster_eyes_container:
+				_monster_eyes_container.visible = true
+				_monster_eyes_container.modulate.a = clampf(smoothstep(0.35, 1.15, _cutscene_time), 0.0, 1.0)
+			if _cutscene_time >= 1.25:
+				_reveal_final_ending_now()
+
 
 func _trigger_retry_act() -> void:
 	if not visible:
@@ -660,8 +727,18 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 	var is_no_return: bool = reason == "ENDING_4_NO_RETURN" or r_low.find("no return") >= 0 or r_low.find("xe") >= 0
 	var is_robot_uprising: bool = reason == "ENDING_7_ROBOT_UPRISING" or r_low.find("robot") >= 0
 	var is_stuck_ending: bool = reason == "ENDING_8_STUCK" or r_low.find("stuck") >= 0
+	var is_monster_bed: bool = (
+		reason == "ENDING_9_MONSTER_UNDER_BED"
+		or r_low.find("monster under the bed") >= 0
+		or r_low.find("tầng hầm") >= 0
+		or r_low.find("basement") >= 0
+	)
 
-	if is_stuck_ending:
+	if is_monster_bed:
+		_ending_mode = EndingMode.ENDING_9_MONSTER_UNDER_BED
+		_final_art_path = ""
+		_final_banner_text = _tr_pair("Ending: Monster Under The Bed", "Ending: Monster Under The Bed")
+	elif is_stuck_ending:
 		_ending_mode = EndingMode.ENDING_8_STUCK
 		_final_art_path = "res://assets/ui/ending_8_stuck.jpg"
 		_final_banner_text = "Ending 8: Stuck"
@@ -694,8 +771,13 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 
 	if _cinematic_root:
 		_cinematic_root.visible = true
-		_bg_rect.color = Color(0.01, 0.01, 0.01, 1.0)
-		_final_art.texture = _load_ui_tex_safe(_final_art_path, TRASH_ILLUST)
+		_bg_rect.color = Color(0.0, 0.0, 0.0, 1.0)
+		if _monster_eyes_container:
+			_monster_eyes_container.visible = false
+			_monster_eyes_container.modulate.a = 0.0
+		_monster_blink_t = 2.4
+		if not _final_art_path.is_empty():
+			_final_art.texture = _load_ui_tex_safe(_final_art_path, TRASH_ILLUST)
 		_final_art.visible = false
 		_final_art.modulate.a = 0.0
 		_mouse_silhouette.visible = false

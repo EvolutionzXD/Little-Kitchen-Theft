@@ -1187,6 +1187,22 @@ func _seal_vent_physically() -> void:
 		_sealed_vent_inspect_prop.set("active_enabled", true)
 
 
+func force_break_vent_from_monster() -> void:
+	## Called by BasementCreatureVent during Ending 2 (Realistic Tentacles smash the Loose Vent!)
+	if phase != IntroPhase.OUTSIDE_LOCKED and phase != IntroPhase.PAINT_CAN_FALLING:
+		return
+	phase = IntroPhase.VENT_BROKEN_RUSH
+	if _loose_vent_root:
+		_loose_vent_root.visible = false
+	if _loose_vent_blocker:
+		_loose_vent_blocker.collision_layer = 0
+		_loose_vent_blocker.collision_mask = 0
+	if _vent_inspect_prop:
+		_vent_inspect_prop.set("active_enabled", false)
+	if _hide_beacon_root:
+		_hide_beacon_root.visible = true
+
+
 func skip_to_janitor_closet_checkpoint() -> void:
 	# CONTINUE button: spawn Mouse right inside Janitor Closet, seal vent, and wake ChefAI ACTIVE!
 	if _loose_vent_root:
