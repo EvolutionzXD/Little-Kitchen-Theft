@@ -1146,17 +1146,24 @@ func _build_outdoor_trash_alley() -> void:
 
 	# West Dead-End Wall (X = -10.5) + Back Kitchen Service Stairs ("Cầu thang vào bếp")
 	_add_solid_box(alley, Vector3(-10.55, 2.5, -14.85), Vector3(0.35, 5.0, 4.7), mat_neighbor, Vector3.ZERO, true)
-	# Concrete/wood stairs rising along South-West corner of alley — SOLID ALL THE WAY TO FLOOR (ZERO gap underneath!)
-	_add_solid_box(alley, Vector3(-8.8, 0.55, -13.45), Vector3(3.1, 1.10, 1.45), _mat_wood_dark, Vector3.ZERO, true)
+	# Clean Parisian Stone/Concrete Service Stairs along South-West corner of alley (no clunky wood slab!)
+	var mat_stair_stone := _make_mat(Color(0.28, 0.27, 0.26), 0.90, 0.04, true)
+	var mat_stair_tread := _make_mat(Color(0.36, 0.34, 0.32), 0.86, 0.05, true)
+	# Upper concrete landing with thin stone cap
+	_add_solid_box(alley, Vector3(-8.8, 0.51, -13.45), Vector3(3.1, 1.02, 1.42), mat_stair_stone, Vector3.ZERO, true)
+	_add_visual_box(alley, Vector3(-8.8, 1.06, -13.45), Vector3(3.16, 0.08, 1.48), mat_stair_tread)
+	# 4 clean descending stone steps with overhanging tread lips
 	for s_i in 4:
-		var step_top := 0.90 - float(s_i) * 0.22
-		_add_solid_box(alley, Vector3(-7.0 + float(s_i) * 0.28, step_top * 0.5, -13.45), Vector3(0.30, step_top, 1.42), _mat_wood_warm)
-	# Wooden/iron handrail ("lan can") along the stairs and upper landing
+		var step_top := 0.88 - float(s_i) * 0.22
+		var sx := -7.0 + float(s_i) * 0.28
+		_add_solid_box(alley, Vector3(sx, step_top * 0.5, -13.45), Vector3(0.28, step_top, 1.38), mat_stair_stone)
+		_add_visual_box(alley, Vector3(sx + 0.01, step_top + 0.02, -13.45), Vector3(0.31, 0.045, 1.44), mat_stair_tread)
+	# Clean wrought-iron side stringer & handrail along the stairs and upper landing
 	for rx in [-10.1, -8.8, -7.35]:
-		_add_solid_cyl(alley, Vector3(rx, 1.52, -14.14), 0.035, 0.84, _mat_cast_iron)
-	_add_visual_box(alley, Vector3(-8.72, 1.92, -14.14), Vector3(2.85, 0.06, 0.07), _mat_wood_warm)
-	_add_solid_cyl(alley, Vector3(-6.15, 0.56, -14.14), 0.035, 0.96, _mat_cast_iron)
-	_add_visual_box(alley, Vector3(-6.75, 1.44, -14.14), Vector3(1.52, 0.06, 0.07), _mat_wood_warm, Vector3(0.0, 0.0, -34.0))
+		_add_solid_cyl(alley, Vector3(rx, 1.52, -14.14), 0.028, 0.84, _mat_cast_iron)
+	_add_visual_box(alley, Vector3(-8.72, 1.92, -14.14), Vector3(2.85, 0.05, 0.06), _mat_cast_iron)
+	_add_solid_cyl(alley, Vector3(-6.15, 0.56, -14.14), 0.028, 0.96, _mat_cast_iron)
+	_add_visual_box(alley, Vector3(-6.75, 1.44, -14.14), Vector3(1.52, 0.05, 0.06), _mat_cast_iron, Vector3(0.0, 0.0, -34.0))
 	# Real Hinged Back Kitchen Service Door — recess kept strictly INSIDE the North wall thickness (Z: -12.75..-12.52, ZERO protrusion into Dining Hall!)
 	var mat_recess := _make_mat(Color(0.05, 0.03, 0.02), 0.95, 0.0, false)
 	_add_visual_box(alley, Vector3(-9.80, 2.16, -12.64), Vector3(0.08, 2.14, 0.24), mat_recess)

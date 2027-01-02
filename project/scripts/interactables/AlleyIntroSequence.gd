@@ -1379,8 +1379,8 @@ func _set_cutscene_subtitle(speaker: String, line: String) -> void:
 func _setup_alley_crickets_ambience() -> void:
 	_crickets_player = AudioStreamPlayer.new()
 	_crickets_player.name = "AlleyNightAmbience"
-	_crickets_player.bus = &"Master"
-	_crickets_player.volume_db = -10.0
+	_crickets_player.bus = &"SFX"
+	_crickets_player.volume_db = -24.0
 	add_child(_crickets_player)
 
 	var ogg_path := "res://assets/audio/sfx/alley_night_ambience.ogg"
@@ -1401,9 +1401,6 @@ func _setup_alley_crickets_ambience() -> void:
 
 func _set_alley_crickets_active(active: bool) -> void:
 	_crickets_active = active
-	var bgm_idx := AudioServer.get_bus_index("BGM")
-	if bgm_idx >= 0:
-		AudioServer.set_bus_mute(bgm_idx, active)
 	if _crickets_player == null or _crickets_player.stream == null:
 		return
 	if active:

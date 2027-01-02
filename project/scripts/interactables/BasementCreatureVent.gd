@@ -19,7 +19,7 @@ const MONSTER_PLAN_PATH := "res://assets/ui/monster_plan.png"
 const LOOSE_VENT_WORLD := Vector3(-2.0, 0.35, -12.65)
 const ALLEY_PAPER_PROP_SCRIPT := preload("res://scripts/interactables/AlleyPaperProp.gd")
 
-@export var interact_radius: float = 1.05
+@export var interact_radius: float = 0.82
 @export var track_radius: float = 8.5
 
 var _mouse: MouseController = null
@@ -49,9 +49,12 @@ var _cut_text_lbl: Label = null
 
 # Puzzle progression
 var _pen_given: bool = false
+var _drawing_plan: bool = false
+var _draw_timer: float = 0.0
 var _mirror_placed: bool = false
 var _ending2_triggered: bool = false
 var _pen_comment_played: bool = false
+var _in_range_best: bool = false
 
 # Eye & Snatch state
 var _t: float = 0.0
@@ -99,9 +102,14 @@ func _on_run_reset() -> void:
 	_vent_smashed_in_cut = false
 	_rat_jumped_in_cut = false
 	_pen_given = false
+	_drawing_plan = false
+	_draw_timer = 0.0
 	_mirror_placed = false
 	_ending2_triggered = false
 	_pen_comment_played = false
+	_in_range_best = false
+	if _eye_pivot:
+		_eye_pivot.visible = true
 	_set_plan_open(false)
 	_cleanup_ending2_props()
 	if _spawned_plan_paper and is_instance_valid(_spawned_plan_paper):
@@ -237,10 +245,10 @@ func _build_compact_vent() -> void:
 		finger.rotation_degrees = Vector3(22.0, fx * 40.0, 0.0)
 		_arm_pivot.add_child(finger)
 
-	# Mounted Diamond Framed Standing Mirror prop (unhidden when Mouse places FramedMirror!)
+	# Mounted Diamond Framed Standing Mirror prop — reflective glass angled cleanly toward vent & upper flowerpot!
 	_placed_mirror_node = Node3D.new()
 	_placed_mirror_node.position = Vector3(0.45, 0.0, 0.68)
-	_placed_mirror_node.rotation_degrees = Vector3(0.0, -145.0, 0.0)
+	_placed_mirror_node.rotation_degrees = Vector3(0.0, 28.0, 0.0)
 	_placed_mirror_node.visible = false
 	add_child(_placed_mirror_node)
 	var mat_glass := StandardMaterial3D.new()
@@ -280,16 +288,16 @@ func _build_compact_vent() -> void:
 	vent_body.add_child(vent_col)
 	add_child(vent_body)
 
-	# Prompt Label3D
+	# Prompt Label3D (unified golden-cream InteractableBase style!)
 	_prompt_lbl = Label3D.new()
 	_prompt_lbl.font_size = 30
-	_prompt_lbl.pixel_size = 0.0032
+	_prompt_lbl.pixel_size = 0.0028
 	_prompt_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_prompt_lbl.no_depth_test = true
-	_prompt_lbl.modulate = Color(0.95, 0.96, 1.0, 1.0)
-	_prompt_lbl.outline_modulate = Color(0.03, 0.03, 0.05, 1.0)
-	_prompt_lbl.outline_size = 8
-	_prompt_lbl.position = Vector3(0.0, 0.62, 0.18)
+	_prompt_lbl.modulate = Color(1.0, 0.92, 0.56, 0.95)
+	_prompt_lbl.outline_modulate = Color(0.05, 0.05, 0.06, 1.0)
+	_prompt_lbl.outline_size = 6
+	_prompt_lbl.position = Vector3(0.0, 0.56, 0.18)
 	_prompt_lbl.visible = false
 	add_child(_prompt_lbl)
 
@@ -403,12 +411,12 @@ func _tr(vi: String, en: String) -> String:
 	return vi
 
 
-func _play_svs_cue(cue_id: String, force: bool = true) -> void:
+func _play_svs_cue(cue_id: String, force_one_shot: bool = false) -> void:
 	if not is_inside_tree() or get_tree() == null:
 		return
 	var svs := get_tree().get_first_node_in_group("subconscious_voice")
 	if svs and svs.has_method("play_cue"):
-		svs.call("play_cue", cue_id, force)
+		svs.call("play_cue", cue_id, force_one_shot)
 
 
 func _set_plan_open(open_now: bool) -> void:
@@ -435,6 +443,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventKey:
 			var vp := get_viewport()
 			if vp: vp.set_input_as_handled()
+		return
+	if _in_range_best and not _drawing_plan and event.is_action_pressed("interact"):
+		var vp2 := get_viewport()
+		if vp2: vp2.set_input_as_handled()
+		_handle_interact(_get_held_kind(), global_position + Vector3(0.0, 0.20, 0.25))
 
 
 func _process(delta: float) -> void:
@@ -451,6 +464,26 @@ func _process(delta: float) -> void:
 	# Keep tentacles gently writhing in background if Ending 2 already broke the vent!
 	if _ending2_triggered:
 		_animate_tentacles_idle()
+		if _prompt_lbl:
+			_prompt_lbl.visible = false
+		return
+
+	# Creature closed its eyes and vanished into the dark to draw the plan (~2.65s)!
+	if _drawing_plan:
+		_draw_timer -= delta
+		if _draw_timer > 2.35:
+			var close_u := clampf((_draw_timer - 2.35) / 0.30, 0.0, 1.0)
+			if _eye_l: _eye_l.scale.y = close_u
+			if _eye_r: _eye_r.scale.y = close_u
+		else:
+			if _eye_pivot: _eye_pivot.visible = false
+		if _draw_timer <= 0.0:
+			_drawing_plan = false
+			if _eye_pivot: _eye_pivot.visible = true
+			if _eye_l: _eye_l.scale.y = 1.0
+			if _eye_r: _eye_r.scale.y = 1.0
+			_toss_out_monster_plan()
+		_in_range_best = false
 		if _prompt_lbl:
 			_prompt_lbl.visible = false
 		return
@@ -494,7 +527,9 @@ func _process(delta: float) -> void:
 		_eye_pivot.position.x = lerpf(_eye_pivot.position.x, target_x, minf(delta * 5.0, 1.0))
 		_eye_pivot.position.y = lerpf(_eye_pivot.position.y, target_y, minf(delta * 5.0, 1.0))
 
-	var in_range := horiz_dist <= interact_radius and _mouse.global_position.y <= 0.60
+	var raw_in_range := horiz_dist <= interact_radius and _mouse.global_position.y <= 0.60
+	var in_range := raw_in_range and InteractableBase.report_prompt_candidate(self, horiz_dist)
+	_in_range_best = in_range
 	var held_kind := _get_held_kind()
 
 	# Auto-detect dropped Stone Pen or pushed Framed Mirror right in front of the vent!
@@ -511,10 +546,9 @@ func _process(delta: float) -> void:
 	if _prompt_lbl:
 		_prompt_lbl.visible = in_range
 		if in_range:
-			_prompt_lbl.text = "[E]"
-
-	if in_range and Input.is_action_just_pressed("interact"):
-		_handle_interact(held_kind, mouth_world)
+			var am_p := get_node_or_null("/root/AudioManager")
+			var raw_p: String = _tr("[E] Tương tác", "[E] Interact")
+			_prompt_lbl.text = str(am_p.call("format_prompt_text", raw_p)) if (am_p and am_p.has_method("format_prompt_text")) else raw_p
 
 
 func _check_dropped_stone_pen(mouth_world: Vector3) -> void:
@@ -550,7 +584,7 @@ func _check_pushed_mirror_near_vent(mouth_world: Vector3) -> void:
 			var am := get_node_or_null("/root/AudioManager")
 			if am and am.has_method("play_sfx_3d"):
 				am.play_sfx_3d("ui_click", mouth_world, -1.0, 1.05)
-			_play_svs_cue("you_mirror_stood_up", true)
+			_play_svs_cue("you_mirror_stood_up", false)
 			return
 
 
@@ -571,12 +605,21 @@ func _find_nearby_push_can(mouth_world: Vector3) -> Node3D:
 
 func _accept_stone_pen(pen_node: Node) -> void:
 	_pen_given = true
+	_drawing_plan = true
+	_draw_timer = 2.65
 	if pen_node != null and is_instance_valid(pen_node) and pen_node.has_method("consume_item"):
 		pen_node.call("consume_item")
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_3d"):
 		am.play_sfx_3d("ui_click", global_position + Vector3(0.0, 0.20, 0.22), -1.0, 0.72)
-	# Toss physical scribbled Monster Plan sheet out of the vent with a golden trail!
+	# Creature closes its eyes and vanishes into the dark -> You immediately comments!
+	_play_svs_cue("you_monster_vanished_with_pen", false)
+
+
+func _toss_out_monster_plan() -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("ui_click", global_position + Vector3(0.0, 0.20, 0.22), 0.0, 1.15)
 	if _spawned_plan_paper and is_instance_valid(_spawned_plan_paper):
 		_spawned_plan_paper.queue_free()
 	var paper: Node3D = ALLEY_PAPER_PROP_SCRIPT.new()
@@ -589,7 +632,6 @@ func _accept_stone_pen(pen_node: Node) -> void:
 	if paper.has_method("launch_with_golden_trail"):
 		paper.call("launch_with_golden_trail", global_position + Vector3(0.0, 0.22, 0.22), Vector3(0.35, 1.95, 1.55))
 	_spawned_plan_paper = paper
-	_play_svs_cue("you_monster_plan_mirror_can", true)
 
 
 func _get_held_kind() -> String:
@@ -605,7 +647,7 @@ func _handle_interact(held_kind: String, mouth_world: Vector3) -> void:
 		return
 
 	if held_kind == "broken_mirror":
-		_play_svs_cue("you_mirror_flops", true)
+		_play_svs_cue("you_mirror_flops", false)
 		return
 
 	if held_kind == "framed_mirror" and not _mirror_placed:
@@ -618,7 +660,7 @@ func _handle_interact(held_kind: String, mouth_world: Vector3) -> void:
 		var am := get_node_or_null("/root/AudioManager")
 		if am and am.has_method("play_sfx_2d"):
 			am.play_sfx_2d("ui_click", -2.0, 1.05)
-		_play_svs_cue("you_mirror_stood_up", true)
+		_play_svs_cue("you_mirror_stood_up", false)
 		return
 
 	if _pen_given and _mirror_placed:

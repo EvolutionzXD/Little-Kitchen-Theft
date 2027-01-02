@@ -20,7 +20,6 @@ const ACT0_INTRO_SCRIPT := preload("res://scripts/main/Act0IntroSequence.gd")
 const OLD_RAT_NPC_SCRIPT := preload("res://scripts/interactables/AlleyRatGuideNPC.gd")
 const BASEMENT_VENT_SCRIPT := preload("res://scripts/interactables/BasementCreatureVent.gd")
 const ALLEY_QUEST_ITEM_SCRIPT := preload("res://scripts/interactables/AlleyQuestItem.gd")
-const PUSHABLE_CAN_SCRIPT := preload("res://scripts/interactables/PushableCanProp.gd")
 
 @onready var mouse_player: MouseController = $MousePlayer
 @onready var chef_ai: ChefController = $ChefAI
@@ -52,7 +51,6 @@ var _act2_saved_stats: Dictionary = {}
 var _act0_intro: Node = null
 var _old_rat_npc: Node3D = null
 var _basement_vent: Node3D = null
-var _alley_push_can: RigidBody3D = null
 
 
 func _ready() -> void:
@@ -669,12 +667,12 @@ func _on_run_reset() -> void:
 		for bait in get_tree().get_nodes_in_group("bait_foods"):
 			if is_instance_valid(bait):
 				bait.queue_free()
-	if _alley_push_can and is_instance_valid(_alley_push_can):
-		_alley_push_can.visible = true
-		_alley_push_can.freeze = false
-		_alley_push_can.linear_velocity = Vector3.ZERO
-		_alley_push_can.angular_velocity = Vector3.ZERO
-		_alley_push_can.position = Vector3(-4.2, 0.02, -15.25)
+		for acan in get_tree().get_nodes_in_group("alley_push_can"):
+			if is_instance_valid(acan):
+				if acan is Node3D:
+					(acan as Node3D).visible = true
+				if acan is RigidBody3D:
+					(acan as RigidBody3D).freeze = false
 	for child in get_children():
 		if (child.name.begins_with("AlleyPebble_") or child.name.begins_with("BananaPeel_")) and child.has_method("respawn_at_origin"):
 			child.call("respawn_at_origin")
@@ -1149,7 +1147,7 @@ func _setup_alley_intro() -> void:
 	_old_rat_npc.position = Vector3(7.45, 0.0, -13.18)
 	alley_parent.add_child(_old_rat_npc)
 	if _old_rat_npc.has_method("bind_context"):
-		_old_rat_npc.call("bind_context", mouse_player, _alley_intro)
+		_old_rat_npc.call("bind_context", mouse_player, _alley_intro, chef_ai)
 
 	# Compact Neighbor's Basement Creature Vent flush against opposite brick wall (Z = -17.04) right under the Flowerpot!
 	_basement_vent = BASEMENT_VENT_SCRIPT.new()
@@ -1172,14 +1170,6 @@ func _setup_alley_intro() -> void:
 		alley_parent.add_child(qitem)
 		if qitem.has_method("bind_mouse"):
 			qitem.call("bind_mouse", mouse_player)
-
-	# Pushable Tin Can (consistent with PushableProp physics — push it near the Basement Vent!)
-	_alley_push_can = PUSHABLE_CAN_SCRIPT.new()
-	_alley_push_can.name = "AlleyPushCan"
-	_alley_push_can.position = Vector3(-4.2, 0.02, -15.25)
-	alley_parent.add_child(_alley_push_can)
-	if _alley_push_can.has_method("bind_mouse"):
-		_alley_push_can.call("bind_mouse", mouse_player)
 
 
 func _setup_alley_pebbles() -> void:

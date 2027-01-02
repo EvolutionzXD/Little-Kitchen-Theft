@@ -85,6 +85,7 @@ var _adaptive_bgm_enabled: bool = false
 
 var _heartbeat_timer: float = 0.0
 var _cached_settings: Dictionary = {}
+var _bus_linear_volumes: Dictionary = {"Master": 1.0, "SFX": 1.0, "BGM": 0.75}
 
 
 func _ready() -> void:
@@ -160,15 +161,18 @@ func _build_bgm_layers() -> void:
 
 
 func set_bus_volume(bus_name: String, linear: float) -> void:
+	var clamped := clampf(linear, 0.0, 1.0)
+	_bus_linear_volumes[bus_name] = clamped
 	var idx := AudioServer.get_bus_index(bus_name)
 	if idx < 0:
 		return
-	var clamped := clampf(linear, 0.0, 1.0)
 	AudioServer.set_bus_mute(idx, clamped <= 0.001)
 	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(clamped, 0.0001)))
 
 
 func get_bus_volume(bus_name: String) -> float:
+	if _bus_linear_volumes.has(bus_name):
+		return clampf(float(_bus_linear_volumes[bus_name]), 0.0, 1.0)
 	var idx := AudioServer.get_bus_index(bus_name)
 	if idx < 0:
 		return 1.0
@@ -269,10 +273,16 @@ func load_settings() -> Dictionary:
 		for bus_name in ["Master", "SFX", "BGM"]:
 			var key_v: String = str(bus_name).to_lower() + "_volume"
 			var key_m: String = str(bus_name).to_lower() + "_muted"
-			if cfg.has_section_key("audio", key_v):
-				set_bus_volume(bus_name, float(cfg.get_value("audio", key_v, 1.0)))
-			if cfg.has_section_key("audio", key_m):
-				set_bus_muted(bus_name, bool(cfg.get_value("audio", key_m, false)))
+			var def_v: float = 0.75 if bus_name == "BGM" else 1.0
+			var loaded_v: float = float(cfg.get_value("audio", key_v, def_v))
+			var loaded_m: bool = bool(cfg.get_value("audio", key_m, false))
+			# Auto-heal BGM if corrupted to 0.0 + muted by old Act 0 cricket-mute bug!
+			if bus_name == "BGM" and loaded_v <= 0.001 and loaded_m:
+				loaded_v = 0.75
+				loaded_m = false
+			set_bus_volume(bus_name, loaded_v)
+			if loaded_m:
+				set_bus_muted(bus_name, true)
 		if cfg.has_section_key("audio", "voice_volume"):
 			var v_val := clampf(float(cfg.get_value("audio", "voice_volume", 1.0)), 0.0, 1.0)
 			var v_idx := AudioServer.get_bus_index("Voice")

@@ -716,7 +716,7 @@ func _spawn_pushable_props() -> void:
 		{ "name": "Hũ mật ong gỗ",       "pos": Vector3(-4.4, 0.13, -0.9),  "r": 0.10, "h": 0.24, "col": Color(0.90, 0.64, 0.18), "mass": 0.50 },
 	]
 	for d in distractors:
-		_create_cyl_prop(
+		var cprop := _create_cyl_prop(
 			props_root,
 			str(d["name"]),
 			d["pos"] as Vector3,
@@ -725,6 +725,8 @@ func _spawn_pushable_props() -> void:
 			d["col"] as Color,
 			float(d["mass"])
 		)
+		if cprop != null and str(d["name"]) == "Lon thiếc Bãi Rác":
+			cprop.add_to_group("alley_push_can")
 
 
 func _create_box_prop(parent: Node3D, label: String, pos: Vector3, sz: Vector3, col: Color, m: float, step_crate: bool) -> PushableProp:

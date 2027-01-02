@@ -24,7 +24,6 @@ func _ready() -> void:
 	super._ready()
 	add_to_group("framed_mirror_pushable")
 	if _prompt_lbl:
-		_prompt_lbl.text = "[E]"
 		_prompt_lbl.position = Vector3(0.0, 0.44, 0.0)
 	_build_golden_trail()
 
@@ -111,8 +110,6 @@ func _build_golden_trail() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
-	if _prompt_lbl and _prompt_lbl.visible:
-		_prompt_lbl.text = "[E]"
 	if _trail_active > 0.0:
 		_trail_active = maxf(_trail_active - delta, 0.0)
 		_trail_pts.append(global_position + Vector3(0.0, 0.18, 0.0))

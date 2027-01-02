@@ -21,20 +21,24 @@ const FALLBACK_RAT_TEX := preload("res://assets/sprites/mouse_8dir.png")
 const INWARD_OUTLINE_SHADER := preload("res://shaders/sprite_ink_outline.gdshader")
 const BANANA_BLUEPRINT_PATH := "res://assets/ui/banana_blueprint.jpg"
 const OLD_RAT_BLIP_PATH := "res://assets/audio/sfx/old_rat_blip.wav"
+const WORKSHOP_CRAFT_SFX_PATH := "res://assets/audio/sfx/old_rat_workshop_craft.wav"
 const ALLEY_QUEST_ITEM_SCRIPT := preload("res://scripts/interactables/AlleyQuestItem.gd")
 const ALLEY_PAPER_PROP_SCRIPT := preload("res://scripts/interactables/AlleyPaperProp.gd")
 const PUSHABLE_MIRROR_SCRIPT := preload("res://scripts/interactables/PushableMirrorProp.gd")
 
-@export var interact_radius: float = 1.15
+@export var interact_radius: float = 0.88
 @export var facing_angle_rad: float = 3.58  # ~205 deg: faces SW toward alley & Mouse spawn
 
 var _mouse: MouseController = null
 var _alley_intro: Node = null
+var _chef: Node3D = null
 var _sprite: Sprite3D = null
 var _warm_light: OmniLight3D = null
 var _prompt_lbl: Label3D = null
 var _dialogue_cam: Camera3D = null
 var _blip_player: AudioStreamPlayer = null
+var _craft_sfx_3d: AudioStreamPlayer3D = null
+var _dust_tex: ImageTexture = null
 
 # Minimal UI layer ONLY for Yellowprint viewer & receive toast (subtitles use SubconsciousVoiceSystem!)
 var _ui_layer: CanvasLayer = null
@@ -62,18 +66,26 @@ var _svs_connected: bool = false
 var _dust_active: bool = false
 var _dust_timer: float = 0.0
 var _craft_sfx_timer: float = 0.0
-var _dust_puffs: Array[MeshInstance3D] = []
+var _dust_puffs: Array[Node3D] = []
 var _pending_craft_kind: String = ""
 var _spawned_crafted_items: Array[Node] = []
+
+# Chef-avoidance hiding state ("trốn khi Đầu Bếp ra hẻm, sau đó chém gió back in my day!")
+var _hiding_from_chef: bool = false
+var _hide_reappear_timer: float = 0.0
+var _saw_chef_in_alley: bool = false
+var _bragged_about_chef: bool = false
+var _in_range_best: bool = false
 
 # Heroic Ending 2 fight state
 var _heroic_fighting: bool = false
 var _home_pos: Vector3 = Vector3.ZERO
 
 
-func bind_context(mouse: MouseController, alley_intro: Node) -> void:
+func bind_context(mouse: MouseController, alley_intro: Node, chef: Node3D = null) -> void:
 	_mouse = mouse
 	_alley_intro = alley_intro
+	_chef = chef
 
 
 func _ready() -> void:
@@ -103,6 +115,9 @@ func _exit_tree() -> void:
 	if _blip_player and is_instance_valid(_blip_player):
 		_blip_player.stop()
 		_blip_player.stream = null
+	if _craft_sfx_3d and is_instance_valid(_craft_sfx_3d):
+		_craft_sfx_3d.stop()
+		_craft_sfx_3d.stream = null
 
 
 func _on_run_reset() -> void:
@@ -112,12 +127,18 @@ func _on_run_reset() -> void:
 	_dust_active = false
 	_pending_craft_kind = ""
 	_heroic_fighting = false
+	_hiding_from_chef = false
+	_hide_reappear_timer = 0.0
+	_saw_chef_in_alley = false
+	_bragged_about_chef = false
+	_in_range_best = false
 	_has_blueprint = false
 	_yap_cursor = 0
 	_greeted_by_you = false
 	_interact_cooldown = 0.0
 	position = _home_pos
 	if _sprite:
+		_sprite.visible = true
 		_sprite.position = Vector3(0.0, 0.018, 0.0)
 		_sprite.rotation = Vector3.ZERO
 		_sprite.scale = Vector3.ONE
@@ -341,13 +362,13 @@ func _build_ragged_camp_and_sprite() -> void:
 	add_child(_sprite)
 
 	_prompt_lbl = Label3D.new()
-	_prompt_lbl.font_size = 32
-	_prompt_lbl.pixel_size = 0.0032
+	_prompt_lbl.font_size = 30
+	_prompt_lbl.pixel_size = 0.0028
 	_prompt_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_prompt_lbl.no_depth_test = true
-	_prompt_lbl.modulate = Color(1.0, 0.96, 0.84, 1.0)
+	_prompt_lbl.modulate = Color(1.0, 0.92, 0.56, 0.95)
 	_prompt_lbl.outline_modulate = Color(0.05, 0.05, 0.06, 1.0)
-	_prompt_lbl.outline_size = 8
+	_prompt_lbl.outline_size = 6
 	_prompt_lbl.position = Vector3(-0.42, 0.24, -0.18)
 	_prompt_lbl.visible = false
 	add_child(_prompt_lbl)
@@ -368,6 +389,41 @@ func _build_dialogue_camera() -> void:
 	if ResourceLoader.exists(OLD_RAT_BLIP_PATH):
 		_blip_player.stream = load(OLD_RAT_BLIP_PATH) as AudioStream
 	add_child(_blip_player)
+
+	_craft_sfx_3d = AudioStreamPlayer3D.new()
+	_craft_sfx_3d.name = "OldRatWorkshopSFX3D"
+	_craft_sfx_3d.bus = &"SFX"
+	_craft_sfx_3d.unit_size = 2.8
+	_craft_sfx_3d.max_distance = 14.0
+	_craft_sfx_3d.volume_db = 0.5
+	if ResourceLoader.exists(WORKSHOP_CRAFT_SFX_PATH):
+		_craft_sfx_3d.stream = load(WORKSHOP_CRAFT_SFX_PATH) as AudioStream
+	elif FileAccess.file_exists(WORKSHOP_CRAFT_SFX_PATH):
+		_craft_sfx_3d.stream = _load_wav_direct(WORKSHOP_CRAFT_SFX_PATH)
+	add_child(_craft_sfx_3d)
+
+
+func _load_wav_direct(res_path: String) -> AudioStreamWAV:
+	var bytes := FileAccess.get_file_as_bytes(res_path)
+	if bytes.size() < 44:
+		return null
+	var channels := bytes.decode_u16(22)
+	var sample_rate := bytes.decode_u32(24)
+	var bits := bytes.decode_u16(34)
+	var pos := 12
+	while pos + 8 <= bytes.size():
+		var cid := bytes.slice(pos, pos + 4).get_string_from_ascii()
+		var csz := bytes.decode_u32(pos + 4)
+		pos += 8
+		if cid == "data":
+			var wav := AudioStreamWAV.new()
+			wav.data = bytes.slice(pos, mini(pos + csz, bytes.size()))
+			wav.mix_rate = sample_rate
+			wav.stereo = (channels >= 2)
+			wav.format = AudioStreamWAV.FORMAT_16_BITS if bits == 16 else AudioStreamWAV.FORMAT_8_BITS
+			return wav
+		pos += csz + (csz % 2)
+	return null
 
 
 func _build_ui() -> void:
@@ -495,6 +551,12 @@ func _unhandled_input(event: InputEvent) -> void:
 					svs.call("advance_current_line")
 		return
 
+	if _in_range_best and not _hiding_from_chef and not _dust_active and _interact_cooldown <= 0.0 and event.is_action_pressed("interact"):
+		var vp_i := get_viewport()
+		if vp_i: vp_i.set_input_as_handled()
+		_start_interaction()
+		return
+
 	if _has_blueprint and event is InputEventKey and event.pressed and not event.echo:
 		if (event as InputEventKey).physical_keycode == KEY_B:
 			if _mouse and is_instance_valid(_mouse) and _mouse.visible and _mouse.global_position.z <= -11.5:
@@ -536,7 +598,9 @@ func _process(delta: float) -> void:
 	if _dust_active:
 		_step_dust_storm(delta)
 	elif not _heroic_fighting:
-		_check_dropped_items_in_tent()
+		_update_chef_hide_state(delta)
+		if not _hiding_from_chef:
+			_check_dropped_items_in_tent()
 
 	if _heroic_fighting:
 		if _sprite:
@@ -574,17 +638,21 @@ func _process(delta: float) -> void:
 		if _is_8dir_sheet:
 			_sprite.frame = _compute_8dir_sector()
 
-	if _in_dialogue or _blueprint_open or _mouse == null or not is_instance_valid(_mouse) or not _mouse.visible:
+	if _in_dialogue or _blueprint_open or _hiding_from_chef or _mouse == null or not is_instance_valid(_mouse) or not _mouse.visible:
+		_in_range_best = false
 		if _prompt_lbl:
 			_prompt_lbl.visible = false
 		return
 
-	var dist := global_position.distance_to(_mouse.global_position)
-	var in_range := dist <= interact_radius
+	var dist := Vector2(_mouse.global_position.x - global_position.x, _mouse.global_position.z - global_position.z).length()
+	var in_range := dist <= interact_radius and InteractableBase.report_prompt_candidate(self, dist)
+	_in_range_best = in_range
 	if _prompt_lbl:
 		_prompt_lbl.visible = in_range
 		if in_range:
-			_prompt_lbl.text = "[E]"
+			var am_p := get_node_or_null("/root/AudioManager")
+			var raw_p: String = _tr("[E] Tương tác", "[E] Interact")
+			_prompt_lbl.text = str(am_p.call("format_prompt_text", raw_p)) if (am_p and am_p.has_method("format_prompt_text")) else raw_p
 
 	if in_range and not _greeted_by_you:
 		_greeted_by_you = true
@@ -592,14 +660,39 @@ func _process(delta: float) -> void:
 		if svs and svs.has_method("play_cue"):
 			svs.call("play_cue", "you_old_rat_camp", false)
 
-	if in_range and _interact_cooldown <= 0.0 and Input.is_action_just_pressed("interact"):
-		_start_interaction()
+
+func _is_chef_in_alley() -> bool:
+	if _chef != null and is_instance_valid(_chef) and _chef.visible and _chef.global_position.z < -12.15:
+		return true
+	return false
+
+
+func _update_chef_hide_state(delta: float) -> void:
+	var chef_here := _is_chef_in_alley()
+	if chef_here:
+		_saw_chef_in_alley = true
+		_hide_reappear_timer = 1.25
+		if not _hiding_from_chef:
+			_hiding_from_chef = true
+			if _sprite:
+				_sprite.visible = false
+			if _prompt_lbl:
+				_prompt_lbl.visible = false
+	elif _hiding_from_chef:
+		_hide_reappear_timer -= delta
+		if _hide_reappear_timer <= 0.0:
+			_hiding_from_chef = false
+			if _sprite:
+				_sprite.visible = true
+			_bounce_t = 0.50
 
 
 func _get_held_trade_kind() -> String:
 	var held: Node = CarryableItem._currently_carried
 	if held == null or not is_instance_valid(held):
 		return ""
+	if held is BananaPeelProp:
+		return "banana_peel"
 	if held is AlleyQuestItem:
 		var k := str((held as AlleyQuestItem).item_kind)
 		if k in ["banana_peel", "broken_mirror"]:
@@ -614,6 +707,11 @@ func _start_interaction() -> void:
 	var trade_kind := _get_held_trade_kind()
 	if not trade_kind.is_empty() and not _dust_active:
 		_start_diegetic_tent_craft(trade_kind, CarryableItem._currently_carried)
+		return
+	# If Chef came out to the alley earlier and Ông Tí Già hid, brag about how easy Chef is!
+	if _saw_chef_in_alley and not _bragged_about_chef:
+		_bragged_about_chef = true
+		_play_rat_cue("old_rat_chef_easy")
 		return
 	# 100% diegetic chat — NO camera lock, NO cutscene freeze!
 	var yaps := ["old_rat_yap_1", "old_rat_yap_2", "old_rat_yap_3"]
@@ -635,10 +733,12 @@ func _check_dropped_items_in_tent() -> void:
 			continue
 		var dx := n3.global_position.x - global_position.x
 		var dz := n3.global_position.z - global_position.z
-		if (dx * dx + dz * dz) > (1.05 * 1.05):
+		if (dx * dx + dz * dz) > (1.45 * 1.45):
 			continue
 		var kind := ""
-		if n3 is AlleyQuestItem:
+		if n3 is BananaPeelProp:
+			kind = "banana_peel"
+		elif n3 is AlleyQuestItem:
 			var k := str((n3 as AlleyQuestItem).item_kind)
 			if k in ["banana_peel", "broken_mirror"]:
 				kind = k
@@ -663,20 +763,18 @@ func _start_diegetic_tent_craft(kind: String, item_node: Node) -> void:
 		_play_rat_cue("old_rat_pebble_intro")
 	elif kind == "broken_mirror":
 		_play_rat_cue("old_rat_mirror_intro")
-	_play_spatial_craft_tap()
-
-
-func _play_spatial_craft_tap() -> void:
-	var am := get_node_or_null("/root/AudioManager")
-	if am and am.has_method("play_sfx_3d"):
-		am.play_sfx_3d("footstep_heavy", global_position + Vector3(0.0, 0.28, -0.10), -1.0, randf_range(1.22, 1.68))
+	if _craft_sfx_3d and _craft_sfx_3d.stream != null and DisplayServer.get_name() != "headless":
+		_craft_sfx_3d.pitch_scale = randf_range(0.95, 1.08)
+		_craft_sfx_3d.play()
 
 
 func _play_rat_cue(cue_id: String) -> void:
 	_active_cue_id = cue_id
 	var svs := _get_svs()
 	if svs and svs.has_method("play_cue"):
-		svs.call("play_cue", cue_id, true)
+		if svs.has_method("stop_current"):
+			svs.call("stop_current")
+		svs.call("play_cue", cue_id, false)
 
 
 func _open_dialogue_lock() -> void:
@@ -727,44 +825,57 @@ func _begin_cartoon_dust_craft(kind: String) -> void:
 		am.play_sfx_2d("footstep_heavy", -1.0, 1.35)
 
 
+func _get_soft_dust_texture() -> ImageTexture:
+	if _dust_tex != null:
+		return _dust_tex
+	var sz := 64
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var half := float(sz) * 0.5
+	for y in sz:
+		for x in sz:
+			var dx := (float(x) - half) / half
+			var dy := (float(y) - half) / half
+			var r := sqrt(dx * dx + dy * dy)
+			var wobble := 0.14 * sin(atan2(dy, dx) * 5.0) + 0.08 * cos(atan2(dy, dx) * 3.0)
+			var d := clampf(1.0 - (r / maxf(0.85 + wobble, 0.2)), 0.0, 1.0)
+			var a := pow(d, 1.65) * 0.88
+			var shade := lerpf(0.76, 0.96, d)
+			img.set_pixel(x, y, Color(shade, shade * 0.96, shade * 0.88, a))
+	_dust_tex = ImageTexture.create_from_image(img)
+	return _dust_tex
+
+
 func _spawn_cartoon_dust_storm() -> void:
 	_clear_dust_puffs()
-	var mat_dust := StandardMaterial3D.new()
-	mat_dust.albedo_color = Color(0.88, 0.85, 0.78, 0.96)
-	mat_dust.roughness = 1.0
-	mat_dust.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-
-	for i in 18:
-		var puff := MeshInstance3D.new()
-		var sp := SphereMesh.new()
-		sp.radius = randf_range(0.14, 0.28)
-		sp.height = sp.radius * 2.0
-		sp.radial_segments = 10
-		sp.rings = 6
-		puff.mesh = sp
-		puff.material_override = mat_dust
-		puff.position = Vector3(randf_range(-0.36, 0.36), randf_range(0.08, 0.48), randf_range(-0.30, 0.30))
-		add_child(puff)
-		_dust_puffs.append(puff)
+	var tex := _get_soft_dust_texture()
+	for i in 22:
+		var sp := Sprite3D.new()
+		sp.texture = tex
+		sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sp.shaded = false
+		sp.transparent = true
+		sp.pixel_size = randf_range(0.0045, 0.0085)
+		var tint := randf_range(0.78, 0.96)
+		sp.modulate = Color(tint, tint * 0.94, tint * 0.84, randf_range(0.68, 0.90))
+		sp.position = Vector3(randf_range(-0.42, 0.42), randf_range(0.08, 0.52), randf_range(-0.34, 0.34))
+		add_child(sp)
+		_dust_puffs.append(sp)
 
 
 func _step_dust_storm(delta: float) -> void:
 	_dust_timer -= delta
-	_craft_sfx_timer -= delta
-	if _craft_sfx_timer <= 0.0 and _dust_timer > 0.25:
-		_craft_sfx_timer = 0.34
-		_play_spatial_craft_tap()
 	for i in _dust_puffs.size():
 		var p := _dust_puffs[i]
 		if not is_instance_valid(p):
 			continue
-		var jitter := sin(_anim_time * 24.0 + float(i) * 1.7) * 0.08
-		var sc := 0.85 + 0.45 * absf(sin(_anim_time * 16.0 + float(i)))
-		if _dust_timer < 0.35:
-			sc *= clampf(_dust_timer / 0.35, 0.0, 1.0)
+		var ang := _anim_time * 8.5 + float(i) * 1.3
+		var sc := 0.85 + 0.42 * absf(sin(_anim_time * 12.0 + float(i)))
+		if _dust_timer < 0.42:
+			sc *= clampf(_dust_timer / 0.42, 0.0, 1.0)
 		p.scale = Vector3.ONE * sc
-		p.position.x += jitter * delta * 3.5
-		p.position.y += absf(cos(_anim_time * 18.0 + float(i))) * delta * 0.22
+		p.position.x += cos(ang) * delta * 0.32
+		p.position.y += delta * randf_range(0.10, 0.28)
+		p.position.z += sin(ang) * delta * 0.22
 
 	if _dust_timer <= 0.0:
 		_dust_active = false
@@ -782,7 +893,6 @@ func _clear_dust_puffs() -> void:
 
 
 func _complete_craft(kind: String) -> void:
-	var svs := _get_svs()
 	var launch_origin := global_position + Vector3(-0.10, 0.26, -0.36)
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_3d"):
@@ -801,12 +911,8 @@ func _complete_craft(kind: String) -> void:
 			if sheet.has_method("launch_with_golden_trail"):
 				sheet.call("launch_with_golden_trail", launch_origin, Vector3(-0.62, 2.35, -1.65))
 			_spawned_crafted_items.append(sheet)
-			_show_receive_toast(_tr("Ông Tí Già ném ra: Yellowprint Vỏ Chuối!", "Old Rat tossed out: Banana Yellowprint!"))
-			if svs and svs.has_method("play_cue"):
-				svs.call("play_cue", "you_banana_yellowprint", false)
 		"pebble":
 			_spawn_crafted_item_in_front("stone_pen", launch_origin, Vector3(-0.45, 2.45, -1.72))
-			_show_receive_toast(_tr("Ông Tí Già ném ra: Cây Bút Đá!", "Old Rat tossed out: Stone Pen!"))
 			_play_rat_cue("old_rat_pebble_done")
 		"broken_mirror":
 			var mirror: Node3D = PUSHABLE_MIRROR_SCRIPT.new()
@@ -817,7 +923,6 @@ func _complete_craft(kind: String) -> void:
 			if mirror.has_method("launch_with_golden_trail"):
 				mirror.call("launch_with_golden_trail", launch_origin + Vector3(0.0, 0.08, -0.10), Vector3(-0.55, 2.25, -1.65))
 			_spawned_crafted_items.append(mirror)
-			_show_receive_toast(_tr("Ông Tí Già ném ra: Gương Khung Que (Đẩy được)!", "Old Rat tossed out: Standing Mirror (Pushable)!"))
 			_play_rat_cue("old_rat_mirror_done")
 
 

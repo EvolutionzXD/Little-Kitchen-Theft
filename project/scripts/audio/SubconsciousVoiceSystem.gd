@@ -93,6 +93,23 @@ func _ensure_voice_bus() -> void:
 	comp.ratio = 2.6
 	AudioServer.add_bus_effect(idx, comp)
 
+	# Dedicated CCTV / Security Camera Intercom bus for SẾP (Boss) lines!
+	if AudioServer.get_bus_index("BossCCTV") < 0:
+		var b_idx := AudioServer.bus_count
+		AudioServer.add_bus(b_idx)
+		AudioServer.set_bus_name(b_idx, "BossCCTV")
+		AudioServer.set_bus_send(b_idx, "Voice")
+		var bhp := AudioEffectHighPassFilter.new()
+		bhp.cutoff_hz = 420.0
+		AudioServer.add_bus_effect(b_idx, bhp)
+		var blp := AudioEffectLowPassFilter.new()
+		blp.cutoff_hz = 2900.0
+		AudioServer.add_bus_effect(b_idx, blp)
+		var bdist := AudioEffectDistortion.new()
+		bdist.mode = AudioEffectDistortion.MODE_OVERDRIVE
+		bdist.drive = 0.22
+		AudioServer.add_bus_effect(b_idx, bdist)
+
 
 func _resolve_line_text(line: Dictionary) -> String:
 	var am := get_node_or_null("/root/AudioManager")
@@ -246,6 +263,9 @@ func _play_current_line() -> void:
 	var stream: AudioStream = _load_mp3_direct(audio_path)
 	if _player:
 		_player.stop()
+		var spk_low := str(line.get("speaker", "")).to_lower()
+		var is_boss := ("sếp" in spk_low) or ("boss" in spk_low)
+		_player.bus = &"BossCCTV" if (is_boss and AudioServer.get_bus_index("BossCCTV") >= 0) else &"Voice"
 		if stream != null and DisplayServer.get_name() != "headless":
 			_player.stream = stream
 			_player.play()

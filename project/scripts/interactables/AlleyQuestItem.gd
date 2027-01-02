@@ -145,38 +145,61 @@ func _build_item_visual() -> void:
 				add_child(petal)
 
 		"stone_pen":
-			var mat_stone := make_ink_material(Color(0.36, 0.35, 0.38), 0.72, 0.1)
-			var mat_tip := make_ink_material(Color(0.12, 0.12, 0.14), 0.45, 0.2)
-			var mat_band := make_ink_material(Color(0.76, 0.56, 0.24), 0.45, 0.4)
+			# Chunky, hand-carved rustic stone pen with circus-block faceted silhouette & red-gold cloth wrap!
+			var mat_stone := make_ink_material(Color(0.42, 0.40, 0.44), 0.82, 0.05)
+			var mat_stone_dark := make_ink_material(Color(0.28, 0.27, 0.30), 0.88, 0.05)
+			var mat_tip := make_ink_material(Color(0.10, 0.10, 0.12), 0.50, 0.15)
+			var mat_circus_red := make_ink_material(Color(0.84, 0.20, 0.18), 0.65, 0.0)
+			var mat_circus_gold := make_ink_material(Color(0.95, 0.76, 0.22), 0.52, 0.25)
+
+			# Chunky 6-sided chiseled stone body (tapered circus-block feel)
 			var shaft := MeshInstance3D.new()
 			var shc := CylinderMesh.new()
-			shc.top_radius = 0.018
-			shc.bottom_radius = 0.018
-			shc.height = 0.26
+			shc.top_radius = 0.032
+			shc.bottom_radius = 0.044
+			shc.height = 0.24
+			shc.radial_segments = 6
 			shaft.mesh = shc
 			shaft.rotation_degrees = Vector3(0.0, 0.0, 90.0)
 			shaft.material_override = mat_stone
 			add_child(shaft)
+
+			# Chiseled rocky pommel chunk at the back end
+			var pommel := MeshInstance3D.new()
+			var pb := BoxMesh.new()
+			pb.size = Vector3(0.065, 0.075, 0.075)
+			pommel.mesh = pb
+			pommel.position = Vector3(-0.135, 0.0, 0.0)
+			pommel.rotation_degrees = Vector3(24.0, 12.0, 18.0)
+			pommel.material_override = mat_stone_dark
+			add_child(pommel)
+
+			# Rough carved charcoal cone tip
 			var tip := MeshInstance3D.new()
 			var tc := CylinderMesh.new()
-			tc.top_radius = 0.002
-			tc.bottom_radius = 0.018
-			tc.height = 0.065
+			tc.top_radius = 0.004
+			tc.bottom_radius = 0.032
+			tc.height = 0.095
+			tc.radial_segments = 6
 			tip.mesh = tc
-			tip.position = Vector3(0.16, 0.0, 0.0)
+			tip.position = Vector3(0.165, 0.0, 0.0)
 			tip.rotation_degrees = Vector3(0.0, 0.0, -90.0)
 			tip.material_override = mat_tip
 			add_child(tip)
-			var band := MeshInstance3D.new()
-			var bc := CylinderMesh.new()
-			bc.top_radius = 0.022
-			bc.bottom_radius = 0.022
-			bc.height = 0.028
-			band.mesh = bc
-			band.position = Vector3(0.08, 0.0, 0.0)
-			band.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-			band.material_override = mat_band
-			add_child(band)
+
+			# Circus-striped red & gold cloth wrap bands near the collar!
+			for bi in 3:
+				var band := MeshInstance3D.new()
+				var bc := CylinderMesh.new()
+				bc.top_radius = 0.040
+				bc.bottom_radius = 0.040
+				bc.height = 0.022
+				bc.radial_segments = 6
+				band.mesh = bc
+				band.position = Vector3(0.04 + float(bi) * 0.024, 0.0, 0.0)
+				band.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+				band.material_override = mat_circus_red if (bi % 2 == 0) else mat_circus_gold
+				add_child(band)
 
 		"broken_mirror":
 			# Diamond-shaped (45 deg) cracked mirror shard lying completely flush on the asphalt!

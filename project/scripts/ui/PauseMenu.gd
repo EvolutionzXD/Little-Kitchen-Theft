@@ -319,6 +319,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _note_viewer and _note_viewer.is_open:
 		return
+	if is_inside_tree() and get_tree() != null:
+		for pv in get_tree().get_nodes_in_group("paper_viewers"):
+			if is_instance_valid(pv) and bool(pv.get("is_open")):
+				return
 	if _main_menu and _main_menu.visible and not is_open:
 		return
 	var gm := get_node_or_null("/root/GameManager")
