@@ -10,15 +10,18 @@ class_name AlleyRatGuideNPC
 
 signal talked_once
 
+const OLD_RAT_8DIR_PATH := "res://assets/sprites/old_alley_rat_8dir.png"
 const OLD_RAT_TEX_PATH := "res://assets/sprites/old_alley_rat_idle.png"
 const FALLBACK_RAT_TEX := preload("res://assets/sprites/mouse_8dir.png")
 const INWARD_OUTLINE_SHADER := preload("res://shaders/sprite_ink_outline.gdshader")
 
 @export var interact_radius: float = 2.45
+@export var facing_angle_rad: float = 3.58  # ~205 deg: faces SW toward Mouse spawn in the alley
 
 var _mouse: MouseController = null
 var _alley_intro: Node = null
 var _sprite: Sprite3D = null
+var _warm_light: OmniLight3D = null
 var _prompt_lbl: Label3D = null
 var _bubble_lbl: Label3D = null
 var _alert_lbl: Label3D = null
@@ -28,6 +31,7 @@ var _talk_anim_timer: float = 0.0
 var _bubble_timer: float = 0.0
 var _has_talked: bool = false
 var _intro_line_idx: int = 0
+var _is_8dir_sheet: bool = false
 var _has_2x2_sheet: bool = false
 
 
@@ -55,30 +59,96 @@ func _on_run_reset() -> void:
 
 
 func _build_visuals() -> void:
-	# Cozy cardboard nest + warm tiny lantern glow beneath Ông Tí Già
+	# Cozy miniature Alley Rat Hideout: cardboard shelter + cloth cushion + flickering tin-can candle!
+	var mat_cardboard := StandardMaterial3D.new()
+	mat_cardboard.albedo_color = Color(0.44, 0.32, 0.20)
+	mat_cardboard.roughness = 0.94
+
+	var mat_cloth := StandardMaterial3D.new()
+	mat_cloth.albedo_color = Color(0.42, 0.16, 0.14)
+	mat_cloth.roughness = 0.92
+
+	var mat_tin := StandardMaterial3D.new()
+	mat_tin.albedo_color = Color(0.55, 0.56, 0.58)
+	mat_tin.metallic = 0.72
+	mat_tin.roughness = 0.38
+
+	var mat_flame := StandardMaterial3D.new()
+	mat_flame.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_flame.albedo_color = Color(1.0, 0.86, 0.38)
+	mat_flame.emission_enabled = true
+	mat_flame.emission = Color(1.0, 0.72, 0.20)
+	mat_flame.emission_energy_multiplier = 3.2
+
+	# Base cardboard floor mat + cozy red rag cushion
 	var nest_mi := MeshInstance3D.new()
 	var nest_box := BoxMesh.new()
-	nest_box.size = Vector3(0.68, 0.14, 0.54)
+	nest_box.size = Vector3(0.92, 0.10, 0.74)
 	nest_mi.mesh = nest_box
-	nest_mi.position = Vector3(0.0, 0.07, 0.0)
-	var nest_mat := StandardMaterial3D.new()
-	nest_mat.albedo_color = Color(0.46, 0.34, 0.22)
-	nest_mat.roughness = 0.92
-	nest_mi.material_override = nest_mat
+	nest_mi.position = Vector3(0.0, 0.05, 0.0)
+	nest_mi.material_override = mat_cardboard
 	add_child(nest_mi)
 
-	var warm_light := OmniLight3D.new()
-	warm_light.position = Vector3(0.0, 0.55, 0.25)
-	warm_light.light_color = Color(1.0, 0.80, 0.44)
-	warm_light.light_energy = 1.15
-	warm_light.omni_range = 3.2
-	warm_light.shadow_enabled = false
-	add_child(warm_light)
+	var cushion := MeshInstance3D.new()
+	var cush_cyl := CylinderMesh.new()
+	cush_cyl.top_radius = 0.28
+	cush_cyl.bottom_radius = 0.32
+	cush_cyl.height = 0.07
+	cushion.mesh = cush_cyl
+	cushion.position = Vector3(0.0, 0.12, 0.0)
+	cushion.material_override = mat_cloth
+	add_child(cushion)
 
-	# 2D Hand-Drawn Sprite3D (Y-billboard) matching MousePlayer's ink-outline look
+	# Tilted open cardboard shelter walls & roof leaning against the Kitchen wall (+Z)
+	var back_wall := MeshInstance3D.new()
+	var bw_box := BoxMesh.new()
+	bw_box.size = Vector3(0.96, 0.68, 0.06)
+	back_wall.mesh = bw_box
+	back_wall.position = Vector3(0.0, 0.39, 0.36)
+	back_wall.material_override = mat_cardboard
+	add_child(back_wall)
+
+	var roof_flap := MeshInstance3D.new()
+	var rf_box := BoxMesh.new()
+	rf_box.size = Vector3(1.02, 0.05, 0.76)
+	roof_flap.mesh = rf_box
+	roof_flap.position = Vector3(0.0, 0.72, 0.06)
+	roof_flap.rotation_degrees = Vector3(-16.0, 0.0, 0.0)
+	roof_flap.material_override = mat_cardboard
+	add_child(roof_flap)
+
+	# Tiny warm tin-can candle lantern beside Ông Tí Già
+	var tin := MeshInstance3D.new()
+	var tin_cyl := CylinderMesh.new()
+	tin_cyl.top_radius = 0.065
+	tin_cyl.bottom_radius = 0.065
+	tin_cyl.height = 0.11
+	tin.mesh = tin_cyl
+	tin.position = Vector3(-0.36, 0.15, -0.22)
+	tin.material_override = mat_tin
+	add_child(tin)
+
+	var flame := MeshInstance3D.new()
+	var fl_sph := SphereMesh.new()
+	fl_sph.radius = 0.036
+	fl_sph.height = 0.085
+	flame.mesh = fl_sph
+	flame.position = Vector3(-0.36, 0.24, -0.22)
+	flame.material_override = mat_flame
+	add_child(flame)
+
+	_warm_light = OmniLight3D.new()
+	_warm_light.position = Vector3(-0.34, 0.42, -0.22)
+	_warm_light.light_color = Color(1.0, 0.78, 0.38)
+	_warm_light.light_energy = 1.45
+	_warm_light.omni_range = 3.8
+	_warm_light.shadow_enabled = false
+	add_child(_warm_light)
+
+	# 2D Hand-Drawn Sprite3D (8-direction static Y-billboard just like MousePlayer!)
 	_sprite = Sprite3D.new()
 	_sprite.name = "OldRatSprite"
-	_sprite.position = Vector3(0.0, 0.14, 0.0)
+	_sprite.position = Vector3(0.0, 0.15, 0.0)
 	_sprite.offset = Vector2(0.0, 120.0)
 	_sprite.pixel_size = 0.00175
 	_sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
@@ -87,23 +157,30 @@ func _build_visuals() -> void:
 	_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
 	_sprite.alpha_scissor_threshold = 0.45
 	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-	_sprite.modulate = Color(0.92, 0.88, 0.82, 1.0)
+	_sprite.modulate = Color(0.94, 0.90, 0.84, 1.0)
 
-	var tex: Texture2D = null
-	if ResourceLoader.exists(OLD_RAT_TEX_PATH):
-		tex = load(OLD_RAT_TEX_PATH) as Texture2D
-	if tex != null:
-		_sprite.texture = tex
-		_sprite.hframes = 2
-		_sprite.vframes = 2
-		_sprite.frame = 0
-		_has_2x2_sheet = true
-	else:
-		_sprite.texture = FALLBACK_RAT_TEX
+	var tex8: Texture2D = load(OLD_RAT_8DIR_PATH) as Texture2D if ResourceLoader.exists(OLD_RAT_8DIR_PATH) else null
+	if tex8 != null:
+		_sprite.texture = tex8
 		_sprite.hframes = 4
 		_sprite.vframes = 2
 		_sprite.frame = 0
+		_is_8dir_sheet = true
 		_has_2x2_sheet = false
+	else:
+		var tex: Texture2D = load(OLD_RAT_TEX_PATH) as Texture2D if ResourceLoader.exists(OLD_RAT_TEX_PATH) else null
+		if tex != null:
+			_sprite.texture = tex
+			_sprite.hframes = 2
+			_sprite.vframes = 2
+			_sprite.frame = 0
+			_has_2x2_sheet = true
+		else:
+			_sprite.texture = FALLBACK_RAT_TEX
+			_sprite.hframes = 4
+			_sprite.vframes = 2
+			_sprite.frame = 0
+			_is_8dir_sheet = true
 
 	var mat := ShaderMaterial.new()
 	mat.shader = INWARD_OUTLINE_SHADER
@@ -171,11 +248,18 @@ func _process(delta: float) -> void:
 		if _bubble_timer <= 0.0 and _bubble_lbl:
 			_bubble_lbl.visible = false
 
-	# Gentle breathing / talking animation
+	# Cozy candle flicker
+	if _warm_light:
+		_warm_light.light_energy = 1.38 + sin(_anim_time * 9.5) * 0.12 + cos(_anim_time * 16.0) * 0.06
+
+	# 8-direction static billboard + gentle paper-3D breathing/talking squash
 	if _sprite:
-		var breath := sin(_anim_time * 2.6) * 0.025
+		var talk_bob := absf(sin(_anim_time * 10.0)) * 0.05 if _talk_anim_timer > 0.0 else 0.0
+		var breath := sin(_anim_time * 2.6) * 0.022 + talk_bob
 		_sprite.scale = Vector3(1.0 - breath * 0.4, 1.0 + breath, 1.0)
-		if _has_2x2_sheet:
+		if _is_8dir_sheet:
+			_sprite.frame = _compute_8dir_sector()
+		elif _has_2x2_sheet:
 			if _talk_anim_timer > 0.0:
 				_sprite.frame = 1 + (int(floor(_anim_time * 5.5)) % 3)
 			else:
@@ -198,6 +282,24 @@ func _process(delta: float) -> void:
 
 	if in_range and Input.is_action_just_pressed("interact"):
 		_trigger_dialogue()
+
+
+func _compute_8dir_sector() -> int:
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp else null
+	if cam == null:
+		return 0
+	var cam_fwd := -cam.global_transform.basis.z
+	cam_fwd.y = 0.0
+	if cam_fwd.length_squared() < 0.0001:
+		return 0
+	cam_fwd = cam_fwd.normalized()
+	var cam_right := cam.global_transform.basis.x
+	cam_right.y = 0.0
+	cam_right = cam_right.normalized()
+	var char_fwd := Vector3(sin(facing_angle_rad), 0.0, cos(facing_angle_rad))
+	var angle := atan2(char_fwd.dot(cam_right), char_fwd.dot(-cam_fwd))
+	return posmod(int(round(angle / (PI / 4.0))), 8)
 
 
 func _trigger_dialogue() -> void:

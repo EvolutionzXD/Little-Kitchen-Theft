@@ -75,6 +75,26 @@ func _build_vent_and_creature() -> void:
 	mat_eye.emission = Color(0.95, 0.97, 1.0)
 	mat_eye.emission_energy_multiplier = 1.65
 
+	# Concrete basement window-well curb & eerie cold rim glow from deep underground
+	var mat_stone := StandardMaterial3D.new()
+	mat_stone.albedo_color = Color(0.24, 0.24, 0.26)
+	mat_stone.roughness = 0.94
+
+	var sill := _make_box(Vector3(1.66, 0.10, 0.42), mat_stone)
+	sill.position = Vector3(0.0, 0.05, 0.14)
+	add_child(sill)
+	var lintel := _make_box(Vector3(1.66, 0.14, 0.34), mat_stone)
+	lintel.position = Vector3(0.0, 0.72, 0.10)
+	add_child(lintel)
+
+	var eerie_glow := OmniLight3D.new()
+	eerie_glow.position = Vector3(0.0, 0.28, 0.22)
+	eerie_glow.light_color = Color(0.45, 0.58, 0.78)
+	eerie_glow.light_energy = 0.65
+	eerie_glow.omni_range = 2.4
+	eerie_glow.shadow_enabled = false
+	add_child(eerie_glow)
+
 	# Heavy recessed basement vent frame facing +Z (out into the alley from Z = -16.82)
 	var frame_top := _make_box(Vector3(1.42, 0.09, 0.22), mat_iron)
 	frame_top.position = Vector3(0.0, 0.62, 0.06)
