@@ -116,6 +116,10 @@ func _on_run_reset() -> void:
 		_padlock_node.visible = true
 	if _bars_root:
 		_bars_root.visible = true
+	if is_inside_tree() and get_tree():
+		for pot_n in get_tree().get_nodes_in_group("basement_vent_flowerpot"):
+			if pot_n is Node3D:
+				(pot_n as Node3D).visible = true
 	if _eye_l: _eye_l.scale = Vector3.ONE
 	if _eye_r: _eye_r.scale = Vector3.ONE
 	if _mouse and is_instance_valid(_mouse):
@@ -228,9 +232,9 @@ func _build_compact_vent() -> void:
 		finger.rotation_degrees = Vector3(22.0, fx * 40.0, 0.0)
 		_arm_pivot.add_child(finger)
 
-	# Mounted Framed Standing Mirror prop (unhidden when Mouse places FramedMirror!)
+	# Mounted Diamond Framed Standing Mirror prop (unhidden when Mouse places FramedMirror!)
 	_placed_mirror_node = Node3D.new()
-	_placed_mirror_node.position = Vector3(0.45, 0.0, 0.62)
+	_placed_mirror_node.position = Vector3(0.45, 0.0, 0.68)
 	_placed_mirror_node.rotation_degrees = Vector3(0.0, -145.0, 0.0)
 	_placed_mirror_node.visible = false
 	add_child(_placed_mirror_node)
@@ -240,21 +244,21 @@ func _build_compact_vent() -> void:
 	mat_glass.roughness = 0.08
 	mat_glass.emission_enabled = true
 	mat_glass.emission = Color(0.55, 0.75, 0.95)
-	mat_glass.emission_energy_multiplier = 0.60
+	mat_glass.emission_energy_multiplier = 0.55
 	var mat_twig := StandardMaterial3D.new()
 	mat_twig.albedo_color = Color(0.38, 0.25, 0.14)
 	mat_twig.roughness = 0.90
-	var mpane := _make_box(Vector3(0.26, 0.32, 0.024), mat_glass)
-	mpane.position = Vector3(0.0, 0.18, 0.0)
-	mpane.rotation_degrees = Vector3(-24.0, 0.0, 0.0)
+	var mpane := _make_box(Vector3(0.24, 0.24, 0.022), mat_glass)
+	mpane.position = Vector3(0.0, 0.20, 0.0)
+	mpane.rotation_degrees = Vector3(-20.0, 0.0, 45.0)
 	_placed_mirror_node.add_child(mpane)
-	for fx in [-0.13, 0.13]:
-		var mpost := _make_box(Vector3(0.026, 0.36, 0.026), mat_twig)
-		mpost.position = Vector3(fx, 0.18, 0.0)
-		mpost.rotation_degrees = Vector3(-24.0, 0.0, 0.0)
+	for fx in [-0.12, 0.12]:
+		var mpost := _make_box(Vector3(0.024, 0.36, 0.024), mat_twig)
+		mpost.position = Vector3(fx, 0.17, 0.0)
+		mpost.rotation_degrees = Vector3(-20.0, 0.0, 0.0)
 		_placed_mirror_node.add_child(mpost)
-	var mprop := _make_box(Vector3(0.024, 0.34, 0.024), mat_twig)
-	mprop.position = Vector3(0.0, 0.14, -0.11)
+	var mprop := _make_box(Vector3(0.022, 0.34, 0.022), mat_twig)
+	mprop.position = Vector3(0.0, 0.14, -0.10)
 	mprop.rotation_degrees = Vector3(32.0, 0.0, 0.0)
 	_placed_mirror_node.add_child(mprop)
 
@@ -483,18 +487,7 @@ func _process(delta: float) -> void:
 	if _prompt_lbl:
 		_prompt_lbl.visible = in_range
 		if in_range:
-			if held_kind == "stone_pen" and not _pen_given:
-				_prompt_lbl.text = _tr("[E] Đưa Cây Bút Đá vào cống", "[E] Offer Stone Pen to the vent")
-			elif held_kind == "broken_mirror":
-				_prompt_lbl.text = _tr("[E] Thử đặt Mảnh Gương trước cống", "[E] Try placing Mirror by the vent")
-			elif held_kind == "framed_mirror" and not _mirror_placed:
-				_prompt_lbl.text = _tr("[E] Dựng Gương Khung Que trước cống", "[E] Stand Framed Mirror by the vent")
-			elif held_kind == "throw_can" and _pen_given and _mirror_placed:
-				_prompt_lbl.text = _tr("[E] Ném Lon lên kệ làm rơi Chậu Cây!", "[E] Throw Can at the upper Flowerpot!")
-			elif _pen_given:
-				_prompt_lbl.text = _tr("[E] Xem lại tờ kế hoạch của Quái Vật", "[E] Check Monster's scribbled plan")
-			else:
-				_prompt_lbl.text = _tr("[E] Nhìn vào trong cống tối", "[E] Peek into the dark vent")
+			_prompt_lbl.text = "[E]"
 
 	if in_range and Input.is_action_just_pressed("interact"):
 		_handle_interact(held_kind)
@@ -563,9 +556,8 @@ func _begin_snatch() -> void:
 	_mouse.velocity = Vector3.ZERO
 	if _eye_l: _eye_l.scale = Vector3(1.5, 1.6, 1.0)
 	if _eye_r: _eye_r.scale = Vector3(1.5, 1.6, 1.0)
-	if _arm_pivot:
-		_arm_pivot.visible = true
-		_arm_pivot.position = Vector3(0.0, 0.18, -0.22)
+	# Lunge realistic glossy dark tentacles out of the basement vent to grab & drag Mouse!
+	_spawn_realistic_tentacles()
 	var am := get_node_or_null("/root/AudioManager")
 	if am and am.has_method("play_sfx_2d"):
 		am.play_sfx_2d("grab_impact", 2.0, 0.70)
@@ -574,26 +566,24 @@ func _begin_snatch() -> void:
 func _step_snatch_sequence(delta: float) -> void:
 	_snatch_t += delta
 	var local_target := to_local(_snatch_start_mouse_pos)
-	if _snatch_t < 0.18:
-		var u := clampf(_snatch_t / 0.18, 0.0, 1.0)
+	if _snatch_t < 0.22:
+		var u := clampf(_snatch_t / 0.22, 0.0, 1.0)
 		var ease_out := 1.0 - pow(1.0 - u, 3.0)
-		if _arm_pivot:
-			_arm_pivot.position = Vector3(
-				lerpf(0.0, local_target.x, ease_out),
-				lerpf(0.18, maxf(local_target.y + 0.10, 0.14), ease_out),
-				lerpf(-0.22, local_target.z - 0.30, ease_out)
-			)
+		_update_tentacle_curve(0, local_target + Vector3(-0.08, 0.10, 0.0), ease_out, 0.18)
+		_update_tentacle_curve(1, local_target + Vector3(0.08, 0.14, 0.0), ease_out, 0.22)
+		_update_tentacle_curve(2, local_target + Vector3(0.0, 0.06, 0.0), ease_out * 0.85, 0.16)
 		return
-	if _snatch_t < 0.56:
-		var u2 := clampf((_snatch_t - 0.18) / 0.38, 0.0, 1.0)
+	if _snatch_t < 0.62:
+		var u2 := clampf((_snatch_t - 0.22) / 0.40, 0.0, 1.0)
 		var ease_in := u2 * u2
 		var drag_local := Vector3(
 			lerpf(local_target.x, 0.0, ease_in),
 			lerpf(maxf(local_target.y, 0.10), 0.18, ease_in),
-			lerpf(local_target.z, -0.28, ease_in)
+			lerpf(local_target.z, -0.25, ease_in)
 		)
-		if _arm_pivot:
-			_arm_pivot.position = drag_local + Vector3(0.0, 0.06, -0.22)
+		_update_tentacle_curve(0, drag_local + Vector3(-0.06, 0.08, 0.0), 1.0 - ease_in * 0.65, 0.15)
+		_update_tentacle_curve(1, drag_local + Vector3(0.06, 0.10, 0.0), 1.0 - ease_in * 0.65, 0.18)
+		_update_tentacle_curve(2, drag_local, 1.0 - ease_in * 0.70, 0.12)
 		if _mouse and is_instance_valid(_mouse):
 			_mouse.global_position = to_global(drag_local)
 			if u2 > 0.76:
@@ -750,6 +740,10 @@ func _step_ending2_cutscene(delta: float) -> void:
 			)
 			_throw_can_mesh.rotation.x += delta * 14.0
 		if _cutscene_t >= 0.40:
+			if is_inside_tree() and get_tree():
+				for pot_n in get_tree().get_nodes_in_group("basement_vent_flowerpot"):
+					if pot_n is Node3D:
+						(pot_n as Node3D).visible = false
 			var fu := clampf((_cutscene_t - 0.40) / 0.34, 0.0, 1.0)
 			if _falling_pot_mesh and is_instance_valid(_falling_pot_mesh):
 				_falling_pot_mesh.position.y = lerpf(1.85, 0.36, fu * fu)

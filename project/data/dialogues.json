@@ -2449,20 +2449,23 @@
       "lines": [
         {
           "speaker": "Ông Tí Già",
-          "text": "HoHoHo! Follow your passion đi nhóc! Kể cả đam mê của cháu là đi chôm phô mai lúc 2 giờ sáng!",
-          "voice_en": "HoHoHo! Follow your passion, young one! Even if your passion is stealing cheese at 2 AM!",
+          "text": "Hô hô hô! Cứ theo đuổi đam mê đi nhóc! Kể cả đam mê của cháu là đi chôm phô mai lúc hai giờ sáng!",
+          "voice_en": "Ho-ho-ho! Follow your passion, young one! Even if your passion is stealing cheese at two in the morning!",
+          "audio": "res://assets/audio/voice/old_rat_yap_1a.mp3",
           "duration": 5.2
         },
         {
           "speaker": "Ông Tí Già",
-          "text": "Hồi xưa thời ta, tụi ta phải đi bộ leo dốc mười cây số giữa bão tuyết—CẢ ĐI LẪN VỀ—chỉ để ngửi ké mẩu vụn bánh mì khô! Chuột trẻ bây giờ có mỗi cái ống thông gió mà cũng kêu ca... HoHoHo!",
-          "voice_en": "Back in my day, we used to walk ten miles uphill in a blizzard—BOTH WAYS—just to sniff a dry breadcrumb! Kids these days complain about one little vent... HoHoHo!",
-          "duration": 6.5
+          "text": "Hồi xưa thời ta, tụi ta phải đi bộ leo dốc mười cây số giữa bão tuyết, cả đi lẫn về, chỉ để ngửi ké mẩu vụn bánh mì khô! Chuột trẻ bây giờ có mỗi cái lỗ thông gió mà cũng kêu ca... Hô hô hô!",
+          "voice_en": "Back in my day, we used to walk ten miles uphill in a blizzard, both ways, just to sniff a dry breadcrumb! Kids these days complain about one little vent... Ho-ho-ho!",
+          "audio": "res://assets/audio/voice/old_rat_yap_1b.mp3",
+          "duration": 6.6
         },
         {
           "speaker": "Ông Tí Già",
-          "text": "Mang cho ta thứ gì hay ho để đổi lấy Trí Tuệ nhé! Vỏ chuối, cục đá, gì cũng được... HoHoHo!",
-          "voice_en": "Bring me something useful for wisdom! A banana peel, a nice rock, anything shiny... HoHoHo!",
+          "text": "Kiếm cho ta món gì hay ho đi, ta truyền bí kíp cho! Vỏ chuối, cục đá, gì cũng được... Hô hô hô!",
+          "voice_en": "Bring me something useful for wisdom! A banana peel, a nice rock, anything shiny... Ho-ho-ho!",
+          "audio": "res://assets/audio/voice/old_rat_yap_1c.mp3",
           "duration": 5.0
         }
       ]
@@ -2473,14 +2476,16 @@
       "lines": [
         {
           "speaker": "Ông Tí Già",
-          "text": "Thấy cái cống nhỏ cạnh thùng gỗ đằng kia không? Ta với cái thứ hai con mắt trắng dưới đó không đội trời chung từ năm 98!",
-          "voice_en": "See that little basement grate by the barrel? Me and that two-eyed freak down there are sworn enemies since '98!",
+          "text": "Thấy cái cống nhỏ cạnh thùng gỗ đằng kia không? Ta với cái thứ hai mắt trắng dưới đó không đội trời chung từ năm chín tám!",
+          "voice_en": "See that little basement grate by the barrel? Me and that two-eyed freak down there have been sworn enemies since ninety-eight!",
+          "audio": "res://assets/audio/voice/old_rat_yap_2a.mp3",
           "duration": 5.5
         },
         {
           "speaker": "Ông Tí Già",
-          "text": "Nó từng ngoạm mất cái nón đẹp nhất của ta! Đừng có dại mà thò mũi tương tác vào đó nhé... HoHoHo!",
-          "voice_en": "It stole my finest hat! Don't you dare poke your nose in there... HoHoHo!",
+          "text": "Nó từng ngoạm mất cái nón đẹp nhất của ta đấy! Đừng có dại mà thò mũi vào đó nghe chưa... Hô hô hô!",
+          "voice_en": "It stole my finest hat! Don't you dare poke your nose in there... Ho-ho-ho!",
+          "audio": "res://assets/audio/voice/old_rat_yap_2b.mp3",
           "duration": 4.8
         }
       ]
@@ -2491,14 +2496,16 @@
       "lines": [
         {
           "speaker": "Ông Tí Già",
-          "text": "Hồi xưa thời ta làm gì có bản vẽ với lén lút! Tụi ta lấy răng sữa gặm xuyên tường bê tông rồi còn quay lại cảm ơn ông đầu bếp cơ! HoHoHo!",
-          "voice_en": "Back in my day, we didn't have fancy blueprints or stealth! We chewed straight through solid concrete with our baby teeth and thanked the chef afterward! HoHoHo!",
+          "text": "Hồi xưa thời ta làm gì có bản vẽ với lén lút! Tụi ta lấy răng sữa gặm xuyên tường bê tông rồi còn quay lại cảm ơn ông đầu bếp cơ! Hô hô hô!",
+          "voice_en": "Back in my day, we didn't have fancy blueprints or stealth! We chewed straight through solid concrete with our baby teeth and thanked the chef afterward! Ho-ho-ho!",
+          "audio": "res://assets/audio/voice/old_rat_yap_3a.mp3",
           "duration": 6.0
         },
         {
           "speaker": "Ông Tí Già",
-          "text": "Hồi xưa thời ta, một cái que chống với mảnh chiếu rách đã là biệt thự hạng sang rồi! Mang cho ta thứ gì đi để ta truyền Trí Tuệ cho! HoHoHo!",
-          "voice_en": "Back in my day, a crooked stick and a torn straw mat was a luxury penthouse! Bring me something for wisdom! HoHoHo!",
+          "text": "Hồi xưa thời ta, một cái que chống với mảnh chiếu rách đã là biệt thự hạng sang rồi! Mang cho ta thứ gì hay ho đi để ta truyền bí kíp cho! Hô hô hô!",
+          "voice_en": "Back in my day, a crooked stick and a torn straw mat was a luxury penthouse! Bring me something for wisdom! Ho-ho-ho!",
+          "audio": "res://assets/audio/voice/old_rat_yap_3b.mp3",
           "duration": 5.5
         }
       ]
@@ -2509,8 +2516,9 @@
       "lines": [
         {
           "speaker": "Ông Tí Già",
-          "text": "HoHoHo!! Một chiếc vỏ chuối?! Cái này giúp ta chế ra thứ hay ho lắm đây! HoHoHo!",
-          "voice_en": "HoHoHo!! A banana peel?! This could help me build something! HoHoHo!",
+          "text": "Hô hô hô! Một chiếc vỏ chuối à? Cái này giúp ta chế ra thứ hay ho lắm đây! Hô hô hô!",
+          "voice_en": "Ho-ho-ho! A banana peel? This could help me build something! Ho-ho-ho!",
+          "audio": "res://assets/audio/voice/old_rat_banana_intro.mp3",
           "duration": 4.2
         }
       ]
@@ -2521,8 +2529,9 @@
       "lines": [
         {
           "speaker": "Ông Tí Già",
-          "text": "HoHoHo! Cục đá đẹp đấy nhóc! Đưa đây ta mài cho một món đồ nghề xịn...",
-          "voice_en": "HoHoHo! Nice sturdy rock, kid! Hand it over — let me carve you something...",
+          "text": "Hô hô hô! Cục đá cứng cáp đấy nhóc! Đưa đây ta mài cho một món đồ nghề xịn...",
+          "voice_en": "Ho-ho-ho! Nice sturdy rock, kid! Hand it over, let me carve you something...",
+          "audio": "res://assets/audio/voice/old_rat_pebble_intro.mp3",
           "duration": 4.0
         }
       ]
@@ -2533,8 +2542,9 @@
       "lines": [
         {
           "speaker": "Ông Tí Già",
-          "text": "HoHoHo! Xong rồi — một Cây Bút Đá sắc nét! Kẻ thù cũ của ta hồi xưa hay dùng bút viết lắm... đừng mang nó tới gần cái cống đó nhé! HoHoHo!",
-          "voice_en": "HoHoHo! Done — a sharp Stone Pen! My enemy used to write with a pen... don't bring it anywhere near that basement grate! HoHoHo!",
+          "text": "Hô hô hô! Xong rồi — một cây bút đá sắc nét! Kẻ thù cũ của ta hồi xưa hay dùng bút viết lắm... đừng mang nó tới gần cái cống đó nhé! Hô hô hô!",
+          "voice_en": "Ho-ho-ho! Done — a sharp stone pen! My enemy used to write with a pen... don't bring it anywhere near that basement grate! Ho-ho-ho!",
+          "audio": "res://assets/audio/voice/old_rat_pebble_done.mp3",
           "duration": 5.6
         }
       ]
@@ -2545,8 +2555,9 @@
       "lines": [
         {
           "speaker": "Ông Tí Già",
-          "text": "HoHoHo! Gương vỡ mà không đứng được à? Để ta lấy mấy cái que đóng khung cho! HoHoHo!",
-          "voice_en": "HoHoHo! A cracked mirror that won't stand up? Give me a few sticks! HoHoHo!",
+          "text": "Hô hô hô! Gương vỡ mà không đứng được à? Để ta lấy mấy cái que đóng khung cho! Hô hô hô!",
+          "voice_en": "Ho-ho-ho! A cracked mirror that won't stand up? Give me a few sticks! Ho-ho-ho!",
+          "audio": "res://assets/audio/voice/old_rat_mirror_intro.mp3",
           "duration": 4.2
         }
       ]
@@ -2557,8 +2568,9 @@
       "lines": [
         {
           "speaker": "Ông Tí Già",
-          "text": "HoHoHo! Vài cái que là xong ngay — giờ cái gương đứng vững rồi đó! Follow your passion đi nhóc! HoHoHo!",
-          "voice_en": "HoHoHo! A few sticks and—voilà! Now the mirror stands up straight! Follow your passion, kid! HoHoHo!",
+          "text": "Hô hô hô! Vài cái que là xong ngay — giờ cái gương đứng vững rồi đó! Cứ theo đuổi đam mê đi nhóc! Hô hô hô!",
+          "voice_en": "Ho-ho-ho! A few sticks and it's done — now the mirror stands straight! Follow your passion, kid! Ho-ho-ho!",
+          "audio": "res://assets/audio/voice/old_rat_mirror_done.mp3",
           "duration": 5.0
         }
       ]
@@ -2569,8 +2581,9 @@
       "lines": [
         {
           "speaker": "Ông Tí Già",
-          "text": "CHẠY MAU VÀO BẾP ĐI NHÓC!! ĐỂ ĐÓ CHO TA!! HoHoHo—ÁI!!",
-          "voice_en": "HURRY!! GET INTO THE KITCHEN!! I'VE GOT THIS!! HoHo—OW!!",
+          "text": "CHẠY MAU VÀO BẾP ĐI NHÓC!! ĐỂ ĐÓ CHO TA!! Hô hô—ÁI!!",
+          "voice_en": "HURRY!! GET INTO THE KITCHEN!! I'VE GOT THIS!! Ho-ho—OW!!",
+          "audio": "res://assets/audio/voice/old_rat_hurry_rescue.mp3",
           "duration": 4.5
         }
       ]
@@ -2583,6 +2596,7 @@
           "speaker": "auto",
           "text": "Một ông chuột già sống dưới cái mái chống que? Bất động sản hạng sang đây rồi.",
           "voice_en": "An old rat living under a crooked stick? Peak real estate.",
+          "audio": "res://assets/audio/voice/you_old_rat_camp.mp3",
           "duration": 3.8
         }
       ]
@@ -2593,8 +2607,9 @@
       "lines": [
         {
           "speaker": "auto",
-          "text": "Ổng vừa... khắc bản thiết kế kỹ thuật lên vỏ chuối thật luôn hả?",
-          "voice_en": "Did he just... carve an engineering yellowprint onto a banana peel?",
+          "text": "Ổng vừa... vẽ bản thiết kế lên vỏ chuối thật luôn hả?",
+          "voice_en": "Did he just... doodle an engineering yellowprint onto a banana peel?",
+          "audio": "res://assets/audio/voice/you_banana_yellowprint.mp3",
           "duration": 4.2
         }
       ]
@@ -2607,6 +2622,7 @@
           "speaker": "auto",
           "text": "Mày định đưa bút cho nó thật hả?",
           "voice_en": "You're really gonna give him a pen?",
+          "audio": "res://assets/audio/voice/you_give_pen_question.mp3",
           "duration": 3.2
         }
       ]
@@ -2619,6 +2635,7 @@
           "speaker": "auto",
           "text": "Nhìn giống như nó cần một cái gương với cái lon... Khoan, cần gương làm gì?",
           "voice_en": "Looks like he needs a mirror and a can... Wait, why a mirror?",
+          "audio": "res://assets/audio/voice/you_monster_plan_mirror_can.mp3",
           "duration": 4.4
         }
       ]
@@ -2631,6 +2648,7 @@
           "speaker": "auto",
           "text": "Nó đổ kềnh ra rồi. Chắc ông chuột già có mấy cái que đóng khung hộ được.",
           "voice_en": "It just flops over. Maybe the old rat has some sticks to frame it.",
+          "audio": "res://assets/audio/voice/you_mirror_flops.mp3",
           "duration": 4.2
         }
       ]
@@ -2643,6 +2661,7 @@
           "speaker": "auto",
           "text": "Đứng vững rồi! Giờ kiếm cái lon ném lên kệ làm rớt chậu cây xuống xem sao.",
           "voice_en": "Stands right up! Now toss a can at that upper shelf to knock the flowerpot down.",
+          "audio": "res://assets/audio/voice/you_mirror_stood_up.mp3",
           "duration": 4.2
         }
       ]
@@ -2655,6 +2674,7 @@
           "speaker": "auto",
           "text": "Ối—cái đó CHẮC CHẮN không phải chuột. CHẠY MAU!",
           "voice_en": "Oh—that's definitely NOT a rat. RUN!",
+          "audio": "res://assets/audio/voice/you_tentacle_not_a_rat.mp3",
           "duration": 3.6
         }
       ]

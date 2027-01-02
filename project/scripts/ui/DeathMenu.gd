@@ -462,11 +462,12 @@ func _reveal_final_ending_now() -> void:
 	if _flash_rect: _flash_rect.visible = false
 	if _ending_mode == EndingMode.ENDING_9_MONSTER_UNDER_BED:
 		if _bg_rect: _bg_rect.color = Color(0.0, 0.0, 0.0, 1.0)
-		if _final_art:
-			_final_art.visible = false
 		if _monster_eyes_container:
-			_monster_eyes_container.visible = true
-			_monster_eyes_container.modulate.a = 1.0
+			_monster_eyes_container.visible = false
+		if _final_art:
+			_final_art.texture = _load_ui_tex_safe(_final_art_path, TRASH_ILLUST)
+			_final_art.visible = true
+			_final_art.modulate.a = 1.0
 	else:
 		if _bg_rect: _bg_rect.color = Color(0.01, 0.01, 0.01, 1.0)
 		if _monster_eyes_container:
@@ -618,11 +619,11 @@ func _process(delta: float) -> void:
 				_reveal_final_ending_now()
 
 		EndingMode.ENDING_9_MONSTER_UNDER_BED:
-			# Pitch-black screen -> two stark white eyes slowly fade in from the darkness!
+			# Pitch-black screen -> static hand-drawn noir Monster Under The Bed art fades in cleanly!
 			_bg_rect.color = Color(0.0, 0.0, 0.0, 1.0)
-			if _monster_eyes_container:
-				_monster_eyes_container.visible = true
-				_monster_eyes_container.modulate.a = clampf(smoothstep(0.35, 1.15, _cutscene_time), 0.0, 1.0)
+			if _final_art:
+				_final_art.visible = true
+				_final_art.modulate.a = clampf(smoothstep(0.25, 1.10, _cutscene_time), 0.0, 1.0)
 			if _cutscene_time >= 1.25:
 				_reveal_final_ending_now()
 
@@ -736,8 +737,8 @@ func show_death_menu(reason: String, stats: Dictionary) -> void:
 
 	if is_monster_bed:
 		_ending_mode = EndingMode.ENDING_9_MONSTER_UNDER_BED
-		_final_art_path = ""
-		_final_banner_text = _tr_pair("Ending: Monster Under The Bed", "Ending: Monster Under The Bed")
+		_final_art_path = "res://assets/ui/ending_9_monster_under_bed.jpg"
+		_final_banner_text = "Ending 9: Monster Under The Bed"
 	elif is_stuck_ending:
 		_ending_mode = EndingMode.ENDING_8_STUCK
 		_final_art_path = "res://assets/ui/ending_8_stuck.jpg"

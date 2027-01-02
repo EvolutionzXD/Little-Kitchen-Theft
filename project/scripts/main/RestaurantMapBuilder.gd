@@ -1410,7 +1410,11 @@ func _build_outdoor_trash_alley() -> void:
 		_add_solid_box(alley, Vector3(-9.85, lerpf(0.12, 1.22, u), lerpf(-15.10, -15.86, u)), Vector3(0.66, 0.08, 0.24), _mat_wood_honey)
 
 	# 3. Decorative window sill at X = -7.50, Y = 1.67 + Low-Poly Potted Plant sitting naturally on it!
-	_build_lowpoly_alley_pot(alley, Vector3(-7.35, 1.73, -16.60), mat_terracotta, mat_leaf)
+	var vent_pot_holder := Node3D.new()
+	vent_pot_holder.name = "BasementVentFlowerpot"
+	vent_pot_holder.add_to_group("basement_vent_flowerpot")
+	alley.add_child(vent_pot_holder)
+	_build_lowpoly_alley_pot(vent_pot_holder, Vector3(-7.35, 1.73, -16.60), mat_terracotta, mat_leaf)
 
 	# 4. Middle Shelf ("Cái kệ") + Low-Poly Potted Plant at X = -5.50
 	_add_solid_box(alley, Vector3(-5.55, 1.76, -16.60), Vector3(1.85, 0.10, 0.68), _mat_wood_warm)
@@ -1473,7 +1477,7 @@ func _build_outdoor_trash_alley() -> void:
 	_add_solid_cyl(alley, Vector3(6.2, 0.18, -13.15), 0.20, 0.36, _mat_copper)     # Copper mop bucket
 	_add_visual_cyl(alley, Vector3(6.48, 0.72, -13.02), 0.025, 0.025, 1.45, _mat_wood_honey, Vector3(8.0, 0.0, -10.0)) # Broom handle
 	_add_visual_box(alley, Vector3(6.62, 0.12, -13.08), Vector3(0.26, 0.20, 0.08), _mat_wood_warm) # Broom head
-	_spawn_kaykit_model(alley, "crate.gltf", Vector3(8.2, 0.0, -13.22), 6.0, 0.68, true)
+	_spawn_kaykit_model(alley, "crate.gltf", Vector3(9.8, 0.0, -13.22), 6.0, 0.68, true)
 	_spawn_kaykit_model(alley, "crate.gltf", Vector3(11.4, 0.0, -13.20), -12.0, 0.62, true)
 	_add_solid_box(alley, Vector3(-4.2, 0.30, -13.18), Vector3(0.75, 0.60, 0.60), _mat_wood_honey, Vector3.ZERO, true) # Crate near vent
 	_add_visual_box(alley, Vector3(14.5, 1.65, -12.86), Vector3(1.36, 0.96, 0.08), _mat_wood_dark) # Back-alley vintage chalkboard menu frame

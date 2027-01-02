@@ -27,12 +27,12 @@ func _ready() -> void:
 			hud_icon = "🪞"
 			display_name = "Mảnh gương vỡ"
 			item_weight = 0.6
-			floor_rest_y = 0.04
+			floor_rest_y = 0.014
 		"framed_mirror":
 			hud_icon = "🪞"
 			display_name = "Gương khung que"
 			item_weight = 0.9
-			floor_rest_y = 0.14
+			floor_rest_y = 0.016
 		"throw_can":
 			hud_icon = "🥫"
 			display_name = "Lon rỗng"
@@ -110,71 +110,73 @@ func _build_item_visual() -> void:
 			add_child(band)
 
 		"broken_mirror":
+			# Diamond-shaped (45 deg) cracked mirror shard lying completely flush on the asphalt!
 			var mat_glass := StandardMaterial3D.new()
-			mat_glass.albedo_color = Color(0.82, 0.92, 0.98)
+			mat_glass.albedo_color = Color(0.84, 0.93, 0.99)
 			mat_glass.metallic = 0.92
 			mat_glass.roughness = 0.08
 			mat_glass.emission_enabled = true
-			mat_glass.emission = Color(0.55, 0.72, 0.88)
-			mat_glass.emission_energy_multiplier = 0.55
-			var mat_back := make_ink_material(Color(0.28, 0.24, 0.22), 0.85, 0.1)
+			mat_glass.emission = Color(0.42, 0.58, 0.72)
+			mat_glass.emission_energy_multiplier = 0.32
+			var mat_back := make_ink_material(Color(0.24, 0.21, 0.19), 0.88, 0.1)
 			var shard := MeshInstance3D.new()
 			var sb := BoxMesh.new()
-			sb.size = Vector3(0.22, 0.018, 0.28)
+			sb.size = Vector3(0.22, 0.014, 0.22)
 			shard.mesh = sb
-			shard.rotation_degrees = Vector3(0.0, 18.0, 0.0)
+			shard.scale = Vector3(1.15, 1.0, 0.85)
+			shard.rotation_degrees = Vector3(0.0, 45.0, 0.0)
 			shard.material_override = mat_glass
 			add_child(shard)
 			var backing := MeshInstance3D.new()
 			var bb := BoxMesh.new()
-			bb.size = Vector3(0.23, 0.012, 0.29)
+			bb.size = Vector3(0.23, 0.010, 0.23)
 			backing.mesh = bb
-			backing.position = Vector3(0.0, -0.01, 0.0)
-			backing.rotation_degrees = Vector3(0.0, 18.0, 0.0)
+			backing.position = Vector3(0.0, -0.008, 0.0)
+			backing.scale = Vector3(1.15, 1.0, 0.85)
+			backing.rotation_degrees = Vector3(0.0, 45.0, 0.0)
 			backing.material_override = mat_back
 			add_child(backing)
 			_sparkle_light = OmniLight3D.new()
-			_sparkle_light.position = Vector3(0.0, 0.14, 0.0)
+			_sparkle_light.position = Vector3(0.0, 0.08, 0.0)
 			_sparkle_light.light_color = Color(0.76, 0.90, 1.0)
-			_sparkle_light.light_energy = 0.65
-			_sparkle_light.omni_range = 1.6
+			_sparkle_light.light_energy = 0.28
+			_sparkle_light.omni_range = 1.05
 			_sparkle_light.shadow_enabled = false
 			add_child(_sparkle_light)
 
 		"framed_mirror":
+			# Diamond-shaped standing mirror strapped to a rustic wooden twig tripod stand!
 			var mat_glass := StandardMaterial3D.new()
 			mat_glass.albedo_color = Color(0.84, 0.94, 1.0)
 			mat_glass.metallic = 0.92
 			mat_glass.roughness = 0.08
 			mat_glass.emission_enabled = true
-			mat_glass.emission = Color(0.60, 0.78, 0.95)
-			mat_glass.emission_energy_multiplier = 0.55
+			mat_glass.emission = Color(0.55, 0.72, 0.90)
+			mat_glass.emission_energy_multiplier = 0.45
 			var mat_twig := make_ink_material(Color(0.38, 0.25, 0.14), 0.90, 0.0)
-			# Standing mirror tilted slightly upward so the Monster can see up to the shelf!
 			var pane := MeshInstance3D.new()
 			var pb := BoxMesh.new()
-			pb.size = Vector3(0.24, 0.30, 0.022)
+			pb.size = Vector3(0.24, 0.24, 0.022)
 			pane.mesh = pb
-			pane.position = Vector3(0.0, 0.18, 0.0)
-			pane.rotation_degrees = Vector3(-22.0, 0.0, 0.0)
+			pane.position = Vector3(0.0, 0.20, 0.0)
+			pane.rotation_degrees = Vector3(-20.0, 0.0, 45.0)
 			pane.material_override = mat_glass
 			add_child(pane)
-			# Rustic twig frame borders + rear tripod stick prop!
-			for fx in [-0.125, 0.125]:
+			for fx in [-0.12, 0.12]:
 				var post := MeshInstance3D.new()
 				var pc := CylinderMesh.new()
-				pc.top_radius = 0.014
-				pc.bottom_radius = 0.016
+				pc.top_radius = 0.013
+				pc.bottom_radius = 0.015
 				pc.height = 0.36
 				post.mesh = pc
-				post.position = Vector3(fx, 0.18, 0.0)
-				post.rotation_degrees = Vector3(-22.0, 0.0, 0.0)
+				post.position = Vector3(fx, 0.17, 0.0)
+				post.rotation_degrees = Vector3(-20.0, 0.0, 0.0)
 				post.material_override = mat_twig
 				add_child(post)
 			var prop_stick := MeshInstance3D.new()
 			var psc := CylinderMesh.new()
-			psc.top_radius = 0.013
-			psc.bottom_radius = 0.015
+			psc.top_radius = 0.012
+			psc.bottom_radius = 0.014
 			psc.height = 0.34
 			prop_stick.mesh = psc
 			prop_stick.position = Vector3(0.0, 0.14, -0.10)

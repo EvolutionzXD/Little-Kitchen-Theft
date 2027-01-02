@@ -1143,18 +1143,18 @@ func _setup_alley_intro() -> void:
 	if _old_rat_npc.has_method("bind_context"):
 		_old_rat_npc.call("bind_context", mouse_player, _alley_intro)
 
-	# Compact Neighbor's Basement Creature Vent placed beside the Barrel (X = -7.35, Z = -16.82) right under the Flowerpot!
+	# Compact Neighbor's Basement Creature Vent flush against opposite brick wall (Z = -16.96) right under the Flowerpot!
 	_basement_vent = BASEMENT_VENT_SCRIPT.new()
 	_basement_vent.name = "NeighborBasementCreatureVent"
-	_basement_vent.position = Vector3(-7.35, 0.0, -16.82)
+	_basement_vent.position = Vector3(-7.35, 0.0, -16.96)
 	alley_parent.add_child(_basement_vent)
 	if _basement_vent.has_method("bind_context"):
 		_basement_vent.call("bind_context", mouse_player, _act0_intro, _alley_intro, _old_rat_npc)
 
-	# Spawn Act 0 Quest Props in Outdoor_TrashAlley (Banana Peel, Cracked Mirror by trash bags, Throw Can!)
+	# Spawn Act 0 Quest Props in Outdoor_TrashAlley (Banana Peel, sneaky Diamond Mirror behind Big Dumpster, Throw Can!)
 	var quest_props := [
 		{ "kind": "banana_peel",   "pos": Vector3(11.4, 0.045, -14.15) },
-		{ "kind": "broken_mirror", "pos": Vector3(10.1, 0.040, -15.85) },
+		{ "kind": "broken_mirror", "pos": Vector3(-0.85, 0.014, -16.58) },
 		{ "kind": "throw_can",     "pos": Vector3(-4.2, 0.080, -15.25) },
 	]
 	for qp in quest_props:

@@ -20,6 +20,7 @@ const OLD_RAT_TEX_PATH := "res://assets/sprites/old_alley_rat_idle.png"
 const FALLBACK_RAT_TEX := preload("res://assets/sprites/mouse_8dir.png")
 const INWARD_OUTLINE_SHADER := preload("res://shaders/sprite_ink_outline.gdshader")
 const BANANA_BLUEPRINT_PATH := "res://assets/ui/banana_blueprint.jpg"
+const OLD_RAT_BLIP_PATH := "res://assets/audio/sfx/old_rat_blip.wav"
 const ALLEY_QUEST_ITEM_SCRIPT := preload("res://scripts/interactables/AlleyQuestItem.gd")
 
 @export var interact_radius: float = 2.15
@@ -31,6 +32,7 @@ var _sprite: Sprite3D = null
 var _warm_light: OmniLight3D = null
 var _prompt_lbl: Label3D = null
 var _dialogue_cam: Camera3D = null
+var _blip_player: AudioStreamPlayer = null
 
 # Minimal UI layer ONLY for Yellowprint viewer & receive toast (subtitles use SubconsciousVoiceSystem!)
 var _ui_layer: CanvasLayer = null
@@ -41,12 +43,14 @@ var _blueprint_tex_rect: TextureRect = null
 var _blueprint_open: bool = false
 var _has_blueprint: bool = false
 
-# Dialogue, close-up zoom & bounce state
+# Dialogue, 1st-person zoom, side-to-side wobble & E-spam guard
 var _anim_time: float = 0.0
 var _bounce_t: float = 0.0
 var _in_dialogue: bool = false
 var _active_cue_id: String = ""
 var _cam_zoom_t: float = 0.0
+var _fp_start_pos: Vector3 = Vector3.ZERO
+var _interact_cooldown: float = 0.0
 var _yap_cursor: int = 0
 var _is_8dir_sheet: bool = false
 var _greeted_by_you: bool = false
@@ -92,6 +96,12 @@ func _get_svs() -> Node:
 	return svs
 
 
+func _exit_tree() -> void:
+	if _blip_player and is_instance_valid(_blip_player):
+		_blip_player.stop()
+		_blip_player.stream = null
+
+
 func _on_run_reset() -> void:
 	_close_dialogue(true)
 	_set_blueprint_open(false)
@@ -102,7 +112,12 @@ func _on_run_reset() -> void:
 	_has_blueprint = false
 	_yap_cursor = 0
 	_greeted_by_you = false
+	_interact_cooldown = 0.0
 	position = _home_pos
+	if _sprite:
+		_sprite.position = Vector3(0.0, 0.018, 0.0)
+		_sprite.rotation = Vector3.ZERO
+		_sprite.scale = Vector3.ONE
 	for it in _spawned_crafted_items:
 		if is_instance_valid(it):
 			if CarryableItem._currently_carried == it:
@@ -199,7 +214,65 @@ func _build_ragged_camp_and_sprite() -> void:
 		stick.material_override = mat_stick
 		add_child(stick)
 
-	# 3. Tiny melted candle stub
+	# 3. Tiny melted candle stub + cozy bread crust prop + dark Mouse-Hole archway in brick wall behind him!
+	var mat_void_hole := StandardMaterial3D.new()
+	mat_void_hole.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_void_hole.albedo_color = Color(0.015, 0.012, 0.012)
+	var mat_arch := StandardMaterial3D.new()
+	mat_arch.albedo_color = Color(0.24, 0.18, 0.13)
+	mat_arch.roughness = 0.94
+
+	# Mouse-hole arch on wall behind Ông Tí Già (+Z wall at Z = +0.34)
+	var hole_arch := MeshInstance3D.new()
+	var ha_cyl := CylinderMesh.new()
+	ha_cyl.top_radius = 0.22; ha_cyl.bottom_radius = 0.22; ha_cyl.height = 0.08
+	hole_arch.mesh = ha_cyl
+	hole_arch.position = Vector3(0.0, 0.22, 0.33)
+	hole_arch.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	hole_arch.material_override = mat_arch
+	add_child(hole_arch)
+	var hole_inner := MeshInstance3D.new()
+	var hi_cyl := CylinderMesh.new()
+	hi_cyl.top_radius = 0.17; hi_cyl.bottom_radius = 0.17; hi_cyl.height = 0.10
+	hole_inner.mesh = hi_cyl
+	hole_inner.position = Vector3(0.0, 0.20, 0.31)
+	hole_inner.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	hole_inner.material_override = mat_void_hole
+	add_child(hole_inner)
+	var hole_base := MeshInstance3D.new()
+	var hb_box := BoxMesh.new()
+	hb_box.size = Vector3(0.34, 0.20, 0.10)
+	hole_base.mesh = hb_box
+	hole_base.position = Vector3(0.0, 0.10, 0.31)
+	hole_base.material_override = mat_void_hole
+	add_child(hole_base)
+
+	# Solid StaticBody3D shelter collision box so Mouse CANNOT clip inside Ông Tí Già's tent!
+	var tent_col_body := StaticBody3D.new()
+	tent_col_body.name = "OldRatTentCollision"
+	tent_col_body.collision_layer = 1
+	tent_col_body.collision_mask = 0
+	var tent_col := CollisionShape3D.new()
+	var tent_box := BoxShape3D.new()
+	tent_box.size = Vector3(0.92, 0.72, 0.70)
+	tent_col.shape = tent_box
+	tent_col.position = Vector3(0.0, 0.36, 0.04)
+	tent_col_body.add_child(tent_col)
+	add_child(tent_col_body)
+
+	# Tiny stale bread crust & tin-can candle stub on the mat
+	var mat_bread := StandardMaterial3D.new()
+	mat_bread.albedo_color = Color(0.76, 0.56, 0.30)
+	mat_bread.roughness = 0.92
+	var bread := MeshInstance3D.new()
+	var br_box := BoxMesh.new()
+	br_box.size = Vector3(0.11, 0.045, 0.08)
+	bread.mesh = br_box
+	bread.position = Vector3(0.24, 0.038, -0.14)
+	bread.rotation_degrees = Vector3(0.0, 22.0, 0.0)
+	bread.material_override = mat_bread
+	add_child(bread)
+
 	var candle := MeshInstance3D.new()
 	var cc := CylinderMesh.new()
 	cc.top_radius = 0.026
@@ -281,9 +354,17 @@ func _build_dialogue_camera() -> void:
 	_dialogue_cam = Camera3D.new()
 	_dialogue_cam.name = "OldRatDialogueCam"
 	_dialogue_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_dialogue_cam.fov = 34.0
+	_dialogue_cam.fov = 38.0
 	_dialogue_cam.current = false
 	add_child(_dialogue_cam)
+
+	_blip_player = AudioStreamPlayer.new()
+	_blip_player.name = "OldRatVoiceBlip"
+	_blip_player.bus = &"SFX"
+	_blip_player.volume_db = -3.0
+	if ResourceLoader.exists(OLD_RAT_BLIP_PATH):
+		_blip_player.stream = load(OLD_RAT_BLIP_PATH) as AudioStream
+	add_child(_blip_player)
 
 
 func _build_ui() -> void:
@@ -364,11 +445,11 @@ func _tr(vi: String, en: String) -> String:
 func _on_svs_line_started(cue_id: String, _line_idx: int) -> void:
 	if not _in_dialogue or cue_id != _active_cue_id:
 		return
-	# Energetic "HoHoHo!" double-bounce on every spoken line!
-	_bounce_t = 0.55
-	var am := get_node_or_null("/root/AudioManager")
-	if am and am.has_method("play_sfx_2d"):
-		am.play_sfx_2d("ui_click", -2.5, randf_range(0.76, 0.94))
+	# Energetic Paper-Mario side-to-side rocking wobble + warm voice blip on every line!
+	_bounce_t = 0.65
+	if _blip_player and _blip_player.stream != null and DisplayServer.get_name() != "headless":
+		_blip_player.pitch_scale = randf_range(0.88, 1.12)
+		_blip_player.play()
 
 
 func _on_svs_cue_finished(cue_id: String) -> void:
@@ -429,18 +510,31 @@ func _process(delta: float) -> void:
 	_anim_time += delta
 	if _bounce_t > 0.0:
 		_bounce_t = maxf(_bounce_t - delta, 0.0)
+	if _interact_cooldown > 0.0:
+		_interact_cooldown = maxf(_interact_cooldown - delta, 0.0)
 
 	if _warm_light:
 		_warm_light.light_energy = 1.18 + sin(_anim_time * 9.5) * 0.12 + cos(_anim_time * 16.0) * 0.06
 
-	# Smooth close-up zoom-in on Ông Tí Già while talking!
+	# First-Person Mouse POV dialogue camera zooming gently straight onto Ông Tí Già!
 	if _in_dialogue and _dialogue_cam:
 		_cam_zoom_t = minf(_cam_zoom_t + delta * 3.2, 1.0)
 		var ez := 1.0 - pow(1.0 - _cam_zoom_t, 3.0)
-		_dialogue_cam.fov = lerpf(50.0, 33.0, ez)
-		var cam_offset := Vector3(lerpf(-0.55, -0.34, ez), lerpf(0.36, 0.25, ez), lerpf(-0.88, -0.58, ez))
-		_dialogue_cam.global_position = global_position + cam_offset
-		_dialogue_cam.look_at(global_position + Vector3(0.0, 0.21, 0.0), Vector3.UP)
+		_dialogue_cam.fov = lerpf(56.0, 38.0, ez)
+		var target_face := global_position + Vector3(0.0, 0.21, 0.0)
+		var dir_to_mouse := (_fp_start_pos - target_face)
+		dir_to_mouse.y = 0.0
+		if dir_to_mouse.length_squared() < 0.01:
+			dir_to_mouse = Vector3(-0.3, 0.0, -1.0)
+		dir_to_mouse = dir_to_mouse.normalized()
+		var close_pos := target_face + dir_to_mouse * 0.72 + Vector3(0.0, 0.05, 0.0)
+		_dialogue_cam.global_position = _fp_start_pos.lerp(close_pos, ez)
+		_dialogue_cam.look_at(target_face, Vector3.UP)
+		# Safety guard against E-spam / SVS busy lock: never leave Mouse frozen!
+		if not _dust_active and not _active_cue_id.is_empty():
+			var svs := _get_svs()
+			if svs != null and svs.has_method("is_playing_voice") and not bool(svs.call("is_playing_voice")):
+				_on_svs_cue_finished(_active_cue_id)
 
 	if _dust_active:
 		_step_dust_storm(delta)
@@ -450,6 +544,7 @@ func _process(delta: float) -> void:
 			var hop := absf(sin(_anim_time * 18.0)) * 0.24
 			_sprite.position.y = 0.018 + hop
 			_sprite.position.x = sin(_anim_time * 26.0) * 0.18
+			_sprite.rotation.z = sin(_anim_time * 24.0) * deg_to_rad(16.0)
 			_sprite.scale = Vector3(1.0 + sin(_anim_time * 22.0) * 0.20, 1.0 - sin(_anim_time * 22.0) * 0.18, 1.0)
 			if _is_8dir_sheet:
 				_sprite.frame = _compute_8dir_sector()
@@ -460,18 +555,23 @@ func _process(delta: float) -> void:
 		var sx := 1.0
 		var sy := 1.0
 		var hop_y := 0.0
+		var tilt_z := 0.0
 		if _bounce_t > 0.0:
-			var u := 1.0 - (_bounce_t / 0.55)
-			var wave := absf(sin(u * PI * 2.0))
-			hop_y = wave * 0.14
-			sy = 1.0 + (wave * 0.28) - ((1.0 - wave) * 0.14)
+			# Iconic side-to-side rocking / tilting talking wobble + bouncy hop!
+			var u := 1.0 - (_bounce_t / 0.65)
+			var decay := 1.0 - u * 0.55
+			var wave := absf(sin(u * PI * 3.0))
+			hop_y = wave * 0.12 * decay
+			sy = 1.0 + (wave * 0.22 - (1.0 - wave) * 0.10) * decay
 			sx = 1.0 / sqrt(maxf(sy, 0.5))
+			tilt_z = sin(u * TAU * 2.5) * deg_to_rad(13.5) * decay
 		else:
 			var breath := sin(_anim_time * 2.6) * 0.022
 			sx = 1.0 - breath * 0.4
 			sy = 1.0 + breath
 		_sprite.scale = Vector3(sx, sy, 1.0)
-		_sprite.position.y = 0.018 + hop_y
+		_sprite.position = Vector3(0.0, 0.018 + hop_y, 0.0)
+		_sprite.rotation.z = tilt_z
 		if _is_8dir_sheet:
 			_sprite.frame = _compute_8dir_sector()
 
@@ -485,15 +585,7 @@ func _process(delta: float) -> void:
 	if _prompt_lbl:
 		_prompt_lbl.visible = in_range
 		if in_range:
-			match _get_held_trade_kind():
-				"banana_peel":
-					_prompt_lbl.text = _tr("[E] Đưa Vỏ Chuối cho Ông Tí Già", "[E] Give Banana Peel to Old Rat")
-				"pebble":
-					_prompt_lbl.text = _tr("[E] Đưa Cục Đá cho Ông Tí Già", "[E] Give Pebble to Old Rat")
-				"broken_mirror":
-					_prompt_lbl.text = _tr("[E] Nhờ Ông Tí Già đóng khung Gương", "[E] Ask Old Rat to frame Mirror")
-				_:
-					_prompt_lbl.text = _tr("[E] Nói chuyện — Ông Tí Già", "[E] Talk — Old Rat")
+			_prompt_lbl.text = "[E]"
 
 	if in_range and not _greeted_by_you:
 		_greeted_by_you = true
@@ -501,7 +593,7 @@ func _process(delta: float) -> void:
 		if svs and svs.has_method("play_cue"):
 			svs.call("play_cue", "you_old_rat_camp", false)
 
-	if in_range and Input.is_action_just_pressed("interact"):
+	if in_range and _interact_cooldown <= 0.0 and Input.is_action_just_pressed("interact"):
 		_start_interaction()
 
 
@@ -555,11 +647,15 @@ func _open_dialogue_lock() -> void:
 	if _prompt_lbl:
 		_prompt_lbl.visible = false
 	if _mouse and is_instance_valid(_mouse):
+		_fp_start_pos = _mouse.global_position + Vector3(0.0, 0.24, 0.0)
 		_mouse.set_physics_process(false)
 		_mouse.velocity = Vector3.ZERO
+		_mouse.visible = false
+	else:
+		_fp_start_pos = global_position + Vector3(-0.45, 0.26, -0.95)
 	if _dialogue_cam:
-		_dialogue_cam.fov = 50.0
-		_dialogue_cam.global_position = global_position + Vector3(-0.55, 0.36, -0.88)
+		_dialogue_cam.fov = 56.0
+		_dialogue_cam.global_position = _fp_start_pos
 		_dialogue_cam.look_at(global_position + Vector3(0.0, 0.21, 0.0), Vector3.UP)
 		_dialogue_cam.current = true
 
@@ -569,9 +665,11 @@ func _close_dialogue(silent: bool) -> void:
 		return
 	_in_dialogue = false
 	_active_cue_id = ""
+	_interact_cooldown = 0.35
 	if _dialogue_cam:
 		_dialogue_cam.current = false
 	if _mouse and is_instance_valid(_mouse):
+		_mouse.visible = true
 		_mouse.set_physics_process(true)
 		if _mouse.camera_rig and _mouse.camera_rig.camera:
 			_mouse.camera_rig.camera.current = true
