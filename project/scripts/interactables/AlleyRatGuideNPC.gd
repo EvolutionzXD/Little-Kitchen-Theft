@@ -22,8 +22,10 @@ const INWARD_OUTLINE_SHADER := preload("res://shaders/sprite_ink_outline.gdshade
 const BANANA_BLUEPRINT_PATH := "res://assets/ui/banana_blueprint.jpg"
 const OLD_RAT_BLIP_PATH := "res://assets/audio/sfx/old_rat_blip.wav"
 const ALLEY_QUEST_ITEM_SCRIPT := preload("res://scripts/interactables/AlleyQuestItem.gd")
+const ALLEY_PAPER_PROP_SCRIPT := preload("res://scripts/interactables/AlleyPaperProp.gd")
+const PUSHABLE_MIRROR_SCRIPT := preload("res://scripts/interactables/PushableMirrorProp.gd")
 
-@export var interact_radius: float = 2.15
+@export var interact_radius: float = 1.15
 @export var facing_angle_rad: float = 3.58  # ~205 deg: faces SW toward alley & Mouse spawn
 
 var _mouse: MouseController = null
@@ -56,9 +58,10 @@ var _is_8dir_sheet: bool = false
 var _greeted_by_you: bool = false
 var _svs_connected: bool = false
 
-# Cartoon Dust Storm crafting state
+# Cartoon Dust Storm crafting state (100% diegetic — NO camera lock, NO cutscene freeze!)
 var _dust_active: bool = false
 var _dust_timer: float = 0.0
+var _craft_sfx_timer: float = 0.0
 var _dust_puffs: Array[MeshInstance3D] = []
 var _pending_craft_kind: String = ""
 var _spawned_crafted_items: Array[Node] = []
@@ -345,7 +348,7 @@ func _build_ragged_camp_and_sprite() -> void:
 	_prompt_lbl.modulate = Color(1.0, 0.96, 0.84, 1.0)
 	_prompt_lbl.outline_modulate = Color(0.05, 0.05, 0.06, 1.0)
 	_prompt_lbl.outline_size = 8
-	_prompt_lbl.position = Vector3(0.0, 0.56, 0.0)
+	_prompt_lbl.position = Vector3(-0.42, 0.24, -0.18)
 	_prompt_lbl.visible = false
 	add_child(_prompt_lbl)
 
@@ -443,7 +446,7 @@ func _tr(vi: String, en: String) -> String:
 
 
 func _on_svs_line_started(cue_id: String, _line_idx: int) -> void:
-	if not _in_dialogue or cue_id != _active_cue_id:
+	if not cue_id.begins_with("old_rat_"):
 		return
 	# Energetic Paper-Mario side-to-side rocking wobble + warm voice blip on every line!
 	_bounce_t = 0.65
@@ -452,14 +455,8 @@ func _on_svs_line_started(cue_id: String, _line_idx: int) -> void:
 		_blip_player.play()
 
 
-func _on_svs_cue_finished(cue_id: String) -> void:
-	if not _in_dialogue or cue_id != _active_cue_id:
-		return
+func _on_svs_cue_finished(_cue_id: String) -> void:
 	_active_cue_id = ""
-	if not _pending_craft_kind.is_empty():
-		_begin_cartoon_dust_craft(_pending_craft_kind)
-	else:
-		_close_dialogue(false)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -538,6 +535,8 @@ func _process(delta: float) -> void:
 
 	if _dust_active:
 		_step_dust_storm(delta)
+	elif not _heroic_fighting:
+		_check_dropped_items_in_tent()
 
 	if _heroic_fighting:
 		if _sprite:
@@ -611,25 +610,66 @@ func _get_held_trade_kind() -> String:
 
 
 func _start_interaction() -> void:
+	_interact_cooldown = 0.45
 	var trade_kind := _get_held_trade_kind()
-	var cue_id := ""
-	if trade_kind == "banana_peel":
-		_pending_craft_kind = "banana_peel"
-		cue_id = "old_rat_banana_intro"
-	elif trade_kind == "pebble":
-		_pending_craft_kind = "pebble"
-		cue_id = "old_rat_pebble_intro"
-	elif trade_kind == "broken_mirror":
-		_pending_craft_kind = "broken_mirror"
-		cue_id = "old_rat_mirror_intro"
-	else:
-		_pending_craft_kind = ""
-		var yaps := ["old_rat_yap_1", "old_rat_yap_2", "old_rat_yap_3"]
-		cue_id = yaps[_yap_cursor % yaps.size()]
-		_yap_cursor += 1
-
-	_open_dialogue_lock()
+	if not trade_kind.is_empty() and not _dust_active:
+		_start_diegetic_tent_craft(trade_kind, CarryableItem._currently_carried)
+		return
+	# 100% diegetic chat — NO camera lock, NO cutscene freeze!
+	var yaps := ["old_rat_yap_1", "old_rat_yap_2", "old_rat_yap_3"]
+	var cue_id: String = yaps[_yap_cursor % yaps.size()]
+	_yap_cursor += 1
 	_play_rat_cue(cue_id)
+
+
+func _check_dropped_items_in_tent() -> void:
+	if not is_inside_tree() or get_tree() == null:
+		return
+	for node in get_tree().get_nodes_in_group("carryable_items"):
+		if not is_instance_valid(node) or not (node is Node3D):
+			continue
+		if node == CarryableItem._currently_carried:
+			continue
+		var n3 := node as Node3D
+		if not n3.visible:
+			continue
+		var dx := n3.global_position.x - global_position.x
+		var dz := n3.global_position.z - global_position.z
+		if (dx * dx + dz * dz) > (1.05 * 1.05):
+			continue
+		var kind := ""
+		if n3 is AlleyQuestItem:
+			var k := str((n3 as AlleyQuestItem).item_kind)
+			if k in ["banana_peel", "broken_mirror"]:
+				kind = k
+		elif n3 is PebbleItem:
+			kind = "pebble"
+		if not kind.is_empty():
+			_start_diegetic_tent_craft(kind, n3)
+			return
+
+
+func _start_diegetic_tent_craft(kind: String, item_node: Node) -> void:
+	if item_node != null and is_instance_valid(item_node) and item_node.has_method("consume_item"):
+		item_node.call("consume_item")
+	_pending_craft_kind = kind
+	_dust_active = true
+	_dust_timer = 1.65
+	_craft_sfx_timer = 0.0
+	_spawn_cartoon_dust_storm()
+	if kind == "banana_peel":
+		_play_rat_cue("old_rat_banana_intro")
+	elif kind == "pebble":
+		_play_rat_cue("old_rat_pebble_intro")
+	elif kind == "broken_mirror":
+		_play_rat_cue("old_rat_mirror_intro")
+	_play_spatial_craft_tap()
+
+
+func _play_spatial_craft_tap() -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("footstep_heavy", global_position + Vector3(0.0, 0.28, -0.10), -1.0, randf_range(1.22, 1.68))
 
 
 func _play_rat_cue(cue_id: String) -> void:
@@ -637,8 +677,6 @@ func _play_rat_cue(cue_id: String) -> void:
 	var svs := _get_svs()
 	if svs and svs.has_method("play_cue"):
 		svs.call("play_cue", cue_id, true)
-	else:
-		_close_dialogue(false)
 
 
 func _open_dialogue_lock() -> void:
@@ -712,6 +750,10 @@ func _spawn_cartoon_dust_storm() -> void:
 
 func _step_dust_storm(delta: float) -> void:
 	_dust_timer -= delta
+	_craft_sfx_timer -= delta
+	if _craft_sfx_timer <= 0.0 and _dust_timer > 0.25:
+		_craft_sfx_timer = 0.34
+		_play_spatial_craft_tap()
 	for i in _dust_puffs.size():
 		var p := _dust_puffs[i]
 		if not is_instance_valid(p):
@@ -741,33 +783,55 @@ func _clear_dust_puffs() -> void:
 
 func _complete_craft(kind: String) -> void:
 	var svs := _get_svs()
+	var launch_origin := global_position + Vector3(-0.10, 0.26, -0.36)
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("ui_click", launch_origin, 0.0, 1.18)
+
 	match kind:
 		"banana_peel":
 			_has_blueprint = true
-			_close_dialogue(false)
-			_show_receive_toast(_tr("Bạn nhận được: Yellowprint! (Bấm [B] xem lại)", "You received: Yellowprint! (Press [B] to view)"))
-			_set_blueprint_open(true)
+			var sheet: Node3D = ALLEY_PAPER_PROP_SCRIPT.new()
+			sheet.set("paper_kind", "banana_yellowprint")
+			sheet.set("image_path", BANANA_BLUEPRINT_PATH)
+			sheet.name = "Crafted_Yellowprint_%d" % _spawned_crafted_items.size()
+			get_parent().add_child(sheet)
+			if sheet.has_method("bind_mouse") and _mouse:
+				sheet.call("bind_mouse", _mouse)
+			if sheet.has_method("launch_with_golden_trail"):
+				sheet.call("launch_with_golden_trail", launch_origin, Vector3(-0.62, 2.35, -1.65))
+			_spawned_crafted_items.append(sheet)
+			_show_receive_toast(_tr("Ông Tí Già ném ra: Yellowprint Vỏ Chuối!", "Old Rat tossed out: Banana Yellowprint!"))
 			if svs and svs.has_method("play_cue"):
-				svs.call("play_cue", "you_banana_yellowprint", true)
+				svs.call("play_cue", "you_banana_yellowprint", false)
 		"pebble":
-			_spawn_crafted_item_in_front("stone_pen")
-			_show_receive_toast(_tr("Bạn nhận được: Cây Bút Đá!", "You received: Stone Pen!"))
+			_spawn_crafted_item_in_front("stone_pen", launch_origin, Vector3(-0.45, 2.45, -1.72))
+			_show_receive_toast(_tr("Ông Tí Già ném ra: Cây Bút Đá!", "Old Rat tossed out: Stone Pen!"))
 			_play_rat_cue("old_rat_pebble_done")
 		"broken_mirror":
-			_spawn_crafted_item_in_front("framed_mirror")
-			_show_receive_toast(_tr("Bạn nhận được: Gương Khung Que!", "You received: Framed Standing Mirror!"))
+			var mirror: Node3D = PUSHABLE_MIRROR_SCRIPT.new()
+			mirror.name = "Crafted_PushableMirror_%d" % _spawned_crafted_items.size()
+			get_parent().add_child(mirror)
+			if mirror.has_method("bind_mouse") and _mouse:
+				mirror.call("bind_mouse", _mouse)
+			if mirror.has_method("launch_with_golden_trail"):
+				mirror.call("launch_with_golden_trail", launch_origin + Vector3(0.0, 0.08, -0.10), Vector3(-0.55, 2.25, -1.65))
+			_spawned_crafted_items.append(mirror)
+			_show_receive_toast(_tr("Ông Tí Già ném ra: Gương Khung Que (Đẩy được)!", "Old Rat tossed out: Standing Mirror (Pushable)!"))
 			_play_rat_cue("old_rat_mirror_done")
 
 
-func _spawn_crafted_item_in_front(item_kind: String) -> void:
+func _spawn_crafted_item_in_front(item_kind: String, launch_origin: Vector3, launch_vel: Vector3) -> void:
 	var item: AlleyQuestItem = ALLEY_QUEST_ITEM_SCRIPT.new()
 	item.item_kind = item_kind
 	item.name = "Crafted_%s_%d" % [item_kind, _spawned_crafted_items.size()]
-	var drop_world := global_position + Vector3(-0.42, 0.12, -0.58)
 	get_parent().add_child(item)
-	item.global_position = drop_world
 	if item.has_method("bind_mouse") and _mouse:
 		item.call("bind_mouse", _mouse)
+	if item.has_method("launch_with_golden_trail"):
+		item.call("launch_with_golden_trail", launch_origin, launch_vel)
+	else:
+		item.global_position = global_position + Vector3(-0.42, 0.12, -0.58)
 	_spawned_crafted_items.append(item)
 
 

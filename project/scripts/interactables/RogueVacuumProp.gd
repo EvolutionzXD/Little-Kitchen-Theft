@@ -199,11 +199,15 @@ func _process(delta: float) -> void:
 			if is_inside_tree() and get_tree() != null:
 				_mouse = get_tree().get_first_node_in_group("player") as MouseController
 		if _mouse != null and is_instance_valid(_mouse):
-			var d_xz := get_mouse_dist_xz()
-			var dy := absf(_mouse.global_position.y - global_position.y)
-			if d_xz <= 1.85 and dy <= 0.85:
-				_seen_joke_played = true
-				_play_cue("robot_vacuum_first_seen", false)
+			# Only trigger when Mouse is actually INSIDE the Storage room (never through the North Alley wall Z = -12.65!)
+			var mp := _mouse.global_position
+			var in_storage := (mp.z > -12.50 and mp.x >= 2.0)
+			if in_storage:
+				var d_xz := get_mouse_dist_xz()
+				var dy := absf(mp.y - global_position.y)
+				if d_xz <= 1.85 and dy <= 0.85:
+					_seen_joke_played = true
+					_play_cue("robot_vacuum_first_seen", false)
 
 	if _active:
 		_rampage_elapsed += delta

@@ -9,6 +9,12 @@ class_name AlleyQuestItem
 
 var _sparkle_light: OmniLight3D = null
 var _sparkle_t: float = 0.0
+var _toss_active: bool = false
+var _toss_vel: Vector3 = Vector3.ZERO
+var _trail_pts: Array[Vector3] = []
+var _trail_imm: ImmediateMesh = null
+var _trail_inst: MeshInstance3D = null
+var _trail_fade: float = 0.0
 
 
 func _ready() -> void:
@@ -44,10 +50,73 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _toss_active:
+		_toss_vel.y -= 9.8 * delta
+		global_position += _toss_vel * delta
+		rotation.y += delta * 5.0
+		_trail_pts.append(global_position + Vector3(0.0, 0.03, 0.0))
+		if _trail_pts.size() > 16:
+			_trail_pts.pop_front()
+		if global_position.y <= floor_rest_y:
+			global_position.y = floor_rest_y
+			_toss_active = false
+			_toss_vel = Vector3.ZERO
+	elif _trail_fade > 0.0:
+		_trail_fade = maxf(_trail_fade - delta * 2.2, 0.0)
+		if _trail_fade <= 0.0 and _trail_inst:
+			_trail_inst.visible = false
+	if _trail_inst and _trail_inst.visible:
+		_redraw_golden_trail()
 	super._process(delta)
 	if _sparkle_light and is_instance_valid(_sparkle_light):
 		_sparkle_t += delta
 		_sparkle_light.light_energy = 0.45 + 0.35 * absf(sin(_sparkle_t * 3.4))
+
+
+func launch_with_golden_trail(world_start: Vector3, launch_vel: Vector3) -> void:
+	global_position = world_start
+	_toss_vel = launch_vel
+	_toss_active = true
+	_trail_pts.clear()
+	_trail_pts.append(world_start)
+	_trail_fade = 1.0
+	if _trail_inst == null:
+		_trail_imm = ImmediateMesh.new()
+		var mat := StandardMaterial3D.new()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.vertex_color_use_as_albedo = true
+		mat.albedo_color = Color(1.0, 0.88, 0.34, 0.88)
+		mat.emission_enabled = true
+		mat.emission = Color(1.0, 0.80, 0.22)
+		mat.emission_energy_multiplier = 1.4
+		_trail_inst = MeshInstance3D.new()
+		_trail_inst.top_level = true
+		_trail_inst.mesh = _trail_imm
+		_trail_inst.material_override = mat
+		add_child(_trail_inst)
+	_trail_inst.visible = true
+
+
+func _redraw_golden_trail() -> void:
+	if _trail_imm == null:
+		return
+	_trail_imm.clear_surfaces()
+	if _trail_pts.size() < 2:
+		return
+	_trail_imm.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var n := _trail_pts.size()
+	for i in n:
+		var u := float(i) / float(n - 1)
+		var w := lerpf(0.01, 0.065, u) * _trail_fade
+		var c := Color(1.0, 0.90, 0.36, u * 0.85 * _trail_fade)
+		var p := _trail_pts[i]
+		_trail_imm.surface_set_color(c)
+		_trail_imm.surface_add_vertex(p + Vector3(0.0, w, 0.0))
+		_trail_imm.surface_set_color(c)
+		_trail_imm.surface_add_vertex(p - Vector3(0.0, w, 0.0))
+	_trail_imm.surface_end()
 
 
 func _build_item_visual() -> void:

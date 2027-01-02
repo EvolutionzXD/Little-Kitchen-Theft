@@ -17,8 +17,9 @@ class_name BasementCreatureVent
 
 const MONSTER_PLAN_PATH := "res://assets/ui/monster_plan.png"
 const LOOSE_VENT_WORLD := Vector3(-2.0, 0.35, -12.65)
+const ALLEY_PAPER_PROP_SCRIPT := preload("res://scripts/interactables/AlleyPaperProp.gd")
 
-@export var interact_radius: float = 1.65
+@export var interact_radius: float = 1.05
 @export var track_radius: float = 8.5
 
 var _mouse: MouseController = null
@@ -68,8 +69,9 @@ var _vent_smashed_in_cut: bool = false
 var _rat_jumped_in_cut: bool = false
 var _throw_can_mesh: MeshInstance3D = null
 var _falling_pot_mesh: Node3D = null
-var _tentacle_roots: Array[Node3D] = []
-var _tentacle_segments: Array = []
+var _tentacle_meshes: Array[MeshInstance3D] = []
+var _tentacle_imms: Array[ImmediateMesh] = []
+var _spawned_plan_paper: Node = null
 
 
 func bind_context(mouse: MouseController, act0_intro: Node = null, alley_intro: Node = null, old_rat: Node = null) -> void:
@@ -102,6 +104,9 @@ func _on_run_reset() -> void:
 	_pen_comment_played = false
 	_set_plan_open(false)
 	_cleanup_ending2_props()
+	if _spawned_plan_paper and is_instance_valid(_spawned_plan_paper):
+		_spawned_plan_paper.queue_free()
+	_spawned_plan_paper = null
 	if _cutscene_cam:
 		_cutscene_cam.current = false
 	if _letterbox_top: _letterbox_top.visible = false
@@ -261,6 +266,19 @@ func _build_compact_vent() -> void:
 	mprop.position = Vector3(0.0, 0.14, -0.10)
 	mprop.rotation_degrees = Vector3(32.0, 0.0, 0.0)
 	_placed_mirror_node.add_child(mprop)
+
+	# Solid StaticBody3D vent hitbox so Mouse cannot clip through the basement grate!
+	var vent_body := StaticBody3D.new()
+	vent_body.name = "BasementVentHitbox"
+	vent_body.collision_layer = 1
+	vent_body.collision_mask = 0
+	var vent_col := CollisionShape3D.new()
+	var vent_box := BoxShape3D.new()
+	vent_box.size = Vector3(0.90, 0.44, 0.24)
+	vent_col.shape = vent_box
+	vent_col.position = Vector3(0.0, 0.22, 0.08)
+	vent_body.add_child(vent_col)
+	add_child(vent_body)
 
 	# Prompt Label3D
 	_prompt_lbl = Label3D.new()
@@ -479,6 +497,12 @@ func _process(delta: float) -> void:
 	var in_range := horiz_dist <= interact_radius and _mouse.global_position.y <= 0.60
 	var held_kind := _get_held_kind()
 
+	# Auto-detect dropped Stone Pen or pushed Framed Mirror right in front of the vent!
+	if not _pen_given:
+		_check_dropped_stone_pen(mouth_world)
+	if not _mirror_placed:
+		_check_pushed_mirror_near_vent(mouth_world)
+
 	# Funny 'You' line when approaching the vent with the Stone Pen!
 	if in_range and held_kind == "stone_pen" and not _pen_comment_played:
 		_pen_comment_played = true
@@ -490,7 +514,82 @@ func _process(delta: float) -> void:
 			_prompt_lbl.text = "[E]"
 
 	if in_range and Input.is_action_just_pressed("interact"):
-		_handle_interact(held_kind)
+		_handle_interact(held_kind, mouth_world)
+
+
+func _check_dropped_stone_pen(mouth_world: Vector3) -> void:
+	if not is_inside_tree() or get_tree() == null:
+		return
+	for node in get_tree().get_nodes_in_group("carryable_items"):
+		if not is_instance_valid(node) or node == CarryableItem._currently_carried:
+			continue
+		if node is AlleyQuestItem and (node as AlleyQuestItem).visible:
+			var qi := node as AlleyQuestItem
+			if qi.item_kind == "stone_pen":
+				var d := Vector2(qi.global_position.x - mouth_world.x, qi.global_position.z - mouth_world.z).length()
+				if d <= 1.05:
+					_accept_stone_pen(qi)
+					return
+
+
+func _check_pushed_mirror_near_vent(mouth_world: Vector3) -> void:
+	if not is_inside_tree() or get_tree() == null:
+		return
+	for node in get_tree().get_nodes_in_group("framed_mirror_pushable"):
+		if not is_instance_valid(node) or not (node is Node3D):
+			continue
+		var mn := node as Node3D
+		if not mn.visible:
+			continue
+		var d := Vector2(mn.global_position.x - mouth_world.x, mn.global_position.z - mouth_world.z).length()
+		if d <= 1.25:
+			_mirror_placed = true
+			mn.queue_free()
+			if _placed_mirror_node:
+				_placed_mirror_node.visible = true
+			var am := get_node_or_null("/root/AudioManager")
+			if am and am.has_method("play_sfx_3d"):
+				am.play_sfx_3d("ui_click", mouth_world, -1.0, 1.05)
+			_play_svs_cue("you_mirror_stood_up", true)
+			return
+
+
+func _find_nearby_push_can(mouth_world: Vector3) -> Node3D:
+	if not is_inside_tree() or get_tree() == null:
+		return null
+	for node in get_tree().get_nodes_in_group("alley_push_can"):
+		if not is_instance_valid(node) or not (node is Node3D):
+			continue
+		var cn := node as Node3D
+		if not cn.visible:
+			continue
+		var d := Vector2(cn.global_position.x - mouth_world.x, cn.global_position.z - mouth_world.z).length()
+		if d <= 1.85:
+			return cn
+	return null
+
+
+func _accept_stone_pen(pen_node: Node) -> void:
+	_pen_given = true
+	if pen_node != null and is_instance_valid(pen_node) and pen_node.has_method("consume_item"):
+		pen_node.call("consume_item")
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_sfx_3d"):
+		am.play_sfx_3d("ui_click", global_position + Vector3(0.0, 0.20, 0.22), -1.0, 0.72)
+	# Toss physical scribbled Monster Plan sheet out of the vent with a golden trail!
+	if _spawned_plan_paper and is_instance_valid(_spawned_plan_paper):
+		_spawned_plan_paper.queue_free()
+	var paper: Node3D = ALLEY_PAPER_PROP_SCRIPT.new()
+	paper.set("paper_kind", "monster_plan")
+	paper.set("image_path", MONSTER_PLAN_PATH)
+	paper.name = "MonsterPlanPaperProp"
+	get_parent().add_child(paper)
+	if paper.has_method("bind_mouse") and _mouse:
+		paper.call("bind_mouse", _mouse)
+	if paper.has_method("launch_with_golden_trail"):
+		paper.call("launch_with_golden_trail", global_position + Vector3(0.0, 0.22, 0.22), Vector3(0.35, 1.95, 1.55))
+	_spawned_plan_paper = paper
+	_play_svs_cue("you_monster_plan_mirror_can", true)
 
 
 func _get_held_kind() -> String:
@@ -500,17 +599,9 @@ func _get_held_kind() -> String:
 	return ""
 
 
-func _handle_interact(held_kind: String) -> void:
+func _handle_interact(held_kind: String, mouth_world: Vector3) -> void:
 	if held_kind == "stone_pen" and not _pen_given:
-		_pen_given = true
-		var held: Node = CarryableItem._currently_carried
-		if held and held.has_method("consume_item"):
-			held.call("consume_item")
-		var am := get_node_or_null("/root/AudioManager")
-		if am and am.has_method("play_sfx_2d"):
-			am.play_sfx_2d("ui_click", -2.0, 0.72)
-		_set_plan_open(true)
-		_play_svs_cue("you_monster_plan_mirror_can", true)
+		_accept_stone_pen(CarryableItem._currently_carried)
 		return
 
 	if held_kind == "broken_mirror":
@@ -530,12 +621,20 @@ func _handle_interact(held_kind: String) -> void:
 		_play_svs_cue("you_mirror_stood_up", true)
 		return
 
-	if held_kind == "throw_can" and _pen_given and _mirror_placed:
-		var held: Node = CarryableItem._currently_carried
-		if held and held.has_method("consume_item"):
-			held.call("consume_item")
-		_start_ending2_cutscene()
-		return
+	if _pen_given and _mirror_placed:
+		var push_can := _find_nearby_push_can(mouth_world)
+		if push_can != null:
+			push_can.visible = false
+			if push_can is RigidBody3D:
+				(push_can as RigidBody3D).freeze = true
+			_start_ending2_cutscene()
+			return
+		if held_kind == "throw_can":
+			var held: Node = CarryableItem._currently_carried
+			if held and held.has_method("consume_item"):
+				held.call("consume_item")
+			_start_ending2_cutscene()
+			return
 
 	if _pen_given:
 		_set_plan_open(true)
@@ -652,77 +751,122 @@ func _start_ending2_cutscene() -> void:
 
 func _spawn_realistic_tentacles() -> void:
 	_cleanup_tentacles_only()
-	# Glossy wet obsidian-black organic material for realistic writhing tentacles!
+	# Glossy wet obsidian-black organic material for continuous smooth extruded 3D tentacles!
 	var mat_tent := StandardMaterial3D.new()
-	mat_tent.albedo_color = Color(0.05, 0.04, 0.07)
-	mat_tent.roughness = 0.16
+	mat_tent.albedo_color = Color(0.04, 0.035, 0.06)
+	mat_tent.roughness = 0.14
 	mat_tent.metallic = 0.18
 	mat_tent.clearcoat_enabled = true
-	mat_tent.clearcoat = 0.85
-	mat_tent.clearcoat_roughness = 0.12
+	mat_tent.clearcoat = 0.90
+	mat_tent.clearcoat_roughness = 0.10
+	mat_tent.cull_mode = BaseMaterial3D.CULL_DISABLED
 
-	var mat_sucker := StandardMaterial3D.new()
-	mat_sucker.albedo_color = Color(0.24, 0.16, 0.22)
-	mat_sucker.roughness = 0.32
-
-	# Build 3 multi-segment organic tentacles (2 smash Kitchen Vent, 1 attacks Mouse!)
+	# Build 3 continuous smooth tapered 3D extruded tube tentacles emerging HORIZONTALLY (+Z)!
 	for t_idx in 3:
-		var root := Node3D.new()
-		root.position = Vector3(-0.18 + float(t_idx) * 0.18, 0.20, 0.08)
-		add_child(root)
-		_tentacle_roots.append(root)
-		var segs: Array[MeshInstance3D] = []
-		var count := 18
-		for s in count:
-			var frac := float(s) / float(count - 1)
-			var r := lerpf(0.115, 0.024, frac)
-			var mi := MeshInstance3D.new()
-			var sph := SphereMesh.new()
-			sph.radius = r
-			sph.height = r * 2.2
-			sph.radial_segments = 12
-			sph.rings = 8
-			mi.mesh = sph
-			mi.material_override = mat_tent
-			if s % 2 == 1 and s > 2:
-				var suck := MeshInstance3D.new()
-				var sc := CylinderMesh.new()
-				sc.top_radius = r * 0.42
-				sc.bottom_radius = r * 0.34
-				sc.height = r * 0.30
-				suck.mesh = sc
-				suck.position = Vector3(0.0, -r * 0.85, 0.0)
-				suck.material_override = mat_sucker
-				mi.add_child(suck)
-			root.add_child(mi)
-			segs.append(mi)
-		_tentacle_segments.append(segs)
+		var imm := ImmediateMesh.new()
+		var mi := MeshInstance3D.new()
+		mi.name = "ContinuousTentacle_%d" % t_idx
+		mi.mesh = imm
+		mi.material_override = mat_tent
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		_tentacle_meshes.append(mi)
+		_tentacle_imms.append(imm)
 
 
 func _update_tentacle_curve(t_idx: int, end_local: Vector3, reach: float, whip_amp: float) -> void:
-	if t_idx >= _tentacle_segments.size():
+	if t_idx >= _tentacle_imms.size():
 		return
-	var segs: Array = _tentacle_segments[t_idx]
-	var n := segs.size()
-	for s in n:
-		var u := (float(s) / float(n - 1)) * clampf(reach, 0.02, 1.0)
-		var p := Vector3.ZERO.lerp(end_local, u)
-		var wave := sin(_t * 8.5 - float(s) * 0.55 + float(t_idx) * 2.1) * whip_amp * sin(u * PI)
-		var lift := sin(u * PI) * (0.45 + 0.12 * cos(_t * 5.0 + float(t_idx)))
-		p.x += wave
-		p.y += lift
-		var mi: MeshInstance3D = segs[s]
-		if is_instance_valid(mi):
-			mi.position = p
+	var imm := _tentacle_imms[t_idx]
+	imm.clear_surfaces()
+	var clamped_reach := clampf(reach, 0.05, 1.0)
+	var base := Vector3(-0.16 + float(t_idx) * 0.16, 0.16, 0.02)
+	var target := base.lerp(end_local, clamped_reach)
+	# Horizontal emergence control point straight out of the vent mouth (+Z), low along the alley floor!
+	var ctrl_out := base + Vector3(0.0, 0.0, maxf(0.45, target.z * 0.35))
+
+	const RINGS := 16
+	const SIDES := 8
+	var spine: Array[Vector3] = []
+	for i in RINGS:
+		var u := float(i) / float(RINGS - 1)
+		var inv := 1.0 - u
+		# Quadratic Bezier starting horizontally along +Z from the vent mouth
+		var p := (inv * inv) * base + (2.0 * inv * u) * ctrl_out + (u * u) * target
+		var sway := sin(_t * 7.8 - u * 6.2 + float(t_idx) * 2.1) * whip_amp * sin(u * PI)
+		var low_undulate := 0.05 * sin(u * PI) + 0.03 * cos(_t * 5.2 - u * 4.0 + float(t_idx)) * sin(u * PI)
+		p.x += sway
+		p.y = maxf(0.045, p.y + low_undulate)
+		spine.append(p)
+
+	var rings_pts: Array = []
+	var rings_nrm: Array = []
+	for i in RINGS:
+		var u := float(i) / float(RINGS - 1)
+		var tang: Vector3
+		if i == 0:
+			tang = (spine[1] - spine[0]).normalized()
+		elif i == RINGS - 1:
+			tang = (spine[i] - spine[i - 1]).normalized()
+		else:
+			tang = (spine[i + 1] - spine[i - 1]).normalized()
+		if tang.length_squared() < 0.0001:
+			tang = Vector3(0.0, 0.0, 1.0)
+		var side_v := tang.cross(Vector3.UP)
+		if side_v.length_squared() < 0.0001:
+			side_v = Vector3.RIGHT
+		side_v = side_v.normalized()
+		var up_v := side_v.cross(tang).normalized()
+		var rad := lerpf(0.088, 0.014, pow(u, 0.78))
+		var rpts: Array[Vector3] = []
+		var rnrm: Array[Vector3] = []
+		for s in SIDES:
+			var ang := (float(s) / float(SIDES)) * TAU
+			var dir := side_v * cos(ang) + up_v * sin(ang)
+			rpts.append(spine[i] + dir * rad)
+			rnrm.append(dir.normalized())
+		rings_pts.append(rpts)
+		rings_nrm.append(rnrm)
+
+	imm.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in RINGS - 1:
+		var r0: Array = rings_pts[i]
+		var r1: Array = rings_pts[i + 1]
+		var n0: Array = rings_nrm[i]
+		var n1: Array = rings_nrm[i + 1]
+		for s in SIDES:
+			var sn := (s + 1) % SIDES
+			var p00: Vector3 = r0[s]
+			var p01: Vector3 = r0[sn]
+			var p10: Vector3 = r1[s]
+			var p11: Vector3 = r1[sn]
+			imm.surface_set_normal(n0[s]);  imm.surface_add_vertex(p00)
+			imm.surface_set_normal(n1[s]);  imm.surface_add_vertex(p10)
+			imm.surface_set_normal(n1[sn]); imm.surface_add_vertex(p11)
+
+			imm.surface_set_normal(n0[s]);  imm.surface_add_vertex(p00)
+			imm.surface_set_normal(n1[sn]); imm.surface_add_vertex(p11)
+			imm.surface_set_normal(n0[sn]); imm.surface_add_vertex(p01)
+	# Smooth tapered tip cap
+	var tip_center: Vector3 = spine[RINGS - 1] + (spine[RINGS - 1] - spine[RINGS - 2]).normalized() * 0.035
+	var last_r: Array = rings_pts[RINGS - 1]
+	var last_n: Array = rings_nrm[RINGS - 1]
+	var tip_n := (spine[RINGS - 1] - spine[RINGS - 2]).normalized()
+	for s in SIDES:
+		var sn := (s + 1) % SIDES
+		imm.surface_set_normal(last_n[s]);  imm.surface_add_vertex(last_r[s])
+		imm.surface_set_normal(tip_n);      imm.surface_add_vertex(tip_center)
+		imm.surface_set_normal(last_n[sn]); imm.surface_add_vertex(last_r[sn])
+	imm.surface_end()
 
 
 func _animate_tentacles_idle() -> void:
-	if _tentacle_segments.size() < 3:
+	if _tentacle_imms.size() < 3:
 		return
-	var fight_local := to_local(Vector3(-4.8, 0.30, -15.3))
-	_update_tentacle_curve(0, fight_local + Vector3(-0.2, 0.1, 0.0), 0.92, 0.24)
-	_update_tentacle_curve(1, fight_local + Vector3(0.25, 0.2, 0.15), 0.88, 0.28)
-	_update_tentacle_curve(2, fight_local + Vector3(0.0, 0.35, -0.1), 0.95, 0.32)
+	var fight_local := to_local(Vector3(-4.8, 0.20, -15.3))
+	_update_tentacle_curve(0, fight_local + Vector3(-0.2, 0.06, 0.0), 0.92, 0.22)
+	_update_tentacle_curve(1, fight_local + Vector3(0.25, 0.10, 0.15), 0.88, 0.26)
+	_update_tentacle_curve(2, fight_local + Vector3(0.0, 0.16, -0.1), 0.95, 0.28)
 
 
 func _step_ending2_cutscene(delta: float) -> void:
@@ -751,7 +895,7 @@ func _step_ending2_cutscene(delta: float) -> void:
 		return
 
 	# Smash Padlock & spawn Realistic Tentacles at t = 0.75s!
-	if _tentacle_roots.is_empty():
+	if _tentacle_meshes.is_empty():
 		if _padlock_node: _padlock_node.visible = false
 		if _bars_root: _bars_root.visible = false
 		if _throw_can_mesh and is_instance_valid(_throw_can_mesh): _throw_can_mesh.visible = false
@@ -828,11 +972,11 @@ func _finish_ending2_cutscene() -> void:
 
 
 func _cleanup_tentacles_only() -> void:
-	for r in _tentacle_roots:
-		if is_instance_valid(r):
-			r.queue_free()
-	_tentacle_roots.clear()
-	_tentacle_segments.clear()
+	for m in _tentacle_meshes:
+		if is_instance_valid(m):
+			m.queue_free()
+	_tentacle_meshes.clear()
+	_tentacle_imms.clear()
 
 
 func _cleanup_ending2_props() -> void:
