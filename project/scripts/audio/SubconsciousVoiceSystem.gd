@@ -292,7 +292,8 @@ func _load_mp3_direct(res_path: String) -> AudioStream:
 		return _stream_cache[res_path] as AudioStream
 
 	# 1) Direct byte load via FileAccess works 100% even before Godot creates .import!
-	if FileAccess.file_exists(res_path) and res_path.to_lower().ends_with(".mp3"):
+	var low := res_path.to_lower()
+	if FileAccess.file_exists(res_path) and low.ends_with(".mp3"):
 		var bytes := FileAccess.get_file_as_bytes(res_path)
 		if bytes.size() > 64:
 			var mp3 := AudioStreamMP3.new()
@@ -300,6 +301,11 @@ func _load_mp3_direct(res_path: String) -> AudioStream:
 			mp3.loop = false
 			_stream_cache[res_path] = mp3
 			return mp3
+	if FileAccess.file_exists(res_path) and low.ends_with(".wav"):
+		var wav := _parse_wav_bytes(FileAccess.get_file_as_bytes(res_path))
+		if wav != null:
+			_stream_cache[res_path] = wav
+			return wav
 
 	# 2) Standard ResourceLoader fallback (for exported PCK builds)
 	if ResourceLoader.exists(res_path):
@@ -308,6 +314,39 @@ func _load_mp3_direct(res_path: String) -> AudioStream:
 			_stream_cache[res_path] = loaded
 			return loaded
 	return null
+
+
+func _parse_wav_bytes(bytes: PackedByteArray) -> AudioStreamWAV:
+	if bytes.size() < 44:
+		return null
+	if bytes.slice(0, 4).get_string_from_ascii() != "RIFF" or bytes.slice(8, 12).get_string_from_ascii() != "WAVE":
+		return null
+	var channels: int = 1
+	var mix_rate: int = 44100
+	var bits_per_sample: int = 16
+	var pcm_data := PackedByteArray()
+	var pos: int = 12
+	while pos + 8 <= bytes.size():
+		var chunk_id := bytes.slice(pos, pos + 4).get_string_from_ascii()
+		var chunk_size := bytes.decode_u32(pos + 4)
+		var data_start := pos + 8
+		if chunk_id == "fmt " and data_start + 16 <= bytes.size():
+			channels = bytes.decode_u16(data_start + 2)
+			mix_rate = bytes.decode_u32(data_start + 4)
+			bits_per_sample = bytes.decode_u16(data_start + 14)
+		elif chunk_id == "data" and data_start <= bytes.size():
+			var end_idx := mini(data_start + int(chunk_size), bytes.size())
+			pcm_data = bytes.slice(data_start, end_idx)
+		pos = data_start + int(chunk_size) + (int(chunk_size) % 2)
+	if pcm_data.is_empty():
+		return null
+	var wav := AudioStreamWAV.new()
+	wav.data = pcm_data
+	wav.format = AudioStreamWAV.FORMAT_16_BITS if bits_per_sample == 16 else AudioStreamWAV.FORMAT_8_BITS
+	wav.mix_rate = mix_rate
+	wav.stereo = (channels >= 2)
+	wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	return wav
 
 
 func _build_minimalist_subtitle_ui() -> void:
